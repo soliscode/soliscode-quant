@@ -7,7 +7,9 @@ What SolisCode Quant is, what it is for, and the rules every change keeps. Read 
 Each part of the system documents is marked:
 - **Built**: the code does it today.
 - **Partly built**: some of it exists; the text says which part.
-- **Designed**: intended, not yet in the code. The issue that builds it is named.
+- **Designed**: intended, not yet in the code. The issue that builds it is named. For a feature (F-NNN), the issue named is its design task, which proposes the tasks that build it.
+
+A rule or decision that no code builds (how public API may change, for example) names the task that recorded it.
 
 When a document and the code disagree, the code says what exists. A change that finds a document wrong fixes the document in the same task, or says why not.
 
@@ -26,23 +28,45 @@ It is a library: there is no application, server or command line. It is not rele
 
 ## 3. Goals
 
-1. **Correct analytics.** A calculation gives the result its published convention defines, to a stated precision, and its tests show it against figures from an independent source.
-2. **Collections you can trust.** Every collection keeps the contract of the `java.util` interface it implements, shown by the contract tests in `quant-test`.
-3. **A library others can depend on.** A small, documented public API; released versions that don't change; breaking changes recorded in `RELEASES.md`.
-4. **Code held to strict gates.** Checkstyle, Javadoc, ErrorProne, NullAway and coverage checks fail the build, not warn (section 7).
+The user set these goals in the design review of 2026-11-03 (#23). Each has a "strong means" criterion: a test or a measurement that shows the goal met. Section 9 gives each criterion's state; none is met yet. The features that serve them are in section 4.2.
+
+1. **Flexible, powerful calculation models for instrument analytics.**
+   Strong means: one entry point, `analyze(instrument, quote, measures)`, answers every measure of F-001's `Measure` set for each instrument in scope (a bullet, a callable, a floating-rate note, an amortizing or sinking-fund bond, a swap) under each model behind the one model interface (discounting, Hull-White, BDT): with a value, or with the typed not-applicable error F-001 defines for that measure, instrument and model (vega under discounting, for example), never anything else. A model is changed without changing the instrument. Tested by analysing each of those instruments under each model through that call, and by a zero-volatility tree matching discounting to a stated tolerance. F-001 (#34), F-004 (#37).
+2. **Efficient, optimised calculations.**
+   Strong means: each benchmark meets the target its feature states, and the benchmark gate (#31) keeps it there, failing a run slower than the baseline for its machine type by more than the stated margin. The benchmarks are: `yieldFromPrice` on a 30-year semiannual bullet; OAS from price on a 30-year callable, the tree's build and its walk measured apart; the curve fit; and a 1,000-bond portfolio on 1, 4 and 8 threads. The targets: F-001's primitive `double` path allocates nothing, and nor does a curve lookup (#33), each measured with `-prof gc` by a benchmark that F-001 adds to #31's set; the curve fit costs no more than F-003 states (#36); and the portfolio scales on 1, 4 and 8 threads as F-005 states (#38). A baseline alone meets nothing: it guards a target once met. F-001 (#34), #31.
+3. **A framework for building models of more instrument types.**
+   Strong means: the floating-rate note, the amortizing and sinking-fund bond and the interest-rate swap are each built using only the public extension points: each, and the worked example of a "how to add an instrument" guide, uses only the API the engine exports, shown by a check that fails when one of them reaches an engine package that is not exported. `module-info.java` alone is no such check, since code in the same module sees every package. F-002 picks the check: a test of package dependencies (a test-scope library), or the four in a module of their own that depends on the engine's (a new module, so the user's decision). A module that holds only the worked example leaves the three instruments unchecked. The worked example runs as a test. F-002 (#35).
+4. **Models that analyse instruments in portfolios in a uniform way.**
+   Strong means: a portfolio's additive measures (PV, accrued, DV01, key-rate DV01, the cash-flow ladder) equal the sum of its positions', and its weighted measures (yield, duration, spread) their market-value-weighted average, to a stated tolerance, for bonds with and without options; a portfolio that mixes currencies is refused; and a portfolio's results are identical, bit for bit, whatever the number of threads, because positions are combined in portfolio order (F-005 gives the mechanism). F-005 (#38).
+5. **Higher-level analytics, such as yield curves.**
+   Strong means: a Treasury curve fitted by the library is within a stated tolerance of the Federal Reserve's published fitted curve (Gürkaynak, Sack and Wright) or Treasury's par yield curve; a SOFR curve reprices its inputs to a stated tolerance; key-rate durations sum to effective duration to a stated tolerance (the sum is exact only for a linear response, which a callable's is not); and the zero-OAS fit reports each input bond's leftover OAS. F-003 (#36).
 
 ## 4. Scope
 
 ### 4.1 Built
 The four modules in section 2, as imported on 2026-11-03. Every test passes (#2): 5,172 tests on 2026-11-03, after #5.
 
-### 4.2 Designed
-Nothing at present.
-
 Built by #3: Java 25, the enforcer, the coverage checks, the version scheme with local releases (`scripts/release/release.sh`), and the git hooks. Built by #4: Checkstyle and Javadoc as gates. Built by #5: ErrorProne and NullAway, with JSpecify nullness.
 
+### 4.2 Designed
+The features, each designed in its task (the folders and labels in [features/README.md](../features/README.md)):
+
+| Feature | What | Goals | Task | State |
+|---------|------|-------|------|-------|
+| F-001 | The pricing engine: one model interface, a pricing context, one entry point, the measures, the risk policy | 1, 2, 3, 4 | #34 | Designed |
+| F-002 | Instruments built from parts: terms, legs, features, one cash-flow generator | 3, 4 | #35 | Designed |
+| F-003 | Curves and the zero-OAS fit | 1, 2, 5 | #36 | Designed |
+| F-004 | Option models: Hull-White trinomial and a corrected BDT | 1, 2 | #37 | Designed |
+| F-005 | Portfolio analytics | 4 | #38 | Designed |
+
+The instruments added to the scope (the user's decision, #23): floating-rate notes, amortizing and sinking-fund bonds, and interest-rate swaps, each built on F-002's parts (#35). F-003's curve instruments (deposits, FRAs, futures, OIS and swaps) are in scope as inputs to a curve (#36).
+
+Designed in tasks of their own: price↔yield to each market's convention (#29, section 6), Hipparchus in place of Commons Math 3 (#30), and the benchmark module and gate (#31).
+
 ### 4.3 Not goals
-- Pricing for instruments other than those modelled in `quant-analytics` today, until a task asks for it.
+- Instruments other than bonds (with or without embedded options, fixed or floating, bullet, amortizing or with a sinking fund), interest-rate swaps, and F-003's curve instruments as curve inputs, until a task asks for them.
+- For now (the user's decision, #23): mortgage-backed securities, and Monte Carlo models.
+- Currencies other than USD, for now. Every cash flow, position and result carries its currency all the same ([architecture.md](architecture.md) section 6).
 - A service, a user interface, or market-data feeds.
 - Bit-for-bit agreement with any one vendor's analytics. The reference is the published convention.
 
@@ -54,11 +78,27 @@ Built by #3: Java 25, the enforcer, the coverage checks, the version scheme with
 
 ## 6. Quality requirements
 
+The user's two requirements (#23). Neither is met today; the tasks named build them.
+
+- **Price↔yield follows market convention.** Price from yield and yield from price match each market's convention, tested against the worked examples its source publishes, each example cited:
+  - US Treasury notes and bonds: J. Mayle, *Standard Securities Calculation Methods: Fixed Income Securities Formulas for Price, Yield and Accrued Interest* (SSCM), Volume 1, 3rd edition, Securities Industry Association (now SIFMA), 1993;
+  - US Treasury bills: the Treasury's formulas, 31 CFR Part 356, Appendix B, for the bank-discount rate and the investment rate (bond-equivalent yield), including bills of more than 182 days; the money-market yield, which Appendix B does not define, from SSCM;
+  - US corporates and agencies: SSCM, with yield to call and yield to worst;
+  - US municipals: the formulas of MSRB Rule G-33, with price and yield to the lower of the call and maturity dates as MSRB Rule G-15(a) requires.
+
+  A bond type added later supports its own market's convention, tested against that market's source. Designed: #29, on the day counts and schedules of #26 and #27.
+- **Bonds with embedded options get every analytic.** Every measure works for a bond with embedded options, curve building included: the curve is fitted by weighted least squares on OAS across all its input bonds, callables among them, and each bond's leftover OAS is reported. Today no bond is priced with its options (#24). Designed: F-001 (#34), F-003 (#36), F-004 (#37).
+
+The rules every change keeps:
+
 - **Conventions cited.** Each day count, business-day convention, holiday rule, compounding and yield formula names its source (an ISDA definition, a SIFMA recommendation, a statute or rule) in its Javadoc or test.
 - **Precision stated.** A calculation's tests state their tolerance and why. A comparison of doubles always has one.
 - **Solvers bounded.** Every iterative method has a bound on its iterations and a defined outcome when it does not converge.
 - **Values immutable.** Instruments, curves, quotes, schedules and results are immutable once built, and safe to share between threads. A type that is not says so in its Javadoc. The process-wide registries in `market.Symbols` ([architecture.md](architecture.md) section 1) are a known exception.
 - **Invalid input refused.** A public method refuses invalid arguments with an exception that names the argument, and does not return a wrong answer. `Objects.requireNonNull(x, "x")` names it. `Preconditions` does not yet: its messages say "value: -1 cannot be negative". Until it takes a name, give the check an explicit message.
+- **Analytics shown against an independent source.** A calculation gives the result its published convention defines, to a stated precision, and its tests show it against figures from an independent source.
+- **Collection contracts kept.** Every collection keeps the contract of the `java.util` interface it implements, shown by the contract tests in `quant-test`.
+- **Public API recorded.** Before the first release, 0.1.1, public API may be broken freely by a task or feature design that calls for the break (the user's decision, #23); after it, a break is the user's decision. Either way each break is recorded in `RELEASES.md` ([java-conventions.md](../reference/java-conventions.md), "Public API").
 - **Tests.** Every public behaviour has a test. A bug fix comes with a test that failed before it.
 
 ## 7. Static-analysis gates
@@ -87,3 +127,10 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 | Every test passes | Yes (#2) |
 | Every gate in section 7 runs and passes in every module | Yes: the coverage checks and the enforcer (#3), Checkstyle and Javadoc (#4), ErrorProne and NullAway (#5) |
 | A first release, `0.1.1`, installed from a tag | Not yet |
+| Goal 1: one entry point answers every measure, with a value or the typed not-applicable error, for each instrument in scope under each model; a zero-volatility tree matches discounting | Not yet: designed in F-001 (#34) and F-004 (#37) |
+| Goal 2: every benchmark meets its feature's target (no allocation on the primitive path or a curve lookup, F-003's fit cost, F-005's scaling), and the benchmark gate passes | Not yet: the gate is #31, the targets F-001 (#34), #33, F-003 (#36) and F-005 (#38) |
+| Goal 3: the FRN, the amortizing and sinking-fund bond, the swap and a worked example use only the engine's exported API, shown by a check that can fail, the example running as a test | Not yet: designed in F-002 (#35) |
+| Goal 4: portfolio figures equal the sum or weighted average of the positions', mixed currencies refused, results identical whatever the thread count | Not yet: designed in F-005 (#38) |
+| Goal 5: a fitted Treasury curve within tolerance of a published curve, a SOFR curve that reprices its inputs and key-rate durations that sum to effective duration, each to a stated tolerance, leftover OAS reported | Not yet: designed in F-003 (#36) |
+| Section 6: price↔yield matches each market's published worked examples | Not yet: #29 |
+| Section 6: every analytic works for bonds with embedded options | Not yet: #24, then F-001, F-003 and F-004 |

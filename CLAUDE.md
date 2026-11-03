@@ -10,8 +10,8 @@ The build's enforcer, coverage checks, version scheme and git hooks are built (#
 |------|------|
 | [`docs/design/system/constitution.md`](docs/design/system/constitution.md) | What the project is, its goals, scope, quality requirements, gates and anti-patterns. **Read before writing code**, with `architecture.md`. |
 | [`docs/design/system/architecture.md`](docs/design/system/architecture.md) | The modules, what each may depend on (section 2), the packages, threading |
-| [`docs/design/reference/`](docs/design/reference/) | `java-conventions.md` (naming, `final`, numbers, nullness, Javadoc, imports, tests), `build-and-test.md` (commands, the gates, releases, what the build lacks), `dependency-management.md` |
-| [`docs/design/features/`](docs/design/features/) | One folder per feature, `NNN-<name>/` with `requirements.md` and `design.md`; none yet. The README gives the format. **Read the feature's folder before designing or implementing it.** |
+| [`docs/design/reference/`](docs/design/reference/) | `java-conventions.md` (public API, naming, `final`, numbers, nullness, Javadoc, imports, tests), `build-and-test.md` (commands, the gates, benchmarks, releases, what the build lacks), `dependency-management.md` |
+| [`docs/design/features/`](docs/design/features/) | One folder per feature, `NNN-<name>/` with `requirements.md` and `design.md`. Five are planned, F-001 to F-005, each designed by its task (#34–#38); no folder exists yet. The README lists them and gives the format and the `quant::F-NNN` labels. **Read the feature's folder before designing or implementing it.** |
 | [`RELEASES.md`](RELEASES.md) | The version scheme, and each release's entry; `## Unreleased` collects what tasks change for users |
 | `quant-*/` | The four modules |
 | `src/main/javadoc/`, `src/site/` | The Javadoc stylesheet and the Maven site |
@@ -50,7 +50,7 @@ The rules:
 - **Ship the whole acceptance list.** Don't split a filed task, defer listed work to a follow-up, call it out of scope, or close with a box unticked. If it looks too large for one session, say so before starting, say what makes it large, and ask. Don't quote effort estimates. A regression the work exposes is fixed in the task.
 - **The task's title and opening paragraph say what it is.** If a later section seems to say otherwise, ask.
 - **A blocked task** (`workflow::blocked`) is not started without the user's word. Say what blocks it.
-- **Decisions that are the user's go to the user**, with a recommended option first. That includes a new compile-scope dependency, a change to public API that breaks callers, and a gate rule that doesn't fit the code.
+- **Decisions that are the user's go to the user**, with a recommended option first. That includes a new compile-scope dependency, a change to public API that breaks callers once 0.1.1 is released, and a gate rule that doesn't fit the code. Before 0.1.1, public API may break freely where the task or its feature design calls for it, each break recorded in `RELEASES.md`, except a change of accessor style, which stays the user's (the user's decision, #23; `java-conventions.md`, "Public API").
 - **GitLab work items are the only work tracker.** A task is an issue. A step of a task worth tracking on its own (a review round, a decision, a measurement to redo) is a child task under it, never a list in a document. Work on a task may file child tasks under it for its own steps without asking; a new task waits for the user's ask.
 
 ## Context

@@ -1,6 +1,16 @@
 # Features
 
-There are no feature folders yet. The code imported on 2026-11-03 is described by the system documents ([constitution](../system/constitution.md), [architecture](../system/architecture.md)), not by features.
+The code imported on 2026-11-03 is described by the system documents ([constitution](../system/constitution.md), [architecture](../system/architecture.md)), not by features. The design review of 2026-11-03 named five features (#23); each is designed in its task, which writes its folder. None is written yet: every one is Designed.
+
+| Feature | Folder | Label | Task | Goals (constitution section 3) |
+|---------|--------|-------|------|------|
+| F-001, the pricing engine | `001-pricing-engine/` | `quant::F-001` | #34 | 1, 2, 3, 4 |
+| F-002, instruments built from parts | `002-instrument-composition/` | `quant::F-002` | #35 | 3, 4 |
+| F-003, curves and the zero-OAS fit | `003-curves-and-zero-oas-fit/` | `quant::F-003` | #36 | 1, 2, 5 |
+| F-004, option models | `004-option-models/` | `quant::F-004` | #37 | 1, 2 |
+| F-005, portfolio analytics | `005-portfolio/` | `quant::F-005` | #38 | 4 |
+
+The architectural decisions they build on are in [architecture.md](../system/architecture.md) section 6.
 
 A task that adds or changes behaviour worth its own design starts a feature folder, `NNN-<kebab-name>/`, numbered from `001`, with two files:
 
@@ -9,4 +19,6 @@ A task that adds or changes behaviour worth its own design starts a feature fold
 
 The feature's design is reviewed before its code (the `codex-review` skill, "Design"). Its task's issue links the folder, and the folder never holds a to-do list.
 
-Before the first feature, ask the user how its GitLab label is to be named (the `gitlab-task` skill, "Labels").
+**Labels.** Feature F-NNN has the GitLab label `quant::F-NNN`, a label of this project, not of the group (the user's decision, #23). Every task that designs or builds a feature carries its label. A new feature takes the next number, and its label is made in the project with the feature's name as its description (`glab label create -n quant::F-NNN -d "Feature NNN: <name>" -c '#6699cc'`, the colour of the five).
+
+Each feature's requirements say which goals of constitution section 3 it serves and give its testable "strong means" criteria, and meet the requirements of constitution section 6.

@@ -134,6 +134,17 @@ Built (#3). `scripts/install-git-hooks.sh` points the clone at `scripts/git-hook
 - **pre-commit** finds the modules with staged changes: `git diff --cached --name-only` against `HEAD`, or, when `HEAD`'s tree has no pre-commit record (a commit made with `--no-verify`, which `git commit --amend` would otherwise pass unbuilt, or the first commit after the hooks are installed), every module. A staged root `pom.xml`, or a file under `config/`, also counts as every module. It runs `mvn -B -q -pl <modules> -am -amd -DskipTests -Djacoco.skip=true test-compile`: main and test sources, of the changed modules, the modules they need and the modules that need them. From #4 on, Checkstyle is bound to `validate`, so the same command runs it. Maven builds the working copy, not the index, so the hook refuses a commit that leaves a file under a module, `config/`, `.mvn/` or the root POM unstaged or untracked: the build would otherwise vouch for files the commit lacks. A staged `.mvn/` file counts as every module. A commit with no staged change under a module, `config/` or the root POM, on a `HEAD` with a record (a documentation-only commit, a release's `RELEASES.md`), runs no Maven. When the hook passes, with or without a build, it records the staged tree (`git write-tree`) in `$(git rev-parse --git-common-dir)/soliscode/pre-commit/<tree>`.
 - **pre-push** looks at each ref pushed to `refs/heads/main`, and skips a deletion. It refuses the push unless every commit it sends to `main` (`git rev-list <remote>..<local>`, or every commit not on a remote branch when the remote has none) has a tree with a pre-commit record: unless each passed the pre-commit hook here. A commit made with `--no-verify` leaves no record, so it cannot be pushed to `main` until it is committed again with the hook (`git commit --amend --no-edit`, which, on a `HEAD` with no record, builds every module). A `--no-verify` commit below the tip needs `git reset --soft <the last pushed commit>` and one new commit: a rebase runs no pre-commit hook. Pushes to other refs are not checked; only `main` is pushed. The workflow makes no merge commits (`pre-merge-commit`, not `pre-commit`, runs for those), so a merge commit would be refused.
 
+## Benchmarks
+
+Designed (#31; the user's decision, #23). Goal 2 of the constitution (efficient, optimised calculations) is measured with JMH, in a `quant-benchmarks` module that is never deployed or released. Its benchmarks:
+- `yieldFromPrice` on a 30-year semiannual bullet;
+- OAS from price on a 30-year callable, with the tree's build and its walk measured separately;
+- the curve fit;
+- a 1,000-bond portfolio analysed on 1, 4 and 8 threads;
+- and the allocation benchmarks F-001 adds, for its primitive path and a curve lookup (constitution section 3, goal 2).
+
+Allocation is measured with them (`-prof gc`). A script runs them without the coverage agent and records the results under a machine-type key (CPU model, cores, JDK), in a file kept in the repository. **The benchmark gate** compares each run with the baseline for its machine type and fails when a benchmark is slower by more than a stated margin; on a machine type with no baseline, it records one and passes. #31 states the margin, how to record a new baseline, and which tasks must run the gate, here, in the `gates` skill and in `CLAUDE.md`.
+
 ## Site and reports
 
 Configured, not checked since the import: `mvn site` is set up to produce Javadoc, a source cross-reference, the Checkstyle report (from `config/checkstyle/checkstyle.xml` since #4) and the JaCoCo report. It has not been run here. The Checkstyle report goal, run alone (`checkstyle:checkstyle`), fails on 2026-11-03 with the site skin (`Cannot use skin: has [1.11.1,2.0.0-M1) Doxia Sitetools prerequisite, but current is 2.0.0`); the gate, `checkstyle:check`, is not affected. #3 removed the script the Javadoc pages loaded from `polyfill.io` (a domain that served malicious code after it changed hands in 2024), and the OWASP report, which runs in its own profile now. The pages still load MathJax from `cdn.jsdelivr.net`. The Javadoc stylesheet is `src/main/javadoc/stylesheet.css`.
@@ -141,4 +152,5 @@ Configured, not checked since the import: `mvn site` is set up to produce Javado
 ## What the build does not have
 
 - No CI pipeline (`.gitlab-ci.yml`). The gates run locally.
+- No benchmarks and no benchmark gate yet (#31, "Benchmarks" above).
 - No deployment to a remote repository: releases are installed in `~/.m2` only.

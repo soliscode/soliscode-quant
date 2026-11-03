@@ -14,6 +14,11 @@ Related: [build-and-test.md](build-and-test.md) for how the gates run, [dependen
 
 Built. Every package is under `com.soliscode.quant` (the table in [architecture.md](../system/architecture.md) section 3). Package names are lowercase. Most packages have a `package-info.java` that says what it holds (64 today); a new package gets one.
 
+## Public API
+
+- The user's decision (#23): **before the first release, 0.1.1, public API may be broken freely**, without asking first, by a task whose acceptance criteria or approved feature design call for the break. A task does not break API outside what it is for. A change of accessor style across public API is the exception: it stays the user's decision ("Naming"). Each break (a type, method or signature removed, renamed or changed, a result that changes) is recorded under `## Unreleased` in [RELEASES.md](../../../RELEASES.md) in the task that makes it. Once 0.1.1 is released, a change that breaks callers is the user's decision again (`CLAUDE.md`, "Tasks").
+- Designed (the user's decision, #23): each module gets a `module-info.java` that exports only its API, added as each area is redesigned ([architecture.md](../system/architecture.md) section 2). `quant-analytics`'s exports are specified by F-001 to F-005 (#34–#38). A package that is not exported is not public API, whatever the visibility of its types.
+
 ## Naming
 
 | Element | Convention |
@@ -21,7 +26,7 @@ Built. Every package is under `com.soliscode.quant` (the table in [architecture.
 | Types | PascalCase, no `I` prefix, no `Impl` suffix |
 | Methods, parameters, locals, fields | camelCase |
 | Constants | `UPPER_SNAKE_CASE` |
-| Accessors | The code uses JavaBean getters: main code has more than 300 public `getX()` methods. New code follows the class and package it is in. A change of accessor style in public API is the user's decision; don't rename public API outside a task that asks for it |
+| Accessors | The code uses JavaBean getters: main code has more than 300 public `getX()` methods. New code follows the class and package it is in. A change of accessor style across public API (to record-style `x()`, say) stays the user's decision, before 0.1.1 too; a feature design that proposes one asks the user. Don't rename public API outside a task that asks for it ("Public API") |
 | Units in names | Suffix the unit where it is not obvious: `toleranceBps`, `days`, `yearFraction` |
 | Exceptions | `<Subject>Exception`, unchecked. The existing ones (`IncompleteBuilderException`, `InvalidBuilderException`, `MissingFactorException`) have no `serialVersionUID`; give new ones one |
 
@@ -69,7 +74,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 - Built (#5): where NullAway shows that a public method can be given or can return null:
   - a null that gives a defined result today stays accepted, and the parameter or return becomes `@Nullable`;
   - a null that today throws later (a `NullPointerException` deep inside) or gives a wrong answer is refused at the start with `Objects.requireNonNull(xArg, "x")`, and the new refusal gets a test;
-  - any other refusal, and any non-null return (`Optional`, an exception) in place of a null one, breaks callers and goes to the user first.
+  - any other refusal, and any non-null return (`Optional`, an exception) in place of a null one, breaks callers and went to the user first (#5's rule; before 0.1.1 such a break is now allowed where the task calls for it, and recorded, "Public API").
 - `@Nullable` goes on fields, parameters, return types, record components and type arguments. On a field or method it leads the declaration; on a parameter it follows `final`. JSpecify's `@Nullable` is a type annotation, so it sits next to the type it qualifies: a nested type takes it after the outer name (`Map.@Nullable Entry<K, V>`), and a nullable array is `String @Nullable []`, while `@Nullable String[]` is an array of nullable elements. NullAway's standard mode does not check `@Nullable` on a type argument.
 - Arguments that must not be null are checked with `Objects.requireNonNull(xArg, "x")`. `Preconditions` checks values, but its messages don't name the argument ("value: -1 cannot be negative"), so a check that must name it uses an explicit message until `Preconditions` takes a name.
 - A "not found" result is `@Nullable` or `Optional`; follow the API around it.

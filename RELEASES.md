@@ -9,6 +9,7 @@ No release has been made yet.
 - A release is installed into the local Maven repository (`~/.m2`) as `com.soliscode:<module>:0.1.N`, with the modules `quant-core`, `quant-collection`, `quant-test` and `quant-analytics`.
 - Releases are local. Nothing is deployed to a remote repository, and tags are pushed only when the user asks.
 - A release is made only when the user runs `/release`, never on a merge (the `release` skill).
+- Until 0.1.1, public API may be broken freely where a task or its feature design calls for it, and each break is recorded under `## Unreleased` (the user's decision, #23; [java-conventions.md](docs/design/reference/java-conventions.md), "Public API").
 
 Built (#3): the POM's version is `${revision}`, `0.1-SNAPSHOT` unless a release sets it, and the flatten plugin installs each POM with the version resolved. `scripts/release/release.sh` makes and records a release; it needs a green full verify recorded by `scripts/verify.sh` for the tree it releases ([build-and-test.md](docs/design/reference/build-and-test.md), "Releases").
 
