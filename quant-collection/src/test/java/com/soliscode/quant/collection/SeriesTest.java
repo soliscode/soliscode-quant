@@ -41,7 +41,8 @@ public class SeriesTest {
 
         assertThat(series.containsKey(0)).isFalse();
         assertThat(series.containsKey(1)).isTrue();
-        assertThat(series.containsKey(2)).isTrue();
+        // Exact keys only: Series#containsKey does not use the floor lookup that Series#get does.
+        assertThat(series.containsKey(2)).isFalse();
         assertThat(series.containsKey(3)).isTrue();
     }
 

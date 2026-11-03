@@ -91,12 +91,15 @@ public interface Builder<B, C> {
     /// different locations. This is especially helpful when storing the builder to be used later when the method that
     /// constructed the builder is no longer on the stack.
     ///
+    /// @implSpec
+    /// The default implementation performs no checks and returns [self][#self]. It does not detect a builder that
+    /// [build][#build] would refuse; a builder whose fields can be checked before building should override it.
+    ///
     /// @return An instance of the builder.
     /// @throws IncompleteBuilderException if all the required fields have not been set.
     /// @throws InvalidBuilderException if any of the fields are invalid.
-    /// @throws UnsupportedOperationException if this method is not supported.
     @Contract(pure=true)
     default @NotNull B validate() {
-        throw new UnsupportedOperationException();
+        return self();
     }
 }

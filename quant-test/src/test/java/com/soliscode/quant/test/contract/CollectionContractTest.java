@@ -279,12 +279,13 @@ public class CollectionContractTest extends ContractTest<Integer, BreakableColle
                         BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE,
                         DynamicBrokenCollectionContract::testRemoveAllOnNullElement),
 
-                failingTest("testRemoveAllOnIncompatibleObject() fails with REMOVE_ALL_DOES_NOT_REMOVE_ANY_ELEMENTS break",
+                failingTest("testRemoveAllOnIncompatibleObject() fails with REMOVE_ALL_ALWAYS_RETURNS_TRUE break",
                         BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_TRUE,
                         DynamicBrokenCollectionContract::testRemoveAllOnIncompatibleObject),
 
-                failingTest("testRemoveAllThrowsOnNullCollection() fails with REMOVE_ALL_DOES_NOT_REMOVE_ANY_ELEMENTS break",
-                        BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_TRUE,
+                failingTest("testRemoveAllThrowsOnNullCollection() fails with "
+                                + "REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION break",
+                        BreakableCollection.REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION,
                         DynamicBrokenCollectionContract::testRemoveAllThrowsOnNullCollection)
         );
     }
@@ -295,49 +296,40 @@ public class CollectionContractTest extends ContractTest<Integer, BreakableColle
     @TestFactory
     public Collection<DynamicTest> dynamicTestsForRemoveIf() {
         return Arrays.asList(
-                failingTest("testRemoveIfOnEmptyContainer() fails with REMOVE_ALL_ALWAYS_RETURNS_TRUE break",
+                failingTest("testRemoveIfOnEmptyContainer() fails with REMOVE_IF_ALWAYS_RETURNS_TRUE break",
                         BreakableCollection.REMOVE_IF_ALWAYS_RETURNS_TRUE,
                         DynamicBrokenCollectionContract::testRemoveIfOnEmptyContainer),
 
-                failingTest("testRemoveIfOnEmptyContainer() fails with REMOVE_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE break",
+                failingTest("testRemoveIfOnEmptyContainer() fails with REMOVE_IF_ALWAYS_RETURNS_OPPOSITE_VALUE break",
                         BreakableCollection.REMOVE_IF_ALWAYS_RETURNS_OPPOSITE_VALUE,
                         DynamicBrokenCollectionContract::testRemoveIfOnEmptyContainer),
 
-                failingTest("testRemoveAllOnContainerWithElements() fails with REMOVE_ALL_DOES_NOT_REMOVE_ANY_ELEMENTS break",
-                        BreakableCollection.REMOVE_ALL_DOES_NOT_REMOVE_ANY_ELEMENTS,
-                        DynamicBrokenCollectionContract::testRemoveAllOnContainerWithElements),
+                failingTest("testRemoveIfOnContainerWithElements() fails with "
+                                + "REMOVE_IF_DOES_NOT_REMOVE_ANY_ELEMENTS break",
+                        BreakableCollection.REMOVE_IF_DOES_NOT_REMOVE_ANY_ELEMENTS,
+                        DynamicBrokenCollectionContract::testRemoveIfOnContainerWithElements),
 
-                failingTest("testRemoveAllOnContainerWithElements() fails with REMOVE_ALL_SKIPS_FIRST_ELEMENT break",
-                        BreakableCollection.REMOVE_ALL_SKIPS_FIRST_ELEMENT,
-                        DynamicBrokenCollectionContract::testRemoveAllOnContainerWithElements),
+                failingTest("testRemoveIfOnContainerWithElements() fails with REMOVE_IF_SKIPS_FIRST_ELEMENT break",
+                        BreakableCollection.REMOVE_IF_SKIPS_FIRST_ELEMENT,
+                        DynamicBrokenCollectionContract::testRemoveIfOnContainerWithElements),
 
-                failingTest("testRemoveAllOnContainerWithElements() fails with REMOVE_ALL_SKIPS_LAST_ELEMENT break",
-                        BreakableCollection.REMOVE_ALL_SKIPS_LAST_ELEMENT,
-                        DynamicBrokenCollectionContract::testRemoveAllOnContainerWithElements),
+                failingTest("testRemoveIfOnContainerWithElements() fails with REMOVE_IF_SKIPS_LAST_ELEMENT break",
+                        BreakableCollection.REMOVE_IF_SKIPS_LAST_ELEMENT,
+                        DynamicBrokenCollectionContract::testRemoveIfOnContainerWithElements),
 
-                failingTest("testRemoveAllOnContainerWithElements() fails with REMOVE_ALL_ALWAYS_RETURNS_FALSE break",
-                        BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_FALSE,
-                        DynamicBrokenCollectionContract::testRemoveAllOnContainerWithElements),
+                failingTest("testRemoveIfOnContainerWithElements() fails with REMOVE_IF_ALWAYS_RETURNS_FALSE break",
+                        BreakableCollection.REMOVE_IF_ALWAYS_RETURNS_FALSE,
+                        DynamicBrokenCollectionContract::testRemoveIfOnContainerWithElements),
 
-                failingTest("testRemoveAllOnContainerWithElements() fails with REMOVE_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE break",
-                        BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE,
-                        DynamicBrokenCollectionContract::testRemoveAllOnContainerWithElements),
+                failingTest("testRemoveIfOnContainerWithElements() fails with "
+                                + "REMOVE_IF_ALWAYS_RETURNS_OPPOSITE_VALUE break",
+                        BreakableCollection.REMOVE_IF_ALWAYS_RETURNS_OPPOSITE_VALUE,
+                        DynamicBrokenCollectionContract::testRemoveIfOnContainerWithElements),
 
-                failingTest("testRemoveAllOnNullElement() fails with REMOVE_ALL_ALWAYS_RETURNS_TRUE break",
-                        BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_TRUE,
-                        DynamicBrokenCollectionContract::testRemoveAllOnNullElement),
-
-                failingTest("testRemoveAllOnNullElement() fails with REMOVE_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE break",
-                        BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE,
-                        DynamicBrokenCollectionContract::testRemoveAllOnNullElement),
-
-                failingTest("testRemoveAllOnIncompatibleObject() fails with REMOVE_ALL_DOES_NOT_REMOVE_ANY_ELEMENTS break",
-                        BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_TRUE,
-                        DynamicBrokenCollectionContract::testRemoveAllOnIncompatibleObject),
-
-                failingTest("testRemoveAllThrowsOnNullCollection() fails with REMOVE_ALL_DOES_NOT_REMOVE_ANY_ELEMENTS break",
-                        BreakableCollection.REMOVE_ALL_ALWAYS_RETURNS_TRUE,
-                        DynamicBrokenCollectionContract::testRemoveAllThrowsOnNullCollection)
-            );
+                failingTest("testRemoveIfThrowsOnANullFilter() fails with "
+                                + "REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER break",
+                        BreakableCollection.REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER,
+                        DynamicBrokenCollectionContract::testRemoveIfThrowsOnANullFilter)
+        );
     }
 }

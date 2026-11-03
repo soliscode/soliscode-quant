@@ -51,7 +51,7 @@ public final class IndependenceDay implements Holiday {
     @Override
     public boolean isObserved(final LocalDate date) {
         return date.getMonth() == Month.JULY
-        && ((date.getDayOfMonth() == DAY_OF_MONTH && !isWeekDay(date))
+        && ((date.getDayOfMonth() == DAY_OF_MONTH && isWeekDay(date))
             || (date.getDayOfMonth() == (DAY_OF_MONTH - 1) && date.getDayOfWeek() == DayOfWeek.FRIDAY)
             || (date.getDayOfMonth() == (DAY_OF_MONTH + 1) && date.getDayOfWeek() == DayOfWeek.MONDAY));
     }

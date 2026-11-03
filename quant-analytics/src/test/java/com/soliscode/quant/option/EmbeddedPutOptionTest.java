@@ -26,6 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DisplayName("Tests for EmbeddedPutOption")
 public class EmbeddedPutOptionTest {
 
+    /// The bonds in the builder tests settle on a fixed date. Without it they would settle today, by the
+    /// builder's default, and fail once today passes their 2025-05-17 maturity.
+    private static final LocalDate FIRST_SETTLE_DATE = LocalDate.of(2015, 5, 17);
+
     private static Stream<Arguments> getConstructorArgsProvider() {
         return TestDataUtils.productStream(
             List.of(0.0, 100.0, 98.0, 102.0),
@@ -251,6 +255,7 @@ public class EmbeddedPutOptionTest {
         FixedCouponBond bond = FixedCouponBond.builder()
                 .setAnnualRate(0.05)
                 .setMaturityDate(LocalDate.of(2025, 5, 17))
+                .setFirstSettleDate(FIRST_SETTLE_DATE)
                 .addPutOption()
                     .setAmericanOptionStyle()
                         .setInitialExerciseDate(LocalDate.of(2020, 5, 17))
@@ -278,6 +283,7 @@ public class EmbeddedPutOptionTest {
         FixedCouponBond bond = FixedCouponBond.builder()
                 .setAnnualRate(0.05)
                 .setMaturityDate(LocalDate.of(2025, 5, 17))
+                .setFirstSettleDate(FIRST_SETTLE_DATE)
                 .addPutOption()
                     .setPrice(price)
                     .setAmericanOptionStyle()
@@ -301,6 +307,7 @@ public class EmbeddedPutOptionTest {
             FixedCouponBond.builder()
                 .setAnnualRate(0.05)
                 .setMaturityDate(LocalDate.of(2025, 5, 17))
+                .setFirstSettleDate(FIRST_SETTLE_DATE)
                 .addPutOption()
                     .done()
                 .build();

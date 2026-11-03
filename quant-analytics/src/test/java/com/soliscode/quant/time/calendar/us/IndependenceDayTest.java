@@ -11,6 +11,19 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Tests for {@link IndependenceDay}.
+ *
+ * <p>The expected dates follow the federal rule. Independence Day, July 4, is a legal public holiday under
+ * 5 U.S.C. § 6103(a). A holiday that falls on a Saturday is observed on the Friday before (5 U.S.C. § 6103(b)(1)).
+ * One that falls on a Sunday is observed on the next workday (Executive Order 11582, section 3(a)), which is the
+ * Monday for a Monday-to-Friday week. OPM's federal holiday schedules list the observed dates for 2015 and 2020 as
+ * Friday, July 3. SIFMA's U.S. holiday archive lists full closes on Friday 2020-07-03 and Monday 2021-07-05.
+ *
+ * @see <a href="https://www.law.cornell.edu/uscode/text/5/6103">5 U.S.C. § 6103</a>
+ * @see <a href="https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/">OPM: Federal Holidays</a>
+ * @see <a href="https://www.sifma.org/resources/general/us-holiday-archive/">SIFMA: U.S. Holiday Archive</a>
+ */
 @DisplayName("Test for IndependenceDay class")
 public final class IndependenceDayTest {
 

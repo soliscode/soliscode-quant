@@ -14,7 +14,7 @@ How to build and test, what each gate is, and what the build does not have yet. 
 Built:
 
 ```bash
-mvn -B install                         # compile, test, install every module (fails today: #2)
+mvn -B install                         # compile, test, install every module
 mvn -B -pl <module> -am install        # one module and the modules it needs
 mvn -B -pl <module> -Dtest='Class#method' test
 ```
@@ -31,9 +31,9 @@ mvn -B -pl <module> checkstyle:check@validate         # Checkstyle on one module
 
 ## Tests today
 
-Built. 5,144 tests in four modules. On 2026-11-03, 55 of them failed: 37 in `quant-test`, 1 in `quant-core`, 1 in `quant-collection` and 16 in `quant-analytics`. #2 lists them and fixes them. Until #2 is done, `mvn install` stops at the first module with a failure (`quant-test`), so run `mvn -Dmaven.test.failure.ignore=true install` to see every module's result. That flag is for looking only: no gate may use it.
+Built. 5,140 tests in four modules on 2026-11-03, and every one passes: 1,081 in `quant-test`, 22 in `quant-core`, 53 in `quant-collection` and 3,984 in `quant-analytics`. The 55 that failed at the import were fixed by #2, which gives the reason for each. `mvn install` stops at the first module with a failure; `mvn -Dmaven.test.failure.ignore=true install` shows every module's result. That flag is for looking only: no gate may use it.
 
-Surefire is 3.0.0, with the JUnit 5 tree reporter. Its `<includes>` holds an `<exclude>` by mistake, which Maven reads as one more include, of `**/Test*.java` (#3). So helpers whose names begin with `Test` run as tests: `TestableIterableOnlyTestContract` is one of them, and it accounts for 34 of the 55 failures.
+Surefire is 3.0.0, with the JUnit 5 tree reporter. Its `<includes>` holds an `<exclude>` by mistake, which Maven reads as one more include, of `**/Test*.java` (#3). So helpers whose names begin with `Test` run as tests. `TestableIterableOnlyTestContract` was one, and it caused 34 of the 55 failures at the import. #2 removed it; `IterableOnlyTest` holds its tests now.
 
 ## Static-analysis gates
 

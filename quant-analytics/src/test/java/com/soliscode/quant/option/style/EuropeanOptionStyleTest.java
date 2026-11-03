@@ -97,6 +97,8 @@ public class EuropeanOptionStyleTest {
         assertThat(actualEvals).containsExactlyElementsOf(expectedEvals);
     }
 
+    // The bonds below settle on a fixed date. Without it they would settle today, by the builder's default, and
+    // fail once today passes their 2030-05-01 maturity.
     @Nested
     public class BuilderTest {
 
@@ -107,6 +109,7 @@ public class EuropeanOptionStyleTest {
             FixedCouponBond bond = FixedCouponBond.builder()
                 .setMarket(Markets.defaultBondMarket().withCallNoticeDays(10))
                 .setMaturityDate(d(2030, 5, 1))
+                .setFirstSettleDate(d(2015, 5, 1))
                 .setAnnualRate(0.03)
                 .addFullCallOption()
                     .setEuropeanOptionStyle()
@@ -130,6 +133,7 @@ public class EuropeanOptionStyleTest {
             FixedCouponBond bond = FixedCouponBond.builder()
                 .setMarket(Markets.defaultBondMarket().withCallNoticeDays(10))
                 .setMaturityDate(d(2030, 5, 1))
+                .setFirstSettleDate(d(2015, 5, 1))
                 .setAnnualRate(0.03)
                 .addFullCallOption()
                     .setEuropeanOptionStyle()

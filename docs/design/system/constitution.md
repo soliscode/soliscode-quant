@@ -34,7 +34,7 @@ It is a library: there is no application, server or command line. It is not rele
 ## 4. Scope
 
 ### 4.1 Built
-The four modules in section 2, as imported on 2026-11-03. Of the 5,144 tests, 55 fail (#2).
+The four modules in section 2, as imported on 2026-11-03. Every test passes (#2): 5,140 tests on 2026-11-03.
 
 ### 4.2 Designed
 - The build's gates and the version scheme with local releases: #3, #4 and #5.
@@ -82,6 +82,6 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 
 | Criterion | State |
 |-----------|-------|
-| Every test passes | Not yet (#2) |
+| Every test passes | Yes (#2) |
 | Every gate in section 7 runs and passes in every module | Not yet (#3, #4, #5) |
 | A first release, `0.1.1`, installed from a tag | Not yet |

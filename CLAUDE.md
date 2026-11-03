@@ -2,7 +2,7 @@
 
 SolisCode Quant: Java libraries, built with Maven, for fixed-income analytics (`quant-analytics`), collections (`quant-collection`), small shared utilities (`quant-core`) and JUnit 5 contract testing (`quant-test`). It is a library, with no application or server. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
 
-The build's quality gates are being added (#3, #4, #5), and 55 tests fail (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
+The build's quality gates are being added (#3, #4, #5). Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
 
 ## Where things are
 
@@ -74,7 +74,7 @@ mvn -B -pl <module> -am install                    # one module and the modules 
 mvn -B -pl <module> -Dtest='Class#method' test
 ```
 
-`mvn install` fails today, at `quant-test`, on the 55 failing tests (#2). To see every module's result, add `-Dmaven.test.failure.ignore=true`; that is for looking only, never for a gate. Until #2 is closed, a task's tests are judged against #2's list of failures: the `gates` skill says how.
+`mvn install` runs every test, and every test passes (#2). A failure is the branch's to fix or report. `-Dmaven.test.failure.ignore=true` is for looking at every module's result only, never for a gate.
 
 Designed (#3, #4, #5):
 

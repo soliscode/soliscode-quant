@@ -10,13 +10,6 @@ Checkstyle, Javadoc, ErrorProne, NullAway and the JaCoCo coverage check are gate
 
 **Which gates exist today.** `CLAUDE.md`, "Static-analysis gates", marks each gate Built or Designed with the issue that builds it. Run what is built; for a gate still Designed, say in the report that it does not run yet. Don't treat a Designed gate's silence as a pass.
 
-**Until #2 is done, 55 tests fail before any change.** #2 lists them. The other three modules test with `quant-test`, which holds 37 of them, so `-am` builds always stop there, and so does the full verify. Until #2 is closed:
-- install every module without its tests (`mvn -B -DskipTests install`);
-- then run the tests of the touched module on their own (`mvn -B -pl <module> test`), and of each module downstream of it, one at a time: for `quant-core`, `quant-test` or a POM, that is every module (`quant-test`, `quant-core`, `quant-collection`, `quant-analytics`), and for `quant-collection` it adds `quant-analytics`;
-- compare its failures with #2's list. Only a failure not on the list is new, and only a new failure is the branch's to fix or report.
-
-Say in the report that the comparison was made. Once #2 is closed, delete this paragraph.
-
 **Never run two Maven builds at once.** They share `target/` directories and `~/.m2`. Run each in the background with output to a log in the scratchpad, and wait for the notification.
 
 1. **What changed**: `git diff --name-only main...HEAD` plus `git status --short`.

@@ -208,29 +208,36 @@ public final class IterableTestOps {
     }
 
     /// Returns an iterator that will skips the last element.
+    ///
+    /// The iterable is iterated once to count its elements when this method is called, so it must not change between
+    /// this call and the end of the iteration, except through the returned iterator's `remove` method.
+    ///
     /// @param <E> the element type.
     /// @param iterable the iterable to get the iterator for.
     /// @return An iterator that skips the last element.
     public static <E> Iterator<E> skipLastIterator(final @NotNull Iterable<E> iterable) {
+        int count = 0;
+        for (Iterator<E> it = iterable.iterator(); it.hasNext(); it.next()) {
+            count++;
+        }
+        final int limit = Math.max(0, count - 1);
         final Iterator<E> i = iterable.iterator();
         return new Iterator<E>() {
 
-            private boolean hasNext = i.hasNext();
+            private int returned = 0;
 
             @Override
             public boolean hasNext() {
-                return hasNext;
+                return returned < limit;
             }
 
             @Override
             public E next() {
-                if (hasNext && i.hasNext()) {
-                    E e = i.next();
-                    hasNext = true;
-                    return e;
-                } else {
+                if (!hasNext()) {
                     throw new NoSuchElementException();
                 }
+                returned++;
+                return i.next();
             }
 
             @Override
@@ -239,10 +246,9 @@ public final class IterableTestOps {
             }
 
             @Override
-            public void forEachRemaining(Consumer<? super E> action) {
-                while(hasNext && i.hasNext()) {
-                    action.accept(i.next());
-                    hasNext = i.hasNext();
+            public void forEachRemaining(final Consumer<? super E> action) {
+                while (hasNext()) {
+                    action.accept(next());
                 }
             }
         };

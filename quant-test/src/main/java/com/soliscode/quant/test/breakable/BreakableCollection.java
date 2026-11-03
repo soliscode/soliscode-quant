@@ -189,6 +189,11 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @see BreakableCollection#removeAll(Collection)
     public static final Break REMOVE_ALL_SKIPS_LAST_ELEMENT = new Break("REMOVE_ALL_SKIPS_LAST_ELEMENT");
 
+    /// The [removeAll][Collection#removeAll] method returns `false` for a `null` collection instead of throwing.
+    /// @see BreakableCollection#removeAll(Collection)
+    public static final Break REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION =
+            new Break("REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION");
+
     /// The [removeIf][Collection#removeIf] method will not remove any elements to the collection
     /// @see BreakableCollection#removeIf(Predicate)
     public static final Break REMOVE_IF_DOES_NOT_REMOVE_ANY_ELEMENTS = new Break("REMOVE_IF_DOES_NOT_REMOVE_ANY_ELEMENTS");
@@ -214,6 +219,11 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// The [removeIf][Collection#removeIf] method skips the last element to be removed.
     /// @see BreakableCollection#removeIf(Predicate)
     public static final Break REMOVE_IF_SKIPS_LAST_ELEMENT = new Break("REMOVE_IF_SKIPS_LAST_ELEMENT");
+
+    /// The [removeIf][Collection#removeIf] method returns `false` for a `null` filter instead of throwing.
+    /// @see BreakableCollection#removeIf(Predicate)
+    public static final Break REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER =
+            new Break("REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER");
 
     /// The [retainAll][java.util.Collection#retainAll] method will not retain any elements to the collection
     /// @see BreakableCollection#retainAll(Collection)
@@ -718,6 +728,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// - [REMOVE_ALL_ALWAYS_RETURNS_TRUE][BreakableCollection#REMOVE_ALL_ALWAYS_RETURNS_TRUE]
     /// - [REMOVE_ALL_ALWAYS_RETURNS_FALSE][BreakableCollection#REMOVE_ALL_ALWAYS_RETURNS_FALSE]
     /// - [REMOVE_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE][BreakableCollection#REMOVE_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE]
+    /// - [REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION][#REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION]
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
     /// ```java
@@ -742,6 +753,9 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     @Override @Contract(mutates="this")
     public boolean removeAll(@NotNull Collection<?> c) {
         if (supportsMethod(CollectionMethods.RemoveAll)) {
+            if (c == null && hasBreak(REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION)) {
+                return false;
+            }
             c.forEach(this::checkArgument);
             boolean result = false;
             List<?> l = new ArrayList<>(c);
@@ -774,6 +788,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// - [REMOVE_IF_ALWAYS_RETURNS_TRUE][BreakableCollection#REMOVE_IF_ALWAYS_RETURNS_TRUE]
     /// - [REMOVE_IF_ALWAYS_RETURNS_FALSE][BreakableCollection#REMOVE_IF_ALWAYS_RETURNS_FALSE]
     /// - [REMOVE_IF_ALWAYS_RETURNS_OPPOSITE_VALUE][BreakableCollection#REMOVE_IF_ALWAYS_RETURNS_OPPOSITE_VALUE]
+    /// - [REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER][BreakableCollection#REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER]
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
     /// ```java
@@ -795,13 +810,18 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @throws UnsupportedOperationException if the `removeIf` operation is not supported by this collection
     @Override @Contract(mutates="this")
     public boolean removeIf(Predicate<? super E> filter) {
-        if (supportsMethod(CollectionMethods.RemoveAll)) {
+        if (supportsMethod(CollectionMethods.RemoveIf)) {
+            if (filter == null && hasBreak(REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER)) {
+                return false;
+            }
+            Objects.requireNonNull(filter);
             boolean changed = false;
             if (hasBreak(REMOVE_IF_SKIPS_FIRST_ELEMENT)) {
                 Iterator<E> i = IterableTestOps.skipFirstIterator(collection);
                 while (i.hasNext()) {
                     if (filter.test(i.next())) {
                         i.remove();
+                        changed = true;
                     }
                 }
             } else if (hasBreak(REMOVE_IF_SKIPS_LAST_ELEMENT)) {
@@ -809,6 +829,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
                 while(i.hasNext()) {
                     if (filter.test(i.next())) {
                         i.remove();
+                        changed = true;
                     }
                 }
             } else if (!hasBreak(REMOVE_IF_DOES_NOT_REMOVE_ANY_ELEMENTS)) {

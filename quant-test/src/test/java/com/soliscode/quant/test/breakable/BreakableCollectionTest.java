@@ -4,12 +4,14 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import com.soliscode.quant.test.AbstractTest;
+import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.collection.CollectionContract;
 import com.soliscode.quant.test.contract.support.WithIntegerElement;
 import com.soliscode.quant.test.interfaces.CollectionOnly;
 import com.soliscode.quant.test.provider.CollectionProvider;
 
 import java.util.Collection;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static com.soliscode.quant.test.assertions.ArrayAssertions.assertLengthEquals;
@@ -387,4 +389,83 @@ public class BreakableCollectionTest extends AbstractTest
         assertTrue(collection.containsAll(CollectionOnly.of(4)));
     }
 
+    /// Test that `removeIf` throws when the collection does not support it.
+    /// @see BreakableCollection#removeIf(java.util.function.Predicate)
+    @Test
+    @DisplayName("Test the `removeIf` method without support for it")
+    public void testRemoveIfWithoutSupport() {
+        BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
+                .doesNotSupportMethod(CollectionMethods.RemoveIf)
+                .build();
+        assertThrows(UnsupportedOperationException.class, () -> collection.removeIf((e) -> true));
+    }
+
+    /// Test that `removeIf` still works when only `removeAll` is unsupported.
+    /// @see BreakableCollection#removeIf(java.util.function.Predicate)
+    @Test
+    @DisplayName("Test the `removeIf` method without support for `removeAll`")
+    public void testRemoveIfWithoutRemoveAllSupport() {
+        BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
+                .doesNotSupportMethod(CollectionMethods.RemoveAll)
+                .build();
+        assertTrue(collection.removeIf((e) -> e == 1));
+        assertEquals(List.of(2, 3), List.copyOf(collection.unbroken()));
+    }
+
+    /// Test that the `REMOVE_IF_SKIPS_FIRST_ELEMENT` break skips the first element, and reports the removals it makes.
+    /// @see BreakableCollection#removeIf(java.util.function.Predicate)
+    @Test
+    @DisplayName("Test the `removeIf` method with the REMOVE_IF_SKIPS_FIRST_ELEMENT break")
+    public void testRemoveIfSkipsFirstElementBreak() {
+        BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
+                .addBreak(BreakableCollection.REMOVE_IF_SKIPS_FIRST_ELEMENT)
+                .build();
+        assertTrue(collection.removeIf((e) -> true));
+        assertEquals(List.of(1), List.copyOf(collection.unbroken()));
+        assertThrows(NullPointerException.class, () -> collection.removeIf(null));
+    }
+
+    /// Test that the `REMOVE_IF_SKIPS_LAST_ELEMENT` break skips the last element, and reports the removals it makes.
+    /// @see BreakableCollection#removeIf(java.util.function.Predicate)
+    @Test
+    @DisplayName("Test the `removeIf` method with the REMOVE_IF_SKIPS_LAST_ELEMENT break")
+    public void testRemoveIfSkipsLastElementBreak() {
+        BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
+                .addBreak(BreakableCollection.REMOVE_IF_SKIPS_LAST_ELEMENT)
+                .build();
+        assertTrue(collection.removeIf((e) -> e == 1));
+        assertEquals(List.of(2, 3), List.copyOf(collection.unbroken()));
+        assertFalse(collection.removeIf((e) -> e == 3));
+        assertEquals(List.of(2, 3), List.copyOf(collection.unbroken()));
+    }
+
+    /// Test that the `REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER` break makes `removeIf(null)` return `false`.
+    /// @see BreakableCollection#removeIf(java.util.function.Predicate)
+    @Test
+    @DisplayName("Test the `removeIf` method with the REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER break")
+    public void testRemoveIfDoesNotThrowOnNullFilterBreak() {
+        BreakableCollection<Integer> unbroken = Breakables.buildCollection(1, 2, 3).build();
+        assertThrows(NullPointerException.class, () -> unbroken.removeIf(null));
+
+        BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
+                .addBreak(BreakableCollection.REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER)
+                .build();
+        assertFalse(collection.removeIf(null));
+        assertEquals(List.of(1, 2, 3), List.copyOf(collection.unbroken()));
+    }
+
+    /// Test that the `REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION` break makes `removeAll(null)` return `false`.
+    /// @see BreakableCollection#removeAll(Collection)
+    @Test
+    @DisplayName("Test the `removeAll` method with the REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION break")
+    public void testRemoveAllDoesNotThrowOnNullCollectionBreak() {
+        BreakableCollection<Integer> unbroken = Breakables.buildCollection(1, 2, 3).build();
+        assertThrows(NullPointerException.class, () -> unbroken.removeAll(null));
+
+        BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
+                .addBreak(BreakableCollection.REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION)
+                .build();
+        assertFalse(collection.removeAll(null));
+        assertEquals(List.of(1, 2, 3), List.copyOf(collection.unbroken()));
+    }
 }
