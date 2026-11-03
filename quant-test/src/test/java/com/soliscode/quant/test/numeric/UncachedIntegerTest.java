@@ -2,7 +2,6 @@ package com.soliscode.quant.test.numeric;
 
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 public class UncachedIntegerTest extends AbstractTest implements IntegerContract<UncachedInteger> {
 
     @Override
-    public @NotNull IntegerNumberProvider<UncachedInteger> provider() {
+    public IntegerNumberProvider<UncachedInteger> provider() {
         return new IntegerNumberProvider<UncachedInteger>() {
 
             @Override
@@ -26,12 +25,12 @@ public class UncachedIntegerTest extends AbstractTest implements IntegerContract
             }
 
             @Override
-            public @NotNull UncachedInteger copyInstance(final @NotNull UncachedInteger other) {
+            public UncachedInteger copyInstance(final UncachedInteger other) {
                 return new UncachedInteger(other);
             }
 
             @Override
-            public @NotNull Supplier<UncachedInteger> uniqueInstanceSupplier() {
+            public Supplier<UncachedInteger> uniqueInstanceSupplier() {
                 return new Supplier<UncachedInteger>() {
                     private int i = 0;
                     @Override

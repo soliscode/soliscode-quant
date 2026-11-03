@@ -3,7 +3,6 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.jetbrains.annotations.NotNull;
 
 /// The base interface for the different types of bond analysis.
 ///
@@ -27,7 +26,7 @@ public interface BondAnalysis {
 
     /// Returns the settlement date the price, yield, or spread was calculated at.
     /// @return The settlement date.
-    @NotNull LocalDate getSettleDate();
+    LocalDate getSettleDate();
 
     /// Returns the present value based upon the price, yield or spread.
     /// @return The present value at the settlement date.
@@ -35,7 +34,7 @@ public interface BondAnalysis {
 
     /// Returns the present value and the first two derivatives based upon the price, yield or spread.
     /// @return The present value and derivatives at the settlement date.
-    @NotNull DerivativeStructure getPresentValueDerivatives();
+    DerivativeStructure getPresentValueDerivatives();
 
     /// Returns the accrued interest at the settlement date that is owed to the seller of the bond.
     /// @return The accrued interest at settle.

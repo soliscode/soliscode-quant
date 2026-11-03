@@ -9,7 +9,6 @@ import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.time.Dates;
 import com.soliscode.quant.time.Frequency;
 
-
 /// Represents a rate of interest that floats on an benchmark rate. The rate is computed by adding a spread to the
 /// underlying benchmark rate. The rate may be constrained by a minimum (*i.e.* floor) and maximum (*i.e.* cap) value
 /// that it can be, regardless of the benchmark rate. In some cases the rate is based upon a percentage of the
@@ -109,8 +108,8 @@ public class FloatingRate extends InterestRate {
     public String toString() {
         return FloatingRate.class.getSimpleName() + " [basis=" + getBasis() + ", benchmarkl=" + benchmarkSymbol
                 + ", multiplier=" + multiplier + ", spread=" + spread + ", reset=" + resetFrequency
-                + ((rateCap.isPresent()) ? ", rateCap=" + rateCap : "")
-                + ((rateFloor.isPresent()) ? ", rateFloor=" + rateFloor : "")
+                + (rateCap.isPresent() ? ", rateCap=" + rateCap : "")
+                + (rateFloor.isPresent() ? ", rateFloor=" + rateFloor : "")
                 + "]";
     }
 

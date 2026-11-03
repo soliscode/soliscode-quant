@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.core.util.Preconditions;
 
@@ -36,15 +36,15 @@ public class MappedCollectionView<E, R> implements Collection<R> {
 
     private final Collection<E> collection;
     private final Function<? super E, ? extends R> mapper;
-    private final Function<? super R, ? extends E> unmapper;
+    private final @Nullable Function<? super R, ? extends E> unmapper;
 
     /// Constructs a mapped view of the specified collection with no inverse mapping function.
     ///
     /// @param collectionArg the collection whose elements will be mapped.
     /// @param mapperArg the function applied to each element.
     /// @throws NullPointerException if the collection or the mapping function is null.
-    public MappedCollectionView(final @NotNull Collection<E> collectionArg,
-                                final @NotNull Function<? super E, ? extends R> mapperArg) {
+    public MappedCollectionView(final Collection<E> collectionArg,
+                                final Function<? super E, ? extends R> mapperArg) {
         this.collection = Objects.requireNonNull(collectionArg);
         this.mapper = Objects.requireNonNull(mapperArg);
         this.unmapper = null;
@@ -57,8 +57,8 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     /// @param mapperArg the function applied to each element.
     /// @param unmapperArg the inverse of the mapping function.
     /// @throws NullPointerException if any argument is null.
-    public MappedCollectionView(final @NotNull Collection<E> collectionArg,
-                                final @NotNull Function<? super E, ? extends R> mapperArg,
+    public MappedCollectionView(final Collection<E> collectionArg,
+                                final Function<? super E, ? extends R> mapperArg,
                                 final Function<? super R, ? extends E> unmapperArg) {
         Preconditions.notNull(collectionArg, mapperArg, unmapperArg);
         this.collection = Objects.requireNonNull(collectionArg);
@@ -82,15 +82,13 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     }
 
     @Override
-    @NotNull
     public Iterator<R> iterator() {
         // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'iterator'");
     }
 
     @Override
-    @NotNull
-    public Object @NotNull [] toArray() {
+    public Object [] toArray() {
         final List<R> mapped = new ArrayList<>(collection.size());
         for (final E e : collection) {
             mapped.add(mapper.apply(e));
@@ -99,8 +97,7 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     }
 
     @Override
-    @NotNull
-    public <T> T @NotNull [] toArray(@NotNull final T @NotNull [] a) {
+    public <T> T [] toArray(final T [] a) {
         // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'toArray'");
     }
@@ -136,7 +133,7 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     }
 
     @Override
-    public boolean addAll(@NotNull final Collection<? extends R> c) {
+    public boolean addAll(final Collection<? extends R> c) {
         if (unmapper != null) {
             boolean changed = false;
             for (final R o : c) {
@@ -149,7 +146,7 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     }
 
     @Override
-    public boolean removeAll(@NotNull final Collection<?> c) {
+    public boolean removeAll(final Collection<?> c) {
         if (unmapper != null) {
             boolean changed = false;
             for (final Object o : c) {
@@ -164,7 +161,7 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     }
 
     @Override
-    public boolean retainAll(@NotNull final Collection<?> c) {
+    public boolean retainAll(final Collection<?> c) {
         if (unmapper != null) {
             boolean changed = false;
             Iterator<E> i = collection.iterator();

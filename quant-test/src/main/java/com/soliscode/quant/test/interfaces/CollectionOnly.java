@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import org.jetbrains.annotations.NotNull;
-
 /// An collection that is provided for tests that only implement the [Collection] interface. If the code that is
 /// being tested tries to detect the kind of collection to optimize the algorithm, it will be forced to use only the
 /// methods on `Collection`.
@@ -51,12 +49,12 @@ public class CollectionOnly<E> extends IterableOnly<E> implements Collection<E>{
     }
 
     @Override
-    public @NotNull Object @NotNull [] toArray() {
+    public Object [] toArray() {
         return collection.toArray();
     }
 
     @Override
-    public @NotNull <T> T @NotNull [] toArray(final @NotNull T @NotNull [] a) {
+    public <T> T [] toArray(final T [] a) {
         return collection.toArray(a);
     }
 
@@ -71,22 +69,22 @@ public class CollectionOnly<E> extends IterableOnly<E> implements Collection<E>{
     }
 
     @Override
-    public boolean containsAll(final @NotNull Collection<?> c) {
+    public boolean containsAll(final Collection<?> c) {
         return collection.containsAll(c);
     }
 
     @Override
-    public boolean addAll(final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final Collection<? extends E> c) {
         return collection.addAll(c);
     }
 
     @Override
-    public boolean removeAll(final @NotNull Collection<?> c) {
+    public boolean removeAll(final Collection<?> c) {
         return collection.removeAll(c);
     }
 
     @Override
-    public boolean retainAll(final @NotNull Collection<?> c) {
+    public boolean retainAll(final Collection<?> c) {
         return collection.retainAll(c);
     }
 
@@ -97,6 +95,7 @@ public class CollectionOnly<E> extends IterableOnly<E> implements Collection<E>{
 
     /// {@inheritDoc}
     @Override
+    @SuppressWarnings("UndefinedEquals") // equality is the wrapped collection's, which is the point of the wrapper
     public boolean equals(final Object obj) {
         if (obj instanceof CollectionOnly<?> other) {
             return collection.equals(other.collection);

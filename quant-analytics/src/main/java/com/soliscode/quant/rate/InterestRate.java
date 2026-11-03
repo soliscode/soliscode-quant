@@ -38,7 +38,7 @@ public abstract class InterestRate {
 
     @Override
     public int hashCode() {
-        return Objects.hash(basis);
+        return Objects.hashCode(basis);
     }
 
     /// The equality comparison for all instances of `InterestRate` will be based on the basis.

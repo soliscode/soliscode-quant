@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.SequencedCollection;
 import java.util.SequencedSet;
 
+import org.jspecify.annotations.Nullable;
+
 /// A [TypedMap] whose mappings have a defined encounter order, in the manner of [java.util.SequencedMap].
 ///
 /// @param <K> the type of the keys wrapped by the typed keys
@@ -33,22 +35,22 @@ public interface TypedSequencedMap<K> extends TypedMap<K> {
     /// Returns the first mapping in this map, or `null` if the map is empty.
     ///
     /// @return the first mapping, or `null` if the map is empty
-    Map.Entry<TypedKey<K,?>, Object> firstEntry();
+    Map.@Nullable Entry<TypedKey<K,?>, Object> firstEntry();
 
     /// Returns the last mapping in this map, or `null` if the map is empty.
     ///
     /// @return the last mapping, or `null` if the map is empty
-    Map.Entry<TypedKey<K,?>, Object> lastEntry();
+    Map.@Nullable Entry<TypedKey<K,?>, Object> lastEntry();
 
     /// Removes and returns the first mapping in this map, or `null` if the map is empty.
     ///
     /// @return the removed first mapping, or `null` if the map is empty
-    Map.Entry<TypedKey<K,?>, Object> pollFirstEntry();
+    Map.@Nullable Entry<TypedKey<K,?>, Object> pollFirstEntry();
 
     /// Removes and returns the last mapping in this map, or `null` if the map is empty.
     ///
     /// @return the removed last mapping, or `null` if the map is empty
-    Map.Entry<TypedKey<K,?>, Object> pollLastEntry();
+    Map.@Nullable Entry<TypedKey<K,?>, Object> pollLastEntry();
 
     /// Inserts the mapping into this map, or replaces its value if present, and places it first in the encounter
     /// order (optional operation).
@@ -57,7 +59,7 @@ public interface TypedSequencedMap<K> extends TypedMap<K> {
     /// @param k   the key
     /// @param v   the value
     /// @return the previous value for the key, or `null` if there was none
-    <V> V putFirst(TypedKey<K,V> k, V v);
+    <V> @Nullable V putFirst(TypedKey<K,V> k, V v);
 
     /// Inserts the mapping into this map, or replaces its value if present, and places it last in the encounter
     /// order (optional operation).
@@ -66,7 +68,7 @@ public interface TypedSequencedMap<K> extends TypedMap<K> {
     /// @param k   the key
     /// @param v   the value
     /// @return the previous value for the key, or `null` if there was none
-    <V> V putLast(TypedKey<K,V> k, V v);
+    <V> @Nullable V putLast(TypedKey<K,V> k, V v);
 
     /// Returns a sequenced set view of this map's keys.
     ///

@@ -19,7 +19,6 @@ package com.soliscode.quant.core.util;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.concurrent.AtomicSafeInitializer;
-import org.jetbrains.annotations.NotNull;
 
 /// Creates an instance of a lazy initializer that gets the object instance from a supplier function.
 ///
@@ -42,7 +41,7 @@ public class Initializer<T> {
 
     /// Get the object instance.
     /// @return the instance of the object.
-    public @NotNull T get() {
+    public T get() {
         try {
             return initializer.get();
         } catch (final Throwable t) {

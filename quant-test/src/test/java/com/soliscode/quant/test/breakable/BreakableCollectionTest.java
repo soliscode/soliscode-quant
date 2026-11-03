@@ -2,7 +2,6 @@ package com.soliscode.quant.test.breakable;
 
 import java.util.List;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +33,7 @@ public class BreakableCollectionTest extends AbstractTest
         implements CollectionContract<Integer, BreakableCollection<Integer>>, WithIntegerElement {
 
     @Override
-    public  @NotNull CollectionProvider<Integer, BreakableCollection<Integer>> provider() {
+    public  CollectionProvider<Integer, BreakableCollection<Integer>> provider() {
         return BreakableCollection.collectionProvider(elementProvider());
     }
 
@@ -407,6 +406,30 @@ public class BreakableCollectionTest extends AbstractTest
     public void testRemoveIfWithoutSupport() {
         BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
                 .doesNotSupportMethod(CollectionMethods.RemoveIf)
+                .build();
+        assertThrows(UnsupportedOperationException.class, () -> collection.removeIf((e) -> true));
+    }
+
+    /// Test that the inherited builder method `doesNotSupport` takes effect on a collection, as
+    /// `doesNotSupportMethod` does. Before #5 the collection builder kept its own list of unsupported methods, which
+    /// hid the inherited one, and `build()` read only its own, so `doesNotSupport` was silently ignored.
+    /// @see BreakableIterable.AbstractBuilder#doesNotSupport(com.soliscode.quant.test.OptionalMethod)
+    @Test
+    @DisplayName("Test that `doesNotSupport` on a collection builder takes effect")
+    public void testDoesNotSupportOnCollectionBuilder() {
+        BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
+                .doesNotSupport(CollectionMethods.RemoveIf)
+                .build();
+        assertThrows(UnsupportedOperationException.class, () -> collection.removeIf((e) -> true));
+    }
+
+    /// Test that a copy of a collection builder keeps the methods it does not support.
+    @Test
+    @DisplayName("Test that a copied collection builder keeps its unsupported methods")
+    public void testCopiedCollectionBuilderKeepsUnsupportedMethods() {
+        BreakableCollection<Integer> collection = Breakables.buildCollection(1, 2, 3)
+                .doesNotSupportMethod(CollectionMethods.RemoveIf)
+                .copy()
                 .build();
         assertThrows(UnsupportedOperationException.class, () -> collection.removeIf((e) -> true));
     }

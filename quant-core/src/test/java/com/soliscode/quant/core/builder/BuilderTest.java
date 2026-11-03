@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -94,7 +93,7 @@ public class BuilderTest {
             }
 
             @Override
-            public @NotNull Builder copy() {
+            public Builder copy() {
                 return new Builder(this);
             }
 
@@ -108,7 +107,7 @@ public class BuilderTest {
             }
 
             @Override
-            public @NotNull Builder validate() {
+            public Builder validate() {
                 if (titleOption.isEmpty()) {
                     throw new InvalidBuilderException();
                 }
@@ -119,7 +118,7 @@ public class BuilderTest {
             }
 
             @Override
-            public @NotNull Organization build() {
+            public Organization build() {
                 String title = titleOption.orElseThrow(() -> {
                     return new IncompleteBuilderException();
                 });
@@ -200,12 +199,12 @@ public class BuilderTest {
         }
 
         @Override
-        public @NotNull SimpleBuilder copy() {
+        public SimpleBuilder copy() {
             return new SimpleBuilder();
         }
 
         @Override
-        public @NotNull String build() {
+        public String build() {
             return "";
         }
     }

@@ -17,4 +17,7 @@
 /**
  * Support for testing the implementation of the {@code Number} interface methods.
  */
+@NullMarked
 package com.soliscode.quant.test.contract.numeric;
+
+import org.jspecify.annotations.NullMarked;

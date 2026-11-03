@@ -23,11 +23,13 @@ import java.util.ListIterator;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.view.Views;
 
 /// A view of an underlying list that refuses `null` elements.
+///
+/// It is equal to any list with the same elements in the same order, as [List#equals(Object)] requires.
 ///
 /// @param <E> the class of the elements in the list.
 public class PreventNullsList<E> extends PreventNullsCollection<E> implements List<E> {
@@ -44,7 +46,7 @@ public class PreventNullsList<E> extends PreventNullsCollection<E> implements Li
 
 
     @Override
-    public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final int index, final Collection<? extends E> c) {
         return list.addAll(index, Views.filteredCollection(c, Objects::nonNull));
     }
 
@@ -93,19 +95,16 @@ public class PreventNullsList<E> extends PreventNullsCollection<E> implements Li
         return list.lastIndexOf(o);
     }
 
-    @NotNull
     @Override
     public ListIterator<E> listIterator() {
-        return null;
+        return listIterator(0);
     }
 
-    @NotNull
     @Override
     public ListIterator<E> listIterator(final int index) {
-        return null;
+        return new PreventNullsListIterator<>(list.listIterator(index));
     }
 
-    @NotNull
     @Override
     public List<E> subList(final int fromIndex, final int toIndex) {
         return new PreventNullsList<>(list.subList(fromIndex, toIndex));
@@ -148,5 +147,73 @@ public class PreventNullsList<E> extends PreventNullsCollection<E> implements Li
     @Override
     public List<E> reversed() {
         return new PreventNullsList<>(list.reversed());
+    }
+
+    /// A list iterator over the underlying list that refuses `null` in [#set(Object)] and [#add(Object)], as the
+    /// list does in [#addFirst(Object)].
+    ///
+    /// @param <E> the class of the elements returned by the iterator.
+    private static final class PreventNullsListIterator<E> implements ListIterator<E> {
+
+        private final ListIterator<E> iterator;
+
+        PreventNullsListIterator(final ListIterator<E> iteratorArg) {
+            this.iterator = iteratorArg;
+        }
+
+        @Override
+        public boolean hasNext() {
+            return iterator.hasNext();
+        }
+
+        @Override
+        public E next() {
+            return iterator.next();
+        }
+
+        @Override
+        public boolean hasPrevious() {
+            return iterator.hasPrevious();
+        }
+
+        @Override
+        public E previous() {
+            return iterator.previous();
+        }
+
+        @Override
+        public int nextIndex() {
+            return iterator.nextIndex();
+        }
+
+        @Override
+        public int previousIndex() {
+            return iterator.previousIndex();
+        }
+
+        @Override
+        public void remove() {
+            iterator.remove();
+        }
+
+        @Override
+        public void set(final E e) {
+            iterator.set(Objects.requireNonNull(e, "e"));
+        }
+
+        @Override
+        public void add(final E e) {
+            iterator.add(Objects.requireNonNull(e, "e"));
+        }
+    }
+
+    @Override
+    public boolean equals(final @Nullable Object obj) {
+        return obj == this || list.equals(obj);
+    }
+
+    @Override
+    public int hashCode() {
+        return list.hashCode();
     }
 }

@@ -27,7 +27,7 @@ Built. As of 2026-11-03, each at its current release on Maven Central (#3):
 | Apache Commons Lang (`org.apache.commons:commons-lang3`) | 3.21.0 (was 3.13.0) | `quant-core`, `quant-analytics` | compile |
 | Apache Commons Math (`org.apache.commons:commons-math3`) | 3.6.1 | `quant-analytics` | compile |
 | StreamEx (`one.util:streamex`) | 0.9.0 (was 0.8.1); only `StreamEx.of` is used | `quant-analytics` | compile |
-| JetBrains annotations (`org.jetbrains:annotations`) | 26.1.0 (was 24.1.0) | every module | compile. To be replaced by JSpecify (#5) |
+| JSpecify (`org.jspecify:jspecify`) | 1.0.1 | every module | compile. Replaced the JetBrains annotations in #5; also lifts the 1.0.0 that JUnit 6.1.3 brings |
 | JUnit (`junit-jupiter`, `-api`, `-params`, `junit-platform-commons`), from `org.junit:junit-bom` | 6.1.3 (was 5.10.1; the user's decision on #3) | `quant-test` (compile: it is a test library), the others (test) | |
 | OpenTest4J (`org.opentest4j:opentest4j`) | 1.3.0, the version JUnit 6.1.3 uses | `quant-test` | compile |
 | AssertJ (`org.assertj:assertj-core`) | 3.27.7 (was 3.24.2) | the tests of `quant-core`, `quant-collection` and `quant-analytics` | test |

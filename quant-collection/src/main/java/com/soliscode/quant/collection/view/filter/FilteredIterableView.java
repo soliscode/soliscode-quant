@@ -24,10 +24,6 @@ import java.util.Spliterator;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-
-
 /// Returns a filtered view of the specified iterable. Query operations on the returned iterable "read through"
 /// to the specified iterable, filtering out any elements that do not satisfy the filter. Any exceptions thrown by the
 /// filter will be relayed to the caller of the view method.
@@ -52,17 +48,17 @@ public class FilteredIterableView<E> implements Iterable<E>, Serializable {
     private static final long serialVersionUID = 1L;
 
     /// The filter that the elements of this view satisfy.
-    protected final @NotNull Predicate<? super E> filter;
+    protected final Predicate<? super E> filter;
 
     /// The underlying iterable that this view filters.
-    private final @NotNull Iterable<E> iterable;
+    private final Iterable<E> iterable;
 
     /// Constructs a filtered view of the specified iterable using the provided predicate.
     ///
     /// @param iterableArg the iterable that will be filtered
     /// @param filterArg the filter that the collection elements must satisfy.
     /// @throws NullPointerException if the specified collection or filter is null
-    public FilteredIterableView(final @NotNull Iterable<E> iterableArg, final @NotNull Predicate<? super E> filterArg) {
+    public FilteredIterableView(final Iterable<E> iterableArg, final Predicate<? super E> filterArg) {
         this.iterable = Objects.requireNonNull(iterableArg);
         this.filter = Objects.requireNonNull(filterArg);
     }
@@ -73,7 +69,7 @@ public class FilteredIterableView<E> implements Iterable<E>, Serializable {
     /// @return an Iterator.
     /// @see FilteredIteratorView
     @Override
-    public @NotNull Iterator<E> iterator() {
+    public Iterator<E> iterator() {
         return new FilteredIteratorView<>(iterable.iterator(), filter);
     }
 
@@ -92,8 +88,7 @@ public class FilteredIterableView<E> implements Iterable<E>, Serializable {
     /// @throws NullPointerException if the specified action is null
     /// @see Iterable#forEach
     @Override
-    @Contract(pure=true)
-    public void forEach(final @NotNull Consumer<? super E> action) {
+    public void forEach(final Consumer<? super E> action) {
         iterable.forEach(e -> {
             if (filter.test(e)) {
                 action.accept(e);
@@ -110,7 +105,7 @@ public class FilteredIterableView<E> implements Iterable<E>, Serializable {
     /// @return a `Spliterator` over the elements described by this filtered `Iterable`.
     /// @see Iterable#spliterator
     @Override
-    public @NotNull Spliterator<E> spliterator() {
+    public Spliterator<E> spliterator() {
         return new FilteredSpliteratorView<>(iterable.spliterator(), filter);
     }
 
@@ -120,7 +115,7 @@ public class FilteredIterableView<E> implements Iterable<E>, Serializable {
     /// @return `true` if the object satisfies the filter, `false` if it does not or if the filter cannot accept
     ///         its class.
     @SuppressWarnings("unchecked")
-    protected boolean applyFilter(final @NotNull Object o) {
+    protected boolean applyFilter(final Object o) {
         try {
             return filter.test((E) o);
         } catch (ClassCastException _) {
@@ -130,7 +125,7 @@ public class FilteredIterableView<E> implements Iterable<E>, Serializable {
 
     /// Returns the filter used for this filtered iterable.
     /// @return the filter.
-    public @NotNull Predicate<? super E> getFilter() {
+    public Predicate<? super E> getFilter() {
         return filter;
     }
 }

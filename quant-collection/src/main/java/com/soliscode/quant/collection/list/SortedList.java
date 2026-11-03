@@ -19,7 +19,7 @@ package com.soliscode.quant.collection.list;
 import java.util.Comparator;
 import java.util.List;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.Sorted;
 
@@ -120,6 +120,7 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     /// @throws ClassCastException if the type of the specified element is incompatible with this list (optional)
     /// @throws NullPointerException if the specified element is null and this list does not permit null elements
     ///         (optional)
+    @Override
     boolean contains(Object o);
 
     // Methods from the List Interface
@@ -147,6 +148,7 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     /// This must be the comparator that is used to maintain the ordering of the elements in the collection.
     ///
     /// @return the comparator.
+    @Override
     Comparator<? super E> comparator();
 
     /// Searches the specified list for the specified object. If the list contains multiple elements equal to the
@@ -169,7 +171,7 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     /// @return an element with the greatest value less than `e`, or `null` if there is no such element
     /// @throws ClassCastException if the specified value cannot be compared with the elements currently in the list
     /// @throws NullPointerException if the specified value is null and this list does not permit null elements
-    E lower(E e);
+    @Nullable E lower(E e);
 
     /// Returns the index of the greatest element strictly less than the given value, or `-1` if there is no
     /// such element.
@@ -188,7 +190,7 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     ///         such element
     /// @throws ClassCastException if the specified value cannot be compared with the elements currently in the list
     /// @throws NullPointerException if the specified value is null and this list does not permit null elements
-    E floor(E e);
+    @Nullable E floor(E e);
 
     /// Returns the index of the greatest element less than or equal to the given value, or `-1` if there is no
     /// such element.
@@ -208,7 +210,7 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     ///         such element
     /// @throws ClassCastException if the specified value cannot be compared with the elements currently in the list
     /// @throws NullPointerException if the specified value is null and this list does not permit null elements
-    E ceiling(E e);
+    @Nullable E ceiling(E e);
 
     /// Returns the index of least element greater than or equal to the given value, or `size()` if there is
     /// no such element.
@@ -220,14 +222,14 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     /// @throws NullPointerException if the specified value is null and this list does not permit null elements
     int ceilingIndex(E e);
 
-     /// Returns the least element strictly greater than the given value, or `null` if there is no such element.
-     ///
-     /// @param e the value
-     /// @return the least element with the value strictly greater than `e`, or `null` if there is no
-     ///         such element
-     /// @throws ClassCastException if the specified value cannot be compared with the elements currently in the list
-     /// @throws NullPointerException if the specified value is null and this list does not permit null elements
-     E higher(E e);
+    /// Returns the least element strictly greater than the given value, or `null` if there is no such element.
+    ///
+    /// @param e the value
+    /// @return the least element with the value strictly greater than `e`, or `null` if there is no
+    ///         such element
+    /// @throws ClassCastException if the specified value cannot be compared with the elements currently in the list
+    /// @throws NullPointerException if the specified value is null and this list does not permit null elements
+    @Nullable E higher(E e);
 
     /// Returns the index of least element strictly greater than the given value, or `size()` if there is
     /// no such element.
@@ -251,7 +253,8 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     SortedList<E> descendingList();
 
 
-    @NotNull SortedList<E> subList(int fromIndex, int toIndex);
+    @Override
+    SortedList<E> subList(int fromIndex, int toIndex);
 
     /// Returns a view of the portion of this list whose keys range from `from` to `to`.  If `from`
     /// and `to` are equal, the returned list is empty unless `fromInclusive` and `toInclusive` are

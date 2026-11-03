@@ -3,7 +3,6 @@ package com.soliscode.quant.test.contract;
 import java.util.Arrays;
 import java.util.Collection;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Nested;
@@ -43,14 +42,14 @@ public class IterableContractTest extends AbstractContractTest<Integer, Breakabl
 
     @SuppressWarnings("unchecked")
     @Override
-    protected @NotNull DynamicBrokenIterableContract createTest(final Break b) {
+    protected DynamicBrokenIterableContract createTest(final Break b) {
         return new DynamicBrokenIterableContract(b);
     }
 
     /// Test factory for tests of the forEach() method that should fail for various breaks.
     /// @return a collection of dynamic tests of the forEach() method.
     @TestFactory
-    public @NotNull Collection<DynamicTest> dynamicTestsOfForEach() {
+    public Collection<DynamicTest> dynamicTestsOfForEach() {
         return Arrays.asList(
                 failingTest("testForeEachOverCollectionWithElements() fails with FOR_EACH_DOES_NOT_CALL_ACTION break",
                         BreakableIterable.FOR_EACH_DOES_NOT_CALL_ACTION,

@@ -289,7 +289,8 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate settleDate, final LocalDate redemptionDate,
             final Double redemptionPrice, final PriceConvention priceConvention, final SolverConfig solverConfig) {
 
-        double pv = price + accruedInterest(cashflows, settleDate, Scenario.empty());
+        double pv = priceConvention.presentValueFromPrice(price, accruedInterest(cashflows, settleDate,
+                Scenario.empty()));
         return yieldToRedemptionFromPresentValue(cashflows, pv, yieldBasis, settleDate, redemptionDate,
                 redemptionPrice, solverConfig);
     }
@@ -299,7 +300,8 @@ public final class CashflowYieldToWorstCalculations {
             final LocalDate redemptionDate, final Double redemptionPrice, final PriceConvention priceConvention,
             final SolverConfig solverConfig) {
 
-        double pv = price + accruedInterest(cashflows, settleDate, Scenario.empty());
+        double pv = priceConvention.presentValueFromPrice(price, accruedInterest(cashflows, settleDate,
+                Scenario.empty()));
         double yield = yieldToRedemptionFromPresentValue(cashflows, pv, yieldBasis, settleDate, redemptionDate,
                 redemptionPrice, solverConfig);
         return priceFromYieldToRedemptionAnalysis(cashflows, yield, yieldBasis, settleDate, redemptionDate,

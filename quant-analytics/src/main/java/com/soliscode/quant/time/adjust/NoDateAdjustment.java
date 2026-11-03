@@ -46,7 +46,7 @@ public class NoDateAdjustment implements DateAdjustment {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(getName());
+        return Objects.hashCode(getName());
     }
 
     /**

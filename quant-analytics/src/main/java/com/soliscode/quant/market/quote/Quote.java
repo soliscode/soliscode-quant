@@ -1,6 +1,7 @@
 package com.soliscode.quant.market.quote;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;
@@ -61,7 +62,7 @@ public interface Quote {
      * @return A quote with the specified price.
      */
     static PriceQuote ofPrice(final double price) {
-        return new PriceQuote(price, LocalDate.now(), Markets.DEFAULT_MARKET);
+        return new PriceQuote(price, LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
     }
 
     /**
@@ -107,7 +108,7 @@ public interface Quote {
      * @return A quote with the specified yield.
      */
     static YieldQuote ofYield(final double yield) {
-        return new YieldQuote(yield, LocalDate.now(), Markets.DEFAULT_MARKET);
+        return new YieldQuote(yield, LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
     }
 
     /**
@@ -155,7 +156,8 @@ public interface Quote {
      * @throws NullPointerException if the {@code benchmarkRateKey} argument is null.
      */
     static Quote ofSpread(final double spread, final Symbol<RatePath> benchmarkRateSymbol) {
-        return new SpreadQuote(spread, benchmarkRateSymbol, LocalDate.now(), Markets.DEFAULT_MARKET);
+        return new SpreadQuote(spread, benchmarkRateSymbol,
+                LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
     }
 
     /**
@@ -197,7 +199,8 @@ public interface Quote {
      * @throws NullPointerException if the {@code discountCurveSymbol} argument is null.
      */
     static ZSpreadQuote ofZSpread(final double spread, final Symbol<ZeroRateCurve> discountCurveSymbol) {
-        return new ZSpreadQuote(spread, discountCurveSymbol, LocalDate.now(), Markets.DEFAULT_MARKET);
+        return new ZSpreadQuote(spread, discountCurveSymbol,
+                LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
     }
 
     /**
@@ -252,7 +255,7 @@ public interface Quote {
      * @throws NullPointerException if the {@code discountCurveSymbol} argument is null.
      */
     static OASQuote ofOAS(final double oas) {
-        return ofOAS(oas, LocalDate.now(), Markets.DEFAULT_MARKET);
+        return ofOAS(oas, LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
     }
 
     /**

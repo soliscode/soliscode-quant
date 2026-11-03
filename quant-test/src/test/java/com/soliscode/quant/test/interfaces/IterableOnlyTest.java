@@ -3,7 +3,6 @@ package com.soliscode.quant.test.interfaces;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +16,6 @@ import com.soliscode.quant.test.provider.FunctionalCollectionProvider;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsAll;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertIsEmpty;
 
-
 /// Tests for the [IterableOnly] class.
 ///
 /// @author evanbergstrom
@@ -28,7 +26,7 @@ public class IterableOnlyTest extends AbstractTest implements IterableContract<I
         WithIntegerElement {
 
     @Override
-    public @NotNull CollectionProvider<Integer, IterableOnly<Integer>> provider() {
+    public CollectionProvider<Integer, IterableOnly<Integer>> provider() {
         return new FunctionalCollectionProvider<>(IterableOnly::new, IterableOnly::new,
                 (c) -> new IterableOnly<>(new ArrayList<>(c)), elementProvider());
     }

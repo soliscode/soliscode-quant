@@ -18,8 +18,6 @@ package com.soliscode.quant.test.breakable;
 import java.util.Collection;
 import java.util.Set;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Interface for classes that can be "broken" programmatically to test contract classes. Classes implementing
 /// this interface can use the utility class [AbstractBreakable] to simplify the implementation.
 ///
@@ -32,13 +30,13 @@ public interface Breakable {
     /// `false`.
     /// @param aBreak The break to determine if ti has been added to this instance.
     /// @return 'true' if the break has been added, 'false' if it has not.
-    boolean hasBreak(final @NotNull Break aBreak);
+    boolean hasBreak(final Break aBreak);
 
     /// Returns all of the breaks that have been added to this object.
     /// @return The set of breaks that have ben added.
-    @NotNull Set<Break> breaks();
+    Set<Break> breaks();
 
     /// Adds a set of breaks to this object.
     /// @param breaks the breaks to add.
-    void addBreaks(final @NotNull Collection<Break> breaks);
+    void addBreaks(final Collection<Break> breaks);
 }

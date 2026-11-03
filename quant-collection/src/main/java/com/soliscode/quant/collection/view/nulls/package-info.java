@@ -15,4 +15,7 @@
  */
 
 /// View classes for collections that do not support nulls
+@NullMarked
 package com.soliscode.quant.collection.view.nulls;
+
+import org.jspecify.annotations.NullMarked;

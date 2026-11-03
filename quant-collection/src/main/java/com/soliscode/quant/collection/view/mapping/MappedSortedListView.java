@@ -3,7 +3,6 @@ package com.soliscode.quant.collection.view.mapping;
 import java.util.Comparator;
 import java.util.function.Function;
 
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.collection.list.AbstractSortedList;
 import com.soliscode.quant.collection.list.SortedList;
@@ -39,7 +38,7 @@ public class MappedSortedListView<E, R> extends AbstractSortedList<R> {
     }
 
     @Override
-    public @NotNull Comparator<? super R> comparator() {
+    public Comparator<? super R> comparator() {
         throw new UnsupportedOperationException();
     }
 }

@@ -48,8 +48,7 @@ public abstract class EmbeddedOption {
      *
      * @param exerciseStyleArg The style of option exercise (see {@link OptionStyle}).
      * @param isDefeasedArg If the option has been defeased (is not longer exercisable).
-     * @throws NullPointerException if the {@code startDate}, {@code endDate}, or {@code exerciseStyle} arguments
-     *                              are null.
+     * @throws NullPointerException if the {@code exerciseStyleArg} argument is null.
      */
     public EmbeddedOption(final OptionStyle exerciseStyleArg, final boolean isDefeasedArg) {
         Preconditions.notNull(exerciseStyleArg);

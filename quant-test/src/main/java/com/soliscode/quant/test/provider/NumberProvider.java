@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Provides instances of a class that implements the [Number] interface for the purposes of testing.
 ///
 /// @param  <T> The number.
@@ -27,9 +25,9 @@ public interface NumberProvider<T extends Number> extends ObjectProvider<T> {
 
     /// Returns the maximum value for the `Number` class.
     /// @return The maximum value.
-    @NotNull T maxValue();
+    T maxValue();
 
     /// Returns the minimum value for the `Number` class.
     /// @return The minimum value.
-    @NotNull T minValue();
+    T minValue();
 }

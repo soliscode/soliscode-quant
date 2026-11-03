@@ -2,6 +2,8 @@ package com.soliscode.quant.test.assertions;
 
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
 /// A collection of utility methods that support asserting that an object is not an instance of a class.
@@ -26,7 +28,7 @@ public final class AssertNotInstanceOf {
     }
 
     private static void assertNotInstanceOf(final Class<?> expectedType, final Object actual,
-                                            final Object messageOrSupplier) {
+                                            final @Nullable Object messageOrSupplier) {
         if (expectedType.isInstance(actual)) {
             assertionFailure()
                     .message(messageOrSupplier)

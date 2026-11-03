@@ -21,6 +21,7 @@ import java.util.Collection;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.platform.commons.util.StringUtils;
 import org.opentest4j.AssertionFailedError;
 
@@ -77,7 +78,7 @@ final class AssertContainsNone extends IterableAssertion {
     }
 
     private static void checkContainsNone(final Iterable<?> excluded, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
 
         assertIterablesNotNull(excluded, actual, messageOrSupplier);
         Set<?> s = IterableTestOps.asSet(actual);
@@ -88,12 +89,12 @@ final class AssertContainsNone extends IterableAssertion {
             }
         }
         if (!found.isEmpty()) {
-            throw buildException(excluded, actual, found, messageOrSupplier);
+            throw buildException(actual, found, messageOrSupplier);
         }
     }
 
-    private static AssertionFailedError buildException(final Iterable<?> excluded, final Iterable<?> actual,
-            final Collection<?> found, final Object messageOrSupplier) {
+    private static AssertionFailedError buildException(final Iterable<?> actual, final Collection<?> found,
+            final @Nullable Object messageOrSupplier) {
         Collection<Object> expected = new ArrayList<>();
         actual.forEach(expected::add);
         expected.removeAll(found);

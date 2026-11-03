@@ -44,7 +44,7 @@ public final class WesternHolidays {
 
         @Override
         public boolean isHoliday(final LocalDate date) {
-            return date.getDayOfYear() == (easterMondayDayOfYear(date.getYear()));
+            return date.getDayOfYear() == easterMondayDayOfYear(date.getYear());
         }
 
         @Override

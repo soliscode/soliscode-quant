@@ -2,7 +2,7 @@ package com.soliscode.quant.collection.view.reversed;
 
 import java.util.Comparator;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.list.SortedList;
 
@@ -37,7 +37,7 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
      }
 
     @Override
-    public E lower(final E e) {
+    public @Nullable E lower(final E e) {
         return sorted.higher(e);
     }
 
@@ -47,7 +47,7 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
     }
 
     @Override
-    public E floor(final E e) {
+    public @Nullable E floor(final E e) {
         return sorted.ceiling(e);
     }
 
@@ -57,7 +57,7 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
     }
 
     @Override
-    public E ceiling(final E e) {
+    public @Nullable E ceiling(final E e) {
         return sorted.floor(e);
     }
 
@@ -67,7 +67,7 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
     }
 
     @Override
-    public E higher(final E e) {
+    public @Nullable E higher(final E e) {
         return sorted.lower(e);
     }
 
@@ -82,7 +82,7 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
     }
 
     @Override
-    public @NotNull SortedList<E> subList(final int fromIndex, final int toIndex) {
+    public SortedList<E> subList(final int fromIndex, final int toIndex) {
         return sorted.subList(reverseIndex(toIndex), reverseIndex(fromIndex));
     }
 

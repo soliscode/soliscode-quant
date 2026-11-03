@@ -15,4 +15,7 @@
  */
 
 /// Classes that implement core features to support java language usage.
+@NullMarked
 package com.soliscode.quant.core.util;
+
+import org.jspecify.annotations.NullMarked;

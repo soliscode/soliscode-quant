@@ -22,8 +22,6 @@ import java.util.Random;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Provides [Object] instances for use in testing.
 ///
 /// @implSpec
@@ -38,7 +36,7 @@ public interface ObjectProvider<T> {
 
     /// Creates a single instance of class being tested using the default constructor.
     /// @return  an instance of class.
-    @NotNull T defaultInstance();
+    T defaultInstance();
 
     /// Creates a single instance of class being tested based upon an integer seed value.
     ///
@@ -47,7 +45,7 @@ public interface ObjectProvider<T> {
     ///
     /// @param   seed an integer seed to use to create and instance of the class.
     /// @return  an instance of class.
-    @NotNull T createInstance(int seed);
+    T createInstance(int seed);
 
     /// Copies an instance of the class being tested. The copy will satisfy equality semantics with the original
     /// instance being copied.
@@ -60,7 +58,7 @@ public interface ObjectProvider<T> {
     /// @return     a copy of the instance.
     /// @throws     NullPointerException if the argument is a null value.
     /// @complexity _constant time_.
-    @NotNull T copyInstance(@NotNull T other);
+    T copyInstance(T other);
 
     /// Creates a single instance of class being tested.
     ///
@@ -71,7 +69,7 @@ public interface ObjectProvider<T> {
     ///
     /// @return     an instance of class.
     /// @complexity _constant time_.
-    default @NotNull T createInstance(){
+    default T createInstance(){
         return createInstance(0);
     }
 
@@ -98,7 +96,7 @@ public interface ObjectProvider<T> {
     ///
     /// @return     A supplier the returns instances of the class that are equal.
     /// @complexity _constant time_.
-    default @NotNull Supplier<T> equalInstanceSupplier() {
+    default Supplier<T> equalInstanceSupplier() {
         final ObjectProvider<T> provider = this;
         return new Supplier<>() {
             private final T orig = provider.createInstance(0);
@@ -125,7 +123,7 @@ public interface ObjectProvider<T> {
     /// @return A supplier the returns instances of the class that are unique.
     /// @throws IllegalStateException if `get` is called on the supplier more than `uniqueSizeLimit` times.
     /// @complexity _constant time_.
-    default @NotNull Supplier<T> uniqueInstanceSupplier() {
+    default Supplier<T> uniqueInstanceSupplier() {
         return uniqueInstanceSupplier(0);
     }
 
@@ -146,7 +144,7 @@ public interface ObjectProvider<T> {
     /// @return A supplier the returns instances of the class that are unique.
     /// @throws IllegalStateException if `get` is called on the supplier more than `uniqueSizeLimit` times.
     /// @complexity _constant time_.
-    default @NotNull Supplier<T> uniqueInstanceSupplier(final int seed) {
+    default Supplier<T> uniqueInstanceSupplier(final int seed) {
         final ObjectProvider<T> provider = this;
         return new Supplier<>() {
             private int i = seed;
@@ -177,7 +175,7 @@ public interface ObjectProvider<T> {
     /// by `upperUniqueLimit()`.
     ///
     /// @return A supplier the returns random instances of the class.
-    default @NotNull Supplier<T> randomInstanceSupplier() {
+    default Supplier<T> randomInstanceSupplier() {
         final ObjectProvider<T> provider = this;
         return new Supplier<>() {
             private final Random r = new Random();
@@ -194,7 +192,7 @@ public interface ObjectProvider<T> {
     /// @param size The number of equal instances to create.
     /// @return A list of equal instances.
     /// @complexity _linear time_ based upon the number of instance (the `size` argument).
-    default @NotNull List<T> createEqualObjects(final int size) {
+    default List<T> createEqualObjects(final int size) {
         return Stream.generate(equalInstanceSupplier()).limit(size).toList();
     }
 
@@ -204,7 +202,7 @@ public interface ObjectProvider<T> {
     /// @return a list of the created instances.
     /// @throws IllegalArgumentException if size is greater than `uniqueSizeLimit()`
     /// @complexity _linear time_ based upon the number of instance (the `size` argument).
-    default @NotNull List<T> createUniqueInstances(final int size) {
+    default List<T> createUniqueInstances(final int size) {
         return createUniqueInstances(size, 0);
     }
 
@@ -215,7 +213,7 @@ public interface ObjectProvider<T> {
     /// @return a list of the created instances.
     /// @throws IllegalArgumentException if size is greater than `uniqueSizeLimit()`
     /// @complexity _linear time_ based upon the number of instance (the `size` argument).
-    default @NotNull List<T> createUniqueInstances(final int size, final int seed) {
+    default List<T> createUniqueInstances(final int size, final int seed) {
         if (size > uniqueSizeLimit()) {
             throw new IllegalArgumentException("cannot create " + size + " unique instances, limit is "
                     + uniqueSizeLimit());
@@ -231,7 +229,7 @@ public interface ObjectProvider<T> {
     /// @param size the number of instances to create.
     /// @return a list of the created instances.
     /// @complexity _linear time_ based upon the number of instance (the `size` argument).
-    default @NotNull List<T> createRandoInstances(final int size) {
+    default List<T> createRandoInstances(final int size) {
         return new ArrayList<>(Stream.generate(randomInstanceSupplier()).limit(size).toList());
     }
 }

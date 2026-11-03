@@ -6,8 +6,6 @@ import java.util.Comparator;
 import java.util.Map;
 import java.util.Set;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
 
 /// An object that maps keys to collections of values.
 ///
@@ -22,14 +20,12 @@ public interface MultiMap<K, V> {
     ///
     /// @return the number of key-value mappings in this map
     /// @complexity _constant time_
-    @Contract(pure=true)
     int size();
 
     /// Returns `true` if this map contains no key to value collection mappings.
     ///
     /// @return `true` if this map contains no key to value collection mappings.
     /// @complexity _constant time_
-    @Contract(pure=true)
     boolean isEmpty();
 
     /// Checks if this map contains a mapping for the specified key.
@@ -62,13 +58,12 @@ public interface MultiMap<K, V> {
     /// for the key
     /// @throws ClassCastException if the key is of an inappropriate type for this map.
     /// @throws NullPointerException if the specified key is null and this map does not permit null keys.
-    @NotNull Collection<V> get(Object key);
+    Collection<V> get(Object key);
 
     /// Adds the specified value to the values the specified key is mapped to.
     ///
     /// @param key   the key
     /// @param value the value to add for the key
-    @Contract(mutates="this")
     void put(K key, V value);
 
     /// Adds the specified values to the values the specified key is mapped to.
@@ -101,17 +96,17 @@ public interface MultiMap<K, V> {
     /// Returns a set view of the keys contained in this map.
     ///
     /// @return a set view of the keys
-    @NotNull Set<K> keySet();
+    Set<K> keySet();
 
     /// Returns a collection view of the values contained in this map, for every key.
     ///
     /// @return a collection view of the values
-    @NotNull Collection<V> values();
+    Collection<V> values();
 
     /// Returns a set view of the key to value collection mappings contained in this map.
     ///
     /// @return a set view of the mappings
-    @NotNull Set<MultiMap.Entry<K,V>> entrySet();
+    Set<MultiMap.Entry<K,V>> entrySet();
 
     /// A mapping of a key to its collection of values.
     ///

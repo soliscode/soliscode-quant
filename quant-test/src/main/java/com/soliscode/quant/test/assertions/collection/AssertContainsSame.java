@@ -19,6 +19,7 @@ package com.soliscode.quant.test.assertions.collection;
 import java.util.List;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.opentest4j.AssertionFailedError;
 
 import com.soliscode.quant.test.util.IterableTestOps;
@@ -80,7 +81,7 @@ public final class AssertContainsSame extends IterableAssertion {
     }
 
     private static void checkContainsSame(final Iterable<?> expected, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
         assertIterablesNotNull(expected, actual, messageOrSupplier);
         List<?> actualList = IterableTestOps.asList(actual);
         List<?> expectedList = IterableTestOps.asList(expected);
@@ -102,7 +103,7 @@ public final class AssertContainsSame extends IterableAssertion {
     }
 
     private static AssertionFailedError buildException(final Iterable<?> expected, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
         return assertionFailure()
             .message(messageOrSupplier)
             .expected(expected)

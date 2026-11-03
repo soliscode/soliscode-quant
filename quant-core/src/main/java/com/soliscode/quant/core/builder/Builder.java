@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.core.builder;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
 
 /// Interface for classes that implement the builder pattern.
 ///
@@ -70,14 +68,12 @@ public interface Builder<B, C> {
     /// @return an instance of the built object.
     /// @throws IncompleteBuilderException if all the required fields have not been set.
     /// @throws InvalidBuilderException if any of the fields are invalid.
-    @NotNull C build();
+    C build();
 
     /// Return a copy of the builder object with all the same fields values set. This is an optional method.
     ///
     /// @return a copy of the builder.
     /// @throws UnsupportedOperationException if this method is not supported.
-    @NotNull
-    @Contract(pure=true)
     default B copy() {
         throw new UnsupportedOperationException();
     }
@@ -99,8 +95,7 @@ public interface Builder<B, C> {
     /// @return An instance of the builder.
     /// @throws IncompleteBuilderException if all the required fields have not been set.
     /// @throws InvalidBuilderException if any of the fields are invalid.
-    @Contract(pure=true)
-    default @NotNull B validate() {
+    default B validate() {
         return self();
     }
 }

@@ -4,7 +4,6 @@ import java.util.Iterator;
 import java.util.Spliterator;
 import java.util.function.Consumer;
 
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.core.proxy.ObjectProxy;
 
@@ -19,18 +18,18 @@ import com.soliscode.quant.core.proxy.ObjectProxy;
 public class IterableProxy<E> extends ObjectProxy implements Iterable<E> {
 
     /// The original iterable being proxied.
-    protected @NotNull Iterable<E> iterable;
+    protected Iterable<E> iterable;
 
     /// Creates a proxy Iterable that passes all methods called through to the original iterable.
     /// @param original the original iterable being proxied.
-    public IterableProxy(final @NotNull Iterable<E> original) {
+    public IterableProxy(final Iterable<E> original) {
         super(original);
         this.iterable = original;
     }
 
     /// Returns the original iterable being proxied.
     /// @return the original iterable being proxied.
-    public @NotNull Iterable<E> origin() {
+    public Iterable<E> origin() {
         return this.iterable;
     }
 
@@ -38,7 +37,7 @@ public class IterableProxy<E> extends ObjectProxy implements Iterable<E> {
     /// The iterator will iterate over the elements of the original iterable being proxied.
     /// @return an Iterator.
     @Override
-    public @NotNull Iterator<E> iterator() {
+    public Iterator<E> iterator() {
         return iterable.iterator();
     }
 

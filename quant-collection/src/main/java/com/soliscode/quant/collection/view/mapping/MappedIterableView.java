@@ -19,8 +19,6 @@ package com.soliscode.quant.collection.view.mapping;
 import java.util.Iterator;
 import java.util.function.Function;
 
-import org.jetbrains.annotations.NotNull;
-
 /// A view of an underlying iterable whose elements are the results of applying a mapping function to the elements of
 /// the underlying iterable.
 ///
@@ -42,7 +40,6 @@ public class MappedIterableView<E,R> implements Iterable<R>{
         this.mapper = mapperArg;
     }
 
-    @NotNull
     @Override
     public Iterator<R> iterator() {
         return new MappedIteratorView<>(iterable.iterator(), mapper);

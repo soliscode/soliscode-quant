@@ -1,7 +1,5 @@
 package com.soliscode.quant.test.contract.support;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.test.provider.NumberProvider;
 
 /// Common interface for contracts that test classes that implement the [Number] interface.
@@ -12,5 +10,6 @@ public interface NumberSupport<T extends Number> extends ContractSupport<T> {
 
     /// Returns a number provider that can be used to create instances of the class being tested.
     /// @return a number provider.
-    @NotNull NumberProvider<T> provider();
+    @Override
+    NumberProvider<T> provider();
 }

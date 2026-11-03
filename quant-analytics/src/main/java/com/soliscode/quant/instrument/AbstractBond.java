@@ -147,7 +147,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double presentValueFromZSpread(final ZSpreadQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.getFactor(quote.getDiscountCurveSymbol());
+        ZeroRateCurve zeroCurve = scenario.requireFactor(quote.getDiscountCurveSymbol());
         return CashflowZSpreadCalculations.presentValueFromZSpread(getCashflows(), quote.getTradeDate(),
                 quote.getSettleDate(),
                 quote.getValue(), zeroCurve, getOptions(), getOptionConvention(), scenario);
@@ -243,7 +243,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double priceFromZSpread(final ZSpreadQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.getFactor(quote.getDiscountCurveSymbol());
+        ZeroRateCurve zeroCurve = scenario.requireFactor(quote.getDiscountCurveSymbol());
         return CashflowZSpreadCalculations.priceFromZSpread(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), zeroCurve, getOptions(), getOptionConvention(), scenario, getPriceConvention());
     }
@@ -253,7 +253,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public ZSpreadAnalysis priceAnalysisFromZSpread(final ZSpreadQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.getFactor(quote.getDiscountCurveSymbol());
+        ZeroRateCurve zeroCurve = scenario.requireFactor(quote.getDiscountCurveSymbol());
         return CashflowZSpreadCalculations.priceAnalysisFromZSpread(getCashflows(), quote.getTradeDate(),
                 quote.getSettleDate(), quote.getValue(), zeroCurve, getOptions(), getOptionConvention(), scenario,
                 getPriceConvention());
@@ -419,7 +419,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double zSpreadFromPrice(final PriceQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.getFactor(getMarket().getDiscountCurveSymbol());
+        ZeroRateCurve zeroCurve = scenario.requireFactor(getMarket().getDiscountCurveSymbol());
         return CashflowZSpreadCalculations.zSpreadFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), zeroCurve, getOptions(), getOptionConvention(), Scenario.empty(),
                 getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
@@ -430,7 +430,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public ZSpreadAnalysis zSpreadAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.getFactor(getMarket().getDiscountCurveSymbol());
+        ZeroRateCurve zeroCurve = scenario.requireFactor(getMarket().getDiscountCurveSymbol());
         return CashflowZSpreadCalculations.zSpreadAnalysisFromPrice(getCashflows(), quote.getTradeDate(),
                 quote.getSettleDate(), quote.getValue(), zeroCurve, getOptions(), getOptionConvention(),
                 Scenario.empty(), getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
@@ -500,6 +500,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                 } else {
                     double price = priceFromZSpread(oasQuote.asZSpreadQuote(), scenario);
                     ZSpreadAnalysis analysis = zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                    // a bond with no options needs no volatility: the analysis carries it only if the scenario has it
                     FactorPath<Double> volatilityPath = scenario.getFactor(getMarket().getVolatilitySymbol());
                     double maxLife = maturityInYears(analysis.getSettleDate());
                     yield new OASAnalysis(analysis, volatilityPath, maxLife);
@@ -514,8 +515,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double oasFromPrice(final PriceQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.getFactor(getMarket().getDiscountCurveSymbol());
-        FactorPath<Double> volatilityPath = scenario.getFactor(getMarket().getVolatilitySymbol());
+        ZeroRateCurve zeroCurve = scenario.requireFactor(getMarket().getDiscountCurveSymbol());
+        FactorPath<Double> volatilityPath = scenario.requireFactor(getMarket().getVolatilitySymbol());
         return CashflowOASCalculations.oasFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), zeroCurve, volatilityPath, getOptions(), getOptionConvention(), scenario,
                 getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
@@ -526,8 +527,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public OASAnalysis oasAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.getFactor(getMarket().getDiscountCurveSymbol());
-        FactorPath<Double> volatilityPath = scenario.getFactor(getMarket().getVolatilitySymbol());
+        ZeroRateCurve zeroCurve = scenario.requireFactor(getMarket().getDiscountCurveSymbol());
+        FactorPath<Double> volatilityPath = scenario.requireFactor(getMarket().getVolatilitySymbol());
         return CashflowOASCalculations.oasAnalysisFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), zeroCurve, volatilityPath, getOptions(), getOptionConvention(), scenario,
                 getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
@@ -637,10 +638,10 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
 
     private static RateLattice getLatticeFromScenario(final Bond bond, final Scenario scenario) {
         if (scenario.hasFactor(bond.getMarket().getDiscountLatticeSymbol())) {
-            return scenario.getFactor(bond.getMarket().getDiscountLatticeSymbol());
+            return scenario.requireFactor(bond.getMarket().getDiscountLatticeSymbol());
         } else {
-            ZeroRateCurve zeroCurve = scenario.getFactor(bond.getMarket().getDiscountCurveSymbol());
-            FactorPath<Double> volatilityPath = scenario.getFactor(bond.getMarket().getVolatilitySymbol());
+            ZeroRateCurve zeroCurve = scenario.requireFactor(bond.getMarket().getDiscountCurveSymbol());
+            FactorPath<Double> volatilityPath = scenario.requireFactor(bond.getMarket().getVolatilitySymbol());
             return new RateLattice(bond.getCashflows().getCashflowDates(), zeroCurve, volatilityPath);
         }
     }
@@ -731,6 +732,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
          * @param spec The specification that sets the default values.
          */
         protected Builder(final BondSpec<B, I> spec) {
+            this();
             spec.setDefaults(self());
         }
 

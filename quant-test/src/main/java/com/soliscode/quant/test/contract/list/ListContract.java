@@ -26,6 +26,7 @@ public interface ListContract<E, L extends List<E>> extends SequencedCollectionC
         SortContract<E, L>,
         SubListContract<E, L> {
 
+    @Override
     default void doesNotSupportModification() {
         SequencedCollectionContract.super.doesNotSupportModification();
         doesNotSupportMethod(CollectionMethods.Set);

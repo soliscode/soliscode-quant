@@ -7,4 +7,7 @@
  * <li> Stochastic Models </li>
  * </ul>
  */
+@NullMarked
 package com.soliscode.quant.model;
+
+import org.jspecify.annotations.NullMarked;

@@ -20,7 +20,7 @@ public class DiscreteFactorPath<T> implements FactorPath<T> {
     /**
      * Constructs a factor path on a dated series of values.
      * @param factorSeriesArg the dates value series.
-     * @throws NullPointerException if the {@code factorSeries} argument is null.
+     * @throws NullPointerException if the {@code factorSeriesArg} argument is null.
      */
     public DiscreteFactorPath(final ArraySeries<LocalDate, T> factorSeriesArg) {
         Preconditions.notNull(factorSeriesArg);

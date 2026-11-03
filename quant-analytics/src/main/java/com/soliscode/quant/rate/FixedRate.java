@@ -1,8 +1,5 @@
 package com.soliscode.quant.rate;
 
-import java.util.Objects;
-
-
 /// Represents a fixed rate of interest.
 ///
 /// @author evanbergstrom
@@ -41,7 +38,7 @@ public class FixedRate extends InterestRate {
     @Override
     public int hashCode() {
         final int prime = 31;
-        int result = prime * super.hashCode() + Objects.hash(annualRate);
+        int result = prime * super.hashCode() + Double.hashCode(annualRate);
         return result;
     }
 

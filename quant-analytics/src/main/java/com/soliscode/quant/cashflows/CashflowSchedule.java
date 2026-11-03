@@ -43,6 +43,7 @@ public interface CashflowSchedule extends List<Cashflow> {
      * Provides the cashflows as a {@code Stream}.
      * @return A stream of the cashflows.
      */
+    @Override
     StreamEx<Cashflow> stream();
 
     /**

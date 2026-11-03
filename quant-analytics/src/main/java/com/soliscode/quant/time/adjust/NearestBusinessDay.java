@@ -46,7 +46,7 @@ public class NearestBusinessDay implements DateAdjustment {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(getName());
+        return Objects.hashCode(getName());
     }
 
     /**

@@ -17,4 +17,7 @@
 /**
  * This package contains support for testing the implementation of the Object interface methods.
  */
+@NullMarked
 package com.soliscode.quant.test.contract.object;
+
+import org.jspecify.annotations.NullMarked;

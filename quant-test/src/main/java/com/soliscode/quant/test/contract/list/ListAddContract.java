@@ -23,6 +23,7 @@ public interface ListAddContract<E, L extends List<E>> extends AddContract<E, L>
     /// Tests that the [add][List#add] method works.
     @DisplayName("Test that the add method appends to the end of the list")
     @Test
+    @Override
     default void testAdd() {
         if (supportsMethod(CollectionMethods.Add)) {
             List<E> list = provider().emptyInstance();

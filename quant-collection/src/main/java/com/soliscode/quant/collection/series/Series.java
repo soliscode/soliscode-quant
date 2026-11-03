@@ -22,8 +22,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.list.ListOps;
 import com.soliscode.quant.collection.list.SortedList;
@@ -60,9 +59,9 @@ public interface Series<K, V>
     /// @return the value a the point for the specified key, or `null` if this series contains no point for the key
     /// @throws ClassCastException if the key is of an inappropriate type for this series
     /// @throws NullPointerException if the specified key is null and this series does not permit points with null keys.
-    @Contract(pure=true)
-    default V get(final @NotNull K key) {
-        return floorPoint(key).getValue();
+    default @Nullable V get(final K key) {
+        final Series.Point<K, V> point = floorPoint(key);
+        return point == null ? null : point.getValue();
     }
 
     /// Returns the key for the point at the specified position in this series.
@@ -70,7 +69,6 @@ public interface Series<K, V>
     /// @param index index of the point to return to return the key for.
     /// @return the key for the point at the specified position in this series
     /// @throws IndexOutOfBoundsException if the index is out of range (`index < 0 || index >= size()`)
-    @Contract(pure=true)
     default K getKey(final int index) {
         return get(index).getKey();
     }
@@ -80,7 +78,6 @@ public interface Series<K, V>
     /// @param index index of the point to return the value for.
     /// @return the value for the point at the specified position in this series
     /// @throws IndexOutOfBoundsException if the index is out of range (`index < 0 || index >= size()`)
-    @Contract(pure=true)
     default V getValue(final int index) {
         return get(index).getValue();
     }
@@ -92,7 +89,7 @@ public interface Series<K, V>
     /// @return the index of the point in this series with the specified key, or -1 if this series does not contain any
     ///         point with the key.
     /// @throws NullPointerException if the specified key is `null`.
-    int indexOfKey(final @NotNull K key);
+    int indexOfKey(final K key);
 
     /// Adds a point to the series with the specified key and value. The point will be inserted into the series at a
     /// position that maintains the sorted order of the points based upon their keys. If a point already exists with the
@@ -102,8 +99,7 @@ public interface Series<K, V>
     /// @return `true` if the previous value was replaced, or `false` otherwise.
     /// @throws ClassCastException if the either of the key or the value is of an inappropriate type for this series.
     /// @throws NullPointerException if the value of the `key` parameter is `null`.
-    @Contract(mutates="this")
-    boolean  add(final @NotNull K key, final V value);
+    boolean  add(final K key, final V value);
 
     /// Removes the point from the series with the specified key, If this series does not contain a point with the key,
     /// it is unchanged.  Returns the value for the point with the corresponding key if it exists. Returns `null` if no
@@ -112,8 +108,7 @@ public interface Series<K, V>
     /// @param key the key to be removed from this list, if present
     /// @return the value corresponding to the key if it exists, `null` if it does not.
     /// @throws NullPointerException if the specified key is null and this series does not permit null elements
-    @Contract(mutates="this")
-    default V removeKey(final @NotNull K key) {
+    default @Nullable V removeKey(final K key) {
         int i = indexOfKey(key);
         if (i >= 0) {
             V v = get(key);
@@ -128,8 +123,7 @@ public interface Series<K, V>
     /// @param keys collection containing keys for the points to be removed from this series.
     /// @return `true` if this series changed as a result of the call
     /// @throws NullPointerException if any of the keys in the specified collection are `null`.
-    @Contract(mutates="this")
-    default boolean removeKeys(final @NotNull Collection<K> keys) {
+    default boolean removeKeys(final Collection<K> keys) {
         Objects.requireNonNull(keys);
         if (keys.isEmpty()) {
             return false;
@@ -153,8 +147,7 @@ public interface Series<K, V>
      * @throws NullPointerException if this collection contains a null key and the specified series does not
      *         permit null keys or if the specified collection is null
      */
-    @Contract(mutates="this")
-    default boolean retainKeys(final @NotNull Collection<K> keys) {
+    default boolean retainKeys(final Collection<K> keys) {
         Objects.requireNonNull(keys);
         if (keys.isEmpty()) {
             clear();
@@ -176,8 +169,7 @@ public interface Series<K, V>
     /// @param key the key whose presence in this series is to be tested
     /// @return `true` if this series contains the specified key
     /// @throws NullPointerException if the specified key is null and this series does not permit null keys.
-    @Contract(pure=true)
-    default boolean containsKey(final @NotNull K key) {
+    default boolean containsKey(final K key) {
         return indexOfKey(key) >= 0;
     }
 
@@ -188,8 +180,7 @@ public interface Series<K, V>
     /// @return value for the point with the greatest key less than 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    default Series.Point<K, V> lowerPoint(final @NotNull K key) {
+    default Series.@Nullable Point<K, V> lowerPoint(final K key) {
         int i = lowerKeyIndex(key);
         if (i < 0) {
             return null;
@@ -203,8 +194,7 @@ public interface Series<K, V>
     /// @return the greatest key less than 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    default K lowerKey(final @NotNull K key) {
+    default @Nullable K lowerKey(final K key) {
         int i = lowerKeyIndex(key);
         if (i < 0) {
             return null;
@@ -219,8 +209,7 @@ public interface Series<K, V>
     /// @return index of the greatest key less than 'key' or -1 if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    int lowerKeyIndex(@NotNull K key);
+    int lowerKeyIndex(K key);
 
     /// Returns the value associated with the least key strictly greater than the given key, or
     /// 'null' if there is no such key.
@@ -229,8 +218,7 @@ public interface Series<K, V>
     /// @return value with the least key greater than 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    default Series.Point<K,V> higherPoint(final @NotNull K key) {
+    default Series.@Nullable Point<K,V> higherPoint(final K key) {
         int i = higherKeyIndex(key);
         if (i < 0) {
             return null;
@@ -244,8 +232,7 @@ public interface Series<K, V>
     /// @return the least key greater than 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    default K higherKey(final @NotNull K key) {
+    default @Nullable K higherKey(final K key) {
         int i = higherKeyIndex(key);
         if (i < 0) {
             return null;
@@ -260,8 +247,7 @@ public interface Series<K, V>
     /// @return index of the least key greater than 'key' or -1 if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    int higherKeyIndex(final @NotNull K key);
+    int higherKeyIndex(final K key);
 
     /// Returns the value associated with the greatest key that is less than or equal the given key, or
     /// 'null' if there is no such key.
@@ -270,8 +256,7 @@ public interface Series<K, V>
     /// @return value with the greatest key less than or equal to 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    default Series.Point<K,V> floorPoint(final @NotNull K key) {
+    default Series.@Nullable Point<K,V> floorPoint(final K key) {
         int i = floorKeyIndex(key);
         if (i < 0) {
             return null;
@@ -285,8 +270,7 @@ public interface Series<K, V>
     /// @return the greatest key less than or equal to 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    default K floorKey(final @NotNull K key) {
+    default @Nullable K floorKey(final K key) {
         int i = floorKeyIndex(key);
         if (i < 0) {
             return null;
@@ -301,8 +285,7 @@ public interface Series<K, V>
     /// @return index of the greatest key less than or equal to 'key' or -1 if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    int floorKeyIndex(final @NotNull K key);
+    int floorKeyIndex(final K key);
 
     /// Returns the value associated with the least key that is greater than or equal the given key, or
     /// 'null' if there is no such key.
@@ -311,8 +294,7 @@ public interface Series<K, V>
     /// @return value with the least key greater than or equal to 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    default Series.Point<K,V> ceilingPoint(final @NotNull K key) {
+    default Series.@Nullable Point<K,V> ceilingPoint(final K key) {
         int i = ceilingKeyIndex(key);
         if (i < 0) {
             return null;
@@ -326,8 +308,7 @@ public interface Series<K, V>
     /// @return the least key greater than or equal to 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    default K ceilingKey(final @NotNull K key) {
+    default @Nullable K ceilingKey(final K key) {
         int i = ceilingKeyIndex(key);
         if (i < 0) {
             return null;
@@ -342,8 +323,7 @@ public interface Series<K, V>
     /// @return index of the least key greater than or equal to 'key' or -1 if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    @Contract(pure=true)
-    int ceilingKeyIndex(@NotNull K key);
+    int ceilingKeyIndex(K key);
 
     /// Returns a view of the portion of this series consisting of points with points between the specified `fromIndex`,
     /// inclusive, and `toIndex`, exclusive.  (If `fromIndex` and `toIndex` are equal, the returned series is empty).
@@ -355,7 +335,7 @@ public interface Series<K, V>
     /// @param toIndex the index of the point to be excluded from the subSeries.
     /// @return a view of the specified range within this series
     /// @throws IllegalArgumentException if either the fromIndex or toIndex is not in the valid range for the series.
-    @NotNull Series<K, V> subSeries(int fromIndex, int toIndex);
+    Series<K, V> subSeries(int fromIndex, int toIndex);
 
     /// Returns a view of the portion of this series consisting of points with keys between the specified `fromKey`,
     /// inclusive, and `toKey`, exclusive.  (If `fromKey` and `toKey` are equal, the returned series is empty).
@@ -374,7 +354,7 @@ public interface Series<K, V>
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if either of the keys is `null`.
     /// @throws IllegalArgumentException if the toKey is less than the fromKey.
-    default @NotNull Series<K, V> subSeries(final @NotNull K fromKey, final @NotNull K toKey) {
+    default Series<K, V> subSeries(final K fromKey, final K toKey) {
         return subSeries(fromKey, true, toKey, false);
     }
 
@@ -398,8 +378,8 @@ public interface Series<K, V>
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if either of the keys is `null`.
     /// @throws IllegalArgumentException if the toKey is less than the fromKey.
-    default @NotNull Series<K, V> subSeries(final @NotNull K fromKey, final boolean fromInclusive,
-                                            final @NotNull K toKey, final boolean toInclusive) {
+    default Series<K, V> subSeries(final K fromKey, final boolean fromInclusive,
+                                            final K toKey, final boolean toInclusive) {
         int fromIndex = ListOps.adjustIndexInclusion(indexOfKey(fromKey), fromInclusive);
         int toIndex = ListOps.adjustIndexInclusion(indexOf(toKey), toInclusive);
         return subSeries(fromIndex, toIndex);
@@ -415,7 +395,7 @@ public interface Series<K, V>
     /// @param fromKey least key (inclusive) to be included in the subSeries
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if the fromKey is `null`.
-    default @NotNull Series<K, V> headSeries(final @NotNull K fromKey) {
+    default Series<K, V> headSeries(final K fromKey) {
         return headSeries(fromKey, true);
     }
 
@@ -431,7 +411,7 @@ public interface Series<K, V>
     /// @param inclusive `true` is the subSeries includes the point for `fromKey`, false if it does not.
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if the fromKey is `null`.
-    default @NotNull Series<K, V> headSeries(final @NotNull  K fromKey, final boolean inclusive) {
+    default Series<K, V> headSeries(final K fromKey, final boolean inclusive) {
         int fromIndex = ListOps.adjustIndexInclusion(indexOfKey(fromKey), inclusive);
         return subSeries(fromIndex, size());
     }
@@ -448,7 +428,7 @@ public interface Series<K, V>
     /// @param toKey greatest key (exclusive) to be included in the subSeries
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if the toKey is `null`.
-    default @NotNull Series<K, V> tailSeries(final @NotNull K toKey) {
+    default Series<K, V> tailSeries(final K toKey) {
         return tailSeries(toKey, false);
     }
 
@@ -467,7 +447,7 @@ public interface Series<K, V>
     /// @param inclusive `true` is the subSeries includes the point for `toKey`, false if it does not.
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if the toKey is `null`.
-    default @NotNull Series<K, V> tailSeries(final @NotNull K toKey, final boolean inclusive) {
+    default Series<K, V> tailSeries(final K toKey, final boolean inclusive) {
         int toIndex = ListOps.adjustIndexInclusion(indexOf(toKey), inclusive);
         return subSeries(0, toIndex);
     }
@@ -480,7 +460,7 @@ public interface Series<K, V>
     /// `add` or `addAll` operations.
     ///
     /// @return a list view of the keys contained in this map
-    @NotNull SortedList<K> keys();
+    SortedList<K> keys();
 
     /// Returns a [List] view of the values contained in this series. The list is backed by the series, so changes to
     /// the series are reflected in the list, and vice-versa.  If the series is modified while an iteration over the
@@ -490,12 +470,12 @@ public interface Series<K, V>
     /// `add` or `addAll` operations.
     ///
     /// @return a list view of the values contained in this map
-    @NotNull List<V> values();
+    List<V> values();
 
 
     ///.Returns the comparator used to maintain the points in sorted order based upon their keys.
     /// @return the comparator used to compare the keys.
-    @NotNull Comparator<? super K> keyComparator();
+    Comparator<? super K> keyComparator();
 
     /// A single point in a series. Each point is defined by its key in the series and it's value.
     ///

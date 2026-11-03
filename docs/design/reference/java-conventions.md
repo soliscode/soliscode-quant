@@ -52,7 +52,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 
 - Values (instruments, quotes, curves, schedules, results) are final classes with final fields, most of them made by builders. No value type is a record: main code has one public record, `quant-test`'s `Break`, and four private helper records. A record suits a new small value.
 - The rule, not yet checked across the existing code: collections and arrays given to a constructor are copied, and getters return unmodifiable views or copies.
-- Designed (#5): no arrays in records (ErrorProne `ArrayRecordComponent`).
+- Built (#5): no arrays in records (ErrorProne `ArrayRecordComponent`).
 - Builders (`core.builder`) build the larger values. A builder refuses an incomplete value with `IncompleteBuilderException`.
 
 ## Numbers
@@ -64,12 +64,17 @@ An ordinary method parameter that would hide a field takes a different word inst
 
 ## Nullness
 
-- Today: JetBrains annotations, mostly `@NotNull` (922 uses), with `@Nullable` (26) and `@Contract` (171). Nothing checks them.
-- Designed (#5): JSpecify. Every package is `@NullMarked` in its `package-info.java`, so everything is non-null unless it is `@Nullable` (`org.jspecify.annotations.Nullable`). NullAway checks it in every module, at ERROR, with `AnnotatedPackages=com.soliscode.quant`.
-- `@Nullable` goes on fields, parameters, return types, record components and type arguments. On a field or method it leads the declaration; on a parameter it follows `final`.
+- Until #5 the code used JetBrains annotations: `@NotNull` (922 uses), `@Nullable` (26) and `@Contract` (171), which nothing checked.
+- Built (#5): JSpecify (`org.jspecify:jspecify` 1.0.1, compile scope in every module, so that users' tools see the annotations). Its version is `jspecify.version` in the root `dependencyManagement`, which also lifts the 1.0.0 that JUnit 6.1.3 brings, so dependency convergence holds. Every main package is `@NullMarked` in its `package-info.java`, so everything is non-null unless it is `@Nullable` (`org.jspecify.annotations.Nullable`); four packages get their first `package-info.java` for it (`collection.array`, `collection.view.adapter`, `core.proxy`, `test.assertions.collection`). Test packages are not marked: NullAway does not check them. `@NotNull` goes: non-null is the default. NullAway checks main sources in every module, at ERROR, with `AnnotatedPackages=com.soliscode.quant`; test sources and generated code are not checked (build-and-test.md, "ErrorProne in a module"). The JetBrains annotations go from main and test sources, `@Contract` with them (NullAway reads only a contract's `null` clauses, and none of the code's 171 has one), and so do the dependency, its managed entry and `jetbrains-annotations.version`.
+- Built (#5): where NullAway shows that a public method can be given or can return null:
+  - a null that gives a defined result today stays accepted, and the parameter or return becomes `@Nullable`;
+  - a null that today throws later (a `NullPointerException` deep inside) or gives a wrong answer is refused at the start with `Objects.requireNonNull(xArg, "x")`, and the new refusal gets a test;
+  - any other refusal, and any non-null return (`Optional`, an exception) in place of a null one, breaks callers and goes to the user first.
+- `@Nullable` goes on fields, parameters, return types, record components and type arguments. On a field or method it leads the declaration; on a parameter it follows `final`. JSpecify's `@Nullable` is a type annotation, so it sits next to the type it qualifies: a nested type takes it after the outer name (`Map.@Nullable Entry<K, V>`), and a nullable array is `String @Nullable []`, while `@Nullable String[]` is an array of nullable elements. NullAway's standard mode does not check `@Nullable` on a type argument.
 - Arguments that must not be null are checked with `Objects.requireNonNull(xArg, "x")`. `Preconditions` checks values, but its messages don't name the argument ("value: -1 cannot be negative"), so a check that must name it uses an explicit message until `Preconditions` takes a name.
 - A "not found" result is `@Nullable` or `Optional`; follow the API around it.
-- Designed (#5): no `@SuppressWarnings("NullAway")` in main code.
+- Built (#5): no `@SuppressWarnings("NullAway")` in main code.
+- Built (#5): an ErrorProne suppression only on code that is correct on purpose (the user's decision on #5), on the one method, naming the one check, with a one-line reason: `@SuppressWarnings("ReferenceEquality") // comparing by identity is what this method is for`. Main code has them for identity comparisons (`ReferenceEquality`), wrappers that pass `equals` to what they wrap (`UndefinedEquals`), and `quant-test`'s providers of concrete JDK classes (`NonApiType`, `JdkObsolete`). A suppression to quiet a finding that points at a fault is not allowed: fix the fault.
 
 ## Javadoc and comments
 

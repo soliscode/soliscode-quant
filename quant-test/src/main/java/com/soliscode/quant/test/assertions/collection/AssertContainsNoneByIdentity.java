@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.platform.commons.util.StringUtils;
 import org.opentest4j.AssertionFailedError;
 
@@ -74,7 +75,7 @@ public final class AssertContainsNoneByIdentity extends IterableAssertion {
     }
 
     private static void checkContainsNoneByIdentity(final Iterable<?> excluded, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
         assertIterablesNotNull(excluded, actual, messageOrSupplier);
         Collection<Object> found = new ArrayList<>();
         for (final Object e : excluded) {
@@ -83,15 +84,15 @@ public final class AssertContainsNoneByIdentity extends IterableAssertion {
             }
         }
         if (!found.isEmpty()) {
-            throw buildException(excluded, actual, found, messageOrSupplier);
+            throw buildException(actual, found, messageOrSupplier);
         }
     }
 
-    private static AssertionFailedError buildException(final Iterable<?> excluded, final Iterable<?> actual,
-            final Collection<?> found, final Object messageOrSupplier) {
+    private static AssertionFailedError buildException(final Iterable<?> actual, final Collection<?> found,
+            final @Nullable Object messageOrSupplier) {
         Collection<Object> expected = new ArrayList<>();
         actual.forEach(expected::add);
-        Collection<?> removed = CollectionTestOps.removeAllByIdentity(expected, found);
+        CollectionTestOps.removeAllByIdentity(expected, found);
 
         return assertionFailure()
             .message(messageOrSupplier)

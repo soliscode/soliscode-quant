@@ -15,4 +15,7 @@
  */
 
 /// View classes for mapped collections.
+@NullMarked
 package com.soliscode.quant.collection.view.mapping;
+
+import org.jspecify.annotations.NullMarked;

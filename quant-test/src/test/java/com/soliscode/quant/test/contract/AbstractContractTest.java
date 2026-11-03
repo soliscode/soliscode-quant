@@ -2,7 +2,6 @@ package com.soliscode.quant.test.contract;
 
 import java.util.function.Consumer;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DynamicTest;
 import org.opentest4j.AssertionFailedError;
 
@@ -21,5 +20,5 @@ public abstract class AbstractContractTest<E,C extends Iterable<E>> {
         });
     }
 
-    protected abstract <X extends DynamicContract<E,C>> @NotNull X createTest(final Break b);
+    protected abstract <X extends DynamicContract<E,C>> X createTest(final Break b);
 }

@@ -19,8 +19,6 @@ package com.soliscode.quant.test.interfaces;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.jetbrains.annotations.NotNull;
-
 /// The `NumberOnly` lass wraps any object and only exposes the methods on the [Number] interface. This is used for
 /// testing a class or method implementation that operates on a `Number` without any optimizations for the
 /// instantiated class or any other implemented interfaces.
@@ -42,7 +40,7 @@ public class NumberOnly extends Number {
     /// Creates an instance of `NumberOnly` that wraps an instance of `Number` and narrows the interface to only the
     /// methods available in the `Number` interface.
     /// @param numberArg an instance of number to wrap.
-    public NumberOnly(final @NotNull Number numberArg) {
+    public NumberOnly(final Number numberArg) {
         if (numberArg instanceof NumberOnly other) {
             this.number = other.number;
         } else {

@@ -19,8 +19,6 @@ package com.soliscode.quant.collection.view.unmodifiable;
 import java.util.Iterator;
 import java.util.Objects;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.collection.proxy.IterableProxy;
 
 /// A view of an [Iterable] object that does not allow any modifications.The only modifying method for an iterable is
@@ -42,7 +40,7 @@ public class UnmodifiableIterableView<E> extends IterableProxy<E> implements Ite
     /// allow modification.
     ///
     /// @param iterable The iterable to create the view on.
-    public UnmodifiableIterableView(final @NotNull Iterable<E> iterable) {
+    public UnmodifiableIterableView(final Iterable<E> iterable) {
         super (Objects.requireNonNull(iterable));
     }
 
@@ -50,11 +48,11 @@ public class UnmodifiableIterableView<E> extends IterableProxy<E> implements Ite
     /// @return an unmodifiable view of the iterator.
     /// @see Iterable#iterator
     @Override
-    public @NotNull Iterator<E> iterator() {
+    public Iterator<E> iterator() {
         return new UnmodifiableIterator<>(iterable.iterator());
     }
 
-    private record UnmodifiableIterator<E>(@NotNull Iterator<? extends E> iterator) implements Iterator<E> {
+    private record UnmodifiableIterator<E>(Iterator<? extends E> iterator) implements Iterator<E> {
 
         @Override
         public boolean hasNext() {

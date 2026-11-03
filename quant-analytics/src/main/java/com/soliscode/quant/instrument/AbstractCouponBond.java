@@ -283,6 +283,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
          * @param  firstRegularDate The first regular coupon date.
          * @return An instance of the builder.
          */
+        @Override
         public final B setFirstRegularDate(final LocalDate firstRegularDate) {
             this.firstRegularDateOption = Optional.of(firstRegularDate);
             return self();

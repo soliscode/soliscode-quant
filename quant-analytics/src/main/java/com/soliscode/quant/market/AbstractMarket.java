@@ -53,7 +53,7 @@ public abstract class AbstractMarket implements Market {
             return false;
         }
         return Objects.equals(name, other.name)
-            && Objects.equals(getDefaultSettleDelay(), other.getDefaultSettleDelay());
+            && getDefaultSettleDelay() == other.getDefaultSettleDelay();
     }
 
     /**

@@ -15,4 +15,7 @@
  */
 
 /// Classes the implement the [Map][java.util.Map] interface
+@NullMarked
 package com.soliscode.quant.collection.map;
+
+import org.jspecify.annotations.NullMarked;

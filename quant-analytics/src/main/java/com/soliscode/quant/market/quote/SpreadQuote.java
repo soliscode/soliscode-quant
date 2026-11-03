@@ -4,8 +4,6 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.market.Market;
@@ -138,7 +136,7 @@ public class SpreadQuote extends AbstractQuote {
      * @return a yield quote.
      */
     public YieldQuote asYieldQuote(final Scenario scenario) {
-        RatePath benchmarkRate = scenario.getFactor(benchmarkRateSymbol);
+        RatePath benchmarkRate = scenario.requireFactor(benchmarkRateSymbol);
         double yield = benchmarkRate.getAtDate(getTradeDate()) + spread;
         return new YieldQuote(yield, getTradeDate(), getSettleDate(), getMarket());
     }
@@ -213,7 +211,7 @@ public class SpreadQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
@@ -221,7 +219,7 @@ public class SpreadQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull SpreadQuote build() {
+        public SpreadQuote build() {
             double spread = spreadOption.orElseThrow(() ->
                 new IncompleteBuilderException("missing price")
             );

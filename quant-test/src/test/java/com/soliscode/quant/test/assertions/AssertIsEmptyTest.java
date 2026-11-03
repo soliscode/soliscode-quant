@@ -12,7 +12,6 @@ import com.soliscode.quant.test.interfaces.IterableOnly;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertIsEmpty;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-
 @DisplayName("Tests for AssertIsEmpty class")
 public class AssertIsEmptyTest {
 

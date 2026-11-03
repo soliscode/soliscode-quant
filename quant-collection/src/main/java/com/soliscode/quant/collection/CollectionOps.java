@@ -22,12 +22,10 @@ import java.util.SequencedCollection;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.array.ArrayOps;
 import com.soliscode.quant.collection.set.IdentitySet;
-
 
 /// This class consists exclusively of static utility methods that operate on or return collections.
 ///
@@ -73,7 +71,7 @@ public final class CollectionOps {
     ///
     /// @param iterable the iterable
     /// @return an array of the elements
-    public static Object[] toArray(final @NotNull Iterable<?> iterable) {
+    public static Object[] toArray(final Iterable<?> iterable) {
         if (iterable instanceof Collection<?> collection) {
             return collection.toArray();
         } else {
@@ -92,7 +90,7 @@ public final class CollectionOps {
     /// @param array the array to fill, if it is large enough
     /// @return an array of the elements
     @SuppressWarnings("unchecked")
-    public static <T> T[] toArray(final @NotNull Iterable<T> iterable, final T[] array) {
+    public static <T> T[] toArray(final Iterable<T> iterable, final T[] array) {
         if (iterable instanceof Collection<?> collection) {
             return collection.toArray(array);
         } else {
@@ -136,7 +134,7 @@ public final class CollectionOps {
     /// @return `true` if this iterable contains the specified element, `false` otherwise.
     /// @throws ClassCastException if the type of the specified element is incompatible with this collection
     /// @throws NullPointerException if the specified element is null and this iterable does not permit null elements
-    public static boolean containsByIdentity(final @NotNull Iterable<?> i, final Object o) {
+    public static boolean containsByIdentity(final Iterable<?> i, final Object o) {
         if (i instanceof IdentitySet<?> identity) {
             return identity.remove(o);
         }
@@ -148,7 +146,7 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param c the elements to look for
     /// @return `true` if the iterable contains every element of the collection
-    public static boolean containsAll(final @NotNull Iterable<?> iterable, final @NotNull Collection<?> c) {
+    public static boolean containsAll(final Iterable<?> iterable, final Collection<?> c) {
         if (iterable instanceof Collection<?> collection) {
             return collection.containsAll(useFastContains(c));
         }
@@ -160,7 +158,7 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param c the elements to look for
     /// @return `true` if the iterable contains, by identity, every element of the collection
-    public static boolean containsAllByIdentity(final @NotNull Iterable<?> iterable, final @NotNull Collection<?> c) {
+    public static boolean containsAllByIdentity(final Iterable<?> iterable, final Collection<?> c) {
         if (iterable instanceof IdentitySet<?> identity) {
             return identity.containsAll(c);
         }
@@ -176,8 +174,7 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param o the object to remove
     /// @return `true` if an element was removed
-    @Contract(mutates="param1")
-    public static boolean remove(final @NotNull Iterable<?> iterable, final Object o) {
+    public static boolean remove(final Iterable<?> iterable, final Object o) {
         if (iterable instanceof Collection<?> collection) {
             return collection.remove(o);
         }
@@ -189,7 +186,7 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param c the elements to remove
     /// @return `true` if the iterable was modified
-    public static boolean removeAll(final @NotNull Iterable<?> iterable, final @NotNull Collection<?> c) {
+    public static boolean removeAll(final Iterable<?> iterable, final Collection<?> c) {
         final Collection<?> elements = useFastContains(c);
         if (iterable instanceof Collection<?> collection) {
             return collection.removeAll(elements);
@@ -201,8 +198,8 @@ public final class CollectionOps {
     /// @param iterable the iterable to remove the elements from
     /// @param c the collection of elements to remove.
     /// @return `true` if the collection was modified, `false` otherwise.
-    public static boolean removeAllByIdentity(final @NotNull Iterable<?> iterable,
-                                              final @NotNull Collection<?> c) {
+    public static boolean removeAllByIdentity(final Iterable<?> iterable,
+                                              final Collection<?> c) {
         if (iterable instanceof IdentitySet<?> identity) {
             return identity.removeAll(c);
         }
@@ -215,9 +212,8 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param filter the predicate that selects the elements to remove
     /// @return `true` if the iterable was modified
-    @Contract(mutates="param1")
-    public static <E> boolean removeIf(final @NotNull Iterable<E> iterable,
-                                       final @NotNull Predicate<? super E> filter) {
+    public static <E> boolean removeIf(final Iterable<E> iterable,
+                                       final Predicate<? super E> filter) {
         if (iterable instanceof Collection<E> collection) {
             return collection.removeIf(filter);
         }
@@ -230,8 +226,8 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param c the elements to keep
     /// @return `true` if the iterable was modified
-    public static <E> boolean retainAll(final @NotNull Iterable<E> iterable,
-                                        final @NotNull Collection<?> c) {
+    public static <E> boolean retainAll(final Iterable<E> iterable,
+                                        final Collection<?> c) {
         Collection<?> elements = c;
         if (iterable instanceof Collection<E> collection) {
             elements = useFastContains(c);
@@ -246,21 +242,12 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param filter the predicate that selects the elements to keep
     /// @return `true` if the iterable was modified
-    @Contract(mutates="param1")
-    public static <E> boolean retainIf(final @NotNull Iterable<E> iterable,
-                                       final @NotNull Predicate<? super E> filter) {
+    public static <E> boolean retainIf(final Iterable<E> iterable,
+                                       final Predicate<? super E> filter) {
         if (iterable instanceof Collection<E> collection) {
             return collection.removeIf(Predicate.not(filter));
         }
         return IteratorOps.retainIf(iterable.iterator(), filter);
-    }
-
-    private static void clear(final @NotNull Iterable<?> iterable) {
-        if (iterable instanceof Collection<?> collection) {
-            collection.clear();
-            return;
-        }
-        IteratorOps.clear(iterable.iterator());
     }
 
     // SequencedCollection operations
@@ -271,7 +258,7 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @return the first element; for an iterable that is not a [SequencedCollection], `null` if it is empty
     /// @throws java.util.NoSuchElementException if the iterable is an empty [SequencedCollection]
-    public static <E> E getFirst(final @NotNull Iterable<E> iterable) {
+    public static <E> @Nullable E getFirst(final Iterable<E> iterable) {
         if (iterable instanceof SequencedCollection<E> sequenced) {
             return sequenced.getFirst();
         }
@@ -285,7 +272,7 @@ public final class CollectionOps {
     /// @return the last element; for an iterable that is not a [SequencedCollection], the result of
     ///         [IteratorOps#getLast(java.util.Iterator)]
     /// @throws java.util.NoSuchElementException if the iterable is an empty [SequencedCollection]
-    public static <E> E getLast(final @NotNull Iterable<E> iterable) {
+    public static <E> @Nullable E getLast(final Iterable<E> iterable) {
         if (iterable instanceof SequencedCollection<E> sequenced) {
             return sequenced.getLast();
         }
@@ -298,7 +285,7 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @return the element removed; for an iterable that is not a [SequencedCollection], `null` if it is empty
     /// @throws java.util.NoSuchElementException if the iterable is an empty [SequencedCollection]
-    public static <E> E removeFirst(final @NotNull Iterable<E> iterable) {
+    public static <E> @Nullable E removeFirst(final Iterable<E> iterable) {
         if (iterable instanceof SequencedCollection<E> sequenced) {
             return sequenced.removeFirst();
         }
@@ -314,7 +301,7 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param condition the condition the element must satisfy
     /// @return the element found, or `null` if none was found
-    public static <E> E findFirst(final @NotNull Iterable<E> iterable, final @NotNull Predicate<E> condition) {
+    public static <E> @Nullable E findFirst(final Iterable<E> iterable, final Predicate<E> condition) {
         return IteratorOps.findFirst(iterable.iterator(), condition);
     }
 
@@ -326,7 +313,7 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param condition the condition the element must satisfy
     /// @return the element found, or `null` if none was found
-    public static <E> E findLast(final @NotNull Iterable<E> iterable, final @NotNull Predicate<E> condition) {
+    public static <E> @Nullable E findLast(final Iterable<E> iterable, final Predicate<E> condition) {
         if (iterable instanceof SequencedCollection<E> sequenced) {
             return findFirst(sequenced.reversed(), condition);
         }
@@ -340,14 +327,14 @@ public final class CollectionOps {
     /// @param iterable the iterable
     /// @param condition the condition the element must satisfy
     /// @return the element removed, or `null` if none was removed
-    public static <E> E removeFirst(final @NotNull Iterable<E> iterable, final @NotNull Predicate<E> condition) {
+    public static <E> @Nullable E removeFirst(final Iterable<E> iterable, final Predicate<E> condition) {
         return IteratorOps.removeFirst(iterable.iterator(), condition);
     }
 
 
     // internal operations
 
-    static <E> Collection<E> useFastContains(final @NotNull Collection<E> c) {
+    static <E> Collection<E> useFastContains(final Collection<E> c) {
         if (!c.isEmpty() && !(c instanceof Set<?>) && c.size() <= MAX_SCAN_SIZE) {
             return new HashSet<>(c);
         }

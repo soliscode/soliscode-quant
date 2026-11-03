@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Provides instances of an [Integer] for the purposes of testing.
 ///
 /// @author evanbergstrom
@@ -35,7 +33,7 @@ public class IntegerProvider implements IntegerNumberProvider<Integer> {
     /// @param value the primitive integer value.
     /// @return an instance of the `Integer` class.
     @Override
-    public @NotNull Integer createValue(final int value) {
+    public Integer createValue(final int value) {
         return value;
     }
 }

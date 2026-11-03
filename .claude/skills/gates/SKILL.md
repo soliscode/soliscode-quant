@@ -1,12 +1,12 @@
 ---
 name: gates
-description: Run the build and quality gates for what the current branch changed — the install gate (enforcer, Checkstyle, compile, Javadoc; ErrorProne/NullAway once built) with its ErrorProne count, the touched modules' tests, and the full verify through scripts/verify.sh (every test, the coverage checks, Javadoc) — one Maven build at a time, and report green or the failures. Use before saying a task is done or before "commit and merge".
+description: Run the build and quality gates for what the current branch changed — the install gate (enforcer, Checkstyle, compile with ErrorProne and NullAway, Javadoc) with its ErrorProne count, the touched modules' tests, and the full verify through scripts/verify.sh (every test, the coverage checks, Javadoc) — one Maven build at a time, and report green or the failures. Use before saying a task is done or before "commit and merge".
 argument-hint: "[install | verify | <module>…]"
 ---
 
 # Run the gates
 
-Checkstyle, Javadoc, ErrorProne, NullAway and the JaCoCo coverage check are gates, not advisories: a finding is a failure, like a compile error. Never pass `-Dcheckstyle.skip`, `-Derrorprone.severity=WARN`, `-Dmaven.test.skip`, `-Dmaven.test.failure.ignore` or `-Djacoco.haltOnFailure=false` (`-DskipTests` is fine for the install gate), and add no per-file suppression or main-code `@SuppressWarnings`, unless the user approves it in this session. If a gate fires on code the branch did not touch, stop and tell the user which gate, file and count, and offer: (a) fix in line, (b) file a clean-up task (recommended), (c) a narrow suppression paired with a filed task to remove it.
+Checkstyle, Javadoc, ErrorProne, NullAway and the JaCoCo coverage check are gates, not advisories: a finding is a failure, like a compile error. Never pass `-Dcheckstyle.skip`, `-P '!error-prone'` or an ErrorProne option that demotes or turns off a check, `-Dmaven.test.skip`, `-Dmaven.test.failure.ignore` or `-Djacoco.haltOnFailure=false` (`-DskipTests` is fine for the install gate), and add no per-file suppression or main-code `@SuppressWarnings`, unless the user approves it in this session. If a gate fires on code the branch did not touch, stop and tell the user which gate, file and count, and offer: (a) fix in line, (b) file a clean-up task (recommended), (c) a narrow suppression paired with a filed task to remove it.
 
 **Which gates exist today.** `CLAUDE.md`, "Static-analysis gates", marks each gate Built or Designed with the issue that builds it. Run what is built; for a gate still Designed, say in the report that it does not run yet. Don't treat a Designed gate's silence as a pass.
 
@@ -25,10 +25,10 @@ Checkstyle, Javadoc, ErrorProne, NullAway and the JaCoCo coverage check are gate
 
    ```bash
    # The install gate: the enforcer and Checkstyle (validate), compile everything, tests compiled but not run,
-   # Javadoc (verify). ErrorProne/NullAway from #5.
+   # ErrorProne and NullAway (compile, main sources, Built #5), Javadoc (verify).
    # Checkstyle findings print as [ERROR] <file>:<line>:<col>: ... [Rule]; Javadoc's as <file>:<line>: warning|error:
    mvn -B -Djacoco.check.skip=true -DskipTests install > <log> 2>&1; echo "exit $?"
-   grep -c 'errorprone.info' <log>    # ErrorProne findings print with this link and no [WARNING]: must be 0 (from #5)
+   grep -c 'errorprone.info' <log>    # ErrorProne findings print with this link and no [WARNING]: must be 0. -Werror stops at the first, so fix and re-run
 
    # The full verify, from clean: Checkstyle, every test, the coverage checks, Javadoc.
    # verify.sh writes its own log and, when green, the record release.sh needs.

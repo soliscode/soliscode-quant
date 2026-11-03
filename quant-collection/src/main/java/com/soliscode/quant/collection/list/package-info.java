@@ -15,4 +15,7 @@
  */
 
 /// Classes that implement the [List][java.util.List] interface
+@NullMarked
 package com.soliscode.quant.collection.list;
+
+import org.jspecify.annotations.NullMarked;

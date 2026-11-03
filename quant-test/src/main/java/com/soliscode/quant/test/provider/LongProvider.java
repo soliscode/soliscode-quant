@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Provides instances of an [Long] for the purposes of testing.
 /// @author evanbergstrom
 /// @since 1.0
@@ -32,7 +30,7 @@ public class LongProvider implements IntegerNumberProvider<Long> {
     /// @param value the primitive long value.
     /// @return an instance of the `Long` class.
     @Override
-    public @NotNull Long createValue(final int value) {
+    public Long createValue(final int value) {
         return (long)value;
     }
 }

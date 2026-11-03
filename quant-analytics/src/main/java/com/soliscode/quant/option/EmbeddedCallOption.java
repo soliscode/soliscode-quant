@@ -1,6 +1,5 @@
 package com.soliscode.quant.option;
 
-import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.quant.core.builder.NestedAdder;
@@ -41,7 +40,7 @@ public abstract class EmbeddedCallOption extends EmbeddedOption {
     public int hashCode() {
         final int prime = 31;
         int result = super.hashCode();
-        result = prime * result + Objects.hash(price);
+        result = prime * result + Double.hashCode(price);
         return result;
     }
 

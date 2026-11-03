@@ -19,6 +19,7 @@ package com.soliscode.quant.test.assertions.collection;
 import java.util.Collection;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.platform.commons.util.StringUtils;
 import org.opentest4j.AssertionFailedError;
 
@@ -72,7 +73,7 @@ final class AssertContains extends IterableAssertion {
     }
 
     private static void checkContains(final Object expected, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
 
         assertIterablesNotNull(expected, actual, messageOrSupplier);
         if (actual instanceof Collection<?> collection) {
@@ -90,7 +91,7 @@ final class AssertContains extends IterableAssertion {
     }
 
     private static AssertionFailedError buildException(final Object expected, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
         return assertionFailure()
                 .message(messageOrSupplier)
                 .expected(expected)

@@ -18,8 +18,7 @@ package com.soliscode.quant.core.mutable;
 
 import java.io.Serializable;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /// The MutableBoolean class wraps a value of the primitive type `boolean` in an object. An object of type
 /// `MutableBoolean` contains a single field whose type is `boolean`. This class should be used in cases where a
@@ -46,7 +45,7 @@ public final class MutableBoolean implements Comparable<MutableBoolean>, Mutable
     ///
     /// @param  value a boolean value.
     /// @return a `MutableBoolean` instance representing `value`.
-    public static @NotNull MutableBoolean valueOf(final boolean value) {
+    public static MutableBoolean valueOf(final boolean value) {
         return new MutableBoolean(value);
     }
 
@@ -77,7 +76,7 @@ public final class MutableBoolean implements Comparable<MutableBoolean>, Mutable
     // Returns an immutable `Boolean` object with the same value as this `MutableBoolean`.
     // @return A `Boolean` object with the same value as this one.
     @Override
-    public @NotNull Boolean immutable() {
+    public Boolean immutable() {
         return value;
     }
 
@@ -121,7 +120,7 @@ public final class MutableBoolean implements Comparable<MutableBoolean>, Mutable
     /// @throws  NullPointerException if the argument is `null`
     /// @see     Comparable
     @Override
-    public int compareTo(final @NotNull MutableBoolean obj) {
+    public int compareTo(final MutableBoolean obj) {
         return Boolean.compare(value, obj.value);
     }
 }

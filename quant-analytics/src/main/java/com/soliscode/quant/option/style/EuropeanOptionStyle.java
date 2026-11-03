@@ -47,7 +47,7 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
     public int hashCode() {
         final int prime = 31;
         int result = super.hashCode();
-        result = prime * result + Objects.hash(expirationDate);
+        result = prime * result + Objects.hashCode(expirationDate);
         return result;
     }
 

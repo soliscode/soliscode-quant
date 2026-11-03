@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.contract.support;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.test.provider.DoubleProvider;
 import com.soliscode.quant.test.provider.ObjectProvider;
 
@@ -35,7 +33,8 @@ public interface WithDouble extends ContractSupport<Double> {
 
     /// Returns an instance of `ObjectProvider` that provides [Double] objects.
     /// @return an instance of [DoubleProvider].
-    default @NotNull ObjectProvider<Double> provider() {
+    @Override
+    default ObjectProvider<Double> provider() {
         return new DoubleProvider();
     }
 }

@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Base class for classes that implement the {@link LatticeNode} interface.
  *
@@ -27,12 +29,12 @@ public abstract class AbstractLatticeNode<F, N extends AbstractLatticeNode<F, N>
      * @param valueArg      The value for the node.
      * @param dateArg       The date for the node.
      * @param timeInYearsArg   The time in years from the base date of the lattice to the node.
-     * @param firstChild    The first child of the node.
-     * @param secondChild   The second child of the node.
+     * @param firstChild    The first child of the node, or null if it has none.
+     * @param secondChild   The second child of the node, or null if it has none.
      * @param idArg         The id for the node.
      */
     protected AbstractLatticeNode(final F valueArg, final LocalDate dateArg, final double timeInYearsArg,
-            final N firstChild, final N secondChild, final int idArg) {
+            final @Nullable N firstChild, final @Nullable N secondChild, final int idArg) {
         this.value = valueArg;
         this.date = dateArg;
         this.timeInYears = timeInYearsArg;

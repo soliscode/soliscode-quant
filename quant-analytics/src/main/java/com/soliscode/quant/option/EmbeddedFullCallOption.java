@@ -17,7 +17,6 @@ import com.soliscode.quant.option.style.OptionStyle;
  * @author evanbergstrom
  * @since 1.0.0
  */
-@SuppressWarnings("ALL")
 public class EmbeddedFullCallOption extends EmbeddedCallOption {
 
     /**

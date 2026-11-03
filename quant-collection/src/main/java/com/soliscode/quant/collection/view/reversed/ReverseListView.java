@@ -14,7 +14,6 @@ import java.util.function.IntFunction;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.collection.array.ArrayOps;
 import com.soliscode.quant.collection.proxy.ListProxy;
@@ -27,7 +26,7 @@ public class ReverseListView<E> extends ListProxy<E> {
     /// Constructs a reverse-ordered view of the specified list.
     ///
     /// @param original the list to view in reverse.
-    public ReverseListView(final @NotNull List<E> original) {
+    public ReverseListView(final List<E> original) {
         super(original);
     }
 
@@ -66,6 +65,8 @@ public class ReverseListView<E> extends ListProxy<E> {
         return hashCode;
     }
 
+    @Override
+    @SuppressWarnings("ReferenceEquality") // marks the list itself as an element, as AbstractCollection does
     public String toString() {
         Iterator<E> it = iterator();
         if (! it.hasNext()) {
@@ -85,7 +86,7 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public @NotNull Iterator<E> iterator() {
+    public Iterator<E> iterator() {
         return new ReverseListIteratorView<>(origin());
     }
 
@@ -97,12 +98,12 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public Object @NotNull [] toArray() {
+    public Object [] toArray() {
         return ArrayOps.reverse(origin().toArray());
     }
 
     @Override
-    public <T> T @NotNull [] toArray(final T @NotNull [] a) {
+    public <T> T [] toArray(final T [] a) {
         return ArrayOps.reverse(origin().toArray(a));
     }
 
@@ -119,7 +120,7 @@ public class ReverseListView<E> extends ListProxy<E> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public boolean addAll(final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final Collection<? extends E> c) {
         if (c.isEmpty()) {
             return false;
         } else {
@@ -130,7 +131,7 @@ public class ReverseListView<E> extends ListProxy<E> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final int index, final Collection<? extends E> c) {
         int size = origin().size();
         checkAddIndex(index, size);
         if (c.isEmpty()) {
@@ -193,17 +194,17 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public @NotNull ListIterator<E> listIterator() {
+    public ListIterator<E> listIterator() {
         return new ReverseListIteratorView<>(origin());
     }
 
     @Override
-    public @NotNull ListIterator<E> listIterator(final int index) {
+    public ListIterator<E> listIterator(final int index) {
         return new ReverseListIteratorView<>(origin(), index);
     }
 
     @Override
-    public @NotNull List<E> subList(final int fromIndex, final int toIndex) {
+    public List<E> subList(final int fromIndex, final int toIndex) {
         int size = origin().size();
         Objects.checkFromToIndex(fromIndex, toIndex, size);
         return new ReverseListView<>(origin().subList(size - toIndex, size - fromIndex));

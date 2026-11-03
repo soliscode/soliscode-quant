@@ -18,8 +18,7 @@ package com.soliscode.quant.test.assertions.actions;
 
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /// Utility class for creating assertion actions to provide to methods that are being tested. Three versions of each
 /// method are provided, with two versions allowing the provision of additional message text.
@@ -35,7 +34,7 @@ public final class AssertActions {
     /// @param expected the set of objects that should be consumed.
     /// @return a consumer that expects a specific set of objects.
     /// @see AssertConsumeOnly
-    public static <T> @NotNull AssertConsumer<T> consumeOnly(final @NotNull Iterable<T> expected) {
+    public static <T> AssertConsumer<T> consumeOnly(final Iterable<T> expected) {
         return new AssertConsumeOnly<>(expected);
     }
 
@@ -45,7 +44,7 @@ public final class AssertActions {
     /// @param expected the set of objects that should be consumed.
     /// @param message the text to include in the exception.
     /// @return a consumer that expects a specific set of objects.
-    public static <T> @NotNull AssertConsumer<T> consumeOnly(final @NotNull Iterable<T> expected,
+    public static <T> AssertConsumer<T> consumeOnly(final Iterable<T> expected,
                                                              final @Nullable String message) {
         return new AssertConsumeOnly<>(expected, message);
     }
@@ -56,7 +55,7 @@ public final class AssertActions {
     /// @param expected the set of objects that should be consumed.
     /// @param messageSupplier the supplier of the text to include in the exception.
     /// @return a consumer that expects a specific set of objects.
-    public static <T> @NotNull AssertConsumer<T> consumeOnly(final @NotNull Iterable<T> expected,
+    public static <T> AssertConsumer<T> consumeOnly(final Iterable<T> expected,
                                                              final @Nullable Supplier<String> messageSupplier) {
         return new AssertConsumeOnly<>(expected, messageSupplier);
     }
@@ -66,7 +65,7 @@ public final class AssertActions {
     /// @param expected the set of objects that should be consumed.
     /// @return a consumer that expects a specific set of objects.
     /// @see AssertConsumeExactly
-    public static <T> AssertConsumer<T> consumeExactly(final @NotNull Iterable<T> expected) {
+    public static <T> AssertConsumer<T> consumeExactly(final Iterable<T> expected) {
         return new AssertConsumeExactly<>(expected);
     }
 
@@ -77,7 +76,7 @@ public final class AssertActions {
     /// @param message the text to include in the exception.
     /// @return a consumer that expects a specific set of objects.
     /// @see AssertConsumeExactly
-    public static <T> AssertConsumer<T> consumeExactly(final @NotNull Iterable<T> expected,
+    public static <T> AssertConsumer<T> consumeExactly(final Iterable<T> expected,
                                                        final @Nullable String message) {
         return new AssertConsumeExactly<>(expected, message);
     }
@@ -89,7 +88,7 @@ public final class AssertActions {
     /// @param messageSupplier the supplier of the text to include in the exception.
     /// @return a consumer that expects a specific set of objects.
     /// @see AssertConsumeExactly
-    public static <T> AssertConsumer<T> consumeExactly(final @NotNull Iterable<T> expected,
+    public static <T> AssertConsumer<T> consumeExactly(final Iterable<T> expected,
                                                        final @Nullable Supplier<String> messageSupplier) {
         return new AssertConsumeExactly<>(expected, messageSupplier);
     }

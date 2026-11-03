@@ -15,4 +15,7 @@
  */
 
 /// Classes that implement a view on a collection.
+@NullMarked
 package com.soliscode.quant.collection.view;
+
+import org.jspecify.annotations.NullMarked;

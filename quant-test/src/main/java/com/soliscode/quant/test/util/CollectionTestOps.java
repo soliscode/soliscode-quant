@@ -10,8 +10,7 @@ import java.util.ListIterator;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.jetbrains.annotations.NotNull;
-
+import org.jspecify.annotations.Nullable;
 
 /// This class consists exclusively of static methods that operate on or return collections.
 ///
@@ -45,7 +44,7 @@ public final class CollectionTestOps {
         return new PreventNullsCollection<>(c);
     }
 
-    private record PreventNullsCollection<E>(@NotNull Collection<E> collection) implements Collection<E> {
+    private record PreventNullsCollection<E>(Collection<E> collection) implements Collection<E> {
 
         @Override
             public int size() {
@@ -66,20 +65,17 @@ public final class CollectionTestOps {
             }
 
             @Override
-            @NotNull
             public Iterator<E> iterator() {
                 return collection.iterator();
             }
 
             @Override
-            @NotNull
-            public Object @NotNull [] toArray() {
+            public Object [] toArray() {
                 return collection.toArray();
             }
 
             @Override
-            @NotNull
-            public <T> T @NotNull [] toArray(@NotNull final T @NotNull [] a) {
+            public <T> T [] toArray(final T [] a) {
                 return collection.toArray(a);
             }
 
@@ -100,7 +96,7 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public boolean containsAll(@NotNull final Collection<?> c) {
+            public boolean containsAll(final Collection<?> c) {
                 if (collection.contains(null)) {
                     throw new NullPointerException();
                 }
@@ -108,7 +104,7 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public boolean addAll(@NotNull final Collection<? extends E> c) {
+            public boolean addAll(final Collection<? extends E> c) {
                 if (collection.contains(null)) {
                     throw new NullPointerException();
                 }
@@ -116,7 +112,7 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public boolean removeAll(@NotNull final Collection<?> c) {
+            public boolean removeAll(final Collection<?> c) {
                 if (collection.contains(null)) {
                     throw new NullPointerException();
                 }
@@ -124,7 +120,7 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public boolean retainAll(@NotNull final Collection<?> c) {
+            public boolean retainAll(final Collection<?> c) {
                 if (collection.contains(null)) {
                     throw new NullPointerException();
                 }
@@ -142,6 +138,7 @@ public final class CollectionTestOps {
             }
 
             @Override
+            @SuppressWarnings("UndefinedEquals") // a wrapper is equal when the collections it wraps are
             public boolean equals(final Object obj) {
                 if (obj instanceof PreventNullsCollection<?> prevent) {
                     return collection.equals(prevent.collection);
@@ -165,7 +162,7 @@ public final class CollectionTestOps {
         return new PreventNullsList<>(c);
     }
 
-    private record PreventNullsList<E>(@NotNull List<E> list) implements List<E> {
+    private record PreventNullsList<E>(List<E> list) implements List<E> {
 
         @Override
             public int size() {
@@ -183,20 +180,17 @@ public final class CollectionTestOps {
             }
 
             @Override
-            @NotNull
             public Iterator<E> iterator() {
                 return list.iterator();
             }
 
             @Override
-            @NotNull
-            public Object @NotNull [] toArray() {
+            public Object [] toArray() {
                 return list.toArray();
             }
 
             @Override
-            @NotNull
-            public <T> T @NotNull [] toArray(final T @NotNull [] a) {
+            public <T> T [] toArray(final T [] a) {
                 return list.toArray(a);
             }
 
@@ -214,13 +208,13 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public boolean containsAll(@NotNull final Collection<?> c) {
+            public boolean containsAll(final Collection<?> c) {
                 //noinspection SlowListContainsAll
                 return list.containsAll(c);
             }
 
             @Override
-            public boolean addAll(@NotNull final Collection<? extends E> c) {
+            public boolean addAll(final Collection<? extends E> c) {
                 if (list.contains(null)) {
                     throw new NullPointerException();
                 }
@@ -236,12 +230,12 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public boolean removeAll(final @NotNull Collection<?> c) {
+            public boolean removeAll(final Collection<?> c) {
                 return list.removeAll(c);
             }
 
             @Override
-            public boolean retainAll(final @NotNull Collection<?> c) {
+            public boolean retainAll(final Collection<?> c) {
                 return list.retainAll(c);
             }
 
@@ -292,19 +286,16 @@ public final class CollectionTestOps {
             }
 
             @Override
-            @NotNull
             public ListIterator<E> listIterator() {
                 return list.listIterator();
             }
 
             @Override
-            @NotNull
             public ListIterator<E> listIterator(final int index) {
                 return list.listIterator(index);
             }
 
             @Override
-            @NotNull
             public List<E> subList(final int fromIndex, final int toIndex) {
                 return list.subList(fromIndex, toIndex);
             }
@@ -326,13 +317,13 @@ public final class CollectionTestOps {
             }
         }
 
-    /// Creates a mutable list of three elements.
+    /// Creates a mutable list of three elements, any of which may be `null`.
     /// @param e1 the first element.
     /// @param e2 the second element.
     /// @param e3 the third element.
     /// @param <E> the element type.
     /// @return a new list holding the elements in order.
-    public static <E> List<E> listOf(final E e1, final E e2, final E e3)   {
+    public static <E> List<E> listOf(final @Nullable E e1, final @Nullable E e2, final @Nullable E e3) {
         List<E> l = new ArrayList<>();
         l.add(e1);
         l.add(e2);
@@ -345,7 +336,7 @@ public final class CollectionTestOps {
     /// @param parameter the index of the generic parameter to get the class for.
     /// @return the class object fo the generic parameter.
     @SuppressWarnings("unchecked")
-    public static Class<?> getGenericParameter(final @NotNull Object o, final int parameter) {
+    public static Class<?> getGenericParameter(final Object o, final int parameter) {
         TypeVariable<Class<?>> var =
                 (TypeVariable<Class<?>>) Arrays.stream(o.getClass().getTypeParameters()).toArray()[0];
         return var.getGenericDeclaration();

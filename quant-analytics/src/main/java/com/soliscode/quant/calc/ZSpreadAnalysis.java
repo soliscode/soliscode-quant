@@ -3,7 +3,6 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 
@@ -57,6 +56,7 @@ public class ZSpreadAnalysis implements BondAnalysis {
      * Returns the price of the bond at the settle date.
      * @return the price of the bond.
      */
+    @Override
     public final double getPrice() {
         return price;
     }
@@ -74,6 +74,7 @@ public class ZSpreadAnalysis implements BondAnalysis {
      * first derivative of the present value with respect to the z-spread.
      * @return the z-spread duration of the bond,
      */
+    @Override
     public final double getDuration() {
         return pvD.getPartialDerivative(1);
     }
@@ -83,6 +84,7 @@ public class ZSpreadAnalysis implements BondAnalysis {
      * second derivative of the present value with respect to the z-spread.
      * @return the z-spread convexity of the bond,
      */
+    @Override
     public final double getConvexity() {
         return pvD.getPartialDerivative(2);
     }
@@ -91,7 +93,8 @@ public class ZSpreadAnalysis implements BondAnalysis {
      * Returns the date that the trade is settled.
      * @return the settlement date.
      */
-    public final @NotNull LocalDate getSettleDate() {
+    @Override
+    public final LocalDate getSettleDate() {
         return settleDate;
     }
 
@@ -107,6 +110,7 @@ public class ZSpreadAnalysis implements BondAnalysis {
      * Returns the present value based upon the yield.
      * @return the present value.
      */
+    @Override
     public double getPresentValue() {
         return pvD.getValue();
     }
@@ -115,6 +119,7 @@ public class ZSpreadAnalysis implements BondAnalysis {
      * Returns the accrued interest at the settlement date.
      * @return the accrued interest.
      */
+    @Override
     public double getAccruedInterest() {
         return accruedInterest;
     }

@@ -5,8 +5,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.ListIterator;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.collection.CollectionOps;
 import com.soliscode.quant.collection.list.ListOps;
@@ -26,13 +24,13 @@ import com.soliscode.quant.collection.view.Views;
 public abstract class AbstractListSeries<K,V> extends AbstractSeries<K,V> {
 
     /// The sorted list that stores the points of this series.
-    protected final @NotNull SortedList<Series.Point<K,V>> points;
+    protected final SortedList<Series.Point<K,V>> points;
 
     /// Creates a series stored in the given sorted list, with its points ordered by the natural ordering of their
     /// keys.
     ///
     /// @param pointsArg the sorted list that stores the points
-    protected AbstractListSeries(final @NotNull SortedList<Series.Point<K,V>> pointsArg) {
+    protected AbstractListSeries(final SortedList<Series.Point<K,V>> pointsArg) {
         super();
         this.points = pointsArg;
     }
@@ -42,8 +40,8 @@ public abstract class AbstractListSeries<K,V> extends AbstractSeries<K,V> {
     ///
     /// @param pointsArg the sorted list that stores the points
     /// @param keyComparator the comparator that orders the keys
-    protected AbstractListSeries(final @NotNull SortedList<Series.Point<K,V>> pointsArg,
-                                 final @NotNull Comparator<? super K> keyComparator) {
+    protected AbstractListSeries(final SortedList<Series.Point<K,V>> pointsArg,
+                                 final Comparator<? super K> keyComparator) {
         super(keyComparator);
         this.points = pointsArg;
     }
@@ -82,17 +80,17 @@ public abstract class AbstractListSeries<K,V> extends AbstractSeries<K,V> {
 
     /// {@inheritDoc}
     @Override
-    public boolean containsAll(@NotNull final Collection<?> c) {
+    public boolean containsAll(final Collection<?> c) {
         return CollectionOps.containsAll(points, c);
     }
 
     @Override
-    public boolean removeAll(@NotNull final Collection<?> c) {
+    public boolean removeAll(final Collection<?> c) {
         return CollectionOps.removeAll(points, c);
     }
 
     @Override
-    public boolean retainAll(@NotNull final Collection<?> c) {
+    public boolean retainAll(final Collection<?> c) {
         return CollectionOps.retainAll(points, c);
     }
 
@@ -117,47 +115,41 @@ public abstract class AbstractListSeries<K,V> extends AbstractSeries<K,V> {
     }
 
     @Override
-    @NotNull
     public ListIterator<Series.Point<K,V>> listIterator() {
         return points.listIterator();
     }
 
     @Override
-    @NotNull
     public ListIterator<Series.Point<K,V>> listIterator(final int index) {
         return points.listIterator(index);
     }
 
     @Override
-    public int indexOfKey(final @NotNull K key) {
+    public int indexOfKey(final K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binarySearch(keyList, key, keyComparator());
     }
 
-    @Contract(pure = true)
     @Override
-    public int lowerKeyIndex(final @NotNull K key) {
+    public int lowerKeyIndex(final K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binaryLowerIndexSearch(keyList, key, keyComparator());
     }
 
-    @Contract(pure = true)
     @Override
-    public int higherKeyIndex(final @NotNull K key) {
+    public int higherKeyIndex(final K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binaryHigherIndexSearch(keyList,key, keyComparator());
     }
 
-    @Contract(pure = true)
     @Override
-    public int floorKeyIndex(final @NotNull K key) {
+    public int floorKeyIndex(final K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binaryFloorIndexSearch(keyList, key, keyComparator());
     }
 
-    @Contract(pure = true)
     @Override
-    public int ceilingKeyIndex(final @NotNull K key) {
+    public int ceilingKeyIndex(final K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binaryCeilingIndexSearch(keyList, key, keyComparator());
     }

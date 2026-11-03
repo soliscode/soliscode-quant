@@ -10,7 +10,6 @@ import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
 
-
 /**
  * This class contains methods for performing yield calculations for a bond that only pays interest at maturity.
  * It contains methods for calculating Yield, Price and Present Value depending on the starting parameter. The

@@ -13,4 +13,7 @@
  * Swaps and Derivatives Association (ISDA) or the International Capital Market Association (ICMA). These organizations
  * develop and publish standard market conventions that are widely accepted and used by market participants.</p>
  */
+@NullMarked
 package com.soliscode.quant.time.daycount;
+
+import org.jspecify.annotations.NullMarked;

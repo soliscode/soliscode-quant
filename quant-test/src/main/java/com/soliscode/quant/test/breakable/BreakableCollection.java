@@ -25,8 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.test.OptionalMethod;
 import com.soliscode.quant.test.contract.CollectionMethods;
@@ -308,11 +307,11 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
 
     private static final int DEFAULT_CAPACITY = 10;
 
-    private final @NotNull Collection<E> collection;
+    private final Collection<E> collection;
     private boolean permitsNulls;
     private boolean permitsDuplicates;
     private boolean permitsIncompatibleTypes;
-    private final @NotNull Class<?> compatibleType;
+    private final Class<?> compatibleType;
 
     /// Creates an empty collection that has no breaks.
     public BreakableCollection() {
@@ -321,13 +320,13 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
 
     /// Creates a breakable collection from an existing instance.
     /// @param other the breakable collection to copy.
-    public BreakableCollection(final @NotNull BreakableCollection<E> other) {
+    public BreakableCollection(final BreakableCollection<E> other) {
         this(new ArrayList<>(other.collection), new HashSet<>(), 0);
     }
 
     /// Creates a breakable iterable from an iterable.
     /// @param collectionArg the iterator to use for the elements.
-    public BreakableCollection(final @NotNull Collection<E> collectionArg) {
+    public BreakableCollection(final Collection<E> collectionArg) {
         this(new ArrayList<>(collectionArg), new HashSet<>(), 0);
     }
 
@@ -338,7 +337,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @param breaks          the breaks for the collection.
     /// @param characteristics the characteristics for the collection.
     /// @throws NullPointerException if either the `c` or the `breaks` parameters are null.
-    public BreakableCollection(final @NotNull Collection<E> c, final @NotNull Collection<Break> breaks,
+    public BreakableCollection(final Collection<E> c, final Collection<Break> breaks,
                                final int characteristics) {
         super(c, breaks, characteristics);
         this.collection = Objects.requireNonNull(c);
@@ -487,7 +486,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @see Collection#toArray()
     @SuppressWarnings({"DataFlowIssue", "NullableProblems"})
     @Override
-    public  Object [] toArray() {
+    public Object @Nullable [] toArray() {
         if (hasBreak(TO_ARRAY_RETURNS_NULL)) {
             return null;
         }
@@ -523,7 +522,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @see Collection#toArray(Object[])
     @SuppressWarnings({"DataFlowIssue", "NullableProblems"})
     @Override
-    public <T> T[] toArray(final @NotNull T @NotNull [] a) {
+    public <T> T @Nullable [] toArray(final T [] a) {
         if (hasBreak(TO_ARRAY_STORE_RETURNS_NULL)) {
             return null;
         } else if (hasBreak(TO_ARRAY_STORE_DOES_NOT_COPY_ELEMENTS)) {
@@ -663,7 +662,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     ///         incompatible types.
     /// @see Collection#containsAll(Collection)
     @Override
-    public boolean containsAll(final @NotNull Collection<?> c) {
+    public boolean containsAll(final Collection<?> c) {
         if (supportsMethod(CollectionMethods.Add)) {
             c.forEach(this::checkArgument);
             if (hasBreak(CONTAINS_ALL_ALWAYS_RETURNS_TRUE)) {
@@ -711,7 +710,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     ///                            not support incompatible types.
     /// @throws UnsupportedOperationException if this collection does not support this method.
     @Override
-    public boolean addAll(final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final Collection<? extends E> c) {
         if (supportsMethod(CollectionMethods.AddAll)) {
             boolean result = false;
             if (c.stream().allMatch(this::checkNewElement)) {
@@ -771,8 +770,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     ///         not support incompatible types.
     /// @throws UnsupportedOperationException if this collection does not support this method.
     @Override
-    @Contract(mutates="this")
-    public boolean removeAll(final @NotNull Collection<?> c) {
+    public boolean removeAll(final Collection<?> c) {
         if (supportsMethod(CollectionMethods.RemoveAll)) {
             if (c == null && hasBreak(REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION)) {
                 return false;
@@ -830,7 +828,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @throws NullPointerException if the specified filter is null
     /// @throws UnsupportedOperationException if the `removeIf` operation is not supported by this collection
     @Override
-    @Contract(mutates="this")
     public boolean removeIf(final Predicate<? super E> filter) {
         if (supportsMethod(CollectionMethods.RemoveIf)) {
             if (filter == null && hasBreak(REMOVE_IF_DOES_NOT_THROW_ON_NULL_FILTER)) {
@@ -903,7 +900,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     ///         not support incompatible types.
     /// @throws UnsupportedOperationException if this collection does not support this method.
     @Override
-    public boolean retainAll(final @NotNull Collection<?> c) {
+    public boolean retainAll(final Collection<?> c) {
         if (supportsMethod(CollectionMethods.RetainAll)) {
             c.forEach(this::checkArgument);
             boolean result = false;
@@ -965,7 +962,8 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
 
     /// returns the elements as an unbroken instance of `Collection'
     /// @return an unbroken collection.
-    public @NotNull Collection<E> unbroken() {
+    @Override
+    public Collection<E> unbroken() {
         return collection;
     }
 
@@ -1012,8 +1010,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
         protected boolean permitsDuplicates;
         /// Whether the collection being built permits elements of incompatible types.
         protected boolean permitsIncompatibleTypes;
-        /// The optional methods that the collection being built does not support.
-        protected final Collection<OptionalMethod> unsupportedMethods;
 
         /// Default constructor to be called by default constructors for subclasses.
         protected AbstractBuilder() {
@@ -1023,9 +1019,8 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
         /// Creates a builder that adds elements to the collection provided. The collection being built permits `null`,
         /// duplicate and incompatible elements.
         /// @param elements the collection that holds the elements of the collection being built.
-        protected AbstractBuilder(final @NotNull Collection<E> elements) {
+        protected AbstractBuilder(final Collection<E> elements) {
             super(elements);
-            this.unsupportedMethods = new ArrayList<>();
             this.permitsNulls = true;
             this.permitsDuplicates = true;
             this.permitsIncompatibleTypes = true;
@@ -1036,7 +1031,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
         /// @throws NullPointerException if the argument is `null`.
         protected AbstractBuilder(final AbstractBuilder<B,C, E> other) {
             super(other);
-            this.unsupportedMethods = new ArrayList<>(other.unsupportedMethods);
             this.permitsNulls = other.permitsNulls;
             this.permitsDuplicates = other.permitsDuplicates;
             this.permitsIncompatibleTypes = other.permitsIncompatibleTypes;
@@ -1067,6 +1061,8 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
         }
 
         /// Sets the builder to construct a collection that does not support the method provided as the argument.
+        /// The same as [BreakableIterable.AbstractBuilder#doesNotSupport(OptionalMethod)]: both record the method in
+        /// one set.
         /// @param method the method that the collection does not support.
         /// @return the builder.
         public final B doesNotSupportMethod(final OptionalMethod method) {
@@ -1102,6 +1098,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
 
         /// Build a BreakableCollection objects using the values from the builder.
         /// @return a new BreakableCollection object.
+        @Override
         public BreakableCollection<E> build() {
             BreakableCollection<E> broken = new BreakableCollection<>(elements, breaks, characteristics);
             broken.setPermitsNulls(permitsNulls);
@@ -1116,8 +1113,8 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @param <E> the element type.
     /// @param elementProvider the element provider to use.
     /// @return a collection provider for breakable collections.
-    public static <E> @NotNull CollectionProvider<E, BreakableCollection<E>> collectionProvider(
-            final @NotNull ObjectProvider<E> elementProvider) {
+    public static <E> CollectionProvider<E, BreakableCollection<E>> collectionProvider(
+            final ObjectProvider<E> elementProvider) {
         return CollectionProviders.from(
                 BreakableCollection::new,
                 BreakableCollection::new,
@@ -1132,9 +1129,9 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @param elementProvider the element provider to use.
     /// @param breaks the breaks to apply to each instance of `BreakableCollection`.
     /// @return a collection provider for breakable collections.
-    public static <E> @NotNull CollectionProvider<E, BreakableCollection<E>> collectionProvider(
-            final @NotNull ObjectProvider<E> elementProvider,
-            final @NotNull Set<Break> breaks) {
+    public static <E> CollectionProvider<E, BreakableCollection<E>> collectionProvider(
+            final ObjectProvider<E> elementProvider,
+            final Set<Break> breaks) {
         return CollectionProviders.from(
                 () -> new BreakableCollection<>(new ArrayList<>(), breaks, 0),
                 (o) -> new BreakableCollection<>(new ArrayList<>(o.collection), breaks, 0),
@@ -1148,7 +1145,7 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @param <E> the element type.
     public interface WithProvider<E> extends CollectionProviderSupport<E, BreakableCollection<E>> {
         @Override
-        default @NotNull CollectionProvider<E, BreakableCollection<E>> provider() {
+        default CollectionProvider<E, BreakableCollection<E>> provider() {
             return BreakableCollection.collectionProvider(elementProvider());
         }
     }

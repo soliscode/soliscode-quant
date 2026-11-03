@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.NavigableMap;
 import java.util.NavigableSet;
 
+import org.jspecify.annotations.Nullable;
+
 /// Utility class to implement the [TypedNavigableMap] interface.
 ///
 /// @param <K> The type of the keys for the map.
@@ -35,48 +37,48 @@ public abstract class AbstractTypedNavigableMap<K> extends AbstractTypedSortedMa
     protected abstract NavigableMap<TypedKey<K, ?>, Object> internalMap();
 
     @Override
-    public Map.Entry<TypedKey<K, ?>, Object> lowerEntry(final TypedKey<K, ?> key) {
+    public Map.@Nullable Entry<TypedKey<K, ?>, Object> lowerEntry(final TypedKey<K, ?> key) {
         return internalMap().lowerEntry(key);
     }
 
     @Override
-    public TypedKey<K, ?> lowerKey(final TypedKey<K, ?> key) {
+    public @Nullable TypedKey<K, ?> lowerKey(final TypedKey<K, ?> key) {
         return internalMap().lowerKey(key);
     }
 
     @Override
-    public Map.Entry<TypedKey<K, ?>, ?> floorEntry(final TypedKey<K, ?> key) {
+    public Map.@Nullable Entry<TypedKey<K, ?>, ?> floorEntry(final TypedKey<K, ?> key) {
         return internalMap().floorEntry(key);
     }
 
     @Override
-    public TypedKey<K, ?> floorKey(final TypedKey<K, ?> key) {
+    public @Nullable TypedKey<K, ?> floorKey(final TypedKey<K, ?> key) {
         return internalMap().floorKey(key);
     }
 
     @Override
-    public Map.Entry<TypedKey<K, ?>, ?> ceilingEntry(final TypedKey<K, ?> key) {
+    public Map.@Nullable Entry<TypedKey<K, ?>, ?> ceilingEntry(final TypedKey<K, ?> key) {
         return internalMap().ceilingEntry(key);
     }
 
     @Override
-    public TypedKey<K, ?> ceilingKey(final TypedKey<K, ?> key) {
+    public @Nullable TypedKey<K, ?> ceilingKey(final TypedKey<K, ?> key) {
         return internalMap().ceilingKey(key);
     }
 
     @Override
-    public Map.Entry<TypedKey<K, ?>, ?> higherEntry(final TypedKey<K, ?> key) {
+    public Map.@Nullable Entry<TypedKey<K, ?>, ?> higherEntry(final TypedKey<K, ?> key) {
         return internalMap().higherEntry(key);
     }
 
     @Override
-    public TypedKey<K, ?> higherKey(final TypedKey<K, ?> key) {
+    public @Nullable TypedKey<K, ?> higherKey(final TypedKey<K, ?> key) {
         return internalMap().higherKey(key);
     }
 
     @Override
     public TypedNavigableMap<K> descendingMap() {
-        return null;
+        return new TypedNavigableMapView<>(internalMap().descendingMap());
     }
 
     @Override
@@ -109,7 +111,7 @@ public abstract class AbstractTypedNavigableMap<K> extends AbstractTypedSortedMa
 
         private final NavigableMap<TypedKey<K, ?>, Object> map;
 
-        public TypedNavigableMapView(final NavigableMap<TypedKey<K, ?>, Object> mapArg) {
+        TypedNavigableMapView(final NavigableMap<TypedKey<K, ?>, Object> mapArg) {
             this.map = mapArg;
         }
 

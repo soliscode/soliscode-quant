@@ -4,8 +4,6 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.function.BiFunction;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.breakable.Break;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
@@ -25,7 +23,7 @@ public abstract class DynamicContract<E,C extends Iterable<E>> extends AbstractT
     }
 
     @Override
-    public @NotNull CollectionProvider<E, C> provider() {
+    public CollectionProvider<E, C> provider() {
         return providerCreator.apply(elementProvider(), breaks);
     }
 }

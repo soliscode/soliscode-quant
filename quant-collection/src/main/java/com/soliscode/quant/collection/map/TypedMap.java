@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 /// A map whose keys are [TypedKey]s, each of which carries the class of the value stored for it, so values of
 /// different types can be stored and retrieved without casting.
@@ -46,7 +46,7 @@ public interface TypedMap<K> {
     ///
     /// @param key the key whose presence in this map is to be tested
     /// @return `true` if this map contains a mapping for the key
-    boolean containsKey(@NotNull TypedKey<K, ?> key);
+    boolean containsKey(TypedKey<K, ?> key);
 
     /// Returns `true` if this map maps one or more keys to the specified value.
     ///
@@ -59,7 +59,7 @@ public interface TypedMap<K> {
     /// @param <V> the type of the value stored for the key
     /// @param key the key whose value is to be returned
     /// @return the value to which the key is mapped, or `null` if there is none
-    <V> V get(@NotNull TypedKey<K, V> key);
+    <V> @Nullable V get(TypedKey<K, V> key);
 
     /// Associates the specified value with the specified key, replacing any value the key was mapped to.
     ///
@@ -67,19 +67,19 @@ public interface TypedMap<K> {
     /// @param key   the key with which the value is to be associated
     /// @param value the value to be associated with the key
     /// @return the previous value for the key, or `null` if there was none
-    <V> V put(@NotNull TypedKey<K, V> key, V value);
+    <V> @Nullable V put(TypedKey<K, V> key, V value);
 
     /// Removes the mapping for the specified key, if present.
     ///
     /// @param <V> the type of the value stored for the key
     /// @param key the key whose mapping is to be removed
     /// @return the value the key was mapped to, or `null` if there was none
-    <V> V remove(@NotNull TypedKey<K, V> key);
+    <V> @Nullable V remove(TypedKey<K, V> key);
 
     /// Copies all the mappings from the specified map to this map.
     ///
     /// @param other the map whose mappings are to be stored in this map
-    void putAll(@NotNull TypedHashMap<K> other);
+    void putAll(TypedHashMap<K> other);
 
     /// Removes all the mappings from this map.
     void clear();
@@ -87,24 +87,24 @@ public interface TypedMap<K> {
     /// Returns a set view of the keys contained in this map.
     ///
     /// @return a set view of the keys contained in this map
-    @NotNull Set<TypedKey<K, ?>> keySet();
+    Set<TypedKey<K, ?>> keySet();
 
     /// Returns a collection view of the values contained in this map.
     ///
     /// @return a collection view of the values contained in this map
-    @NotNull Collection<Object> values();
+    Collection<Object> values();
 
     /// Returns a set view of the mappings contained in this map.
     ///
     /// @return a set view of the mappings contained in this map
-    @NotNull Set<Map.Entry<TypedKey<K, ?>, Object>> entrySet();
+    Set<Map.Entry<TypedKey<K, ?>, Object>> entrySet();
 
     /// Returns a set view of the mappings contained in this map whose values are instances of the specified class.
     ///
     /// @param <V>        the type of the values in the returned mappings
     /// @param valueClass the class the values must be instances of
     /// @return a set view of the mappings whose values are instances of `valueClass`
-    <V> @NotNull Set<Map.Entry<TypedKey<K, ?>, V>> entrySet(@NotNull Class<V> valueClass);
+    <V> Set<Map.Entry<TypedKey<K, ?>, V>> entrySet(Class<V> valueClass);
 
     /// Returns the value to which the specified key is mapped, or `defaultValue` if this map contains no mapping
     /// for the key.
@@ -113,7 +113,7 @@ public interface TypedMap<K> {
     /// @param key          the key whose value is to be returned
     /// @param defaultValue the value to return if the key has no mapping
     /// @return the value to which the key is mapped, or `defaultValue` if there is none
-    default <V> V getOrDefault(final @NotNull TypedKey<K, V> key, final V defaultValue) {
+    default <V> @Nullable V getOrDefault(final TypedKey<K, V> key, final V defaultValue) {
         final V v = get(key);
         return ((v != null) || containsKey(key)) ? v : defaultValue;
     }
@@ -125,7 +125,7 @@ public interface TypedMap<K> {
     /// @param key   the key with which the value is to be associated
     /// @param value the value to be associated with the key
     /// @return the current value for the key, or the result of [#put] if there was none
-    default <V> V putIfAbsent(final @NotNull TypedKey<K, V> key, final V value) {
+    default <V> @Nullable V putIfAbsent(final TypedKey<K, V> key, final V value) {
         V v = get(key);
         if (v == null) {
             v = put(key, value);
@@ -139,7 +139,7 @@ public interface TypedMap<K> {
     /// @param key   the key whose mapping is to be removed
     /// @param value the value the key must be mapped to
     /// @return `true` if the mapping was removed
-    default <V> boolean remove(final @NotNull TypedKey<K, V> key, final V value) {
+    default <V> boolean remove(final TypedKey<K, V> key, final V value) {
         final Object currentValue = get(key);
         if (!Objects.equals(currentValue, value) || (currentValue == null && !containsKey(key))) {
             return false;
@@ -156,7 +156,7 @@ public interface TypedMap<K> {
     /// @param oldValue the value the key must be mapped to
     /// @param newValue the value to be associated with the key
     /// @return `true` if the value was replaced
-    default <V> boolean replace(final @NotNull TypedKey<K, V> key, final V oldValue, final V newValue) {
+    default <V> boolean replace(final TypedKey<K, V> key, final V oldValue, final V newValue) {
         Object curValue = get(key);
         if (!Objects.equals(curValue, oldValue) || (curValue == null && !containsKey(key))) {
             return false;
@@ -172,7 +172,7 @@ public interface TypedMap<K> {
     /// @param key   the key whose value is to be replaced
     /// @param value the value to be associated with the key
     /// @return the previous value for the key, or `null` if there was no mapping
-    default <V> V replace(final @NotNull TypedKey<K, V> key, final V value) {
+    default <V> @Nullable V replace(final TypedKey<K, V> key, final V value) {
         V currentValue = get(key);
         if ((currentValue != null) || containsKey(key)) {
             currentValue = put(key, value);
@@ -188,8 +188,8 @@ public interface TypedMap<K> {
     /// @param mappingFunction the function that computes the value
     /// @return the current (existing or computed) value for the key, or `null` if there is none
     /// @throws NullPointerException if `mappingFunction` is `null`
-    default <V> V computeIfAbsent(final @NotNull TypedKey<K, V> key,
-                                  final @NotNull Function<? super K, ? extends V> mappingFunction) {
+    default <V> @Nullable V computeIfAbsent(final TypedKey<K, V> key,
+                                  final Function<? super K, ? extends V> mappingFunction) {
         Objects.requireNonNull(mappingFunction);
         final V value = get(key);
         if (value == null) {
@@ -210,8 +210,8 @@ public interface TypedMap<K> {
     /// @param remappingFunction the function that computes the new value
     /// @return the new value for the key, or `null` if there is none
     /// @throws NullPointerException if `remappingFunction` is `null`
-    default <V> V computeIfPresent(final @NotNull TypedKey<K, V> key,
-                                   final @NotNull BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+    default <V> @Nullable V computeIfPresent(final TypedKey<K, V> key,
+                                   final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
         Objects.requireNonNull(remappingFunction);
         final V oldValue = get(key);
         if (oldValue != null) {
@@ -236,8 +236,8 @@ public interface TypedMap<K> {
     /// @param remappingFunction the function that computes the new value
     /// @return the new value for the key, or `null` if there is none
     /// @throws NullPointerException if `remappingFunction` is `null`
-    default <V> V compute(final @NotNull TypedKey<K, V> key,
-                          final @NotNull BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+    default <V> @Nullable V compute(final TypedKey<K, V> key,
+                          final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
         Objects.requireNonNull(remappingFunction);
         V oldValue = get(key);
         V newValue = remappingFunction.apply(key.getKey(), oldValue);

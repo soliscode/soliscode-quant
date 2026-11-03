@@ -1,10 +1,9 @@
 package com.soliscode.quant.instrument.us.municipal;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
-
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.ZeroCouponBond;
@@ -51,7 +50,7 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
         }
 
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
@@ -61,10 +60,10 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
         }
 
         @Override
-        public @NotNull MunicipalZeroCouponBond build() {
+        public MunicipalZeroCouponBond build() {
             BondMarket market = Markets.US_MUNICIPAL_BOND_MARKET;
 
-            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now());
+            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now(ZoneId.systemDefault()));
             LocalDate maturityDate = getMaturityDate().orElseThrow(() ->
                     new IncompleteBuilderException("Missing maturity date"));
 

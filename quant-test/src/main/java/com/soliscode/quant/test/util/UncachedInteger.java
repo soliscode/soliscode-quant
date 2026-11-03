@@ -114,8 +114,8 @@ public class UncachedInteger extends Number implements Comparable<UncachedIntege
      */
     @Override
     public boolean equals(final Object obj) {
-        if (obj instanceof UncachedInteger) {
-            return value == ((UncachedInteger) obj).intValue();
+        if (obj instanceof UncachedInteger other) {
+            return value == other.intValue();
         } else {
             return false;
         }

@@ -4,9 +4,6 @@ import java.util.AbstractSet;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.Map;
-
-import org.jetbrains.annotations.NotNull;
 
 /// An Set that checks for elements by identity rather han by equality. This class is used to implement
 /// assertions that are checking for element identity.
@@ -15,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
 /// @since 1.0
 public class IdentitySet<E> extends AbstractSet<E> {
 
-    private final @NotNull Map<E, ?> elements;
+    private final IdentityHashMap<E, Boolean> elements;
 
     /// Creates an empty identity set.
     public IdentitySet() {
@@ -24,9 +21,9 @@ public class IdentitySet<E> extends AbstractSet<E> {
 
     /// Creates a copy of another identity set.
     /// @param c the identity set to copy.
-    public IdentitySet(final @NotNull Collection<? extends E> c) {
+    public IdentitySet(final Collection<? extends E> c) {
         this.elements = new IdentityHashMap<>();
-        c.forEach((e) -> elements.put(e, null));
+        c.forEach((e) -> elements.put(e, Boolean.TRUE));
     }
 
     @Override
@@ -35,7 +32,6 @@ public class IdentitySet<E> extends AbstractSet<E> {
     }
 
     @Override
-    @NotNull
     public Iterator<E> iterator() {
         return elements.keySet().iterator();
     }
@@ -47,12 +43,11 @@ public class IdentitySet<E> extends AbstractSet<E> {
 
     @Override
     public boolean add(final E e) {
-        elements.put(e, null);
-        return true;
+        return elements.put(e, Boolean.TRUE) == null;
     }
 
     @Override
     public boolean remove(final Object o) {
-        return elements.remove(o) == null;
+        return elements.remove(o) != null;
     }
 }

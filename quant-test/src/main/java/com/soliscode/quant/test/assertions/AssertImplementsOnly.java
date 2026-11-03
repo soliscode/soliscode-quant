@@ -5,6 +5,8 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import static com.soliscode.quant.test.util.CollectionTestOps.toCSVString;
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
@@ -32,7 +34,7 @@ public final class AssertImplementsOnly {
     }
 
     private static void checkImplementsOnly(final Collection<Class<?>> expected, final Object actual,
-                                            final Object messageOrSupplier) {
+                                            final @Nullable Object messageOrSupplier) {
 
         Class<?>[] interfaces = actual.getClass().getInterfaces();
         if (!expected.containsAll(Arrays.asList(interfaces))) {
@@ -41,7 +43,7 @@ public final class AssertImplementsOnly {
     }
 
     private static void failImplementsOnly(final Collection<Class<?>> expected, final Object actual,
-                                           final Object messageOrSupplier) {
+                                           final @Nullable Object messageOrSupplier) {
         Object message = messageOrSupplier;
         if (message == null) {
             Collection<Class<?>> unexpectedInterfaces =

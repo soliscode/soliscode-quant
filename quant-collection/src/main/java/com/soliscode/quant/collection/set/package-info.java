@@ -15,4 +15,7 @@
  */
 
 /// Classes that implement the [Set][java.util.Set] interface.
+@NullMarked
 package com.soliscode.quant.collection.set;
+
+import org.jspecify.annotations.NullMarked;

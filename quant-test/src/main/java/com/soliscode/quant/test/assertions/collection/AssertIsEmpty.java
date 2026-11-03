@@ -18,6 +18,7 @@ package com.soliscode.quant.test.assertions.collection;
 
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.opentest4j.AssertionFailedError;
 
 import com.soliscode.quant.test.util.IterableTestOps;
@@ -59,13 +60,14 @@ public final class AssertIsEmpty {
         checkIsEmpty(actual, messageSupplier);
     }
 
-    private static void checkIsEmpty(final Iterable<?> actual, final Object messageOrSupplier) {
+    private static void checkIsEmpty(final Iterable<?> actual, final @Nullable Object messageOrSupplier) {
         if (!IterableTestOps.isEmpty(actual)) {
             throw buildException(actual, messageOrSupplier);
         }
     }
 
-    private static AssertionFailedError buildException(final Iterable<?> actual, final Object messageOrSupplier) {
+    private static AssertionFailedError buildException(final Iterable<?> actual,
+            final @Nullable Object messageOrSupplier) {
         return assertionFailure()
             .message(messageOrSupplier)
             .expected(IterableTestOps.empty())

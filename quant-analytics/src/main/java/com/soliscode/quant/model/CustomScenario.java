@@ -1,5 +1,7 @@
 package com.soliscode.quant.model;
 
+import org.jspecify.annotations.Nullable;
+
 import com.soliscode.quant.collection.map.TypedHashMap;
 import com.soliscode.quant.market.Symbol;
 
@@ -44,7 +46,7 @@ public class CustomScenario implements Scenario {
      * {@inheritDoc}
      */
     @Override
-    public <F> F getFactor(final Symbol<F> symbol) {
+    public <F> @Nullable F getFactor(final Symbol<F> symbol) {
         return factorMap.get(symbol);
     }
 
@@ -76,7 +78,7 @@ public class CustomScenario implements Scenario {
 
         @SuppressWarnings("unchecked")
         @Override
-        public <F> F getFactor(final Symbol<F> symbol) {
+        public <F> @Nullable F getFactor(final Symbol<F> symbol) {
             if (overriddenKey.equals(symbol)) {
                 return (F) overriddenValue; // If it has the same key, it must be the same type.
             } else {

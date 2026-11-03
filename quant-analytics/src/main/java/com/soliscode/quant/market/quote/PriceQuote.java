@@ -4,8 +4,6 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.market.Market;
@@ -215,7 +213,7 @@ public class PriceQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
@@ -223,7 +221,7 @@ public class PriceQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull PriceQuote build() {
+        public PriceQuote build() {
             double price = priceOption.orElseThrow(() ->
                 new IncompleteBuilderException("missing price")
             );

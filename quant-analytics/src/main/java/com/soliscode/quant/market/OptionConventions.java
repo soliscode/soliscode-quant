@@ -18,7 +18,7 @@ public final class OptionConventions {
      * Selects the {@link ExerciseStrategy#NEVER} for all option types. This is cause all
      * embedded options to be ignored.
      */
-    public static final OptionConvention ALL_NEVER = new CustomOptionConvention.Builder()
+    public static final OptionConvention ALL_NEVER = new OptionConvention.Builder()
             .setDefaultStrategy(ExerciseStrategy.NEVER)
             .build();
 
@@ -26,7 +26,7 @@ public final class OptionConventions {
      * Selects the {@link ExerciseStrategy#OPTIMAL} for all option types. This will cause
      * all options to be exercised when they are in-the-money.
      */
-    public static final OptionConvention ALL_OPTIMAL = new CustomOptionConvention.Builder()
+    public static final OptionConvention ALL_OPTIMAL = new OptionConvention.Builder()
             .setDefaultStrategy(ExerciseStrategy.OPTIMAL)
             .build();
 
@@ -34,14 +34,14 @@ public final class OptionConventions {
      * Selects the {@link ExerciseStrategy#ALWAYS} for all option types. This will cause
      * all options to be exercised as soon as they are available.
      */
-    public static final OptionConvention ALL_ALWAYS = new CustomOptionConvention.Builder()
+    public static final OptionConvention ALL_ALWAYS = new OptionConvention.Builder()
             .setDefaultStrategy(ExerciseStrategy.ALWAYS)
             .build();
 
     /**
      * Only considers call options and always exercises the first call option as soon as it is active.
      */
-    public static final OptionConvention FIRST_CALL = new CustomOptionConvention.Builder()
+    public static final OptionConvention FIRST_CALL = new OptionConvention.Builder()
             .setDefaultStrategy(ExerciseStrategy.NEVER)
             .setFullCallStrategy(ExerciseStrategy.ALWAYS)
             .build();
@@ -49,7 +49,7 @@ public final class OptionConventions {
     /**
      * Only considers put options and always exercises the first put option as soon as it is active.
      */
-    public static final OptionConvention FIRST_PUT = new CustomOptionConvention.Builder()
+    public static final OptionConvention FIRST_PUT = new OptionConvention.Builder()
             .setDefaultStrategy(ExerciseStrategy.NEVER)
             .setPutStrategy(ExerciseStrategy.ALWAYS)
             .build();
@@ -58,7 +58,7 @@ public final class OptionConventions {
      * Only considers call options and only exercises them when they are in the money. This is the
      * strategy used for most Yield-To-Worst calculations.
      */
-    public static final OptionConvention ONLY_OPTIMAL_CALLS = new CustomOptionConvention.Builder()
+    public static final OptionConvention ONLY_OPTIMAL_CALLS = new OptionConvention.Builder()
             .setDefaultStrategy(ExerciseStrategy.NEVER)
             .setFullCallStrategy(ExerciseStrategy.OPTIMAL)
             .build();

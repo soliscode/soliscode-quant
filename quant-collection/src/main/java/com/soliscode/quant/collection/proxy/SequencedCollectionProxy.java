@@ -2,7 +2,6 @@ package com.soliscode.quant.collection.proxy;
 
 import java.util.SequencedCollection;
 
-import org.jetbrains.annotations.NotNull;
 
 /// This class proxies an original SequencedCollection and passes all of the method calls through to the original
 /// object. It is used to provide default a implementations when creating a wrapper class for SequencedCollection
@@ -14,17 +13,17 @@ import org.jetbrains.annotations.NotNull;
 /// @since 1.0
 public class SequencedCollectionProxy<E> extends CollectionProxy<E> implements SequencedCollection<E> {
 
-    private final @NotNull SequencedCollection<E> sequenced;
+    private final SequencedCollection<E> sequenced;
 
     /// Creates a proxy SequencedCollection that passes all methods called through to the original collection.
     /// @param original the original sequenced collection being proxied.
-    public SequencedCollectionProxy(final @NotNull SequencedCollection<E> original) {
+    public SequencedCollectionProxy(final SequencedCollection<E> original) {
         super(original);
         this.sequenced = original;
     }
 
     @Override
-    public @NotNull SequencedCollection<E> origin() {
+    public SequencedCollection<E> origin() {
         return sequenced;
     }
 

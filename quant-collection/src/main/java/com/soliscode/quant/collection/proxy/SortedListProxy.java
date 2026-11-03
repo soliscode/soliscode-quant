@@ -2,7 +2,7 @@ package com.soliscode.quant.collection.proxy;
 
 import java.util.Comparator;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.list.SortedList;
 
@@ -16,11 +16,11 @@ import com.soliscode.quant.collection.list.SortedList;
 /// @since 1.0
 public class SortedListProxy<E> extends ListProxy<E> implements SortedList<E> {
 
-    private final @NotNull SortedList<E> sorted;
+    private final SortedList<E> sorted;
 
     /// Creates a proxy List that passes all methods called through to the original list.
     /// @param original the original list being proxied.
-    public SortedListProxy(final @NotNull SortedList<E> original) {
+    public SortedListProxy(final SortedList<E> original) {
         super(original);
         this.sorted = original;
     }
@@ -28,7 +28,7 @@ public class SortedListProxy<E> extends ListProxy<E> implements SortedList<E> {
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public @NotNull SortedList<E> origin() {
+    public SortedList<E> origin() {
         return sorted;
     }
 
@@ -49,7 +49,7 @@ public class SortedListProxy<E> extends ListProxy<E> implements SortedList<E> {
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public E lower(final E e) {
+    public @Nullable E lower(final E e) {
         return sorted.lower(e);
     }
 
@@ -63,7 +63,7 @@ public class SortedListProxy<E> extends ListProxy<E> implements SortedList<E> {
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public E floor(final E e) {
+    public @Nullable E floor(final E e) {
         return sorted.lower(e);
     }
 
@@ -77,7 +77,7 @@ public class SortedListProxy<E> extends ListProxy<E> implements SortedList<E> {
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public E ceiling(final E e) {
+    public @Nullable E ceiling(final E e) {
         return sorted.ceiling(e);
     }
 
@@ -91,7 +91,7 @@ public class SortedListProxy<E> extends ListProxy<E> implements SortedList<E> {
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public E higher(final E e) {
+    public @Nullable E higher(final E e) {
         return sorted.higher(e);
     }
 
@@ -112,7 +112,7 @@ public class SortedListProxy<E> extends ListProxy<E> implements SortedList<E> {
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public @NotNull SortedList<E> subList(final int fromIndex, final int toIndex) {
+    public SortedList<E> subList(final int fromIndex, final int toIndex) {
         return sorted.subList(fromIndex, toIndex);
     }
 

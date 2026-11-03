@@ -21,6 +21,8 @@ import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import org.jspecify.annotations.Nullable;
+
 /// A list iterator over the elements of an underlying list iterator that satisfy a filter, skipping any elements
 /// that do not satisfy it.
 ///
@@ -29,9 +31,9 @@ public class FilteredListIteratorView<E> implements ListIterator<E> {
 
     private final ListIterator<E> iterator;
     private final Predicate<? super E> filter;
-    private E lookAhead = null;
+    private @Nullable E lookAhead = null;
     private int lookAheadIndex = -1;
-    private E lookBehind = null;
+    private @Nullable E lookBehind = null;
     private int lookBehindIndex = -1;
 
     /// Constructs a filtered view of the specified list iterator using the provided predicate.

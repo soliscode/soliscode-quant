@@ -14,7 +14,7 @@ import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.list.SortedList;
 import com.soliscode.quant.collection.view.Views;
@@ -78,7 +78,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     }
 
     @Override
-    public @NotNull Iterator<E> iterator() {
+    public Iterator<E> iterator() {
         return sorted.iterator(); // Must be manually synchronized by the user
     }
 
@@ -94,7 +94,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public Object @NotNull[] toArray() {
+    public Object [] toArray() {
         synchronized (mutex) {
             return sorted.toArray();
         }
@@ -103,7 +103,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public <T> T @NotNull [] toArray(final @NotNull T @NotNull [] a) {
+    public <T> T [] toArray(final T [] a) {
         synchronized (mutex) {
             return sorted.toArray(a);
         }
@@ -112,7 +112,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public <T> T @NotNull [] toArray(final IntFunction<T[]> generator) {
+    public <T> T [] toArray(final IntFunction<T[]> generator) {
         return SortedList.super.toArray(generator);
     }
 
@@ -138,7 +138,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// @implSpec This method is synchronized on this object or an external mutex.
     @SuppressWarnings("SlowListContainsAll")
     @Override
-    public boolean containsAll(final @NotNull Collection<?> c) {
+    public boolean containsAll(final Collection<?> c) {
         synchronized (mutex) {
             return sorted.containsAll(c);
         }
@@ -147,7 +147,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public boolean addAll(final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final Collection<? extends E> c) {
         synchronized (mutex) {
             return sorted.addAll(c);
         }
@@ -156,7 +156,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final int index, final Collection<? extends E> c) {
         synchronized (mutex) {
             return sorted.addAll(index, c);
         }
@@ -165,7 +165,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public boolean removeAll(final @NotNull Collection<?> c) {
+    public boolean removeAll(final Collection<?> c) {
         synchronized (mutex) {
             return sorted.removeAll(c);
         }
@@ -183,7 +183,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public boolean retainAll(final @NotNull Collection<?> c) {
+    public boolean retainAll(final Collection<?> c) {
         synchronized (mutex) {
             return sorted.retainAll(c);
         }
@@ -273,19 +273,19 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @apiNote The returned list must be manually synchronized by the user.
     @Override
-    public @NotNull ListIterator<E> listIterator() {
+    public ListIterator<E> listIterator() {
         return sorted.listIterator(); // Must be manually synchronized by the user
     }
 
     /// {@inheritDoc}
     /// @apiNote The returned list must be manually synchronized by the user.
     @Override
-    public @NotNull ListIterator<E> listIterator(final int index) {
+    public ListIterator<E> listIterator(final int index) {
         return sorted.listIterator(index); // Must be manually synchronized by the user
     }
 
     @Override
-    public @NotNull SortedList<E> subList(final int fromIndex, final int toIndex) {
+    public SortedList<E> subList(final int fromIndex, final int toIndex) {
         synchronized (mutex) {
             return Views.synchronizedSortedList(sorted.subList(fromIndex, toIndex), mutex);
         }
@@ -379,7 +379,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     ///
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public @NotNull Comparator<? super E> comparator() {
+    public Comparator<? super E> comparator() {
         synchronized (mutex) {
             return sorted.comparator();
         }
@@ -397,7 +397,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public E lower(final E e) {
+    public @Nullable E lower(final E e) {
         synchronized (mutex) {
             return sorted.lower(e);
         }
@@ -415,7 +415,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public E floor(final E e) {
+    public @Nullable E floor(final E e) {
         synchronized (mutex) {
             return sorted.floor(e);
         }
@@ -433,7 +433,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public E ceiling(final E e) {
+    public @Nullable E ceiling(final E e) {
         synchronized (mutex) {
             return sorted.ceiling(e);
         }
@@ -451,7 +451,7 @@ public class SynchronizedSortedListView<E> implements SortedList<E>, Serializabl
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public E higher(final E e) {
+    public @Nullable E higher(final E e) {
         synchronized (mutex) {
             return sorted.higher(e);
         }

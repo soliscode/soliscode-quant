@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 
@@ -36,7 +35,7 @@ public class ArrayListTest extends AbstractTest
         }
 
         @Override
-        public @NotNull CollectionProvider<Integer, List<Integer>> provider() {
+        public CollectionProvider<Integer, List<Integer>> provider() {
             return CollectionProviders.wrap(CollectionProviders.provideArrayList(Providers.integerProvider()),
                     Collections::unmodifiableList);
         }
@@ -48,7 +47,7 @@ public class ArrayListTest extends AbstractTest
             implements ListContract<Integer, List<Integer>>, WithIntegerElement, DoesNotPermitNulls {
 
         @Override
-        public @NotNull CollectionProvider<Integer, List<Integer>> provider() {
+        public CollectionProvider<Integer, List<Integer>> provider() {
             return CollectionProviders.wrap(CollectionProviders.provideArrayList(Providers.integerProvider()),
                     CollectionTestOps::preventNulls);
         }
@@ -60,7 +59,7 @@ public class ArrayListTest extends AbstractTest
             implements ListContract<Integer, List<Integer>>, WithIntegerElement, DoesNotPermitIncompatibleTypes {
 
         @Override
-        public @NotNull CollectionProvider<Integer, List<Integer>> provider() {
+        public CollectionProvider<Integer, List<Integer>> provider() {
             return CollectionProviders.wrap(CollectionProviders.provideArrayList(Providers.integerProvider()),
                     (c) -> Collections.checkedList(c, Integer.class));
         }

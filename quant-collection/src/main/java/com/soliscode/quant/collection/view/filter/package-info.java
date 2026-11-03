@@ -15,4 +15,7 @@
  */
 
 /// View classes for filtered collections
+@NullMarked
 package com.soliscode.quant.collection.view.filter;
+
+import org.jspecify.annotations.NullMarked;

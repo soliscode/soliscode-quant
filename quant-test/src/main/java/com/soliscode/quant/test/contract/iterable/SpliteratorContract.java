@@ -56,8 +56,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// @since 1.0.0
 public interface SpliteratorContract<E, I extends Iterable<E>> extends IteratorContract<E, I> {
 
-    /// The full list of supported Spliterator characteristics.
-    int [] CHARACTERISTIC_VALUES = { SIZED, SUBSIZED, SORTED, CONCURRENT,  DISTINCT, IMMUTABLE, NONNULL };
+    /// The full list of supported Spliterator characteristics, unmodifiable.
+    List<Integer> CHARACTERISTIC_VALUES = List.of(SIZED, SUBSIZED, SORTED, CONCURRENT, DISTINCT, IMMUTABLE, NONNULL);
 
     /// Tests that the [Spliterator#hasCharacteristics(int)] method works.
     @Test

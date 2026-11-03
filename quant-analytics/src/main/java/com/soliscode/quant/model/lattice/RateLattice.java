@@ -7,6 +7,7 @@ import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.analysis.solvers.NewtonRaphsonSolver;
 import org.apache.commons.math3.exception.DimensionMismatchException;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.math.ZeroAtValueFunction;
@@ -50,7 +51,7 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
      */
     @Override
     protected RateLatticeNode createNode(final LocalDate date, final double timeInYears, final int level,
-            final int position, final RateLatticeNode firstChild, final RateLatticeNode secondChild,
+            final int position, final @Nullable RateLatticeNode firstChild, final @Nullable RateLatticeNode secondChild,
             final int id) {
         return new RateLatticeNode(id, date, timeInYears, firstChild, secondChild);
     }

@@ -15,4 +15,7 @@
  */
 
 /// Action classes that implement assertions on the consumed elements.
+@NullMarked
 package com.soliscode.quant.test.assertions.actions;
+
+import org.jspecify.annotations.NullMarked;

@@ -15,4 +15,7 @@
  */
 
 /// Proxy classes that wrap collections.
+@NullMarked
 package com.soliscode.quant.collection.proxy;
+
+import org.jspecify.annotations.NullMarked;

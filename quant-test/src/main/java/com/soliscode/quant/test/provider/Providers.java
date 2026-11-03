@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Utility class for creating instances of object providers for value classes.
 /// @author evanbergstrom
 /// @since 1.0
@@ -27,19 +25,19 @@ public final class Providers {
 
     /// Creates a provider for the [Integer] class.
     /// @return a provider of [Integer] objects.
-    public static @NotNull IntegerProvider integerProvider() {
+    public static IntegerProvider integerProvider() {
         return new IntegerProvider();
     }
 
     /// Creates a provider for the [Long] class.
     /// @return a provider of [Long] objects.
-    public static @NotNull LongProvider longProvider() {
+    public static LongProvider longProvider() {
         return new LongProvider();
     }
 
     /// Creates a provider for the [Short] class.
     /// @return a provider of [Short] objects.
-    public static @NotNull ShortProvider shortProvider() {
+    public static ShortProvider shortProvider() {
         return new ShortProvider();
     }
 

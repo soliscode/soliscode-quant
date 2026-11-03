@@ -4,8 +4,7 @@ import java.util.Objects;
 
 /// A mutable array of elements stored in fixed-length segments, indexed as one array.
 ///
-/// It is unfinished: the segments are never allocated, so [#get] and [#set] fail on any index, and
-/// [#arrayCopy] is not supported.
+/// It is unfinished: the segments are never allocated, so [#get] and [#set] fail on any index.
 ///
 /// @param <E> the type of the elements
 public class SegmentedArray<E> {
@@ -62,16 +61,5 @@ public class SegmentedArray<E> {
     /// @return the segment length
     public int segmentLength() {
         return segmentLength;
-    }
-
-    /// Would copy the array into a new array of the given length; not supported yet.
-    ///
-    /// @param <E> the type of the elements
-    /// @param original the array to copy
-    /// @param newLength the length of the copy
-    /// @return never returns normally
-    /// @throws UnsupportedOperationException always
-    public static <E> SegmentedArray<E> arrayCopy(final SegmentedArray<E> original, final int newLength) {
-        throw new UnsupportedOperationException();
     }
 }

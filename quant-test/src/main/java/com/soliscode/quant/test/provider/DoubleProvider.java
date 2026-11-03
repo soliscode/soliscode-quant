@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Provides instances of the class [Double] for the purposes of testing.
 ///
 /// @author evanbergstrom
@@ -34,7 +32,7 @@ public class DoubleProvider implements DoubleNumberProvider<Double> {
     /// @param value the primitive double value.
     /// @return an instance of the `Double` class.
     @Override
-    public @NotNull Double createValue(final double value) {
+    public Double createValue(final double value) {
         return value;
     }
 }

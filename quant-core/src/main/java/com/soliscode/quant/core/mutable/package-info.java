@@ -2,4 +2,7 @@
 ///
 /// @author evanbergstrom
 /// @since 1.0
+@NullMarked
 package com.soliscode.quant.core.mutable;
+
+import org.jspecify.annotations.NullMarked;

@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.contract.support;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.test.provider.IntegerNumberProvider;
 import com.soliscode.quant.test.provider.IntegerProvider;
 
@@ -31,7 +29,8 @@ public interface WithInteger extends IntegerSupport<Integer> {
 
     /// Returns an instance of `NumberProvider` that provides [Integer] objects.
     /// @return an instance of [IntegerProvider].
-    default @NotNull IntegerNumberProvider<Integer> provider() {
+    @Override
+    default IntegerNumberProvider<Integer> provider() {
         return new IntegerProvider();
     }
 }

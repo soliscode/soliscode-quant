@@ -2,6 +2,8 @@ package com.soliscode.quant.test.assertions;
 
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
 /// A collection of utility methods that support asserting that a value is less than another value.
@@ -49,7 +51,8 @@ public final class AssertLessThan {
         return "Expected " + second + " to be less than " + first;
     }
 
-    private static void failLessThan(final Object first, final Object second, final Object messageOrSupplier) {
+    private static void failLessThan(final Object first, final Object second,
+                                     final @Nullable Object messageOrSupplier) {
         assertionFailure()
                 .message(messageOrSupplier)
                 .expected(first)

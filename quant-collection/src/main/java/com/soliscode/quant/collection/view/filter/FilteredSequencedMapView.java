@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.SequencedMap;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.IterableOps;
 
@@ -23,35 +23,41 @@ public class FilteredSequencedMapView<K,V> extends FilteredMapView<K,V> implemen
     /// @param keyFilter the filter that the keys must satisfy.
     /// @param valueFilter the filter that the values must satisfy.
     /// @throws NullPointerException if the map or either filter is null.
-    public FilteredSequencedMapView(final @NotNull SequencedMap<K, V> sequencedArg,
-                                    final @NotNull Predicate<? super K> keyFilter,
-                                    final @NotNull Predicate<? super V> valueFilter) {
+    public FilteredSequencedMapView(final SequencedMap<K, V> sequencedArg,
+                                    final Predicate<? super K> keyFilter,
+                                    final Predicate<? super V> valueFilter) {
         super(sequencedArg, keyFilter, valueFilter);
         this.sequenced = sequencedArg;
     }
 
+    @Override
     public SequencedMap<K, V> reversed() {
         return new FilteredSequencedMapView<>(sequenced.reversed(), getKeyFilter(), getValueFilter());
     }
 
-    public Map.Entry<K, V> firstEntry() {
+    @Override
+    public Map.@Nullable Entry<K, V> firstEntry() {
         return IterableOps.findFirst(entrySet(), this::applyEntryFilter);
     }
 
-    public Map.Entry<K, V> lastEntry() {
+    @Override
+    public Map.@Nullable Entry<K, V> lastEntry() {
         return IterableOps.findFirst(reversed().entrySet(), this::applyEntryFilter);
     }
 
-    public Map.Entry<K, V> pollFirstEntry() {
+    @Override
+    public Map.@Nullable Entry<K, V> pollFirstEntry() {
         return IterableOps.pollFirst(entrySet(), this::applyEntryFilter);
     }
 
-    public Map.Entry<K,V> pollLastEntry() {
+    @Override
+    public Map.@Nullable Entry<K,V> pollLastEntry() {
         return IterableOps.pollFirst(reversed().entrySet(), this::applyEntryFilter);
     }
 
     // This could replace a value without returning it if the value does not satisfy the filter.
-    public V putFirst(final K key, final V value) {
+    @Override
+    public @Nullable V putFirst(final K key, final V value) {
         if (applyFilter(key, value)) {
             V old = sequenced.putFirst(key, value);
             if (old != null && applyValueFilter(old)) {

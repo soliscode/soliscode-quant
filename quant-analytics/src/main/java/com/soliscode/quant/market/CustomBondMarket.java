@@ -3,8 +3,6 @@ package com.soliscode.quant.market;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
@@ -160,7 +158,7 @@ public class CustomBondMarket extends AbstractBondMarket {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
@@ -170,7 +168,7 @@ public class CustomBondMarket extends AbstractBondMarket {
          * @return An instance of {@code CustomBondMarket}.
          */
         @Override
-        public @NotNull CustomBondMarket build() {
+        public CustomBondMarket build() {
             String name = nameOption.orElseGet(() -> "custom-bond-market-" + NEXT_ID.incrementAndGet());
             Calendar defaultCalendar = defaultCalendarOption.orElse(Calendars.DEFAULT);
             int defaultSettleDelay = defaultSettleDelayOption.orElse(DEFAULT_SETTLE_DELAY);

@@ -2,6 +2,8 @@ package com.soliscode.quant.model.lattice;
 
 import java.time.LocalDate;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A node in a binomial lattice of interest rates.
  *
@@ -25,7 +27,7 @@ public class RateLatticeNode extends AbstractLatticeNode<Double, RateLatticeNode
      * @param secondChild the second child of the node.
      */
     protected RateLatticeNode(final int id, final LocalDate date, final double timeInYears,
-            final RateLatticeNode firstChild, final RateLatticeNode secondChild) {
+            final @Nullable RateLatticeNode firstChild, final @Nullable RateLatticeNode secondChild) {
         super(0.0, date, timeInYears, firstChild, secondChild, id);
     }
 

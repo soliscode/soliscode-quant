@@ -1,7 +1,6 @@
 package com.soliscode.quant.option;
 
 import java.time.LocalDate;
-import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.quant.cashflows.Cashflow;
@@ -72,7 +71,7 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
     public int hashCode() {
         final int prime = 31;
         int result = super.hashCode();
-        result = prime * result + Objects.hash(notionalAmount);
+        result = prime * result + Double.hashCode(notionalAmount);
         return result;
     }
 

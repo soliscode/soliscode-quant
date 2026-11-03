@@ -23,7 +23,6 @@ import com.soliscode.quant.option.EmbeddedOptionEval;
  * @author evanbergstrom
  * @since 1.0.0
  */
-@SuppressWarnings("ALL")
 public class BermudanOptionStyle extends AbstractOptionStyle {
 
     private final List<LocalDate> exerciseDates;
@@ -48,7 +47,7 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
     public int hashCode() {
         final int prime = 31;
         int result = super.hashCode();
-        result = prime * result + Objects.hash(exerciseDates);
+        result = prime * result + Objects.hashCode(exerciseDates);
         return result;
     }
 

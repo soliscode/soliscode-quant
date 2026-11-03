@@ -21,8 +21,6 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.test.OptionalMethodSupport;
 
 /// Utility class for implementing the [Breakable] interface.
@@ -31,7 +29,7 @@ import com.soliscode.quant.test.OptionalMethodSupport;
 /// @since 1.0
 public abstract class AbstractBreakable extends OptionalMethodSupport implements Breakable {
 
-    private final @NotNull Set<Break> breaks;
+    private final Set<Break> breaks;
 
     /// Create a breakable object with no breaks.
     public AbstractBreakable() {
@@ -41,30 +39,30 @@ public abstract class AbstractBreakable extends OptionalMethodSupport implements
 
     /// Create a breakable object with the same breaks as another breakable object.
     /// @param other the breakable object to copy.
-    public AbstractBreakable(final @NotNull AbstractBreakable other) {
+    public AbstractBreakable(final AbstractBreakable other) {
         super(other);
         this.breaks = new HashSet<>(other.breaks);
     }
 
     /// Create a breakable object with a specified set of breaks.
     /// @param breaksArg the set of breaks for the object.
-    public AbstractBreakable(final @NotNull Collection<Break> breaksArg) {
+    public AbstractBreakable(final Collection<Break> breaksArg) {
         super();
         this.breaks = new HashSet<>(Objects.requireNonNull(breaksArg));
     }
 
     @Override
-    public boolean hasBreak(final @NotNull Break aBreak) {
+    public boolean hasBreak(final Break aBreak) {
         return breaks.contains(Objects.requireNonNull(aBreak));
     }
 
     @Override
-    public @NotNull Set<Break> breaks() {
+    public Set<Break> breaks() {
         return Collections.unmodifiableSet(breaks);
     }
 
     @Override
-    public void addBreaks(final @NotNull Collection<Break> additional) {
+    public void addBreaks(final Collection<Break> additional) {
         this.breaks.addAll(additional);
     }
 }

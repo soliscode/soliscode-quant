@@ -6,7 +6,6 @@ import java.util.Iterator;
 import java.util.Spliterator;
 import java.util.function.Consumer;
 
-import org.jetbrains.annotations.NotNull;
 
 /// A wrapper class for iterable objects that synchronizes all of the operations on the wrapped instance.
 /// @param <E> the element type
@@ -42,7 +41,7 @@ public class SynchronizedIterableView<E> implements Iterable<E>, Serializable {
     /// {@inheritDoc}
     /// @implNote The returned iterator must be manually synchronized by the user.
     @Override
-    public @NotNull Iterator<E> iterator() {
+    public Iterator<E> iterator() {
         return iterable.iterator(); // Must be manually synchronized by the user
     }
 

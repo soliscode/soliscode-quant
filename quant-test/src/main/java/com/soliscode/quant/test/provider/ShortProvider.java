@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Provides instances of an [Short] for the purposes of testing.
 ///
 /// @author evanbergstrom
@@ -34,7 +32,7 @@ public class ShortProvider implements IntegerNumberProvider<Short> {
     /// @param value the primitive short value.
     /// @return an instance of the `Short` class.
     @Override
-    public @NotNull Short createValue(final int value) {
+    public Short createValue(final int value) {
         return (short)(value % Short.MAX_VALUE);
     }
 }

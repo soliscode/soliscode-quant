@@ -1,6 +1,5 @@
 package com.soliscode.quant.core.proxy;
 
-import org.jetbrains.annotations.NotNull;
 
 /// A base class for proxies: it holds the object it stands for, and passes `equals`, `hashCode` and `toString`
 /// to it. Subclasses add the methods of the interface they proxy.
@@ -11,7 +10,7 @@ public class ObjectProxy {
     /// Creates a proxy for an object.
     ///
     /// @param original the object the proxy stands for.
-    public ObjectProxy(final @NotNull Object original) {
+    public ObjectProxy(final Object original) {
         this.object = original;
     }
 

@@ -5,7 +5,6 @@ import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import org.jetbrains.annotations.NotNull;
 
 /// This class proxies an original Collection and passes all of the method calls through to the original object.
 /// It is used to provide default a implementations when creating a wrapper class for Collection objects, to avoid
@@ -17,17 +16,17 @@ import org.jetbrains.annotations.NotNull;
 /// @since 1.0
 public class CollectionProxy<E> extends IterableProxy<E> implements Collection<E> {
 
-    private final @NotNull Collection<E> collection;
+    private final Collection<E> collection;
 
     /// Creates a proxy Collection that passes all methods called through to the original collection.
     /// @param original the original collection being proxied.
-    public CollectionProxy(final @NotNull Collection<E> original) {
+    public CollectionProxy(final Collection<E> original) {
         super(original);
         this.collection = original;
     }
 
     @Override
-    public @NotNull Collection<E> origin() {
+    public Collection<E> origin() {
         return collection;
     }
 
@@ -55,14 +54,14 @@ public class CollectionProxy<E> extends IterableProxy<E> implements Collection<E
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public Object @NotNull [] toArray() {
+    public Object [] toArray() {
         return collection.toArray();
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public  <T> T @NotNull [] toArray(final T @NotNull [] a) {
+    public  <T> T [] toArray(final T [] a) {
         return collection.toArray(a);
     }
 
@@ -90,21 +89,21 @@ public class CollectionProxy<E> extends IterableProxy<E> implements Collection<E
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean containsAll(final @NotNull Collection<?> c) {
+    public boolean containsAll(final Collection<?> c) {
         return collection.containsAll(c);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean addAll(final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final Collection<? extends E> c) {
         return collection.addAll(c);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean removeAll(final @NotNull Collection<?> c) {
+    public boolean removeAll(final Collection<?> c) {
         return collection.removeAll(c);
     }
 
@@ -118,7 +117,7 @@ public class CollectionProxy<E> extends IterableProxy<E> implements Collection<E
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean retainAll(final @NotNull Collection<?> c) {
+    public boolean retainAll(final Collection<?> c) {
         return collection.containsAll(c);
     }
 

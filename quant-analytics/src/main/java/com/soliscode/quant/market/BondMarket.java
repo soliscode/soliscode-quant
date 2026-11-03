@@ -4,8 +4,6 @@ import java.time.LocalDate;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
@@ -354,7 +352,8 @@ public interface BondMarket extends Market {
          * builder.
          * @return An instance of {@code BondMarket}.
          */
-        public @NotNull BondMarket build() {
+        @Override
+        public BondMarket build() {
             String name = nameOption.orElse(getAnonymousMarketName());
             Calendar calendar = defaultCalendarOption.orElse(Calendars.NONE);
             int settlementDateOffset = defaultSettlementDateOffsetOption.orElse(0);
@@ -387,7 +386,7 @@ public interface BondMarket extends Market {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 

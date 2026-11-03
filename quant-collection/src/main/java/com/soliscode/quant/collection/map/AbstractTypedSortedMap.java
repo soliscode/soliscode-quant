@@ -31,6 +31,7 @@ public abstract class AbstractTypedSortedMap<K> extends AbstractTypedSequencedMa
     public AbstractTypedSortedMap() {
     }
 
+    @Override
     protected abstract SortedMap<TypedKey<K, ?>, Object> internalMap();
 
     @Override
@@ -67,7 +68,7 @@ public abstract class AbstractTypedSortedMap<K> extends AbstractTypedSequencedMa
 
         private final SortedMap<TypedKey<K, ?>, Object> map;
 
-        public TypedSortedMapView(final SortedMap<TypedKey<K, ?>, Object> mapArg) {
+        TypedSortedMapView(final SortedMap<TypedKey<K, ?>, Object> mapArg) {
             this.map = mapArg;
         }
 

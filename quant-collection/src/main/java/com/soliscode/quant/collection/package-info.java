@@ -17,4 +17,7 @@
 /**
  * Utility classes for working with collections.
  */
+@NullMarked
 package com.soliscode.quant.collection;
+
+import org.jspecify.annotations.NullMarked;

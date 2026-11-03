@@ -1,10 +1,10 @@
 package com.soliscode.quant.model.termstructure;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Optional;
 
 import org.apache.commons.math3.exception.TooManyEvaluationsException;
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.calc.CurveBootstrapCalculations;
 import com.soliscode.quant.collection.series.DateSeries;
@@ -95,7 +95,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
      */
     public static class Builder extends AbstractTermStructure.Builder<YieldTerm, Builder, YieldTermStructure> {
 
-        private Optional<BondMarket> marketOption;
+        private Optional<BondMarket> marketOption = Optional.empty();
         private final Optional<Bond.Builder<?, ?>> builderOption;
 
         /**
@@ -198,7 +198,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
          */
         public Builder addFixedCouponTerm(final LocalDate maturityDate, final double couponRate, final Quote quote) {
             FixedCouponBond.Builder bondBuilder = FixedCouponBond.builder()
-                .setFirstSettleDate(getBaseDate().orElse(LocalDate.now()))
+                .setFirstSettleDate(getBaseDate().orElse(LocalDate.now(ZoneId.systemDefault())))
                 .setMaturityDate(maturityDate)
                 .setAnnualRate(couponRate);
 
@@ -222,7 +222,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
@@ -232,7 +232,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
          * @return A new instance of {@code YieldTermStructure}
          */
         @Override
-        public @NotNull YieldTermStructure build() {
+        public YieldTermStructure build() {
             LocalDate baseDate = getBaseDate().orElseThrow(() ->
                 new IncompleteBuilderException("Must have a base date"));
 

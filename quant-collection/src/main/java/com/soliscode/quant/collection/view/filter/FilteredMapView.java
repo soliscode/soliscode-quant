@@ -22,8 +22,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.view.mapping.MappedCollectionView;
 
@@ -35,9 +34,9 @@ import com.soliscode.quant.collection.view.mapping.MappedCollectionView;
 /// @param <V> the class of the values in the map.
 public class FilteredMapView<K,V> implements Map<K,V> {
 
-    private final @NotNull Map<K,V> map;
-    private final @NotNull Predicate<? super K> keyFilter;
-    private final @NotNull Predicate<? super V> valueFilter;
+    private final Map<K,V> map;
+    private final Predicate<? super K> keyFilter;
+    private final Predicate<? super V> valueFilter;
 
     /// Constructs a filtered view of the specified map using the provided key and value filters.
     ///
@@ -45,8 +44,8 @@ public class FilteredMapView<K,V> implements Map<K,V> {
     /// @param keyFilterArg the filter that the keys must satisfy.
     /// @param valueFilterArg the filter that the values must satisfy.
     /// @throws NullPointerException if the map or either filter is null.
-    public FilteredMapView(final @NotNull Map<K, V> mapArg, final @NotNull Predicate<? super K> keyFilterArg,
-                           final @NotNull Predicate<? super V> valueFilterArg) {
+    public FilteredMapView(final Map<K, V> mapArg, final Predicate<? super K> keyFilterArg,
+                           final Predicate<? super V> valueFilterArg) {
         this.map = Objects.requireNonNull(mapArg);
         this.keyFilter = Objects.requireNonNull(keyFilterArg);
         this.valueFilter = Objects.requireNonNull(valueFilterArg);
@@ -73,10 +72,10 @@ public class FilteredMapView<K,V> implements Map<K,V> {
     }
 
     @Override
-    public V get(final Object key) {
+    public @Nullable V get(final Object key) {
         if (applyKeyFilter(key)) {
             V value = map.get(key);
-            if (applyValueFilter(value)) {
+            if (value != null && applyValueFilter(value)) {
                 return value;
             }
         }
@@ -84,7 +83,7 @@ public class FilteredMapView<K,V> implements Map<K,V> {
     }
 
     @Override
-    public V remove(final Object key) {
+    public @Nullable V remove(final Object key) {
         if (get(key) != null) {
             return map.remove(key);
         }
@@ -97,17 +96,17 @@ public class FilteredMapView<K,V> implements Map<K,V> {
     }
 
     @Override
-    public @NotNull Set<K> keySet() {
+    public Set<K> keySet() {
         return new FilteredSetView<>(map.keySet(), this::applyKeyFilter);
     }
 
     @Override
-    public @NotNull Collection<V> values() {
+    public Collection<V> values() {
         return new MappedCollectionView<>(entrySet(), Entry::getValue);
     }
 
     @Override
-    public @NotNull Set<Entry<K,V>> entrySet() {
+    public Set<Entry<K,V>> entrySet() {
         return new FilteredSetView<>(map.entrySet(), new EntryFilter());
     }
 
@@ -132,13 +131,12 @@ public class FilteredMapView<K,V> implements Map<K,V> {
     }
 
     @Override
-    public void putAll(final @NotNull Map<? extends K, ? extends V> m) {
+    public void putAll(final Map<? extends K, ? extends V> m) {
         m.forEach(this::put);
     }
 
-    @Nullable
     @Override
-    public V put(final K key, final V value) {
+    public @Nullable V put(final K key, final V value) {
         if (applyFilter(key, value)) {
             return map.put(key, value);
         }
@@ -148,14 +146,14 @@ public class FilteredMapView<K,V> implements Map<K,V> {
     /// Returns the filter that the keys of this view satisfy.
     ///
     /// @return the key filter.
-    public @NotNull Predicate<? super K> getKeyFilter() {
+    public Predicate<? super K> getKeyFilter() {
         return keyFilter;
     }
 
     /// Returns the filter that the values of this view satisfy.
     ///
     /// @return the value filter.
-    public @NotNull Predicate<? super V> getValueFilter() {
+    public Predicate<? super V> getValueFilter() {
         return valueFilter;
     }
 

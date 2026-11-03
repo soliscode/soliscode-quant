@@ -15,4 +15,7 @@
  */
 
 /// Support for builder classes for object construction.
+@NullMarked
 package com.soliscode.quant.core.builder;
+
+import org.jspecify.annotations.NullMarked;

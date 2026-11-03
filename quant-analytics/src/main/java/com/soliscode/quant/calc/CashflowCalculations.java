@@ -2,8 +2,6 @@ package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedInterestPayment;
@@ -31,8 +29,8 @@ public final class CashflowCalculations {
     /// @throws NullPointerException if any of the parameters are `null`.
     /// @see FixedInterestPayment
     /// @complexity _linear time_ based on the number of cashflows.
-    public static double accruedFixedInterest(final @NotNull CashflowSchedule cashflows,
-                                              final @NotNull LocalDate settleDate) {
+    public static double accruedFixedInterest(final CashflowSchedule cashflows,
+                                              final LocalDate settleDate) {
         return cashflows.stream()
                 .select(FixedInterestPayment.class)
                 .filter(cp -> cp.isInPeriod(settleDate))
@@ -55,9 +53,9 @@ public final class CashflowCalculations {
     /// @throws NullPointerException if any of the parameters are `null`.
     /// @see FloatingInterestPayment
     /// @complexity _linear time_ based on the number of cashflows.
-    public static double accrueFloatingInterest(final @NotNull CashflowSchedule cashflows,
-                                                final @NotNull LocalDate settleDate,
-                                                final @NotNull RatePath benchmarkRatePath) {
+    public static double accrueFloatingInterest(final CashflowSchedule cashflows,
+                                                final LocalDate settleDate,
+                                                final RatePath benchmarkRatePath) {
         return cashflows.stream()
                 .select(FloatingInterestPayment.class)
                 .filter(cp -> cp.isInPeriod(settleDate))
@@ -80,8 +78,8 @@ public final class CashflowCalculations {
     /// @throws NullPointerException if any of the parameters are `null`.
     /// @return The accrued interest at the settlement date.
     /// @complexity _linear time_ based on the number of cashflows.
-    public static double accruedInterest(final @NotNull CashflowSchedule cashflows, final @NotNull LocalDate settleDate,
-                                         final @NotNull Scenario scenario) {
+    public static double accruedInterest(final CashflowSchedule cashflows, final LocalDate settleDate,
+                                         final Scenario scenario) {
         return cashflows.stream()
                 .select(InterestPayment.class)
                 .filter(cp -> cp.isInPeriod(settleDate))
@@ -103,9 +101,9 @@ public final class CashflowCalculations {
     /// @throws NullPointerException if any of the parameters are `null`.
     /// @return The notional amount at settle.
     /// @complexity _linear time_ based on the number of cashflows.
-    public static double remainingNotional(final @NotNull CashflowSchedule cashflows,
-                                           final @NotNull LocalDate settleDate,
-                                           final @NotNull Scenario scenario) {
+    public static double remainingNotional(final CashflowSchedule cashflows,
+                                           final LocalDate settleDate,
+                                           final Scenario scenario) {
 
         double remainingNotional = cashflows.getOriginalNotional();
         for (final Cashflow cf : cashflows) {
@@ -117,9 +115,9 @@ public final class CashflowCalculations {
         return remainingNotional;
     }
 
-    static ArraySeries<LocalDate, Double> remainingNotionalPath(final @NotNull CashflowSchedule remainingCashflows,
-                                                                final @NotNull LocalDate settleDate,
-                                                                final @NotNull Scenario scenario) {
+    static ArraySeries<LocalDate, Double> remainingNotionalPath(final CashflowSchedule remainingCashflows,
+                                                                final LocalDate settleDate,
+                                                                final Scenario scenario) {
         final ArraySeries<LocalDate, Double> notionalSeries = new ArraySeries<>();
         double notional = remainingCashflows.getOriginalNotional();
         notionalSeries.add(settleDate, notional);
@@ -139,8 +137,8 @@ public final class CashflowCalculations {
     /// @param scenario    The market scenario to use.
     /// @return The total interest amount.
     /// @complexity _linear time_ based on the number of cashflows.
-    public static double totalInterestPayment(final @NotNull CashflowSchedule cashflows,
-                                              final @NotNull Scenario scenario) {
+    public static double totalInterestPayment(final CashflowSchedule cashflows,
+                                              final Scenario scenario) {
 
         double totalInterest = 0.0;
         double remainingNotional = cashflows.getOriginalNotional();

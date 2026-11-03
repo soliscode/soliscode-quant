@@ -17,4 +17,7 @@
 /// View classes that restrict an object to a single interface.
 /// @author evanbergstrom
 /// @since 1.0
+@NullMarked
 package com.soliscode.quant.test.interfaces;
+
+import org.jspecify.annotations.NullMarked;

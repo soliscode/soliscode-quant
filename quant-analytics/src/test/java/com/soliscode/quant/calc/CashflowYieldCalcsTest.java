@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -278,6 +279,60 @@ class CashflowYieldCalcsTest {
                         .getPresentValue();
 
             assertEquals(pvYTM, pvYTW, 0.000000001);
+        }
+    }
+
+    /// Yield to worst from a price honours the price convention (#5: it treated every price as clean).
+    /// The full (dirty) price is the clean price plus accrued interest: Standard Securities Calculation Methods,
+    /// Volume 1 (Securities Industry Association, 1993), and the 30/360 day count of ISDA 2006 section 4.16(f).
+    @Nested
+    class YieldToWorstPriceConventionTests {
+
+        /// 2019-11-01 to 2020-02-01 is 90 days in 30/360, a quarter of a year: accrued = 100 * 5% * 90/360.
+        private static final double ACCRUED = 1.25;
+        private static final double CLEAN = 99.0;
+        private static final LocalDate SETTLE = date(2020, 2, 1);
+
+        private final FixedCouponBond bond = FixedCouponBond.builder()
+                .setFirstSettleDate(date(2019, 11, 1))
+                .setMaturityDate(date(2022, 11, 1))
+                .setAnnualRate(0.05)
+                .setCouponRateBasis(TEST_RATE_BASIS)
+                .setYieldBasis(TEST_RATE_BASIS)
+                .setOriginalNotional(100.0)
+                .build();
+
+        @Test
+        @DisplayName("a dirty price gives the yield of the clean price it includes")
+        void testYieldToWorstFromDirtyPrice() {
+            CashflowSchedule cashflows = bond.getCashflows();
+            List<EmbeddedOption> options = Collections.emptyList();
+
+            double fromClean = CashflowYieldToWorstCalculations.yieldToWorstFromPrice(cashflows, CLEAN,
+                    TEST_RATE_BASIS, SETTLE, SETTLE, PriceConvention.CLEAN_PRICE, options);
+            double fromDirty = CashflowYieldToWorstCalculations.yieldToWorstFromPrice(cashflows, CLEAN + ACCRUED,
+                    TEST_RATE_BASIS, SETTLE, SETTLE, PriceConvention.DIRTY_PRICE, options);
+
+            // The same present value goes to the same solver, so the yields agree to rounding.
+            assertEquals(fromClean, fromDirty, 1e-12);
+        }
+
+        @Test
+        @DisplayName("the analysis from a dirty price has the yield of the clean price, and the dirty price")
+        void testYieldToWorstAnalysisFromDirtyPrice() {
+            CashflowSchedule cashflows = bond.getCashflows();
+            List<EmbeddedOption> options = Collections.emptyList();
+
+            YieldAnalysis fromClean = CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(cashflows, CLEAN,
+                    TEST_RATE_BASIS, SETTLE, SETTLE, options, PriceConvention.CLEAN_PRICE);
+            YieldAnalysis fromDirty = CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(cashflows,
+                    CLEAN + ACCRUED, TEST_RATE_BASIS, SETTLE, SETTLE, options, PriceConvention.DIRTY_PRICE);
+
+            assertEquals(ACCRUED, fromClean.getAccruedInterest(), 1e-9);
+            // The same present value goes to the same solver, so the yields agree to rounding.
+            assertEquals(fromClean.getYield(), fromDirty.getYield(), 1e-12);
+            // The price is recomputed from the solved yield, which the solver finds to 1e-5.
+            assertEquals(CLEAN + ACCRUED, fromDirty.getPrice(), TOLERANCE);
         }
     }
 }

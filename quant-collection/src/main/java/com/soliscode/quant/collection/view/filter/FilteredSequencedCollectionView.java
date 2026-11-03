@@ -19,9 +19,6 @@ package com.soliscode.quant.collection.view.filter;
 import java.util.SequencedCollection;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-
 /// Returns a filtered view of the specified sequenced collection. Query operations on the returned collection
 /// "read through" to the specified collection, filtering out any elements that do not satisfy the filter. write
 /// operation will write through to the underlying collection. Any attempts to write an element that does not satisfy
@@ -49,15 +46,15 @@ import org.jetbrains.annotations.NotNull;
 public class FilteredSequencedCollectionView<E> extends FilteredCollectionView<E> implements SequencedCollection<E> {
 
     /// The underlying sequenced collection that this view filters.
-    private final @NotNull SequencedCollection<E> sequenced;
+    private final SequencedCollection<E> sequenced;
 
     /// Constructs a filtered view of the specified sequenced collection using the provided predicate.
     ///
     /// @param sequencedArg the collection that will be filtered
     /// @param filter the filter that the collection elements must satisfy.
     /// @throws NullPointerException if the specified collection or filter is null
-    public FilteredSequencedCollectionView(final @NotNull SequencedCollection<E> sequencedArg,
-                                           final @NotNull Predicate<? super E> filter) {
+    public FilteredSequencedCollectionView(final SequencedCollection<E> sequencedArg,
+                                           final Predicate<? super E> filter) {
         super(sequencedArg, filter);
         this.sequenced = sequencedArg;
     }
@@ -75,7 +72,6 @@ public class FilteredSequencedCollectionView<E> extends FilteredCollectionView<E
     /// @throws UnsupportedOperationException if the collection does not support the `addFirst` operation.
     /// @throws IllegalArgumentException if the element does not satisfy the filter condition.
     @Override
-    @Contract(mutates = "this")
     public void addFirst(final E e) {
         if (filter.test(e)) {
             sequenced.addFirst(e);
@@ -97,7 +93,6 @@ public class FilteredSequencedCollectionView<E> extends FilteredCollectionView<E
     /// @throws UnsupportedOperationException if the collection does not support the `addLast` operation.
     /// @throws IllegalArgumentException if the element does not satisfy the filter condition.
     @Override
-    @Contract(mutates = "this")
     public void addLast(final E e) {
         if (filter.test(e)) {
             sequenced.addLast(e);

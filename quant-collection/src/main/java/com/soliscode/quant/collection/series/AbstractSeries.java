@@ -20,13 +20,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.collection.list.AbstractSortedList;
 import com.soliscode.quant.collection.list.SortedList;
 import com.soliscode.quant.collection.view.Views;
-
 
 /// This class provides a skeletal implementation of the [Series] interface to minimize the effort required to implement
 /// this interface backed by a "random access" sorted data store.
@@ -42,7 +38,7 @@ public abstract class AbstractSeries<K, V>
         extends AbstractSortedList<Series.Point<K,V>>
         implements Series<K, V> {
 
-    private final @NotNull Comparator<? super K> keyComparator;
+    private final Comparator<? super K> keyComparator;
 
     /// Creates a series whose points are ordered by the natural ordering of their keys, which must implement
     /// [Comparable].
@@ -53,12 +49,12 @@ public abstract class AbstractSeries<K, V>
     /// Creates a series whose points are ordered by their keys, using the given comparator.
     ///
     /// @param keyComparatorArg the comparator that orders the keys
-    protected AbstractSeries(final @NotNull Comparator<? super K> keyComparatorArg) {
+    protected AbstractSeries(final Comparator<? super K> keyComparatorArg) {
         super(pointComparator(keyComparatorArg));
         this.keyComparator = keyComparatorArg;
     }
 
-    private static <K> @NotNull Comparator<K> naturalKeyOrder() {
+    private static <K> Comparator<K> naturalKeyOrder() {
         return (o1, o2) -> {
             @SuppressWarnings("unchecked")
             Comparable<K> c1 = (Comparable<K>)o1;
@@ -66,8 +62,8 @@ public abstract class AbstractSeries<K, V>
         };
     }
 
-    private static <K> @NotNull Comparator<Series.Point<K,?>> pointComparator(
-            final @NotNull Comparator<? super K> keyComp) {
+    private static <K> Comparator<Series.Point<K,?>> pointComparator(
+            final Comparator<? super K> keyComp) {
         return (p1, p2) -> keyComp.compare(p1.getKey(), p2.getKey());
     }
 
@@ -83,24 +79,23 @@ public abstract class AbstractSeries<K, V>
      * @return {@code true}
      * @throws NullPointerException if the {@code key} or {@code value} arguments are null.
      */
-    @Contract(mutates = "this")
     @Override
-    public boolean add(final @NotNull K key, final V value) {
+    public boolean add(final K key, final V value) {
         return add(new Point(key, value));
     }
 
     @Override
-    public @NotNull SortedList<K> keys() {
+    public SortedList<K> keys() {
         return Views.mappedSortedList(this, Series.Point::getKey);
     }
 
     @Override
-    public @NotNull List<V> values() {
+    public List<V> values() {
         return Views.mappedList(this, Series.Point::getValue);
     }
 
     @Override
-    public @NotNull Comparator<? super K> keyComparator() {
+    public Comparator<? super K> keyComparator() {
         return keyComparator;
     }
 
@@ -109,10 +104,6 @@ public abstract class AbstractSeries<K, V>
 
         private K key;
         private V value;
-
-        /// Default constructor for a `Series.Point` object.
-        protected Point() {
-        }
 
         /// Fields constructor.
         /// @param keyArg  The key for the point.
@@ -179,12 +170,14 @@ public abstract class AbstractSeries<K, V>
         /// Gets the date for this date point.
         ///
         /// @return the date
+        @Override
         public K getKey() {
             return key;
         }
 
         /// Gets the value for this date point.
         /// @return the value
+        @Override
         public V getValue() {
             return value;
         }
@@ -211,12 +204,13 @@ public abstract class AbstractSeries<K, V>
         return new Point(p.getKey(), p.getValue());
     }
 
-    public @NotNull Series<K, V> subSeries(final int fromIndex, final int toIndex) {
-        return new SubSeriesView(this, fromIndex, toIndex);
+    @Override
+    public Series<K, V> subSeries(final int fromIndex, final int toIndex) {
+        return new SubSeriesView<>(this, fromIndex, toIndex);
     }
 
-    private class SubSeriesView extends AbstractListSeries<K,V> {
-        public SubSeriesView(final Series<K, V> base, final int fromIndex, final int toIndex) {
+    private static final class SubSeriesView<K, V> extends AbstractListSeries<K, V> {
+        SubSeriesView(final Series<K, V> base, final int fromIndex, final int toIndex) {
             super(base.subList(fromIndex, toIndex));
         }
     }

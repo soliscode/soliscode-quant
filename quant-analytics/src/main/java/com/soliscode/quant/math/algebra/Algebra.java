@@ -3,7 +3,6 @@ package com.soliscode.quant.math.algebra;
 import java.util.stream.Collector;
 import java.util.stream.Stream;
 
-
 /// Defines the interface for an algebra class that allows mathematical code to be written so that it can run
 /// with different numerical types, including non-builtin types. To add support for a new numerical type, a
 /// new Algebra class can be defined and passed to the method that implements the math operation. The code

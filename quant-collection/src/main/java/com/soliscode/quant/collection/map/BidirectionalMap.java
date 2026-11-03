@@ -6,8 +6,8 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
+
 
 /// A [Map] that can also be looked up from value to key.
 ///
@@ -19,7 +19,7 @@ public interface BidirectionalMap<K,V> extends Map<K,V> {
     ///
     /// @param value the value whose key is to be returned
     /// @return the key mapped to the value, or `null` if there is none
-    K getKey(Object value);
+    @Nullable K getKey(Object value);
 
     /// Removes the mapping whose value is the specified value, if present.
     ///
@@ -36,7 +36,7 @@ public interface BidirectionalMap<K,V> extends Map<K,V> {
     /// @param value      the value whose key is to be returned
     /// @param defaultKey the key to return if no key is mapped to the value
     /// @return the key mapped to the value, or `defaultKey` if there is none
-    K getKeyOrDefault(Object value, K defaultKey);
+    @Nullable K getKeyOrDefault(Object value, K defaultKey);
 
     /// Replaces the key for the specified value only if the value is mapped from `oldKey`.
     ///
@@ -51,14 +51,14 @@ public interface BidirectionalMap<K,V> extends Map<K,V> {
     /// @param value           the value whose key is to be computed
     /// @param mappingFunction the function that computes the key
     /// @return the current (existing or computed) key for the value, or `null` if there is none
-    K computeKeyIfAbsent(V value, Function<? super K, ? extends V> mappingFunction);
+    @Nullable K computeKeyIfAbsent(V value, Function<? super K, ? extends V> mappingFunction);
 
     /// If the specified value has a key, computes a new key from the value and its current key.
     ///
     /// @param value             the value whose key is to be computed
     /// @param remappingFunction the function that computes the new key
     /// @return the new key for the value, or `null` if there is none
-    K computeKeyIfPresent(V value, BiFunction<? super V, ? super K, ? extends K> remappingFunction);
+    @Nullable K computeKeyIfPresent(V value, BiFunction<? super V, ? super K, ? extends K> remappingFunction);
 
     /// Computes a new key for the specified value from the value and its current key (or `null`). A `null` result
     /// removes the value's mapping, if there is one; otherwise the new key is mapped to the value.
@@ -67,9 +67,8 @@ public interface BidirectionalMap<K,V> extends Map<K,V> {
     /// @param remappingFunction the function that computes the new key
     /// @return the new key for the value, or `null` if there is none
     /// @throws NullPointerException if `remappingFunction` is `null`
-    @Contract(mutates="this")
-    default K computeKey(final V value,
-                         final @NotNull BiFunction<? super V, ? super K, ? extends K> remappingFunction) {
+    default @Nullable K computeKey(final V value,
+                         final BiFunction<? super V, ? super K, ? extends K> remappingFunction) {
         Objects.requireNonNull(remappingFunction);
         K oldKey = getKey(value);
 
@@ -95,9 +94,8 @@ public interface BidirectionalMap<K,V> extends Map<K,V> {
     /// @param remappingFunction the function that merges the current key with `key`
     /// @return the new key for the value, or `null` if the mapping was removed
     /// @throws NullPointerException if `value` or `remappingFunction` is `null`
-    @Contract(mutates="this")
-    default K mergeKey(final V value, final K key,
-                       final @NotNull BiFunction<? super K, ? super K, ? extends K> remappingFunction) {
+    default @Nullable K mergeKey(final V value, final K key,
+                       final BiFunction<? super K, ? super K, ? extends K> remappingFunction) {
         Objects.requireNonNull(remappingFunction);
         Objects.requireNonNull(value);
         K oldKey = getKey(value);

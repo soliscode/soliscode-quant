@@ -10,7 +10,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.SequencedCollection;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.test.contract.CollectionMethods;
 
@@ -111,7 +111,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @see BreakableSequencedCollection#reversed()
     public static final Break REVERSED_MODIFIES_THE_COLLECTION = new Break("reversed() modifies the collection");
 
-    private final @NotNull List<E> sequenced;
+    private final List<E> sequenced;
 
     /// Creates an empty sequenced collection that has no breaks.
     public BreakableSequencedCollection() {
@@ -120,13 +120,13 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
 
     /// Creates a breakable sequenced collection from an existing instance.
     /// @param other the breakable collection to copy.
-    public BreakableSequencedCollection(final @NotNull BreakableSequencedCollection<E> other) {
+    public BreakableSequencedCollection(final BreakableSequencedCollection<E> other) {
         this(other.sequenced, new HashSet<>(), 0);
     }
 
     /// Creates a breakable iterable from an iterable.
     /// @param collection the iterator to use for the elements.
-    public BreakableSequencedCollection(final @NotNull List<E> collection) {
+    public BreakableSequencedCollection(final List<E> collection) {
         this(collection, new HashSet<>(), 0);
     }
 
@@ -137,7 +137,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @param breaks          the breaks for the collection.
     /// @param characteristics the characteristics for the collection.
     /// @throws NullPointerException if either the `c` or the `breaks` parameters are null.
-    public BreakableSequencedCollection(final @NotNull List<E> c, final @NotNull Collection<Break> breaks,
+    public BreakableSequencedCollection(final List<E> c, final Collection<Break> breaks,
                                         final int characteristics) {
         super(c, breaks, characteristics);
         this.sequenced = Objects.requireNonNull(c);
@@ -244,7 +244,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @throws NoSuchElementException if this collection is empty
     /// @see SequencedCollection#getFirst
     @Override
-    public E getFirst() {
+    public @Nullable E getFirst() {
         if (supportsMethod(CollectionMethods.GetFirst)) {
             if (hasBreak(GET_FIRST_RETURNS_NULL)) {
                 return null;
@@ -277,7 +277,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @throws UnsupportedOperationException if this method is not supported
     /// @see SequencedCollection#getLast
     @Override
-    public E getLast() {
+    public @Nullable E getLast() {
         if (hasBreak(GET_LAST_RETURNS_NULL)) {
             return null;
         } else if (hasBreak(GET_LAST_ALWAYS_THROWS)) {
@@ -306,7 +306,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @throws UnsupportedOperationException if this method is not supported
     /// @see SequencedCollection#removeFirst
     @Override
-    public E removeFirst() {
+    public @Nullable E removeFirst() {
         if (supportsMethod(CollectionMethods.RemoveFirst)) {
             if (hasBreak(REMOVE_FIRST_DOES_NOT_REMOVE_ELEMENT)) {
                 return getFirst();
@@ -337,7 +337,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @throws UnsupportedOperationException if this method is not supported
     /// @see SequencedCollection#removeLast
     @Override
-    public E removeLast() {
+    public @Nullable E removeLast() {
         if (supportsMethod(CollectionMethods.RemoveLast)) {
             if (hasBreak(REMOVE_LAST_DOES_NOT_REMOVE_ELEMENT)) {
                 return getLast();
@@ -367,7 +367,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
 
         /// Create a builder initialized with an element store.
         /// @param elements the element store to use.
-        public Builder(final @NotNull List<E> elements) {
+        public Builder(final List<E> elements) {
             super(Objects.requireNonNull(elements));
             this.list = elements;
         }
@@ -391,6 +391,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
 
         /// Build a BreakableCollection objects using the values from the builder.
         /// @return a new BreakableCollection object.
+        @Override
         public BreakableSequencedCollection<E> build() {
             BreakableSequencedCollection<E> broken = new BreakableSequencedCollection<>(list, breaks, characteristics);
             broken.setPermitsNulls(permitsNulls);

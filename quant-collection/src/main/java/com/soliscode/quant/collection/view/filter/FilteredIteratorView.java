@@ -22,9 +22,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /// Returns a filtered view of the specified iterator. The iterartor will skip any elements that do not satisfy the
 /// filter. Any exceptions thrown by the filter will be relayed to the caller of the view method.
@@ -55,7 +53,7 @@ public class FilteredIteratorView<E> implements Iterator<E> {
     /// @param iteratorArg the iterator that will be filtered
     /// @param filterArg the filter that the elements must satisfy.
     /// @throws NullPointerException if the specified iterator or filter is null
-    public FilteredIteratorView(final @NotNull Iterator<E> iteratorArg, final @NotNull Predicate<? super E> filterArg) {
+    public FilteredIteratorView(final Iterator<E> iteratorArg, final Predicate<? super E> filterArg) {
         this.iterator = Objects.requireNonNull(iteratorArg);
         this.filter = Objects.requireNonNull(filterArg);
     }
@@ -66,7 +64,6 @@ public class FilteredIteratorView<E> implements Iterator<E> {
     /// @return `true` if the iteration has more elements that satisfy the filter.
     /// @see Iterator#hasNext
     @Override
-    @Contract(mutates="this")
     public boolean hasNext() {
         if (lookAhead != null) {
             return true;
@@ -89,7 +86,6 @@ public class FilteredIteratorView<E> implements Iterator<E> {
     /// @return the next element in the iteration that satisfies the filter
     /// @throws NoSuchElementException if the iteration has no more elements
     @Override
-    @Contract(mutates="this")
     public E next() {
         if (lookAhead != null) {
             E next = lookAhead;
@@ -133,7 +129,7 @@ public class FilteredIteratorView<E> implements Iterator<E> {
     /// @param action The action to be performed for each element that satisfies the filter.
     /// @throws NullPointerException if the specified action is null
     @Override
-    public void forEachRemaining(final @NotNull Consumer<? super E> action) {
+    public void forEachRemaining(final Consumer<? super E> action) {
         if (lookAhead != null) {
             action.accept(lookAhead);
             lookAhead = null;

@@ -18,7 +18,7 @@ package com.soliscode.quant.test.assertions.actions;
 
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 

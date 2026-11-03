@@ -3,6 +3,8 @@ package com.soliscode.quant.model.lattice;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.soliscode.quant.collection.array.ArrayOps;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.time.daycount.DayCount;
@@ -23,11 +25,12 @@ import com.soliscode.quant.time.daycount.DayCount;
  */
 public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements Lattice<F, N> {
 
-    private N rootNode;
+    // Set by buildLattice(), which a subclass calls once its constructor has set what createNode needs.
+    private @Nullable N rootNode;
     private final List<LocalDate> levelDates;
-    private List<Double> levelYears;
+    private @Nullable List<Double> levelYears;
     private final DayCount dayCount;
-    private N[][] latticeArray;
+    private N @Nullable [][] latticeArray;
 
     /**
      * Constructs a lattice from a list of dates and a day count convention. The lattice will be constructed with
@@ -51,24 +54,26 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      * connects each node to its child nodes.
      */
     protected void buildLattice() {
-        this.latticeArray = buildLattice(levelDates, dayCount);
-        this.rootNode = this.latticeArray[0][0];
+        N[][] levels = buildLattice(levelDates, dayCount);
+        this.latticeArray = levels;
+        this.rootNode = levels[0][0];
     }
 
     private N[][] buildLattice(final List<LocalDate> dates, final DayCount dc) {
         LocalDate settleDate = dates.getFirst();
-        levelYears = levelDates.stream().map(d -> dc.yearFraction(settleDate, d)).toList();
-        int lastLevel = levelYears.size() - 1;
+        List<Double> years = levelDates.stream().map(d -> dc.yearFraction(settleDate, d)).toList();
+        levelYears = years;
+        int lastLevel = years.size() - 1;
 
         N sampleNode = createNode(settleDate, 0.0, 0, 0, null, null, 0);
-        N[][] levels = ArrayOps.triangularArray(sampleNode.getClass(), levelYears.size());
+        N[][] levels = ArrayOps.triangularArray(sampleNode.getClass(), years.size());
 
         int ids = 0;
         // Build in reverse order so the children are available when we build the parent.
         for (int lvl = lastLevel; lvl >= 0; lvl--) {
             for (int pos = 0; pos <= lvl; pos++) {
                 LocalDate lvlDate = levelDates.get(lvl);
-                double lvlYears = levelYears.get(lvl);
+                double lvlYears = years.get(lvl);
                 if (lvl == lastLevel) {
                     // Nodes in the last level have no child nodes.
                     levels[lvl][pos] = createNode(lvlDate, lvlYears, lvl, pos, null, null, ids++);
@@ -101,7 +106,7 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      * @return The newly constructed node.
      */
     protected abstract N createNode(LocalDate date, double timeInYears, int level, int position,
-            N firstChild, N secondChild, int id);
+            @Nullable N firstChild, @Nullable N secondChild, int id);
 
     /**
      * Initializes the nodes after construction. This method can be overridden by subclasses if the nodes
@@ -133,10 +138,16 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
 
     /**
      * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the subclass has not called {@link #buildLattice()}.
      */
     @Override
     public N getRoot() {
-        return rootNode;
+        N root = rootNode;
+        if (root == null) {
+            throw notBuilt();
+        }
+        return root;
     }
 
     /**
@@ -144,7 +155,7 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      */
     @Override
     public void accept(final LatticeVisitor<F, N> visitor) {
-        accept(visitor, rootNode);
+        accept(visitor, getRoot());
     }
 
     private void accept(final LatticeVisitor<F, N> visitor, final N node) {
@@ -159,6 +170,7 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      *
      * @return the day count convention.
      */
+    @Override
     public DayCount getDayCount() {
         return dayCount;
     }
@@ -187,7 +199,11 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      * @return the time in years for the level.
      */
     protected double getLevelYears(final int level) {
-        return levelYears.get(level);
+        List<Double> years = levelYears;
+        if (years == null) {
+            throw notBuilt();
+        }
+        return years.get(level);
     }
 
     /**
@@ -195,6 +211,7 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      *
      * @return the number of levels.
      */
+    @Override
     public int getLevels() {
         return levelDates.size();
     }
@@ -204,7 +221,8 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      * @return the number of nodes in the lattice.
      */
     public int getNumberOfNodes() {
-        N[] lastLevelNodes = latticeArray[latticeArray.length - 1];
+        N[][] levels = levels();
+        N[] lastLevelNodes = levels[levels.length - 1];
         return lastLevelNodes[lastLevelNodes.length - 1].getId();
     }
 
@@ -226,7 +244,20 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      * @throws ArrayIndexOutOfBoundsException if the {@code level} or {@code position} arguments are invalid
      *         coordinates for the lattice.
      */
+    @Override
     public N getNode(final int level, final int position) {
-        return latticeArray[level][position];
+        return levels()[level][position];
+    }
+
+    private N[][] levels() {
+        N[][] levels = latticeArray;
+        if (levels == null) {
+            throw notBuilt();
+        }
+        return levels;
+    }
+
+    private static IllegalStateException notBuilt() {
+        return new IllegalStateException("The lattice is not built: the subclass has not called buildLattice()");
     }
  }

@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.function.UnaryOperator;
 
-import org.jetbrains.annotations.NotNull;
 
 /// This class proxies an original List and passes all of the method calls through to the original object.
 /// It is used to provide default a implementations when creating a wrapper class for List objects, to avoid
@@ -18,24 +17,24 @@ import org.jetbrains.annotations.NotNull;
 /// @since 1.0
 public class ListProxy<E> extends SequencedCollectionProxy<E> implements List<E> {
 
-    private final @NotNull List<E> list;
+    private final List<E> list;
 
     /// Creates a proxy List that passes all methods called through to the original list.
     /// @param original the original list being proxied.
-    public ListProxy(final @NotNull List<E> original) {
+    public ListProxy(final List<E> original) {
         super(original);
         this.list = original;
     }
 
     @Override
-    public @NotNull List<E> origin() {
+    public List<E> origin() {
         return list;
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final int index, final Collection<? extends E> c) {
         return list.addAll(index, c);
     }
 
@@ -98,21 +97,21 @@ public class ListProxy<E> extends SequencedCollectionProxy<E> implements List<E>
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public @NotNull ListIterator<E> listIterator() {
+    public ListIterator<E> listIterator() {
         return list.listIterator();
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public @NotNull ListIterator<E> listIterator(final int index) {
+    public ListIterator<E> listIterator(final int index) {
         return list.listIterator(index);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original list.
     @Override
-    public @NotNull List<E> subList(final int fromIndex, final int toIndex) {
+    public List<E> subList(final int fromIndex, final int toIndex) {
         return list.subList(fromIndex, toIndex);
     }
 

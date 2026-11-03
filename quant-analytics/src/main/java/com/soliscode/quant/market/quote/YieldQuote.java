@@ -1,10 +1,7 @@
 package com.soliscode.quant.market.quote;
 
 import java.time.LocalDate;
-import java.util.Objects;
 import java.util.Optional;
-
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.Instrument;
@@ -75,7 +72,7 @@ public class YieldQuote extends AbstractQuote {
     public int hashCode() {
         final int prime = 31;
         int result = super.hashCode();
-        result = prime * result + Objects.hash(yield);
+        result = prime * result + Double.hashCode(yield);
         return result;
     }
 
@@ -216,7 +213,7 @@ public class YieldQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
@@ -224,7 +221,7 @@ public class YieldQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull YieldQuote build() {
+        public YieldQuote build() {
             double yield = yieldOption.orElseThrow(() ->
                 new IncompleteBuilderException("missing price")
             );

@@ -19,6 +19,7 @@ package com.soliscode.quant.test.assertions.collection;
 import java.util.Iterator;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.opentest4j.AssertionFailedError;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
@@ -141,8 +142,9 @@ final class AssertEqualsByIdentity extends IterableAssertion {
         checkEquals(expected, asIterable(actual), messageSupplier);
     }
 
+    @SuppressWarnings("ReferenceEquality") // the assertion compares the elements by identity
     private static void checkEquals(final Iterable<?> expected, final Iterable<?> actual,
-                                    final Object messageOrSupplier) {
+                                    final @Nullable Object messageOrSupplier) {
         assertIterablesNotNull(expected, actual, messageOrSupplier);
 
         if (expected == actual) {
@@ -166,7 +168,7 @@ final class AssertEqualsByIdentity extends IterableAssertion {
     }
 
     private static AssertionFailedError buildException(final Iterable<?> expected, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
         return assertionFailure()
                 .message(messageOrSupplier)
                 .expected(expected)

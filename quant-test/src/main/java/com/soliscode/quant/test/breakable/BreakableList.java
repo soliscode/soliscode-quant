@@ -9,9 +9,7 @@ import java.util.ListIterator;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
 
-import org.intellij.lang.annotations.Flow;
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.test.contract.CollectionMethods;
 
@@ -191,7 +189,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @see BreakableList#sort(Comparator)
     public static final Break SORT_DOES_NOT_SORT_THE_ELEMENTS  = new Break("");
 
-    private final @NotNull List<E> list;
+    private final List<E> list;
 
     /// Creates an empty list that has no breaks.
     public BreakableList() {
@@ -200,13 +198,13 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
 
     /// Creates a breakable sequenced collection from an existing instance.
     /// @param other the breakable collection to copy.
-    public BreakableList(final @NotNull BreakableList<E> other) {
+    public BreakableList(final BreakableList<E> other) {
         this(other.list, new HashSet<>(), 0);
     }
 
     /// Creates a breakable iterable from an iterable.
     /// @param collection the iterator to use for the elements.
-    public BreakableList(final @NotNull List<E> collection) {
+    public BreakableList(final List<E> collection) {
         this(collection, new HashSet<>(), 0);
     }
 
@@ -217,7 +215,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @param breaks          the breaks for the collection.
     /// @param characteristics the characteristics for the collection.
     /// @throws NullPointerException if either the `c` or the `breaks` parameters are null.
-    public BreakableList(final @NotNull List<E> c, final @NotNull Collection<Break> breaks, final int characteristics) {
+    public BreakableList(final List<E> c, final Collection<Break> breaks, final int characteristics) {
         super(c, breaks, characteristics);
         this.list = Objects.requireNonNull(c);
     }
@@ -266,7 +264,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @see List#addAll(int, Collection)
     @SuppressWarnings("ConstantValue")
     @Override
-    public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final int index, final Collection<? extends E> c) {
         if (supportsMethod(CollectionMethods.AddAll)) {
             if ((index < 0 || index >= list.size()) && hasBreak(ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX)) {
                 throw new RuntimeException();
@@ -410,7 +408,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// broken.
     /// @throws IndexOutOfBoundsException if the index is out of range `index < 0 || index >= size()}`
     @Override
-    public E get(final int index) {
+    public @Nullable E get(final int index) {
         if (supportsMethod(CollectionMethods.Get)) {
             if (hasBreak(GET_ALWAYS_RETURNS_NULL)) {
                 return null;
@@ -462,9 +460,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// broken.
     /// @throws IndexOutOfBoundsException if the index is out of range `index < 0 || index >= size()}`
     @Override
-    @Contract(mutates="this")
-    @Flow(sourceIsContainer = true)
-    public E set(final int index, final E element) {
+    public @Nullable E set(final int index, final E element) {
         if (supportsMethod(CollectionMethods.Set)) {
             if (index < 0 || index >= list.size()) {
                 if (hasBreak(SET_RETURNS_NULL_ON_BAD_INDEX)) {
@@ -521,7 +517,6 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// list
     /// @throws IndexOutOfBoundsException if the index is out of range (`index < 0 || index > size()`)
     @Override
-    @Contract(mutates="this")
     public void add(final int index, final E element) {
         if (supportsMethod(CollectionMethods.Set)) {
             if ((index < 0 || index >= list.size()) && hasBreak(ADD_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX)) {
@@ -564,7 +559,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @throws UnsupportedOperationException if the `remove` operation is not supported by this list
     /// @throws IndexOutOfBoundsException if the index is out of range (`@code index < 0 || index >= size()`)
     @Override
-    public E remove(final int index) {
+    public @Nullable E remove(final int index) {
         if (supportsMethod(CollectionMethods.RemoveAtIndex)) {
             if (index < 0 || index >= list.size()) {
                 if (hasBreak(REMOVE_AT_INDEX_RETURNS_NULL_ON_BAD_INDEX)) {
@@ -606,17 +601,17 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     }
 
     @Override
-    public @NotNull ListIterator<E> listIterator() {
+    public ListIterator<E> listIterator() {
         return list.listIterator();
     }
 
     @Override
-    public @NotNull ListIterator<E> listIterator(final int index) {
+    public ListIterator<E> listIterator(final int index) {
         return list.listIterator(index);
     }
 
     @Override
-    public @NotNull List<E> subList(final int fromIndex, final int toIndex) {
+    public List<E> subList(final int fromIndex, final int toIndex) {
         return list.subList(fromIndex, toIndex);
     }
 }

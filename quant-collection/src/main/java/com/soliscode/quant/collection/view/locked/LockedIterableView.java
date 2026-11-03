@@ -10,7 +10,6 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 
-import org.jetbrains.annotations.NotNull;
 
 /// Returns a locked view of the specified iterable the uses a reader/writer lock to control access to the elements.
 /// Query operations on the returned iterable "read through" to the specified iterable.
@@ -42,7 +41,7 @@ public class LockedIterableView<E> implements Iterable<E>, Serializable {
     ///
     /// @param iterableArg the iterable that will be locked
     /// @throws NullPointerException if the specified collection is null.
-    public LockedIterableView(final @NotNull Iterable<E> iterableArg) {
+    public LockedIterableView(final Iterable<E> iterableArg) {
         this.iterable = Objects.requireNonNull(iterableArg);
         this.lock = new ReentrantReadWriteLock();
     }
@@ -52,13 +51,13 @@ public class LockedIterableView<E> implements Iterable<E>, Serializable {
     /// @param iterableArg the iterable that will be locked
     /// @param lockArg the lock to use to control access to the collection.
     /// @throws NullPointerException if the specified iterable or lock is null
-    public LockedIterableView(final @NotNull Iterable<E> iterableArg, final @NotNull ReadWriteLock lockArg) {
+    public LockedIterableView(final Iterable<E> iterableArg, final ReadWriteLock lockArg) {
         this.iterable = Objects.requireNonNull(iterableArg);
         this.lock = Objects.requireNonNull(lockArg);
     }
 
     @Override
-    public @NotNull Iterator<E> iterator() {
+    public Iterator<E> iterator() {
         return new Iterator<>() {
 
             private final Iterator<E> iterator = iterable.iterator();

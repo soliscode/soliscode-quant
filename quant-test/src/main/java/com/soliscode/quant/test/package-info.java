@@ -2,4 +2,7 @@
 ///
 /// @author evanbergstrom
 /// @since 1.0
+@NullMarked
 package com.soliscode.quant.test;
+
+import org.jspecify.annotations.NullMarked;

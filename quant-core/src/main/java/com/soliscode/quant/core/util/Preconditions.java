@@ -20,7 +20,6 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Objects;
 
-import org.jetbrains.annotations.NotNull;
 
 /// Utility class that provides methods to check method arguments for validity.
 ///
@@ -84,7 +83,7 @@ public final class Preconditions {
     /// @param collection the collection to check.
     /// @throws IllegalArgumentException if the {@code collection} is empty.
     /// @throws NullPointerException id the {@code collection} argument is null.
-    public static void notEmpty(final @NotNull Collection<?> collection) {
+    public static void notEmpty(final Collection<?> collection) {
         Objects.requireNonNull(collection);
         if (collection.isEmpty()) {
             throw new IllegalArgumentException("Collection cannot be empty");
@@ -98,7 +97,7 @@ public final class Preconditions {
     /// @param startDate the start date for the range.
     /// @param endDate the end date for the range.
     /// @throws NullPointerException if either of the parameters is `null`.
-    public static void nonEmptyDateRange(final @NotNull LocalDate startDate, final @NotNull LocalDate endDate) {
+    public static void nonEmptyDateRange(final LocalDate startDate, final LocalDate endDate) {
         if (!endDate.isAfter(startDate)) {
             throw new IllegalArgumentException("[" + startDate + "," + endDate + "] is not a valid date range");
         }

@@ -16,7 +16,6 @@
 
 package com.soliscode.quant.core.mutable;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 
 import com.soliscode.quant.test.AbstractTest;
@@ -27,17 +26,17 @@ import com.soliscode.quant.test.provider.IntegerNumberProvider;
 public class MutableIntegerTest extends AbstractTest implements IntegerContract<MutableInteger> {
 
     @Override
-    public @NotNull IntegerNumberProvider<MutableInteger> provider() {
+    public IntegerNumberProvider<MutableInteger> provider() {
 
         return new IntegerNumberProvider<>() {
 
             @Override
-            public @NotNull MutableInteger createValue(final int value) {
+            public MutableInteger createValue(final int value) {
                 return MutableInteger.valueOf(value);
             }
 
             @Override
-            public @NotNull MutableInteger copyInstance(final @NotNull MutableInteger other) {
+            public MutableInteger copyInstance(final MutableInteger other) {
                 return MutableInteger.valueOf(other.intValue());
             }
         };

@@ -40,8 +40,8 @@
 
     <dependencies>
         <dependency>
-            <groupId>org.jetbrains</groupId>
-            <artifactId>annotations</artifactId>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
         </dependency>
         <!-- The JUnit API, parameterized tests and the engine, for this library and its users (compile scope: it is a test library) -->
         <dependency>

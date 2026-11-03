@@ -18,8 +18,6 @@ package com.soliscode.quant.test.interfaces;
 
 import java.util.Objects;
 
-import org.jetbrains.annotations.NotNull;
-
 /// The `ObjectOnly` class wraps any object and only exposes the methods on the [Object] interface. This is used for
 /// testing a class or method implementation that operates on an `Object` without any optimizations for the
 /// instantiated class or any other implemented interfaces.
@@ -45,13 +43,13 @@ public class ObjectOnly {
     /// Copies an instance of ObjectOnly.
     /// @param other the instance to copy.
     /// @throws NullPointerException if `other` is `null`.
-    public ObjectOnly(final @NotNull ObjectOnly other) {
+    public ObjectOnly(final ObjectOnly other) {
         this.obj = Objects.requireNonNull(other).obj;
     }
 
     /// Creates an `ObjectOnly` object from any other object.
     /// @param objArg the object whose interface is being restricted.
-    public ObjectOnly(final @NotNull Object objArg) {
+    public ObjectOnly(final Object objArg) {
         this.obj = Objects.requireNonNull(objArg);
     }
 

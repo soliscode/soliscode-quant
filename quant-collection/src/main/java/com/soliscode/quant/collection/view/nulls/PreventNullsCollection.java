@@ -20,9 +20,10 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.Objects;
 
-import org.jetbrains.annotations.NotNull;
-
 /// A view of an underlying collection that refuses `null` elements.
+///
+/// Like [java.util.Collections#unmodifiableCollection(Collection)], it does not pass `equals` and `hashCode` to the
+/// collection it views, whose equality may be a list's or a set's: a view equals only itself.
 ///
 /// @param <E> the class of the elements in the collection.
 public class PreventNullsCollection<E> implements Collection<E> {
@@ -53,18 +54,17 @@ public class PreventNullsCollection<E> implements Collection<E> {
     }
 
     @Override
-    @NotNull
     public Iterator<E> iterator() {
         return new PreventNullsIterator<>(collection.iterator());
     }
 
     @Override
-    public Object @NotNull [] toArray() {
+    public Object [] toArray() {
         return collection.stream().filter(Objects::nonNull).toArray();
     }
 
     @Override
-    public <T> T @NotNull [] toArray(final T @NotNull [] a) {
+    public <T> T [] toArray(final T [] a) {
         // TODO: Filter nulls
         return collection.toArray(a);
     }
@@ -82,7 +82,7 @@ public class PreventNullsCollection<E> implements Collection<E> {
     }
 
     @Override
-    public boolean containsAll(@NotNull final Collection<?> c) {
+    public boolean containsAll(final Collection<?> c) {
         if (collection.contains(null)) {
             throw new NullPointerException();
         }
@@ -90,7 +90,7 @@ public class PreventNullsCollection<E> implements Collection<E> {
     }
 
     @Override
-    public boolean addAll(@NotNull final Collection<? extends E> c) {
+    public boolean addAll(final Collection<? extends E> c) {
         if (collection.contains(null)) {
             throw new NullPointerException();
         }
@@ -98,7 +98,7 @@ public class PreventNullsCollection<E> implements Collection<E> {
     }
 
     @Override
-    public boolean removeAll(@NotNull final Collection<?> c) {
+    public boolean removeAll(final Collection<?> c) {
         if (collection.contains(null)) {
             throw new NullPointerException();
         }
@@ -106,7 +106,7 @@ public class PreventNullsCollection<E> implements Collection<E> {
     }
 
     @Override
-    public boolean retainAll(@NotNull final Collection<?> c) {
+    public boolean retainAll(final Collection<?> c) {
         if (collection.contains(null)) {
             throw new NullPointerException();
         }
@@ -121,21 +121,5 @@ public class PreventNullsCollection<E> implements Collection<E> {
     @Override
     public String toString() {
         return collection.toString();
-    }
-
-    @Override
-    public int hashCode() {
-        return collection.hashCode();
-    }
-
-    @Override
-    public boolean equals(final Object obj) {
-        if (obj == this) {
-            return true;
-        } else if (obj instanceof PreventNullsCollection<?> prevent) {
-            return collection.equals(prevent.collection);
-        } else {
-            return false;
-        }
     }
 }

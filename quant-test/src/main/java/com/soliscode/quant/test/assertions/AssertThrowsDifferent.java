@@ -20,7 +20,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.function.Executable;
 
 import static java.lang.String.format;
@@ -38,16 +38,16 @@ public final class AssertThrowsDifferent {
     /// Asserts that the executable will throw an exception that is not one of a list of prohibited exception types.
     /// @param prohibitedTypes the exception types that should not be thrown.
     /// @param executable the executable to test.
-    public static void assertThrowsDifferent(final @NotNull Collection<Class<? extends Throwable>> prohibitedTypes,
-                                             final @NotNull Executable executable) {
+    public static void assertThrowsDifferent(final Collection<Class<? extends Throwable>> prohibitedTypes,
+                                             final Executable executable) {
         checkThrowsDifferent(prohibitedTypes, executable, null);
     }
 
     /// Asserts that the executable will throw an exception that is the prohibited exception type.
     /// @param prohibitedType the exception type that should not be thrown.
     /// @param executable the executable to test.
-    public static void assertThrowsDifferent(final @NotNull Class<? extends Throwable> prohibitedType,
-                                             final @NotNull Executable executable) {
+    public static void assertThrowsDifferent(final Class<? extends Throwable> prohibitedType,
+                                             final Executable executable) {
         checkThrowsDifferent(List.of(prohibitedType), executable, null);
     }
 
@@ -55,8 +55,8 @@ public final class AssertThrowsDifferent {
     /// @param prohibitedTypes the exception types that the executable should throw.
     /// @param executable the executable to test.
     /// @param message the message to include in the exception if the assertions fails.
-    public static void assertThrowsDifferent(final @NotNull Collection<Class<? extends Throwable>> prohibitedTypes,
-                                       final @NotNull Executable executable, final String message) {
+    public static void assertThrowsDifferent(final Collection<Class<? extends Throwable>> prohibitedTypes,
+                                       final Executable executable, final String message) {
         checkThrowsDifferent(prohibitedTypes, executable, message);
     }
 
@@ -64,8 +64,8 @@ public final class AssertThrowsDifferent {
     /// @param prohibitedType the exception type that should not be thrown.
     /// @param executable the executable to test.
     /// @param message the message to include in the exception if the assertions fails.
-    public static void assertThrowsDifferent(final @NotNull Class<? extends Throwable> prohibitedType,
-                                             final @NotNull Executable executable, final String message) {
+    public static void assertThrowsDifferent(final Class<? extends Throwable> prohibitedType,
+                                             final Executable executable, final String message) {
         checkThrowsDifferent(List.of(prohibitedType), executable, message);
     }
 
@@ -73,8 +73,8 @@ public final class AssertThrowsDifferent {
     /// @param prohibitedTypes the exception types that should not be thrown.
     /// @param executable the executable to test.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
-    public static void assertThrowsDifferent(final @NotNull Collection<Class<? extends Throwable>> prohibitedTypes,
-                                             final @NotNull Executable executable,
+    public static void assertThrowsDifferent(final Collection<Class<? extends Throwable>> prohibitedTypes,
+                                             final Executable executable,
                                              final Supplier<String> messageSupplier) {
         checkThrowsDifferent(prohibitedTypes, executable, messageSupplier);
     }
@@ -83,14 +83,14 @@ public final class AssertThrowsDifferent {
     /// @param prohibitedType the exception type that should not be thrown.
     /// @param executable the executable to test.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
-    public static void assertThrowsDifferent(final @NotNull Class<? extends Throwable> prohibitedType,
-                                             final @NotNull Executable executable,
+    public static void assertThrowsDifferent(final Class<? extends Throwable> prohibitedType,
+                                             final Executable executable,
                                              final Supplier<String> messageSupplier) {
         checkThrowsDifferent(List.of(prohibitedType), executable, messageSupplier);
     }
 
-    private static void checkThrowsDifferent(final @NotNull Collection<Class<? extends Throwable>> prohibitedTypes,
-                                             final @NotNull Executable executable, final Object messageOrSupplier) {
+    private static void checkThrowsDifferent(final Collection<Class<? extends Throwable>> prohibitedTypes,
+                                             final Executable executable, final @Nullable Object messageOrSupplier) {
         try {
             executable.execute();
         } catch (final Throwable actualException) {

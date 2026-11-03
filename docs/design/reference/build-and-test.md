@@ -24,13 +24,13 @@ mvn -B dependency:analyze                             # libraries used but not d
 scripts/install-git-hooks.sh                          # once per clone
 ```
 
-Built (#4): Checkstyle at `validate`, so every build above runs it first (the empty `.mvn/jvm.config` marks the root, so that `${maven.multiModuleProjectDirectory}` finds `config/checkstyle/checkstyle.xml` from a module's directory too), and Javadoc at `verify`, which `install` passes through too. Designed: ErrorProne and NullAway in the install gate (#5). The full verify takes about 30 seconds.
+Built (#4): Checkstyle at `validate`, so every build above runs it first (the `.mvn` directory marks the root, so that `${maven.multiModuleProjectDirectory}` finds `config/checkstyle/checkstyle.xml` from a module's directory too), and Javadoc at `verify`, which `install` passes through too. Built (#5): ErrorProne and NullAway at `compile`, so the install gate runs them too. The full verify takes about 30 seconds.
 
 **Never run two Maven builds at once.** They share `target/` and `~/.m2`.
 
 ## Tests today
 
-Built. 5,146 tests in four modules on 2026-11-03, on JUnit 6.1.3 since #3, and every one passes: 1,083 in `quant-test`, 22 in `quant-core`, 57 in `quant-collection` and 3,984 in `quant-analytics` (#4 added 6, for `equals` and `hashCode`). The 55 that failed at the import were fixed by #2, which gives the reason for each. `mvn install` stops at the first module with a failure; `mvn -Dmaven.test.failure.ignore=true install` shows every module's result. That flag is for looking only: no gate may use it.
+Built. 5,172 tests in four modules on 2026-11-03, on JUnit 6.1.3 since #3, and every one passes: 1,088 in `quant-test`, 22 in `quant-core`, 65 in `quant-collection` and 3,997 in `quant-analytics` (#4 added 6, for `equals` and `hashCode`; #5 added 26, for the faults its checks found). The 55 that failed at the import were fixed by #2, which gives the reason for each. `mvn install` stops at the first module with a failure; `mvn -Dmaven.test.failure.ignore=true install` shows every module's result. That flag is for looking only: no gate may use it.
 
 Built (#3): Surefire 3.6.1, with the JUnit 5 tree reporter (2.2.0, which works with JUnit 6). Until #3 its `<includes>` held an `<exclude>` by mistake, which Maven read as one more include, of `**/Test*.java`, so helpers whose names began with `Test` ran as tests. `TestableIterableOnlyTestContract` was one, and it caused 34 of the 55 failures at the import (#2). Now Surefire runs the classes named `**/*Test.java` and no others; JUnit runs no abstract class. So a test class ends in `Test`, an abstract base class of tests that ends in `Test` begins with `Abstract` (`AbstractCalendarTest`), and a helper that is not a test does not end in `Test` (`*Contract`, `*Support`, `*TestData`, `*Utils`). #3 renamed the abstract base `ContractTest` in `quant-test`'s tests to `AbstractContractTest`, and removed two empty test classes (`CashfowScheduleTest` in `quant-analytics`, `CollectionOpsTest` in `quant-collection`). The helper `TestDataUtils` no longer matches; it held no tests, so no test was lost.
 
@@ -40,7 +40,7 @@ Built (#3): Surefire 3.6.1, with the JUnit 5 tree reporter (2.2.0, which works w
 |------|-------|-------|
 | Checkstyle 13.4.2, `config/checkstyle/checkstyle.xml` (the rules in [java-conventions.md](java-conventions.md)), main and test sources, severity error, `failsOnError` | `validate` | Built (#4). A finding prints as `[ERROR] <file>:<line>:<col>: <message> [<Rule>]` |
 | Javadoc, `doclint` all, `failOnWarnings`, `javadoc-no-fork` on main sources; reads classic and Markdown `///` comments; the custom tags `apiNote`, `implSpec`, `implNote` and `complexity` are registered | `verify` | Built (#4). A finding prints as `<file>:<line>: warning:` or `error:` |
-| ErrorProne and NullAway, in every module, with JSpecify | `compile` | Designed (#5) |
+| ErrorProne 2.52.0 and NullAway 0.14.3, in every module, main sources, with JSpecify | `compile` | Built (#5). A finding prints as `[ERROR] <file>:[<line>,<col>] [<Check>] <message>` with an `errorprone.info` link. `-Werror` stops javac at the first, so a build shows one finding at a time |
 | JaCoCo `check`, one minimum per module (`jacoco.minimum.coverage`) | `verify` | Built (#3) |
 | Maven enforcer: Java 25, Maven 3.9, dependency convergence, no class twice on a module's classpath | `validate` | Built (#3). `scripts/verify.sh` also refuses a class in two modules' jars, which the enforcer cannot see |
 | OWASP dependency-check, key from `NVD_API_KEY` | on request, as a profile | Built (#3). Advisory: reports, never fails the build |
@@ -51,7 +51,7 @@ Once a gate is built, a change is done only with zero findings from it. ErrorPro
 
 ### Flags never to use
 
-Without the user's approval in the current session: `-Dcheckstyle.skip=true`, `-Derrorprone.severity=WARN`, `-Dmaven.test.skip=true`, `-Dmaven.test.failure.ignore=true` in a gate, `-Djacoco.haltOnFailure=false`, a `<SuppressionSingleFilter>` for one file, or `@SuppressWarnings("NullAway"|"checkstyle:...")` in main code. `-DskipTests` is fine for the install gate. The POM has no property that demotes a check, and none is added.
+Without the user's approval in the current session: `-Dcheckstyle.skip=true`, `-P '!error-prone'` or an ErrorProne option that turns a check off or demotes it (`-XepAllErrorsAsWarnings`, `-Xep:<Check>:WARN|OFF`), `-Dmaven.test.skip=true`, `-Dmaven.test.failure.ignore=true` in a gate, `-Djacoco.haltOnFailure=false`, a `<SuppressionSingleFilter>` for one file, or `@SuppressWarnings("NullAway"|"checkstyle:...")` in main code. `-DskipTests` is fine for the install gate. The POM has no property that demotes a check, and none is added.
 
 ### When a gate fires on code you did not touch
 
@@ -59,7 +59,16 @@ Stop and tell the user the gate, the file and the count, and offer: (a) fix it i
 
 ### ErrorProne in a module
 
-Designed (#5). A module opts in with an empty `.errorprone` file in its root, which activates the root POM's `error-prone` profile for it. Every module is to opt in; `ls -a quant-*/.errorprone` lists those that have.
+Built (#5). A module opts in with an empty `.errorprone` file in its root, which activates the root POM's `error-prone` profile for it. Every module has opted in; `ls -a quant-*/.errorprone` lists them.
+
+What the profile does:
+- **Main sources only.** It configures the compiler's `default-compile` execution, so ErrorProne and NullAway run on `src/main/java`; `default-testCompile` is left as it is, and test sources are not checked. `-XepDisableWarningsInGeneratedCode` and `-XepExcludedPaths:.*/target/generated-sources/.*` leave out generated code. There is none today; they guard against a code generator added later.
+- **Versions** are root-POM properties, like every other: `error-prone.version` (ErrorProne 2.52.0) and `nullaway.version` (NullAway 0.14.3), on the compiler's `annotationProcessorPaths`.
+- **The compiler arguments** in `default-compile`: `-XDcompilePolicy=simple`, `--should-stop=ifError=FLOW`, and `-Xplugin:ErrorProne` with its options as one argument.
+- **Every finding fails the build.** NullAway runs at ERROR (`-Xep:NullAway:ERROR`, `-XepOpt:NullAway:AnnotatedPackages=com.soliscode.quant`). ErrorProne's own checks keep their default severities. `default-compile` sets `<failOnWarning>true</failOnWarning>` (javac `-Werror`) and `<showWarnings>true</showWarnings>` as literal values, so `-Dmaven.compiler.failOnWarning=false` or `-Dmaven.compiler.showWarnings=false` cannot turn them off, and a WARNING-level check fails the build too. `-Werror` also fails on javac's own default warnings (`[removal]`, `[options]` and the like), which is intended: main sources have none. No check is turned off or demoted, with one exception the user approved on #5: `InvalidBlockTag` is off, because it flags the custom Javadoc tag `@complexity`, and the Javadoc gate already checks every block tag against the registered list. The profile is never turned off by hand (`-P '!error-prone'`); there is no `errorprone.severity` property.
+- **The JDK's compiler internals.** ErrorProne runs inside javac and needs packages of `jdk.compiler` that the JDK does not export. The compiler runs in Maven's JVM (no fork), so `.mvn/jvm.config` holds the `--add-exports` and `--add-opens` options that ErrorProne's installation guide lists. The `.mvn` directory, not the file's content, marks the root for `${maven.multiModuleProjectDirectory}`.
+- **Releases.** `RELEASES.md`, `## Unreleased`, records what users see: `org.jetbrains:annotations` is no longer a compile dependency; `org.jspecify:jspecify` 1.0.1 is; every package is `@NullMarked` (Kotlin and nullness checkers read its types as non-null); and each parameter or return that became `@Nullable` or now refuses null.
+- **NullAway's mode.** NullAway runs in its standard mode, not its JSpecify mode (`JSpecifyMode`), which also checks the nullness of generic type arguments and which NullAway's documentation still describes as in development.
 
 ## Coverage
 

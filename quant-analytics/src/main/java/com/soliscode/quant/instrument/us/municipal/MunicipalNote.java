@@ -1,8 +1,7 @@
 package com.soliscode.quant.instrument.us.municipal;
 
 import java.time.LocalDate;
-
-import org.jetbrains.annotations.NotNull;
+import java.time.ZoneId;
 
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.InterestAtMaturityBond;
@@ -90,7 +89,7 @@ public class MunicipalNote extends InterestAtMaturityBond {
          * {@inheritDoc}
          */
         @Override
-        public final @NotNull Builder copy() {
+        public final Builder copy() {
             return new Builder(this);
         }
 
@@ -115,10 +114,10 @@ public class MunicipalNote extends InterestAtMaturityBond {
          * @return a new municipal note.
          */
         @Override
-        public final @NotNull MunicipalNote build() {
+        public final MunicipalNote build() {
             BondMarket market = Markets.US_MUNICIPAL_BOND_MARKET;
 
-            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now());
+            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now(ZoneId.systemDefault()));
             LocalDate maturityDate = getMaturityDate().orElseThrow(() ->
                     new IncompleteBuilderException("Missing maturity date"));
 

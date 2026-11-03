@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Provides instances of a class that implements the [Number] interface that represent an integer value for the
 /// purposes of testing.
 ///
@@ -27,7 +25,7 @@ import org.jetbrains.annotations.NotNull;
 public interface DoubleNumberProvider<T extends Number> extends NumberProvider<T> {
 
     @Override
-    default @NotNull T defaultInstance() {
+    default T defaultInstance() {
         return createValue(0.0);
     }
 
@@ -40,13 +38,13 @@ public interface DoubleNumberProvider<T extends Number> extends NumberProvider<T
 
     /// {@inheritDoc}
     @Override
-    default @NotNull T createInstance(final int seed) {
+    default T createInstance(final int seed) {
         return createValue(seed);
     }
 
     /// {@inheritDoc}
     @Override
-    default @NotNull T copyInstance(final @NotNull T o) {
+    default T copyInstance(final T o) {
         return createValue(o.doubleValue());
     }
 
@@ -65,12 +63,14 @@ public interface DoubleNumberProvider<T extends Number> extends NumberProvider<T
     }
 
     /// {@inheritDoc}
-    default @NotNull T maxValue() {
+    @Override
+    default T maxValue() {
         return createValue(maxPrimitiveValue());
     }
 
     /// {@inheritDoc}
-    default @NotNull T minValue() {
+    @Override
+    default T minValue() {
         return createValue(maxPrimitiveValue());
     }
 }

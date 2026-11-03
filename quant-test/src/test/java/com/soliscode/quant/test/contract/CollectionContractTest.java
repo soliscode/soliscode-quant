@@ -3,7 +3,6 @@ package com.soliscode.quant.test.contract;
 import java.util.Arrays;
 import java.util.Collection;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Nested;
@@ -44,7 +43,7 @@ public class CollectionContractTest extends AbstractContractTest<Integer, Breaka
 
     @SuppressWarnings("unchecked")
     @Override
-    protected @NotNull DynamicBrokenCollectionContract createTest(final Break b) {
+    protected DynamicBrokenCollectionContract createTest(final Break b) {
         return new DynamicBrokenCollectionContract(b);
     }
 

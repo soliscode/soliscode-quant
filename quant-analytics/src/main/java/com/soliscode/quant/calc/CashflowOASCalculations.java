@@ -7,8 +7,6 @@ import java.util.Optional;
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowCursor;
@@ -95,17 +93,16 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @return the price for the cashflows based upon the oas, rate curve and volatilities.
     /// @complexity _polynomial time_ based on the number of cashflow dates.
-    @Contract(pure=true)
-    public static double priceFromOAS(final @NotNull CashflowSchedule cashflows,
-                                      final @NotNull LocalDate tradeDate,
-                                      final @NotNull LocalDate settleDate,
+    public static double priceFromOAS(final CashflowSchedule cashflows,
+                                      final LocalDate tradeDate,
+                                      final LocalDate settleDate,
                                       final double oas,
-                                      final @NotNull ZeroRateCurve zeroCurve,
-                                      final @NotNull FactorPath<Double> volatilityPath,
-                                      final @NotNull List<EmbeddedOption> options,
-                                      final @NotNull OptionConvention optionConvention,
-                                      final @NotNull Scenario scenario,
-                                      final @NotNull PriceConvention priceConvention) {
+                                      final ZeroRateCurve zeroCurve,
+                                      final FactorPath<Double> volatilityPath,
+                                      final List<EmbeddedOption> options,
+                                      final OptionConvention optionConvention,
+                                      final Scenario scenario,
+                                      final PriceConvention priceConvention) {
 
         RateLattice lattice = new RateLattice(cashflows.getCashflowDates(), zeroCurve, volatilityPath);
         return priceFromOAS(cashflows, tradeDate, settleDate, oas, lattice, options, optionConvention, scenario,
@@ -127,12 +124,11 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @return the price for the cashflows based upon the oas and rate lattice.
     /// @complexity _polynomial time_ based on the number of lattice levels
-    @Contract(pure=true)
-    public static double priceFromOAS(final @NotNull  CashflowSchedule cashflows, final @NotNull  LocalDate tradeDate,
-                                      final @NotNull LocalDate settleDate, final double oas,
-                                      final @NotNull RateLattice lattice, final @NotNull  List<EmbeddedOption> options,
-                                      final @NotNull OptionConvention optionConvention,
-                                      final @NotNull Scenario scenario,
+    public static double priceFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
+                                      final LocalDate settleDate, final double oas,
+                                      final RateLattice lattice, final List<EmbeddedOption> options,
+                                      final OptionConvention optionConvention,
+                                      final Scenario scenario,
             final PriceConvention priceConvention) {
 
         List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvalautionsForModel(options, tradeDate,
@@ -140,7 +136,7 @@ public final class CashflowOASCalculations {
 
         ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
                 scenario);
-        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(tradeDate, cashflows,
+        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(cashflows,
                 optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
         lattice.accept(visitor);
 
@@ -166,17 +162,16 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @return An analysis object containing the price and associated values.
     /// @complexity _polynomial time_ based on the number of cashflow dates
-    @Contract(pure=true)
-    public static OASAnalysis priceAnalysisFromOAS(final @NotNull CashflowSchedule cashflows,
-                                                   final @NotNull LocalDate tradeDate,
-                                                   final @NotNull LocalDate settleDate,
+    public static OASAnalysis priceAnalysisFromOAS(final CashflowSchedule cashflows,
+                                                   final LocalDate tradeDate,
+                                                   final LocalDate settleDate,
                                                    final double oas,
-                                                   final @NotNull ZeroRateCurve zeroCurve,
-                                                   final @NotNull FactorPath<Double> volatilityPath,
-                                                   final @NotNull List<EmbeddedOption> options,
-                                                   final @NotNull OptionConvention optionConvention,
-                                                   final @NotNull Scenario scenario,
-                                                   final @NotNull PriceConvention priceConvention) {
+                                                   final ZeroRateCurve zeroCurve,
+                                                   final FactorPath<Double> volatilityPath,
+                                                   final List<EmbeddedOption> options,
+                                                   final OptionConvention optionConvention,
+                                                   final Scenario scenario,
+                                                   final PriceConvention priceConvention) {
 
         RateLattice lattice = new RateLattice(cashflows.getCashflowDates(), zeroCurve, volatilityPath);
         return priceAnalysisFromOAS(cashflows, tradeDate, settleDate, oas, lattice, options, optionConvention,
@@ -199,7 +194,6 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @return An analysis object containing the price and associated values.
     /// @complexity _polynomial time_ based on the number of lattice levels
-    @Contract(pure=true)
     public static OASAnalysis priceAnalysisFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double oas, final RateLattice lattice,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
@@ -210,7 +204,7 @@ public final class CashflowOASCalculations {
         ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
                 scenario);
         DerivativeStructure oasD = new DerivativeStructure(1, 2, 0, oas);
-        PVRateLatticeVisitor<DerivativeStructure> visitor = new PVRateLatticeVisitor<>(tradeDate, cashflows,
+        PVRateLatticeVisitor<DerivativeStructure> visitor = new PVRateLatticeVisitor<>(cashflows,
                 optionEvals, optionConvention, lattice, oasD, scenario, notionalPath);
         lattice.accept(visitor);
 
@@ -243,7 +237,6 @@ public final class CashflowOASCalculations {
     /// @return the option adjusted spread (OAS).
     /// @complexity _polynomial time_ based on the number of cashflow dates. This method uses a numerical optimization
     ///             method that will require multiple iterations to converge.
-    @Contract(pure=true)
     public static double oasFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final ZeroRateCurve zeroCurve,
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
@@ -271,7 +264,6 @@ public final class CashflowOASCalculations {
     /// @return the option adjusted spread (OAS).
     /// @complexity _polynomial time_ based on the number of lattice levels. This method uses a numerical optimization
     ///             method that will require multiple iterations to converge.
-    @Contract(pure=true)
     public static double oasFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final RateLattice lattice,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
@@ -299,7 +291,6 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
-    @Contract(pure=true)
     public static OASAnalysis oasAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final ZeroRateCurve zeroCurve,
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
@@ -326,7 +317,6 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
-    @Contract(pure=true)
     public static OASAnalysis oasAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final RateLattice lattice,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
@@ -355,7 +345,6 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
-    @Contract(pure=true)
     public static double oasFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double presentValue, final ZeroRateCurve zeroCurve,
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
@@ -379,7 +368,6 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
-    @Contract(pure=true)
     public static double oasFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double presentValue, final RateLattice lattice,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
@@ -397,14 +385,14 @@ public final class CashflowOASCalculations {
             return solveForOAS(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
                 @Override
                 public double value(final double oas) {
-                    return presentValueFromOAS(cashflows, tradeDate, settleDate, oas, lattice, optionEvals,
-                        optionConvention, notionalPath, scenario);
+                    return presentValueFromOAS(cashflows, oas, lattice, optionEvals, optionConvention,
+                        notionalPath, scenario);
                 }
 
                 @Override
                 public DerivativeStructure value(final DerivativeStructure oas) throws DimensionMismatchException {
-                    return presentValueFromOAS(cashflows, tradeDate, settleDate, oas, lattice, optionEvals,
-                        optionConvention, notionalPath, scenario);
+                    return presentValueFromOAS(cashflows, oas, lattice, optionEvals, optionConvention,
+                        notionalPath, scenario);
                 }
             });
         }
@@ -426,7 +414,6 @@ public final class CashflowOASCalculations {
     /// @param optionConvention  The convention for considering the options.
     /// @param scenario          The market scenario to use.
     /// @return the present value of the cashflows.
-    @Contract(pure=true)
     public static double presentValueFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double oas, final ZeroRateCurve zeroCurve,
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
@@ -449,7 +436,6 @@ public final class CashflowOASCalculations {
     /// @param optionConvention  The convention for considering the options.
     /// @param scenario          The market scenario to use.
     /// @return the present value of the cashflows.
-    @Contract(pure=true)
     public static double presentValueFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double oas, final RateLattice lattice, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
@@ -458,7 +444,7 @@ public final class CashflowOASCalculations {
                 optionConvention, lattice.getLevelDates());
         ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
                 scenario);
-        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(tradeDate, cashflows,
+        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(cashflows,
                 optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
         lattice.accept(visitor);
 
@@ -469,30 +455,26 @@ public final class CashflowOASCalculations {
     // Calculations: Internal
     // ----------------------------------------------------------------------------------------------------------------
 
-    @Contract(pure=true)
-    private static Double presentValueFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
-                                              final LocalDate settleDate, final Double oas, final RateLattice lattice,
-                                              final List<EmbeddedOptionEval> optionEvals,
-                                                      final OptionConvention optionConvention,
+    private static Double presentValueFromOAS(final CashflowSchedule cashflows, final Double oas,
+                                              final RateLattice lattice, final List<EmbeddedOptionEval> optionEvals,
+                                              final OptionConvention optionConvention,
                                               final ArraySeries<LocalDate, Double> notionalPath,
-                                                      final Scenario scenario) {
+                                              final Scenario scenario) {
 
-        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(tradeDate, cashflows,
+        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(cashflows,
                 optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
         lattice.accept(visitor);
         return visitor.getPresentValue();
     }
 
-    @Contract(pure=true)
-    private static DerivativeStructure presentValueFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
-                                                           final LocalDate settleDate, final DerivativeStructure oas,
-                                                                   final RateLattice lattice,
+    private static DerivativeStructure presentValueFromOAS(final CashflowSchedule cashflows,
+                                                           final DerivativeStructure oas, final RateLattice lattice,
                                                            final List<EmbeddedOptionEval> optionEvals,
-                                                                   final OptionConvention optionConvention,
+                                                           final OptionConvention optionConvention,
                                                            final ArraySeries<LocalDate, Double> notionalPath,
-                                                                   final Scenario scenario) {
+                                                           final Scenario scenario) {
 
-        PVRateLatticeVisitor<DerivativeStructure> visitor = new PVRateLatticeVisitor<>(tradeDate, cashflows,
+        PVRateLatticeVisitor<DerivativeStructure> visitor = new PVRateLatticeVisitor<>(cashflows,
                 optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
         lattice.accept(visitor);
         return visitor.getPresentValue();
@@ -518,19 +500,19 @@ public final class CashflowOASCalculations {
             this.visited = visitedArg;
         }
 
-        public N getPv() {
+        N getPv() {
             return pv;
         }
 
-        public double getMaxLife() {
+        double getMaxLife() {
             return maxLife;
         }
 
-        public double getAvgLife() {
+        double getAvgLife() {
             return avgLife;
         }
 
-        public Boolean isVisited() {
+        Boolean isVisited() {
             return visited;
         }
     }
@@ -551,7 +533,7 @@ public final class CashflowOASCalculations {
         private final LocalDate lastCashflowDate;
         private final CashflowCursor cashflowCursor;
 
-        PVRateLatticeVisitor(final LocalDate tradeDate, final CashflowSchedule cashflowsArg,
+        PVRateLatticeVisitor(final CashflowSchedule cashflowsArg,
                 final List<EmbeddedOptionEval> optionEvals, final OptionConvention optionConventionArg,
                 final RateLattice latticeArg, final N oasArg, final Scenario scenarioArg,
                 final ArraySeries<LocalDate, Double> remainingNotionalArg) {
@@ -583,7 +565,7 @@ public final class CashflowOASCalculations {
                     || alg.asDouble(getTotalPresentValue(node.getChildren())) > 0.0;
 
             double maxLife = node.getTimeInYears();
-            double avgLife = (!hasChildren) ? node.getTimeInYears() : 0.0;
+            double avgLife = !hasChildren ? node.getTimeInYears() : 0.0;
 
             N rate = alg.add(oas, node.getForwardRate());
             //N df = lattice.getRateBasis().discountFactor(rate, node.getForwardTimeInYears());
@@ -660,20 +642,19 @@ public final class CashflowOASCalculations {
             return nodes.stream().map(node -> nodeValues.get(node.getId()).getPv()).collect(alg.sum(alg.zero(oas)));
         }
 
-        public N getPresentValue() {
+        N getPresentValue() {
             return nodeValues.get(lattice.getRoot().getId()).getPv();
         }
 
-        public double getAverageLife() {
+        double getAverageLife() {
             return nodeValues.get(lattice.getRoot().getId()).getAvgLife();
         }
 
-        public double getMaxLife() {
+        double getMaxLife() {
             return nodeValues.get(lattice.getRoot().getId()).getMaxLife();
         }
    }
 
-    @Contract(pure=true)
    private static double solveForOAS(final double presentValue, final SolverConfig solverConfig,
             final UnivariateDifferentiableFunction pvFromOasFunction) {
 

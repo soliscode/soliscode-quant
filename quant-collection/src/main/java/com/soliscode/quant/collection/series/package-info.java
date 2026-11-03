@@ -15,4 +15,7 @@
  */
 
 /// Classes that implement an indexed list of elements sorted by the index
+@NullMarked
 package com.soliscode.quant.collection.series;
+
+import org.jspecify.annotations.NullMarked;

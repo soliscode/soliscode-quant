@@ -40,17 +40,15 @@ public class CustomOptionConvention implements OptionConvention {
     @Override
     public final boolean includeOption(final EmbeddedOption option, final List<EmbeddedOption> allOptions) {
         ExercisePolicy policy = getStrategyForOption(option).getPolicy();
-        switch (policy) {
-        case OPTIMAL:
-            return true;
-        case ALWAYS:
-            Optional<EmbeddedOption> firstOption = allOptions.stream()
-                    .filter((opt) -> option.getClass().isInstance(opt)).findFirst();
-            boolean isFirstOption = firstOption.isPresent() && firstOption.get() == option;
-            return isFirstOption;
-        default:
-            return false;
-        }
+        return switch (policy) {
+            case OPTIMAL -> true;
+            case ALWAYS -> {
+                Optional<EmbeddedOption> firstOption = allOptions.stream()
+                        .filter((opt) -> option.getClass().isInstance(opt)).findFirst();
+                yield firstOption.isPresent() && firstOption.get().equals(option);
+            }
+            case NEVER -> false;
+        };
     }
 
     /**

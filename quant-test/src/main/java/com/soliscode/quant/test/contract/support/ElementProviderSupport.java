@@ -1,7 +1,5 @@
 package com.soliscode.quant.test.contract.support;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.test.provider.ObjectProvider;
 
 /// Interface for contract classes that test iterables or collections with elements.
@@ -12,5 +10,5 @@ public interface ElementProviderSupport<E> {
 
     /// Returns the elements provider for the contract.
     /// @return the element provider.
-    @NotNull ObjectProvider<E> elementProvider();
+    ObjectProvider<E> elementProvider();
 }

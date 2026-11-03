@@ -1,6 +1,8 @@
 package com.soliscode.quant.model;
 
-import org.jetbrains.annotations.NotNull;
+import java.util.NoSuchElementException;
+
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.map.TypedHashMap;
 import com.soliscode.quant.market.Symbol;
@@ -27,7 +29,22 @@ public interface Scenario {
      * @param symbol the key for the factor.
      * @return the factor value, or {@code null} if it is not in the scenario.
      */
-    <F> F getFactor(Symbol<F> symbol);
+    <F> @Nullable F getFactor(Symbol<F> symbol);
+
+    /**
+     * Gets the factor for the key from the scenario, which must hold it.
+     * @param <F> the type for the factor.
+     * @param symbol the key for the factor.
+     * @return the factor value.
+     * @throws NoSuchElementException if the factor is not in the scenario.
+     */
+    default <F> F requireFactor(final Symbol<F> symbol) {
+        final F factor = getFactor(symbol);
+        if (factor == null) {
+            throw new NoSuchElementException("The scenario has no factor for the symbol " + symbol);
+        }
+        return factor;
+    }
 
     /**
      * Creates a new scenario with the new value of the factor.
@@ -56,7 +73,7 @@ public interface Scenario {
      * @return the new scenario containing the single factor.
      */
     static <F> Scenario of(final Symbol<F> symbol, final F factor) {
-        return new CustomScenario.Builder().addFactor(symbol, factor).build();
+        return new Builder().addFactor(symbol, factor).build();
     }
 
     /**
@@ -112,7 +129,7 @@ public interface Scenario {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             factorMap = new TypedHashMap<>(factorMap);
             return this;
         }
@@ -122,7 +139,7 @@ public interface Scenario {
          * @return the new scenario.
          */
         @Override
-        public @NotNull Scenario build() {
+        public Scenario build() {
             return new CustomScenario(new TypedHashMap<>(factorMap));
         }
 

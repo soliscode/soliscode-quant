@@ -64,6 +64,7 @@ public abstract class AbstractQuote implements Quote {
      * Gets the date that the instrument would trade.
      * @return the trade date.
      */
+    @Override
     public LocalDate getTradeDate() {
         return tradeDate;
     }
@@ -72,6 +73,7 @@ public abstract class AbstractQuote implements Quote {
      * Gets the date that the instrument would settle.
      * @return the settle date.
      */
+    @Override
     public LocalDate getSettleDate() {
         return settleDate;
     }
@@ -80,6 +82,7 @@ public abstract class AbstractQuote implements Quote {
      * Gets the market the instrument would trade on.
      * @return the market.
      */
+    @Override
     public Market getMarket() {
         return market;
     }

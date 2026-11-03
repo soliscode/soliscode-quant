@@ -23,7 +23,6 @@ import java.util.function.Supplier;
 
 import com.soliscode.quant.core.util.Preconditions;
 
-
 /// Utility class for operations on lists.
 ///
 /// @author evanbergstrom

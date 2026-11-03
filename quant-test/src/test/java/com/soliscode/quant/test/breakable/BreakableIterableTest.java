@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,7 +48,7 @@ public class BreakableIterableTest extends AbstractTest
         implements IterableContract<Integer, BreakableIterable<Integer>>, WithIntegerElement {
 
     @Override
-    public @NotNull CollectionProvider<Integer, BreakableIterable<Integer>> provider() {
+    public CollectionProvider<Integer, BreakableIterable<Integer>> provider() {
         return CollectionProviders.from(
                 BreakableIterable::new,
                 BreakableIterable::new,

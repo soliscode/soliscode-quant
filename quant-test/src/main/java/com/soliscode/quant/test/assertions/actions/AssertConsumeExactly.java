@@ -19,8 +19,7 @@ package com.soliscode.quant.test.assertions.actions;
 import java.util.Collection;
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.test.util.IterableTestOps;
 
@@ -46,12 +45,12 @@ import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 /// @see java.util.function.Consumer
 public class AssertConsumeExactly<T> implements AssertConsumer<T> {
 
-    private final @NotNull Collection<T> expected;
+    private final Collection<T> expected;
     private final @Nullable Object messageOrSupplier;
 
     /// A consumer that checks that is consumes a specified set of objects.
     /// @param expectedArg the set of objects that should be consumed.
-    public AssertConsumeExactly(final @NotNull Iterable<T> expectedArg) {
+    public AssertConsumeExactly(final Iterable<T> expectedArg) {
         this.expected = IterableTestOps.asCollection(expectedArg);
         this.messageOrSupplier = null;
     }
@@ -60,7 +59,7 @@ public class AssertConsumeExactly<T> implements AssertConsumer<T> {
     /// a string to be included in the exception of the assertion fails.
     /// @param expectedArg the set of objects that should be consumed.
     /// @param message the text to include in the exception.
-    public AssertConsumeExactly(final @NotNull Iterable<T> expectedArg, final @Nullable String message) {
+    public AssertConsumeExactly(final Iterable<T> expectedArg, final @Nullable String message) {
         this.expected = IterableTestOps.asCollection(expectedArg);
         this.messageOrSupplier = message;
     }
@@ -69,7 +68,7 @@ public class AssertConsumeExactly<T> implements AssertConsumer<T> {
     /// a supplier of a message to be included in the exception.
     /// @param expectedArg the set of objects that should be consumed.
     /// @param messageSupplier the supplier of the text to include in the exception.
-    public AssertConsumeExactly(final @NotNull Iterable<T> expectedArg,
+    public AssertConsumeExactly(final Iterable<T> expectedArg,
                                 final @Nullable Supplier<String> messageSupplier) {
         this.expected = IterableTestOps.asCollection(expectedArg);
         this.messageOrSupplier = messageSupplier;

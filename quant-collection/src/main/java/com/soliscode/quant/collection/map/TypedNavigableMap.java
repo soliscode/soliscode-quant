@@ -21,6 +21,8 @@ import java.util.Comparator;
 import java.util.Map;
 import java.util.NavigableSet;
 
+import org.jspecify.annotations.Nullable;
+
 /// A [TypedSortedMap] with navigation methods that return the closest matches for given search targets, in the
 /// manner of [java.util.NavigableMap].
 ///
@@ -34,7 +36,7 @@ public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
     /// @return an entry with the greatest key less than 'key' or 'null' if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    Map.Entry<TypedKey<K, ?>, Object> lowerEntry(TypedKey<K, ?> key);
+    Map.@Nullable Entry<TypedKey<K, ?>, Object> lowerEntry(TypedKey<K, ?> key);
 
     /// Returns the greatest key strictly less than the given key, or `null` if there is no such key.
     ///
@@ -42,7 +44,7 @@ public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
     /// @return the greatest key less than `key`, or `null` if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    TypedKey<K, ?> lowerKey(TypedKey<K, ?> key);
+    @Nullable TypedKey<K, ?> lowerKey(TypedKey<K, ?> key);
 
     /// Returns a key-value mapping associated with the greatest key less than or equal to the given key, or `null`
     /// if there is no such key.
@@ -51,7 +53,7 @@ public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
     /// @return an entry with the greatest key less than or equal to `key`, or `null` if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    Map.Entry<TypedKey<K, ?>, ?> floorEntry(TypedKey<K, ?> key);
+    Map.@Nullable Entry<TypedKey<K, ?>, ?> floorEntry(TypedKey<K, ?> key);
 
     /// Returns the greatest key less than or equal to the given key, or {@code null} if there is no such key.
     ///
@@ -59,7 +61,7 @@ public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
     /// @return the greatest key less than or equal to {@code key}, or {@code null} if there is no such key
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
-    TypedKey<K, ?> floorKey(TypedKey<K, ?> key);
+    @Nullable TypedKey<K, ?> floorKey(TypedKey<K, ?> key);
 
     /**
      * Returns a key-value mapping associated with the least key
@@ -74,7 +76,7 @@ public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
      * @throws NullPointerException if the specified key is null
      *         and this map does not permit null keys
      */
-    Map.Entry<TypedKey<K, ?>, ?> ceilingEntry(TypedKey<K, ?> key);
+    Map.@Nullable Entry<TypedKey<K, ?>, ?> ceilingEntry(TypedKey<K, ?> key);
 
     /**
      * Returns the least key greater than or equal to the given key,
@@ -88,7 +90,7 @@ public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
      * @throws NullPointerException if the specified key is null
      *         and this map does not permit null keys
      */
-    TypedKey<K, ?> ceilingKey(TypedKey<K, ?> key);
+    @Nullable TypedKey<K, ?> ceilingKey(TypedKey<K, ?> key);
 
     /**
      * Returns a key-value mapping associated with the least key
@@ -103,7 +105,7 @@ public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
      * @throws NullPointerException if the specified key is null
      *         and this map does not permit null keys
      */
-    Map.Entry<TypedKey<K, ?>,?> higherEntry(TypedKey<K, ?> key);
+    Map.@Nullable Entry<TypedKey<K, ?>,?> higherEntry(TypedKey<K, ?> key);
 
     /**
      * Returns the least key strictly greater than the given key, or
@@ -117,7 +119,7 @@ public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
      * @throws NullPointerException if the specified key is null
      *         and this map does not permit null keys
      */
-    TypedKey<K, ?> higherKey(TypedKey<K, ?> key);
+    @Nullable TypedKey<K, ?> higherKey(TypedKey<K, ?> key);
 
     /**
      * Returns a reverse order view of the mappings contained in this map.

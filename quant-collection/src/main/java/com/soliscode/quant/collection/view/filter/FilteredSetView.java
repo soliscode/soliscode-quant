@@ -21,8 +21,6 @@ import java.io.Serializable;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Returns a filtered view of the specified set. Query operations on the returned collection "read through"
 /// to the specified set, filtering out any elements that do not satisfy the filter. write operation will write
 /// through to the underlying set. Any attempts to write an element that does not satisfy the filter will result
@@ -60,7 +58,7 @@ public class FilteredSetView<E> extends FilteredCollectionView<E> implements Set
     /// @param set the set that will be filtered
     /// @param filter the filter that the set elements must satisfy.
     /// @throws NullPointerException if the specified set or filter is null
-    public FilteredSetView(final @NotNull Set<E> set, final @NotNull Predicate<? super E> filter) {
+    public FilteredSetView(final Set<E> set, final Predicate<? super E> filter) {
         super(set, filter);
     }
 }

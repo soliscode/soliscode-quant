@@ -3,6 +3,7 @@ package com.soliscode.quant.time;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 /**
  * Utility methods for LocalDateTime objects.
@@ -41,9 +42,9 @@ public final class Times {
      * @return The latest time of the day as of now.
      */
     public static LocalDateTime lastTimeAsOfNow(final LocalDate date) {
-        LocalDate now = LocalDate.now();
+        LocalDate now = LocalDate.now(ZoneId.systemDefault());
         if (date.isEqual(now)) {
-            return LocalDateTime.now();
+            return LocalDateTime.now(ZoneId.systemDefault());
         } else if (date.isBefore(now)) {
             return atEndOfDay(date);
         } else {

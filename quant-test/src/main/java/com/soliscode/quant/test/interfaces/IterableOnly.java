@@ -22,8 +22,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Spliterator;
 
-import org.jetbrains.annotations.NotNull;
-
 /// An iterable that is provided for tests that only implement the [Iterable] interface. If the code that is
 /// being tested tries to detect the kind of iterable to optimize the algorithm, it will be forced to use only the
 /// methods on iterable.
@@ -56,6 +54,7 @@ public class IterableOnly<E> implements Iterable<E> {
 
     /// {@inheritDoc}
     @Override
+    @SuppressWarnings("UndefinedEquals") // equality is the wrapped collection's, which is the point of the wrapper
     public boolean equals(final Object obj) {
         if (obj instanceof IterableOnly<?> other) {
             return iterable.equals(other.iterable);
@@ -78,7 +77,6 @@ public class IterableOnly<E> implements Iterable<E> {
 
     /// {@inheritDoc}
     @Override
-    @NotNull
     public Iterator<E> iterator() {
         return iterable.iterator();
     }

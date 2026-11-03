@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Provides instances of the class [Float] for the purposes of testing.
 ///
 /// @author evanbergstrom
@@ -34,7 +32,7 @@ public class FloatProvider implements DoubleNumberProvider<Float> {
     /// @param value the primitive float value.
     /// @return an instance of the `Float` class.
     @Override
-    public @NotNull Float createValue(final double value) {
+    public Float createValue(final double value) {
         return (float)value;
     }
 }

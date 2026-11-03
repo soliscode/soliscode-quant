@@ -16,7 +16,6 @@
 
 package com.soliscode.quant.core.mutable;
 
-import org.jetbrains.annotations.NotNull;
 
 /// Interface for mutable primitive data objects.
 /// @param <T> the corresponding immutable data type.
@@ -26,5 +25,5 @@ public interface Mutable<T> {
 
     /// Returns an immutable data object with the same value as this mutable data object.
     /// @return an immutable representation of this data object.
-    @NotNull  T immutable();
+    T immutable();
 }

@@ -10,8 +10,6 @@ import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.function.Consumer;
 
-import org.jetbrains.annotations.NotNull;
-
 import static com.soliscode.quant.test.breakable.Breakables.ensureUnbroken;
 
 /// This class consists exclusively of static methods that operate on or return iterables.
@@ -47,7 +45,7 @@ public final class IterableTestOps {
             return ensureUnbroken(c).size();
         } else {
             int n = 0;
-            for (final Object o : ensureUnbroken(i)) {
+            for (final Iterator<?> it = ensureUnbroken(i).iterator(); it.hasNext(); it.next()) {
                 n++;
             }
             return n;
@@ -83,6 +81,7 @@ public final class IterableTestOps {
     /// @return `true` if this iterable contains the specified element, `false` otherwise.
     /// @throws ClassCastException if the type of the specified element is incompatible with this collection
     /// @throws NullPointerException if the specified element is null and this iterable does not permit null elements
+    @SuppressWarnings("ReferenceEquality") // comparing by identity is what this method is for
     public static boolean containsByIdentity(final Iterable<?> i, final Object o) {
         for (final Object e : ensureUnbroken(i)) {
             if (e == o) {
@@ -117,7 +116,6 @@ public final class IterableTestOps {
 
     private static final class EmptyIterable<E> implements Iterable<E> {
         @Override
-        @NotNull
         public Iterator<E> iterator() {
             return Collections.emptyIterator();
         }
@@ -127,7 +125,7 @@ public final class IterableTestOps {
     /// @param <E> the type of the element.
     /// @param i the iterable to convert.
     /// @return a collection with the same elements as the iterable.
-    public static <E> @NotNull Collection<E> asCollection(final @NotNull Iterable<E> i) {
+    public static <E> Collection<E> asCollection(final Iterable<E> i) {
         Collection<E> s = new ArrayList<>();
         ensureUnbroken(i).forEach(s::add);
         return s;
@@ -138,7 +136,7 @@ public final class IterableTestOps {
     /// @param <E> the type of the element.
     /// @param i the iterable to convert.
     /// @return a list with the same elements as the iterable.
-    public static <E> @NotNull List<E> asList(final @NotNull Iterable<E> i) {
+    public static <E> List<E> asList(final Iterable<E> i) {
         if (i instanceof Collection<E> c) {
             return new ArrayList<>(c);
         } else {
@@ -153,7 +151,7 @@ public final class IterableTestOps {
     /// @param <E> the type of the element.
     /// @param i the iterable to convert.
     /// @return a set with the same elements as the iterable.
-    public static <E> @NotNull Set<E> asSet(final @NotNull Iterable<E> i) {
+    public static <E> Set<E> asSet(final Iterable<E> i) {
         if (i instanceof Set<E> set) {
             return new HashSet<>(set);
         } else {
@@ -168,7 +166,7 @@ public final class IterableTestOps {
     /// @param <E> the type of the elements.
     /// @param iterable the iterable to copy.
     /// @return a copy of the original iterable.
-    public static <E> @NotNull Iterable<E> copy(final @NotNull Iterable<E> iterable) {
+    public static <E> Iterable<E> copy(final Iterable<E> iterable) {
         List<E> list = new ArrayList<>();
         for (final E e : iterable) {
             list.add(e);
@@ -196,7 +194,7 @@ public final class IterableTestOps {
     /// @param <E> the type of the elements.
     /// @param iterable the iterable to copy.
     /// @return a list with the same elements as the original iterable.
-    public static <E> List<E> newList(final @NotNull Iterable<E> iterable) {
+    public static <E> List<E> newList(final Iterable<E> iterable) {
         final List<E> list = new ArrayList<>();
         ensureUnbroken(iterable).forEach(list::add);
         return list;
@@ -206,7 +204,7 @@ public final class IterableTestOps {
     /// @param <E> the element type.
     /// @param iterable the iterable to get the iterator for.
     /// @return An iterator that skips the first element.
-    public static <E> Iterator<E> skipFirstIterator(final @NotNull Iterable<E> iterable) {
+    public static <E> Iterator<E> skipFirstIterator(final Iterable<E> iterable) {
         final Iterator<E> i = iterable.iterator();
         if (i.hasNext()) {
             i.next();
@@ -222,7 +220,7 @@ public final class IterableTestOps {
     /// @param <E> the element type.
     /// @param iterable the iterable to get the iterator for.
     /// @return An iterator that skips the last element.
-    public static <E> Iterator<E> skipLastIterator(final @NotNull Iterable<E> iterable) {
+    public static <E> Iterator<E> skipLastIterator(final Iterable<E> iterable) {
         int count = 0;
         for (Iterator<E> it = iterable.iterator(); it.hasNext(); it.next()) {
             count++;

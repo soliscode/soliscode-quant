@@ -3,7 +3,6 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.core.util.Preconditions;
 
@@ -92,7 +91,7 @@ public class YieldAnalysis implements BondAnalysis {
      * {@inheritDoc}
      */
     @Override
-    public @NotNull LocalDate getSettleDate() {
+    public LocalDate getSettleDate() {
         return settleDate;
     }
 

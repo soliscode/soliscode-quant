@@ -1,6 +1,7 @@
 package com.soliscode.quant.instrument.spec;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
@@ -28,7 +29,7 @@ public abstract class BondSpec<B extends Bond.Builder<B, I>, I extends Bond>
     protected void setDefaultsFromMarket(final Bond.Builder<B, I> builder, final BondMarket market) {
         super.setDefaultsFromMarket(builder, market);
         builder.setYieldBasis(market.getDefaultYieldBasis());
-        builder.setFirstSettleDate(LocalDate.now());
+        builder.setFirstSettleDate(LocalDate.now(ZoneId.systemDefault()));
         builder.setOriginalNotional(DEFAULT_ORIGINAL_NOTIONAL);
         builder.setPriceConvention(market.getDefaultPriceConvention());
     }

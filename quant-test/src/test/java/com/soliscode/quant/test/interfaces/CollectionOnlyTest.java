@@ -3,7 +3,6 @@ package com.soliscode.quant.test.interfaces;
 import java.util.ArrayList;
 import java.util.Collection;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +23,7 @@ public class CollectionOnlyTest extends AbstractTest implements CollectionContra
         WithIntegerElement {
 
     @Override
-    public @NotNull CollectionProvider<Integer, CollectionOnly<Integer>> provider() {
+    public CollectionProvider<Integer, CollectionOnly<Integer>> provider() {
         return new FunctionalCollectionProvider<>(CollectionOnly::new, CollectionOnly::new,
                 (c) -> new CollectionOnly<>(new ArrayList<>(c)), elementProvider());
     }

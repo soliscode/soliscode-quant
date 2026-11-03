@@ -23,8 +23,6 @@ import java.util.LinkedList;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Utility class for creating collection providers.
 /// @author evanbergstrom
 /// @since 1.0
@@ -49,10 +47,10 @@ public final class CollectionProviders {
     /// @return the collection provider.
     /// @throws NullPointerException if any of the arguments are `null`
     public static <E, C extends Iterable<E>> CollectionProvider<E, C> from(
-                                                final @NotNull Supplier<C> defaultConstructor,
-                                                final @NotNull Function<C, C> copyConstructor,
-                                                final @NotNull Function<Collection<E>, C> collectionConstructor,
-                                                final @NotNull ObjectProvider<E> elementProvider) {
+                                                final Supplier<C> defaultConstructor,
+                                                final Function<C, C> copyConstructor,
+                                                final Function<Collection<E>, C> collectionConstructor,
+                                                final ObjectProvider<E> elementProvider) {
         return new FunctionalCollectionProvider<>(defaultConstructor, copyConstructor, collectionConstructor,
                 elementProvider);
     }
@@ -61,8 +59,9 @@ public final class CollectionProviders {
     /// @param elementProvider the provider to use to create the elements.
     /// @param <E> The type of the elements
     /// @return the collection provider.
-    public static <E> @NotNull CollectionProvider<E, ArrayList<E>> provideArrayList(
-            final @NotNull ObjectProvider<E> elementProvider) {
+    @SuppressWarnings("NonApiType") // a provider of ArrayList itself, for testing it
+    public static <E> CollectionProvider<E, ArrayList<E>> provideArrayList(
+            final ObjectProvider<E> elementProvider) {
         return CollectionProviders.from(ArrayList::new, ArrayList::new, ArrayList::new, elementProvider);
     }
 
@@ -70,8 +69,9 @@ public final class CollectionProviders {
     /// @param elementProvider the provider to use to create the elements.
     /// @param <E> The type of the elements
     /// @return the collection provider.
+    @SuppressWarnings({"NonApiType", "JdkObsolete"}) // a provider of LinkedList itself, for testing it
     public static <E> CollectionProvider<E, LinkedList<E>> provideLinkedList(
-            final @NotNull ObjectProvider<E> elementProvider) {
+            final ObjectProvider<E> elementProvider) {
         return CollectionProviders.from(LinkedList::new, LinkedList::new, LinkedList::new, elementProvider);
     }
 
@@ -79,8 +79,9 @@ public final class CollectionProviders {
     /// @param elementProvider the provider to use to create the elements.
     /// @param <E> The type of the elements
     /// @return the collection provider.
+    @SuppressWarnings("NonApiType") // a provider of HashSet itself, for testing it
     public static <E> CollectionProvider<E, HashSet<E>> provideHashSet(
-            final @NotNull ObjectProvider<E> elementProvider) {
+            final ObjectProvider<E> elementProvider) {
         return CollectionProviders.from(HashSet::new, HashSet::new, HashSet::new, elementProvider);
     }
 
@@ -97,65 +98,66 @@ public final class CollectionProviders {
     }
 
     private record WrappedCollectionProvider<E, C extends Collection<E>, W extends Collection<E>>(
-            @NotNull CollectionProvider<E, C> provider, @NotNull Function<C, W> wrapper)
+            CollectionProvider<E, C> provider, Function<C, W> wrapper)
                 implements CollectionProvider<E, W> {
 
         @Override
-            public @NotNull ObjectProvider<E> elementProvider() {
+            public ObjectProvider<E> elementProvider() {
                 return provider.elementProvider();
             }
 
         @Override
-        public @NotNull W defaultInstance() {
+        public W defaultInstance() {
             return wrapper.apply(provider.defaultInstance());
         }
 
         @Override
-            public @NotNull W emptyInstance() {
+            public W emptyInstance() {
                 return wrapper.apply(provider.emptyInstance());
             }
 
             @Override
-            public @NotNull W copyInstance(final @NotNull W ws) {
+            public W copyInstance(final W ws) {
                 return wrapper.apply(provider.createInstance(ws));
             }
 
-            public @NotNull W createInstance(final @NotNull Collection<E> c) {
+            @Override
+            public W createInstance(final Collection<E> c) {
                 return wrapper.apply(provider.createInstance(c));
             }
 
             @Override
-            public @NotNull W createInstance(final int seed) {
+            public W createInstance(final int seed) {
                 return wrapper.apply(provider.createInstance(seed));
             }
 
             @Override
-            public @NotNull W createSingleton() {
+            public W createSingleton() {
                 return wrapper.apply(provider.createSingleton());
             }
 
             @Override
-            public @NotNull W createInstanceWithUniqueElements() {
+            public W createInstanceWithUniqueElements() {
                 return wrapper.apply(provider.createInstanceWithUniqueElements());
             }
 
             @Override
-            public @NotNull W createInstanceWithUniqueElements(final int size) {
+            public W createInstanceWithUniqueElements(final int size) {
                 return wrapper.apply(provider.createInstanceWithUniqueElements(size));
             }
 
             @Override
-            public @NotNull W createInstanceWithUniqueElements(final int size, final int seed) {
+            public W createInstanceWithUniqueElements(final int size, final int seed) {
                 return wrapper.apply(provider.createInstanceWithUniqueElements(size, seed));
             }
 
             @Override
-            public @NotNull W createInstance(final @NotNull E[] elements) {
+            public W createInstance(final E[] elements) {
                 return wrapper.apply(provider.createInstance(elements));
             }
 
             @Override
-            public @NotNull W createSingleton(final E e) {
+            public W createSingleton(final E e) {
                 return wrapper.apply(provider.createSingleton(e));
             }
         }

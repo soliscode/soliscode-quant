@@ -26,8 +26,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
-import org.jetbrains.annotations.NotNull;
-
+import org.jspecify.annotations.Nullable;
 
 /// This class consists exclusively of static methods that operate on or return iterables.
 ///
@@ -62,7 +61,6 @@ public final class IterableOps {
 
     private static final class EmptyIterable<E> implements Iterable<E> {
         @Override
-        @NotNull
         public Iterator<E> iterator() {
             return Collections.emptyIterator();
         }
@@ -75,7 +73,7 @@ public final class IterableOps {
     /// @param iterable the iterable
     /// @param condition the condition the element must satisfy
     /// @return the first element that satisfies the condition, or `null` if there is none
-    public static <E> E findFirst(final @NotNull Iterable<E> iterable, final @NotNull Predicate<E> condition) {
+    public static <E> @Nullable E findFirst(final Iterable<E> iterable, final Predicate<E> condition) {
         for (final E e : iterable) {
             if (condition.test(e)) {
                 return e;
@@ -91,7 +89,7 @@ public final class IterableOps {
     /// @param condition the condition the element must satisfy
     /// @return the element removed, or `null` if no element satisfies the condition
     /// @throws UnsupportedOperationException if the iterable's iterator does not support `remove`
-    public static <E> E pollFirst(final @NotNull Iterable<E> iterable, final @NotNull Predicate<E> condition) {
+    public static <E> @Nullable E pollFirst(final Iterable<E> iterable, final Predicate<E> condition) {
         Iterator<E> i = iterable.iterator();
         while(i.hasNext()) {
             E e = i.next();

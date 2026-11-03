@@ -1,12 +1,11 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.DiscountBondYieldCalculations;
@@ -258,7 +257,7 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
             extends AbstractBond.Builder<B, I> implements Builder<B, I> {
 
         private List<EmbeddedOption> options = new ArrayList<>();
-        private Optional<OptionConvention> optionConventionOption;
+        private Optional<OptionConvention> optionConventionOption = Optional.empty();
 
         /**
          * Default constructor for the builder.
@@ -372,7 +371,7 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
          * @return a new instance of {@code ZeroCouponBond.Builder}
          */
         @Override
-        public final @NotNull BuilderBase copy() {
+        public final BuilderBase copy() {
             return new BuilderBase(this);
         }
 
@@ -380,10 +379,10 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
          * {@inheritDoc}
          */
         @Override
-        public final @NotNull ZeroCouponBond build() {
+        public final ZeroCouponBond build() {
             BondMarket market = getMarket().orElse(Markets.DEFAULT_BOND_MARKET);
 
-            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now());
+            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now(ZoneId.systemDefault()));
             LocalDate maturityDate = getMaturityDate().orElseThrow(()
                     -> new IncompleteBuilderException("Missing maturity date"));
 

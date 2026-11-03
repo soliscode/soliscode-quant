@@ -20,15 +20,13 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.jetbrains.annotations.NotNull;
-
 /// A utility class that provides an implementation for the [SupportedMethods] interface.
 /// @author evanbergstrom
 /// @since 1.0
 public abstract class OptionalMethodSupport implements SupportedMethods {
 
     private static final MethodStatus DEFAULT_STATUS = new MethodStatus(true);
-    private final @NotNull HashMap<OptionalMethod, MethodStatus> methodStatuses;
+    private final HashMap<OptionalMethod, MethodStatus> methodStatuses;
 
     /// Creates an instance in which every optional method is supported.
     protected OptionalMethodSupport() {
@@ -37,24 +35,24 @@ public abstract class OptionalMethodSupport implements SupportedMethods {
 
     /// Creates an instance with a copy of the method support of another.
     /// @param other the instance to copy.
-    protected OptionalMethodSupport(final @NotNull OptionalMethodSupport other) {
+    protected OptionalMethodSupport(final OptionalMethodSupport other) {
         this.methodStatuses = new HashMap<>(other.methodStatuses);
     }
 
     @Override
-    public boolean supportsMethod(final @NotNull OptionalMethod method) {
+    public boolean supportsMethod(final OptionalMethod method) {
         return methodStatuses.getOrDefault(method, DEFAULT_STATUS).supported();
     }
 
     /// Specifies that the class does not support the method passed as an argument.
     /// @param method the method that is not supported.
-    public void doesNotSupportMethod(final @NotNull OptionalMethod method) {
+    public void doesNotSupportMethod(final OptionalMethod method) {
         methodStatuses.put(method, new MethodStatus(false));
     }
 
     /// Returns a collection if the methods that are not supported by the  class being tested.
     /// @return a collection of unsupported methods.
-    protected @NotNull Collection<OptionalMethod> unsupportedMethods() {
+    protected Collection<OptionalMethod> unsupportedMethods() {
         return methodStatuses.entrySet().stream()
                 .filter((e) -> !e.getValue().supported())
                 .map(Map.Entry::getKey)

@@ -114,6 +114,7 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
          * @param spec The specification that sets the default values.
          */
         protected Builder(final InstrumentSpec<B, M, I> spec) {
+            this();
             spec.setDefaults(self());
         }
 

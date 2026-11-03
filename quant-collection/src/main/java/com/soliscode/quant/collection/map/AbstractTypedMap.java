@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.view.Views;
 import com.soliscode.quant.collection.view.filter.FilteredIteratorView;
@@ -43,7 +43,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     /// Returns the map that holds this map's entries, to which the methods of this class delegate.
     ///
     /// @return the underlying map
-    protected abstract @NotNull Map<TypedKey<K, ?>, Object> internalMap();
+    protected abstract Map<TypedKey<K, ?>, Object> internalMap();
 
     /// Returns the number of key-value pairs in this map.
     ///
@@ -66,7 +66,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     /// @param key  the key whose presence in this map is to be tested
     /// @return `true` if this map contains a mapping for the specified key.
     @Override
-    public boolean containsKey(final @NotNull TypedKey<K, ?> key) {
+    public boolean containsKey(final TypedKey<K, ?> key) {
         return internalMap().containsKey(key);
     }
 
@@ -87,7 +87,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     /// @return the value associated with the key, or null if key not in map.
     @SuppressWarnings("unchecked")
     @Override
-    public <T> T get(final @NotNull TypedKey<K, T> key) {
+    public <T> @Nullable T get(final TypedKey<K, T> key) {
         Object value = internalMap().get(key);
         if (!key.getValueClass().isInstance(value)) {
             return null;
@@ -104,7 +104,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     /// @param value the value to be mapped.
     /// @return the previous value of the key, or `null` if there was no mapping
     @Override
-    public <V> V put(final @NotNull TypedKey<K, V> key, final V value) {
+    public <V> @Nullable V put(final TypedKey<K, V> key, final V value) {
         Object previous = internalMap().put(key, value);
         return key.getValueClass().cast(previous);
     }
@@ -115,7 +115,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     /// @param key the key to remove.
     /// @return the value the key mapped to, or null if not present.
     @Override
-    public <V> V remove(final @NotNull TypedKey<K, V> key) {
+    public <V> @Nullable V remove(final TypedKey<K, V> key) {
         return key.getValueClass().cast(internalMap().remove(key));
     }
 
@@ -123,7 +123,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     ///
     /// @param other mappings to be stored in this map.
     @Override
-    public void putAll(final @NotNull TypedHashMap<K> other) {
+    public void putAll(final TypedHashMap<K> other) {
         internalMap().putAll(other.internalMap());
     }
 
@@ -138,7 +138,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     ///
     /// @return a set view of the keys contained in this map.
     @Override
-    public @NotNull Set<TypedKey<K, ?>> keySet() {
+    public Set<TypedKey<K, ?>> keySet() {
         return internalMap().keySet();
     }
 
@@ -147,7 +147,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     ///
     /// @return a collection view of the values contained in this map.
     @Override
-    public @NotNull Collection<Object> values() {
+    public Collection<Object> values() {
         return internalMap().values();
     }
 
@@ -162,12 +162,12 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     }
 
     @Override
-    public @NotNull Set<Map.Entry<TypedKey<K, ?>, Object>> entrySet() {
+    public Set<Map.Entry<TypedKey<K, ?>, Object>> entrySet() {
         return internalMap().entrySet();
     }
 
     @Override
-    public <V> @NotNull Set<Map.Entry<TypedKey<K, ?>, V>> entrySet(final @NotNull Class<V> valueClass) {
+    public <V> Set<Map.Entry<TypedKey<K, ?>, V>> entrySet(final Class<V> valueClass) {
         return new ClassFilteredEntrySet<>(entrySet(), valueClass);
     }
 
@@ -206,7 +206,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
         private final Set<Map.Entry<TypedKey<K,?>,Object>> entrySet;
         private final Class<V> valueClass;
 
-        public ClassFilteredEntrySet(final Set<Map.Entry<TypedKey<K,?>,Object>> entrySetArg,
+        ClassFilteredEntrySet(final Set<Map.Entry<TypedKey<K,?>,Object>> entrySetArg,
                                      final Class<V> valueClassArg) {
             this.entrySet = entrySetArg;
             this.valueClass = valueClassArg;
@@ -231,7 +231,6 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
             return false;
         }
 
-        @NotNull
         @Override
         @SuppressWarnings("unchecked")
         public Iterator<Map.Entry<TypedKey<K,?>, V>> iterator() {

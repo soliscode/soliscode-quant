@@ -12,4 +12,7 @@
  * @author evanbergstrom
  * @version 1.0.0
  */
+@NullMarked
 package com.soliscode.quant.time.adjust;
+
+import org.jspecify.annotations.NullMarked;

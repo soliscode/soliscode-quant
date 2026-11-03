@@ -1,9 +1,6 @@
 package com.soliscode.quant.test.contract.support;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.test.provider.CollectionProvider;
-
 
 /// Interface for contract classes that need a collection provider.
 /// @param <E> the type of the the collection
@@ -15,5 +12,6 @@ public interface CollectionProviderSupport<E, C extends Iterable<E>>
 
     /// Returns a collection provider that can be used to create instances of the collection class being tested.
     /// @return a collection provider.
-    @NotNull CollectionProvider<E, C> provider();
+    @Override
+    CollectionProvider<E, C> provider();
 }

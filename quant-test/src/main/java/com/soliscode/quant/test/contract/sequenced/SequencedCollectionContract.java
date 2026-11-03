@@ -5,7 +5,6 @@ import java.util.SequencedCollection;
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.collection.CollectionContract;
 
-
 /// Test suite for classes that implement the [SequencedCollection] interface.
 ///
 /// @param <E> The element type being tested.s
@@ -25,6 +24,7 @@ public interface SequencedCollectionContract<E, C extends SequencedCollection<E>
 
 
     /// This method can be called when testing collection classes that do not permit modification.
+    @Override
     default void doesNotSupportModification() {
         CollectionContract.super.doesNotSupportModification();
         doesNotSupportMethod(CollectionMethods.AddFirst);

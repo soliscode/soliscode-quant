@@ -3,8 +3,7 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.model.FactorPath;
@@ -26,7 +25,7 @@ public class OASAnalysis implements BondAnalysis {
     private final LocalDate tradeDate;
     private final LocalDate settleDate;
     private final ZeroRateCurve zeroCurve;
-    private final FactorPath<Double> volatility;
+    private final @Nullable FactorPath<Double> volatility;
 
     /// The field constructor used to initialize the object with the results of the analysis. It runs in constant
     /// time.
@@ -41,10 +40,10 @@ public class OASAnalysis implements BondAnalysis {
     /// @param settleDateArg     The settlement date.
     /// @param zeroCurveArg      The zero-rate curve used discount the cashflows.
     /// @param volatilityArg     The volatility if the discount rate used to value the embedded options.
-    public OASAnalysis(final @NotNull DerivativeStructure pvDArg, final double priceArg, final double oasArg,
+    public OASAnalysis(final DerivativeStructure pvDArg, final double priceArg, final double oasArg,
             final double accruedInterestArg, final double averageLifeArg, final double maxLifeArg,
-            final @NotNull LocalDate tradeDateArg, final @NotNull LocalDate settleDateArg,
-            final @NotNull ZeroRateCurve zeroCurveArg, final @NotNull FactorPath<Double> volatilityArg) {
+            final LocalDate tradeDateArg, final LocalDate settleDateArg,
+            final ZeroRateCurve zeroCurveArg, final FactorPath<Double> volatilityArg) {
         Preconditions.notNull(pvDArg, tradeDateArg, settleDateArg, zeroCurveArg, volatilityArg);
         this.pvD = pvDArg;
         this.price = priceArg;
@@ -61,9 +60,10 @@ public class OASAnalysis implements BondAnalysis {
     /// Creates an OAS analysis from a z-spread analysis for bonds with no embedded options. It runs in constant time.
     ///
     /// @param analysis   The z-spread analysis used to value the bond.
-    /// @param volatilityArg The volatility if the discount rate used to value the embedded options.
+    /// @param volatilityArg The volatility if the discount rate used to value the embedded options, or `null` if the
+    ///                      scenario has none: a bond with no options does not need it.
     /// @param maxLifeArg The longest final redemption date during the analysis.
-    public OASAnalysis(final @NotNull ZSpreadAnalysis analysis, final @NotNull FactorPath<Double> volatilityArg,
+    public OASAnalysis(final ZSpreadAnalysis analysis, final @Nullable FactorPath<Double> volatilityArg,
                        final double maxLifeArg) {
         this.pvD = analysis.getPresentValueDerivatives();
         this.price = analysis.getPrice();
@@ -81,7 +81,6 @@ public class OASAnalysis implements BondAnalysis {
     /// @return The price of the bond.
     /// @complexity _constant time_
     @Override
-    @Contract(pure=true)
     public final double getPrice() {
         return price;
     }
@@ -89,7 +88,6 @@ public class OASAnalysis implements BondAnalysis {
     /// Returns the options-adjusted spread of the bond at the settle date.
     /// @return The option-adjusted spread.
     /// @complexity _constant time_
-    @Contract(pure=true)
     public final double getOas() {
         return oas;
     }
@@ -98,7 +96,6 @@ public class OASAnalysis implements BondAnalysis {
     /// @return The OAS duration of the bond.
     /// @complexity _constant time_
     @Override
-    @Contract(pure=true)
     public final double getDuration() {
         return pvD.getPartialDerivative(1);
     }
@@ -107,7 +104,6 @@ public class OASAnalysis implements BondAnalysis {
     /// @return The OAS convexity of the bond.
     /// @complexity _constant time_
     @Override
-    @Contract(pure=true)
     public final double getConvexity() {
         return pvD.getPartialDerivative(2);
     }
@@ -115,24 +111,21 @@ public class OASAnalysis implements BondAnalysis {
     /// Gets the zero-rate curve used discount the cashflows.
     /// @return the zero-rate curve.
     /// @complexity _constant time_
-    @Contract(pure=true)
-    public @NotNull ZeroRateCurve getZeroCurve() {
+    public ZeroRateCurve getZeroCurve() {
         return zeroCurve;
     }
 
     /// Returns the volatility if the discount rate used to value the embedded options.
-    /// @return the discount rate volatility.
+    /// @return the discount rate volatility, or `null` for a bond with no options analysed in a scenario that has none.
     /// @complexity _constant time_
-    @Contract(pure=true)
-    public final @NotNull FactorPath<Double> getVolatility() {
+    public final @Nullable FactorPath<Double> getVolatility() {
         return volatility;
     }
 
     /// Returns the date the bond is traded.
     /// @return The date the bond is traded.
     /// @complexity _constant time_
-    @Contract(pure=true)
-    public final @NotNull LocalDate getTradeDate() {
+    public final LocalDate getTradeDate() {
         return tradeDate;
     }
 
@@ -140,8 +133,7 @@ public class OASAnalysis implements BondAnalysis {
     /// @return The settlement date.
     /// @complexity _constant time_
     @Override
-    @Contract(pure=true)
-    public final @NotNull LocalDate getSettleDate() {
+    public final LocalDate getSettleDate() {
         return settleDate;
     }
 
@@ -149,7 +141,6 @@ public class OASAnalysis implements BondAnalysis {
     /// @return the present value.
     /// @complexity _constant time_
     @Override
-    @Contract(pure=true)
     public final double getPresentValue() {
         return pvD.getValue();
     }
@@ -158,7 +149,6 @@ public class OASAnalysis implements BondAnalysis {
     /// @return The accrued interest.
     /// @complexity _constant time_
     @Override
-    @Contract(pure=true)
     public final double getAccruedInterest() {
         return accruedInterest;
     }
@@ -166,7 +156,6 @@ public class OASAnalysis implements BondAnalysis {
     /// Returns the average life for the bond.
     /// @return The average life.
     /// @complexity _constant time_
-    @Contract(pure=true)
     public final double getAverageLife() {
         return  averageLife;
     }
@@ -174,7 +163,6 @@ public class OASAnalysis implements BondAnalysis {
     /// Returns the longest final redemption date during the analysis (i.e. max life).
     /// @return the max life.
     /// @complexity _constant time_
-    @Contract(pure=true)
     public final double getMaxLife() {
         return maxLife;
     }
@@ -183,7 +171,6 @@ public class OASAnalysis implements BondAnalysis {
     /// @return the option-adjusted spread.
     /// @complexity _constant time_
     @Override
-    @Contract(pure=true)
     public final double getRateOrSpread() {
         return oas;
     }
@@ -192,8 +179,7 @@ public class OASAnalysis implements BondAnalysis {
     /// @return the present value and it's derivatives.
     /// @complexity _constant time_
     @Override
-    @Contract(pure=true)
-    public @NotNull DerivativeStructure getPresentValueDerivatives() {
+    public DerivativeStructure getPresentValueDerivatives() {
         return pvD;
     }
 }

@@ -34,12 +34,12 @@ It is a library: there is no application, server or command line. It is not rele
 ## 4. Scope
 
 ### 4.1 Built
-The four modules in section 2, as imported on 2026-11-03. Every test passes (#2): 5,146 tests on 2026-11-03.
+The four modules in section 2, as imported on 2026-11-03. Every test passes (#2): 5,172 tests on 2026-11-03, after #5.
 
 ### 4.2 Designed
-- ErrorProne and NullAway (#5).
+Nothing at present.
 
-Built by #3: Java 25, the enforcer, the coverage checks, the version scheme with local releases (`scripts/release/release.sh`), and the git hooks. Built by #4: Checkstyle and Javadoc as gates.
+Built by #3: Java 25, the enforcer, the coverage checks, the version scheme with local releases (`scripts/release/release.sh`), and the git hooks. Built by #4: Checkstyle and Javadoc as gates. Built by #5: ErrorProne and NullAway, with JSpecify nullness.
 
 ### 4.3 Not goals
 - Pricing for instruments other than those modelled in `quant-analytics` today, until a task asks for it.
@@ -66,7 +66,7 @@ Built by #3: Java 25, the enforcer, the coverage checks, the version scheme with
 Gates fail the build like a compile error; "the tests pass" is no substitute. `CLAUDE.md`, "Static-analysis gates", lists them with their state (Built or Designed) and the flags never to use. In short:
 - **Checkstyle**, on main and test sources: Built (#4).
 - **Javadoc** with `doclint` all, failing on warnings: Built (#4).
-- **ErrorProne and NullAway** in every module, with JSpecify nullness: Designed (#5).
+- **ErrorProne and NullAway** in every module, with JSpecify nullness: Built (#5).
 - **JaCoCo coverage checks**, one minimum per module: Built (#3).
 - **Maven enforcer**: Built (#3).
 
@@ -85,5 +85,5 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 | Criterion | State |
 |-----------|-------|
 | Every test passes | Yes (#2) |
-| Every gate in section 7 runs and passes in every module | Partly: the coverage checks and the enforcer (#3), Checkstyle and Javadoc (#4); not yet ErrorProne and NullAway (#5) |
+| Every gate in section 7 runs and passes in every module | Yes: the coverage checks and the enforcer (#3), Checkstyle and Javadoc (#4), ErrorProne and NullAway (#5) |
 | A first release, `0.1.1`, installed from a tag | Not yet |

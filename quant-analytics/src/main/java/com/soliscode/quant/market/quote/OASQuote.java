@@ -4,8 +4,6 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.market.Market;
@@ -237,7 +235,7 @@ public class OASQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
@@ -245,7 +243,7 @@ public class OASQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull OASQuote build() {
+        public OASQuote build() {
             double oas = oasOption.orElseThrow(() ->
                 new IncompleteBuilderException("missing option adjusted spread")
             );

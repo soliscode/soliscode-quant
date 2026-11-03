@@ -1,11 +1,10 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.calc.InterestAtMaturityBondYieldCalculations;
 import com.soliscode.quant.calc.YieldAnalysis;
@@ -456,7 +455,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
          * {@inheritDoc}
          */
         @Override
-        public final @NotNull BuilderBase copy() {
+        public final BuilderBase copy() {
             return new BuilderBase(this);
         }
 
@@ -464,11 +463,11 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
          * {@inheritDoc}
          */
         @Override
-        public final @NotNull InterestAtMaturityBond build() {
+        public final InterestAtMaturityBond build() {
 
             BondMarket market = getMarket().orElse(Markets.DEFAULT_BOND_MARKET);
 
-            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now());
+            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now(ZoneId.systemDefault()));
             LocalDate maturityDate = getMaturityDate().orElseThrow(() ->
                 new IncompleteBuilderException("Missing maturity date"));
 

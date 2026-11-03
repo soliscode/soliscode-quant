@@ -17,6 +17,7 @@ public interface PrincipalPayment extends Cashflow {
      * @param notional The remaining notional amount at the time of the cashflow.
      * @return the notional amount reduced by this principal payment.
      */
+    @Override
     double getNotionalAmount(Scenario scenario, double notional);
 
     /**

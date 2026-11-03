@@ -5,8 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -116,7 +114,7 @@ public interface OptionConvention {
          *
          * @param defaultStrategyArg the default strategy to use.
          * @return an instance of the builder.
-         * @throws NullPointerException if the {@code defaultStrategy} argument is null.
+         * @throws NullPointerException if the {@code defaultStrategyArg} argument is null.
          */
         public final Builder setDefaultStrategy(final ExerciseStrategy defaultStrategyArg) {
             Preconditions.notNull(defaultStrategyArg);
@@ -185,7 +183,8 @@ public interface OptionConvention {
          * builder.
          * @return An instance of {@code OptionConvention}.
          */
-        public final @NotNull OptionConvention build() {
+        @Override
+        public final OptionConvention build() {
             return new CustomOptionConvention(strategyByOption, defaultStrategy);
         }
 
@@ -201,7 +200,7 @@ public interface OptionConvention {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
     }

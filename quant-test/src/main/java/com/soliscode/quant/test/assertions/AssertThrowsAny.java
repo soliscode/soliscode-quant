@@ -19,7 +19,7 @@ package com.soliscode.quant.test.assertions;
 import java.util.Collection;
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.function.Executable;
 
 import static java.lang.String.format;
@@ -36,8 +36,8 @@ public final class AssertThrowsAny {
     /// Asserts that the executable will throw one of a list of possible exception types.
     /// @param expectedTypes the exception types that the executable should throw.
     /// @param executable the executable to test.
-    public static void assertThrowsAny(final @NotNull Collection<Class<? extends Throwable>> expectedTypes,
-                                       final @NotNull Executable executable) {
+    public static void assertThrowsAny(final Collection<Class<? extends Throwable>> expectedTypes,
+                                       final Executable executable) {
         checkThrowsAny(expectedTypes, executable, null);
     }
 
@@ -45,8 +45,8 @@ public final class AssertThrowsAny {
     /// @param expectedTypes the exception types that the executable should throw.
     /// @param executable the executable to test.
     /// @param message the message to include in the exception if the assertions fails.
-    public static void assertThrowsAny(final @NotNull Collection<Class<? extends Throwable>> expectedTypes,
-                                       final @NotNull Executable executable, final String message) {
+    public static void assertThrowsAny(final Collection<Class<? extends Throwable>> expectedTypes,
+                                       final Executable executable, final String message) {
         checkThrowsAny(expectedTypes, executable, message);
     }
 
@@ -54,13 +54,13 @@ public final class AssertThrowsAny {
     /// @param expectedTypes the exception types that the executable should throw.
     /// @param executable the executable to test.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
-    public static void assertThrowsAny(final @NotNull Collection<Class<? extends Throwable>> expectedTypes,
-                                       final @NotNull Executable executable, final Supplier<String> messageSupplier) {
+    public static void assertThrowsAny(final Collection<Class<? extends Throwable>> expectedTypes,
+                                       final Executable executable, final Supplier<String> messageSupplier) {
         checkThrowsAny(expectedTypes, executable, messageSupplier);
     }
 
-    private static void checkThrowsAny(final @NotNull Collection<Class<? extends Throwable>> expectedTypes,
-                                       final @NotNull Executable executable, final Object messageOrSupplier) {
+    private static void checkThrowsAny(final Collection<Class<? extends Throwable>> expectedTypes,
+                                       final Executable executable, final @Nullable Object messageOrSupplier) {
         try {
             executable.execute();
         } catch (final Throwable actualException) {

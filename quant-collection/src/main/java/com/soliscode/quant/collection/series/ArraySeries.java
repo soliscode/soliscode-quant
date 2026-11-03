@@ -19,12 +19,9 @@ package com.soliscode.quant.collection.series;
 import java.util.List;
 import java.util.RandomAccess;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.collection.list.ListOps;
 import com.soliscode.quant.collection.list.SortedArrayList;
 import com.soliscode.quant.collection.view.Views;
-
 
 /// A list of linear coordinates with associated values. The list will be maintained in sorted order based on the
 /// coordinates as new points are added. When retrieving values by the coordinate, the series will return the value
@@ -75,7 +72,7 @@ public class ArraySeries<K, V> extends AbstractListSeries<K, V> implements Rando
     ///         series (i.e. the `key` argument is lower than the value for the first point in the
     ///         series).
     @Override
-    public V get(final @NotNull Object key) {
+    public V get(final Object key) {
         @SuppressWarnings("unchecked")
         K k = (K) key;
 

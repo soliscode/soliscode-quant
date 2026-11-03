@@ -21,6 +21,8 @@ import java.util.SequencedCollection;
 import java.util.SequencedMap;
 import java.util.SequencedSet;
 
+import org.jspecify.annotations.Nullable;
+
 /// Utility class for implementing the [TypedSequencedMap] interface.
 ///
 /// @param <K> The type fo the key for the map
@@ -32,42 +34,52 @@ public abstract class AbstractTypedSequencedMap<K> extends AbstractTypedMap<K> i
     public AbstractTypedSequencedMap() {
     }
 
+    @Override
     protected abstract SequencedMap<TypedKey<K, ?>, Object> internalMap();
 
-    public Map.Entry<TypedKey<K,?>, Object> firstEntry() {
+    @Override
+    public Map.@Nullable Entry<TypedKey<K,?>, Object> firstEntry() {
         return internalMap().firstEntry();
     }
 
-    public Map.Entry<TypedKey<K,?>, Object> lastEntry(){
+    @Override
+    public Map.@Nullable Entry<TypedKey<K,?>, Object> lastEntry(){
         return internalMap().lastEntry();
     }
 
-    public Map.Entry<TypedKey<K,?>, Object> pollFirstEntry() {
+    @Override
+    public Map.@Nullable Entry<TypedKey<K,?>, Object> pollFirstEntry() {
         return internalMap().pollFirstEntry();
     }
 
-    public Map.Entry<TypedKey<K,?>, Object> pollLastEntry() {
+    @Override
+    public Map.@Nullable Entry<TypedKey<K,?>, Object> pollLastEntry() {
         return internalMap().pollLastEntry();
     }
 
     @SuppressWarnings("unchecked")
-    public <V> V putFirst(final TypedKey<K, V> k, final V v) {
+    @Override
+    public <V> @Nullable V putFirst(final TypedKey<K, V> k, final V v) {
         return (V) internalMap().putFirst(k, v);
     }
 
     @SuppressWarnings("unchecked")
-    public <V> V putLast(final TypedKey<K,V> k, final V v) {
+    @Override
+    public <V> @Nullable V putLast(final TypedKey<K,V> k, final V v) {
         return (V) internalMap().putLast(k, v);
     }
 
+    @Override
     public SequencedSet<TypedKey<K,?>> sequencedKeySet() {
         return internalMap().sequencedKeySet();
     }
 
+    @Override
     public SequencedCollection<Object> sequencedValues() {
         return internalMap().sequencedValues();
     }
 
+    @Override
     public SequencedSet<Map.Entry<TypedKey<K,?>, Object>> sequencedEntrySet() {
         return internalMap().sequencedEntrySet();
     }
@@ -81,7 +93,7 @@ public abstract class AbstractTypedSequencedMap<K> extends AbstractTypedMap<K> i
 
         private final SequencedMap<TypedKey<K, ?>, Object> map;
 
-        public TypedSequencedMapView(final SequencedMap<TypedKey<K, ?>, Object> mapArg) {
+        TypedSequencedMapView(final SequencedMap<TypedKey<K, ?>, Object> mapArg) {
             this.map = mapArg;
         }
 

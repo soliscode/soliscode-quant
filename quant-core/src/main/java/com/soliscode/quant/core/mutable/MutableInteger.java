@@ -18,8 +18,7 @@ package com.soliscode.quant.core.mutable;
 
 import java.io.Serializable;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /// The MutableInteger class wraps a value of the primitive type `int` in an object. An object of type
 /// `MutableInteger` contains a single field whose type is `int`. This class should be used in cases where a
@@ -46,7 +45,7 @@ public final class MutableInteger extends Number implements Comparable<MutableIn
     ///
     /// @param  value an int value.
     /// @return a `MutableInteger` instance representing `value`.
-    public static @NotNull MutableInteger valueOf(final int value) {
+    public static MutableInteger valueOf(final int value) {
         return new MutableInteger(value);
     }
 
@@ -54,7 +53,7 @@ public final class MutableInteger extends Number implements Comparable<MutableIn
     ///
     /// @param   value a string.
     /// @return  the `MutableInteger` value represented by the string.
-    public static @NotNull MutableInteger valueOf(final String value) {
+    public static MutableInteger valueOf(final String value) {
         return new MutableInteger(Integer.parseInt(value));
     }
 
@@ -75,7 +74,7 @@ public final class MutableInteger extends Number implements Comparable<MutableIn
     // Returns an immutable `Integer` object with the same value as this `MutableInteger`.
     // @return A `Integer` object with the same value as this one.
     @Override
-    public @NotNull Integer immutable() {
+    public Integer immutable() {
         return value;
     }
 
@@ -98,12 +97,12 @@ public final class MutableInteger extends Number implements Comparable<MutableIn
     }
 
     @Override
-    public @NotNull String toString() {
+    public String toString() {
         return Integer.toString(value);
     }
 
     @Override
-    public int compareTo(final @NotNull MutableInteger o) {
+    public int compareTo(final MutableInteger o) {
         return Integer.compare(value, o.value);
     }
 

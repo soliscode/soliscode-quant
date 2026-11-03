@@ -48,7 +48,7 @@ public class PartialPrincipalPayment implements PrincipalPayment {
         this(dateArg, amount, amount);
     }
 
-    /*
+    /**
      * {@inheritDoc}
      */
     @Override

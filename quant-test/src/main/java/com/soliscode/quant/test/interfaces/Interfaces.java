@@ -18,8 +18,6 @@ package com.soliscode.quant.test.interfaces;
 
 import java.util.Collection;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Utility class that helps create interface-narrowing views on objects.
 ///
 /// @author evanbergstrom
@@ -31,7 +29,7 @@ public final class Interfaces {
     /// Wraps the object so that only the methods in the [Object] interface are available.
     /// @param obj the object to wrap.
     /// @return the wrapped object.
-    public static ObjectOnly narrowToObject(final @NotNull Object obj) {
+    public static ObjectOnly narrowToObject(final Object obj) {
         return new ObjectOnly(obj);
     }
 

@@ -19,6 +19,7 @@ package com.soliscode.quant.test.assertions.collection;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
 import com.soliscode.quant.test.interfaces.IterableOnly;
@@ -39,7 +40,7 @@ public class IterableAssertion {
     /// @param actual the iterable being tested.
     /// @param messageOrSupplier the message, or the supplier of the message, to include if the assertion fails.
     /// @throws org.opentest4j.AssertionFailedError if `actual` is `null`.
-    protected static void assertIterablesNotNull(final Object actual, final Object messageOrSupplier) {
+    protected static void assertIterablesNotNull(final Object actual, final @Nullable Object messageOrSupplier) {
 
         if (actual == null) {
             failIterableIsNull("actual", messageOrSupplier);
@@ -52,7 +53,7 @@ public class IterableAssertion {
     /// @param messageOrSupplier the message, or the supplier of the message, to include if the assertion fails.
     /// @throws org.opentest4j.AssertionFailedError if `expected` or `actual` is `null`.
     protected static void assertIterablesNotNull(final Object expected, final Object actual,
-        final Object messageOrSupplier) {
+        final @Nullable Object messageOrSupplier) {
 
         if (expected == null) {
             failIterableIsNull("expected", messageOrSupplier);
@@ -66,7 +67,7 @@ public class IterableAssertion {
     /// @param name the name of the iterable that is `null`.
     /// @param messageOrSupplier the message, or the supplier of the message, to include in the failure.
     /// @throws org.opentest4j.AssertionFailedError always.
-    protected static void failIterableIsNull(final String name, final Object messageOrSupplier) {
+    protected static void failIterableIsNull(final String name, final @Nullable Object messageOrSupplier) {
         assertionFailure()
             .message(messageOrSupplier)
             .reason(name + " iterable was <null>")

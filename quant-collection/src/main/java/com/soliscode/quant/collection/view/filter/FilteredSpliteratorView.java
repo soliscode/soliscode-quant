@@ -21,9 +21,6 @@ import java.util.Spliterator;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.core.mutable.MutableBoolean;
 import com.soliscode.quant.core.util.Preconditions;
 
@@ -46,16 +43,16 @@ import com.soliscode.quant.core.util.Preconditions;
 /// @author evanbergstrom
 /// @since 1.0
 public class FilteredSpliteratorView<E> implements Spliterator<E> {
-    private final @NotNull Spliterator<E> iterator;
-    private final @NotNull Predicate<? super E> filter;
+    private final Spliterator<E> iterator;
+    private final Predicate<? super E> filter;
 
     /// Constructs a filtered view of the specified spliterator using the provided predicate.
     ///
     /// @param iteratorArg the spliterator that will be filtered
     /// @param filterArg the filter that the elements must satisfy.
     /// @throws NullPointerException if the specified iterator or filter is null
-    public FilteredSpliteratorView(final @NotNull Spliterator<E> iteratorArg,
-                                   final @NotNull Predicate<? super E> filterArg) {
+    public FilteredSpliteratorView(final Spliterator<E> iteratorArg,
+                                   final Predicate<? super E> filterArg) {
         Preconditions.notNull(iteratorArg, filterArg);
         this.iterator = iteratorArg;
         this.filter = filterArg;
@@ -71,7 +68,6 @@ public class FilteredSpliteratorView<E> implements Spliterator<E> {
     /// @return `false` if no remaining elements that satisfy the filter existed upon entry to this method, else `true`.
     /// @throws NullPointerException if the specified action is null
     @Override
-    @Contract(mutates="this")
     public boolean tryAdvance(final Consumer<? super E> action) {
         final MutableBoolean found = MutableBoolean.valueOf(false);
         while (!found.get()) {

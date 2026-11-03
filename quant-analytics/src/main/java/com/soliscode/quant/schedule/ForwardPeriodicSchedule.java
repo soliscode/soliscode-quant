@@ -6,8 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
@@ -135,7 +133,7 @@ public final class ForwardPeriodicSchedule extends PeriodicSchedule {
          * {@inheritDoc}
          */
         @Override
-        public final @NotNull Builder copy() {
+        public final Builder copy() {
             return new Builder(this);
         }
 
@@ -145,7 +143,7 @@ public final class ForwardPeriodicSchedule extends PeriodicSchedule {
          * @throws IncompleteBuilderException if all the required fields are not set.
          */
         @Override
-        public final @NotNull ForwardPeriodicSchedule build() {
+        public final ForwardPeriodicSchedule build() {
             if (getEffectiveDate().isEmpty() || getTerminationDate().isEmpty() || getPeriod().isEmpty()) {
                 throw new IncompleteBuilderException();
             }

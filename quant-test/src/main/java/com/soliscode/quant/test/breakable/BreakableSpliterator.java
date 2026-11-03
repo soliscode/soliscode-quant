@@ -20,6 +20,8 @@ import java.util.Comparator;
 import java.util.Spliterator;
 import java.util.function.Consumer;
 
+import org.jspecify.annotations.Nullable;
+
 /// An Spliterator that can be broken in well-defined ways in order to test collection utilities or testing classes.
 ///
 /// # Breaks
@@ -152,7 +154,7 @@ public class BreakableSpliterator<E> extends AbstractBreakable implements Splite
     ///         .build().spliterator();
     /// ```
     @Override
-    public Spliterator<E> trySplit() {
+    public @Nullable Spliterator<E> trySplit() {
         if (hasBreak(SPLITERATOR_IS_ALWAYS_EMPTY)) {
             return null;
         } else if (hasBreak(SPLITERATOR_TRY_SPLIT_ALWAYS_RETURNS_NULL)) {
@@ -304,7 +306,7 @@ public class BreakableSpliterator<E> extends AbstractBreakable implements Splite
     }
 
     @Override
-    public Comparator<? super E> getComparator() {
+    public @Nullable Comparator<? super E> getComparator() {
         if (hasBreak(SPLITERATOR_GET_COMPARATOR_ALWAYS_RETURNS_NULL)) {
             return null;
         } else {

@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.test.util;
 
-import org.jetbrains.annotations.NotNull;
-
 /**
  * An instance of this class will not compare equal to any other object.
  *
@@ -58,7 +56,7 @@ public class MatchNothing implements Comparable<MatchNothing> {
      */
     @SuppressWarnings("ComparatorMethodParameterNotUsed")
     @Override
-    public int compareTo(@NotNull final MatchNothing obj) {
+    public int compareTo(final MatchNothing obj) {
         return 1;
     }
 }

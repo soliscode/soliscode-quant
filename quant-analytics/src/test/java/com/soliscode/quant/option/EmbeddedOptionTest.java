@@ -144,4 +144,24 @@ public class EmbeddedOptionTest {
         assertThat(evals).isSorted();
         assertThat(evals).hasSize(4);
     }
+
+    /// Under `ALWAYS`, only the first option of its class is exercised. Options are values, so an option equal to the
+    /// first counts as the first: before #5 the check was by identity, and an equal copy was left out.
+    @Test
+    @DisplayName("ALWAYS treats an option equal to the first of its class as the first")
+    public void testAlwaysStrategyComparesOptionsByValue() {
+        final OptionConvention alwaysCall = OptionConvention.builder()
+                .setDefaultStrategy(ExerciseStrategy.NEVER)
+                .setFullCallStrategy(ExerciseStrategy.ALWAYS)
+                .build();
+        final OptionStyle american = new AmericanOptionStyle(LocalDate.of(2020, 5, 17), LocalDate.of(2025, 5, 17), 0);
+        final EmbeddedOption first = new EmbeddedFullCallOption(100.0, american, false);
+        final EmbeddedOption copy = new EmbeddedFullCallOption(100.0, american, false);
+        final EmbeddedOption later = new EmbeddedFullCallOption(101.0, american, false);
+        final List<EmbeddedOption> options = List.of(first, later);
+
+        assertThat(copy).isNotSameAs(first).isEqualTo(first);
+        assertThat(alwaysCall.includeOption(copy, options)).isTrue();
+        assertThat(alwaysCall.includeOption(later, options)).isFalse();
+    }
 }

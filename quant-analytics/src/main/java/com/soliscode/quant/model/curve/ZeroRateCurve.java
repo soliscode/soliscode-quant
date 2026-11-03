@@ -3,7 +3,6 @@ package com.soliscode.quant.model.curve;
 import java.time.LocalDate;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.jetbrains.annotations.NotNull;
 
 import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
@@ -290,14 +289,15 @@ public class ZeroRateCurve extends AbstractRateCurve {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
         /**
          * {@inheritDoc}
          */
-        public final @NotNull ZeroRateCurve build() {
+        @Override
+        public final ZeroRateCurve build() {
             InterestRateBasis basis = getBasis().orElse(InterestRateBases.DEFAULT);
             LocalDate baseDate = getBaseDate().orElseThrow(() ->
                 new IncompleteBuilderException("Must set a base date")

@@ -1,6 +1,5 @@
 package com.soliscode.quant.test.interfaces;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +17,7 @@ import com.soliscode.quant.test.provider.ObjectProvider;
 public class ObjectOnlyTest extends AbstractTest implements ObjectContract<ObjectOnly> {
 
     @Override
-    public @NotNull ObjectProvider<ObjectOnly> provider() {
+    public ObjectProvider<ObjectOnly> provider() {
         return new FunctionalProvider<>(ObjectOnly::new, ObjectOnly::new, ObjectOnly::new);
     }
 

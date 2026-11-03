@@ -30,10 +30,10 @@ graph LR
 
 | Module | Depends on (compile) | Test scope | Outside libraries |
 |--------|----------------------|------------|-------------------|
-| `quant-test` | nothing in this project | | JUnit 6 (Jupiter API, params and engine, Platform commons) and OpenTest4J (compile scope: it is a test library), JetBrains annotations |
-| `quant-core` | nothing in this project | `quant-test`, JUnit, AssertJ | Apache Commons Lang, JetBrains annotations |
-| `quant-collection` | `quant-core` | `quant-test`, JUnit, AssertJ | JetBrains annotations |
-| `quant-analytics` | `quant-core`, `quant-collection` | `quant-test`, JUnit, AssertJ | Apache Commons Lang and Math, StreamEx, JetBrains annotations |
+| `quant-test` | nothing in this project | | JUnit 6 (Jupiter API, params and engine, Platform commons) and OpenTest4J (compile scope: it is a test library), JSpecify |
+| `quant-core` | nothing in this project | `quant-test`, JUnit, AssertJ | Apache Commons Lang, JSpecify |
+| `quant-collection` | `quant-core` | `quant-test`, JUnit, AssertJ | JSpecify |
+| `quant-analytics` | `quant-core`, `quant-collection` | `quant-test`, JUnit, AssertJ | Apache Commons Lang and Math, StreamEx, JSpecify |
 
 The rules:
 - `quant-core` depends on no other module.
@@ -41,7 +41,7 @@ The rules:
 - A main source set never depends on `quant-test`; only test scope may.
 - `quant-analytics` is the only module that may hold financial logic.
 
-Versions of the outside libraries are in [dependency-management.md](../reference/dependency-management.md). The JetBrains annotations are to be replaced by JSpecify (#5).
+Versions of the outside libraries are in [dependency-management.md](../reference/dependency-management.md). JSpecify replaced the JetBrains annotations in #5.
 
 ## 3. Packages
 
@@ -65,4 +65,4 @@ Built. The libraries start no threads. Immutable values (constitution section 6)
 
 ## 5. Build
 
-Partly built. The root POM holds the build: every version, Java 25, the enforcer, the coverage checks and the `${revision}` version (#3), and the Checkstyle and Javadoc gates (#4). ErrorProne and NullAway (#5) are Designed; [build-and-test.md](../reference/build-and-test.md) says what runs today and what is to come.
+Partly built. The root POM holds the build: every version, Java 25, the enforcer, the coverage checks and the `${revision}` version (#3), the Checkstyle and Javadoc gates (#4), and ErrorProne and NullAway (#5); [build-and-test.md](../reference/build-and-test.md) says what runs today and what is to come.

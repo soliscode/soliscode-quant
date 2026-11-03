@@ -15,4 +15,7 @@
  */
 
 /// Classes that provide a reversed view of ordered collections.
+@NullMarked
 package com.soliscode.quant.collection.view.reversed;
+
+import org.jspecify.annotations.NullMarked;

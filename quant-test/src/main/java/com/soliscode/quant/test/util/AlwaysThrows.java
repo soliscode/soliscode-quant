@@ -18,8 +18,6 @@ package com.soliscode.quant.test.util;
 
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Class that implements the [Object] and [Comparable] interfaces, and that throws an exception when any method is
 /// called.
 ///
@@ -59,7 +57,7 @@ public class AlwaysThrows implements Comparable<AlwaysThrows> {
     /// @param obj The object to compare (not used).
     /// @return Never returns a value
     @Override
-    public int compareTo(@NotNull final AlwaysThrows obj) {
+    public int compareTo(final AlwaysThrows obj) {
         throw exceptionSupplier.get();
     }
 

@@ -21,8 +21,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 
-import org.jetbrains.annotations.NotNull;
-
 /// A view of an underlying list whose elements are the results of applying a mapping function to the elements of the
 /// underlying list.
 ///
@@ -48,7 +46,7 @@ public class MappedListView<E, R> extends AbstractList<R> {
     }
 
     @Override
-    public boolean addAll(@NotNull final Collection<? extends R> c) {
+    public boolean addAll(final Collection<? extends R> c) {
         throw new UnsupportedOperationException();
     }
 

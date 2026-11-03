@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+import org.jspecify.annotations.NullUnmarked;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -109,6 +110,7 @@ public interface ToArrayContract<E, C extends Collection<E>> extends CollectionC
     @Test
     @DisplayName("The toArray(T[]) method throws on a null array.")
     @SuppressWarnings("DataFlowIssue")
+    @NullUnmarked // passes null where the JDK's toArray takes a non-null array, to test that it is refused
     default void testToArrayStoreThrowsOnNullArray() {
         Collection<E> collection = provider().createInstanceWithUniqueElements();
         Assertions.assertThrowsAny(List.of(NullPointerException.class, IllegalArgumentException.class),

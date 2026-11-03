@@ -18,6 +18,7 @@ package com.soliscode.quant.test.assertions.collection;
 
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.opentest4j.AssertionFailedError;
 
 import com.soliscode.quant.test.util.IterableTestOps;
@@ -70,7 +71,7 @@ public final class AssertSameSize extends IterableAssertion {
     }
 
     static void checkSameSize(final Iterable<?> expected, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
         assertIterablesNotNull(expected, actual, messageOrSupplier);
         if (IterableTestOps.size(expected) != IterableTestOps.size(actual)) {
             throw buildException(expected, actual, messageOrSupplier);
@@ -78,7 +79,7 @@ public final class AssertSameSize extends IterableAssertion {
     }
 
     private static AssertionFailedError buildException(final Iterable<?> expected, final Iterable<?> actual,
-            final  Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
         return assertionFailure()
             .message(messageOrSupplier)
             .expected(expected)

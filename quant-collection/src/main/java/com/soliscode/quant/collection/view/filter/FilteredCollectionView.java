@@ -24,9 +24,6 @@ import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.collection.array.ArrayOps;
 import com.soliscode.quant.core.util.Preconditions;
 
@@ -63,15 +60,15 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     private static final long serialVersionUID = 1L;
 
     /// The underlying collection that this view filters.
-    private final @NotNull Collection<E> collection;
+    private final Collection<E> collection;
 
     /// Constructs a filtered view of the specified collection using the provided predicate.
     ///
     /// @param collectionArg the collection that will be filtered
     /// @param filter the filter that the collection elements must satisfy.
     /// @throws NullPointerException if the specified collection or filter is null
-    public FilteredCollectionView(final @NotNull Collection<E> collectionArg,
-                                  final @NotNull Predicate<? super E> filter) {
+    public FilteredCollectionView(final Collection<E> collectionArg,
+                                  final Predicate<? super E> filter) {
         super(collectionArg, filter);
         this.collection = collectionArg;
     }
@@ -87,7 +84,6 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     /// @return the number of elements in this collection that pass the filter
     /// @complexity _linear time_ based upon the number of elements.
     @Override
-    @Contract(pure=true)
     public int size() {
         //noinspection ReplaceInefficientStreamCount
         return (int) stream().count();
@@ -104,7 +100,6 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     /// @return `true` if this filtered collection contains no elements
     /// @complexity _linear time_ based upon the number of elements.
     @Override
-    @Contract(pure=true)
     public boolean isEmpty() {
         return collection.isEmpty() || stream().findFirst().isEmpty();
     }
@@ -125,7 +120,6 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     ///         null elements
     /// @complexity equal to the complexity of the `contains` method of the underlying collection.
     @Override
-    @Contract(pure=true)
     public boolean contains(final Object o) {
         if (!applyFilter(o)) {
             return false;
@@ -142,8 +136,7 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     /// @return an array containing the elements that satisfy the filter.
     /// @complexity _linear time_ based upon the number of elements in the underlying collection.
     @Override
-    @Contract(pure=true)
-    public Object @NotNull [] toArray() {
+    public Object [] toArray() {
         //noinspection SimplifyStreamApiCallChains
         return stream().toArray();
     }
@@ -166,8 +159,7 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     ///                             runtime component type of the specified array
     /// @throws NullPointerException if the specified array is null
     @Override
-    @Contract(pure=true)
-    public <T> T @NotNull [] toArray(final T @NotNull [] a) {
+    public <T> T [] toArray(final T [] a) {
         var s = size();
         if (a.length < s) {
             //noinspection SimplifyStreamApiCallChains
@@ -193,8 +185,7 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     /// @throws NullPointerException if the generator function is null
     /// @since 1.0
     @Override
-    @Contract(pure=true)
-    public <T> T[] toArray(final @NotNull IntFunction<T[]> generator) {
+    public <T> T[] toArray(final IntFunction<T[]> generator) {
         //noinspection SimplifyStreamApiCallChains
         return stream().toArray(generator);
     }
@@ -258,8 +249,7 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     ///         does not permit null elements. or if the specified collection is null.
     /// @see    #contains(Object)
     @Override
-    @Contract(pure=true)
-    public boolean containsAll(final @NotNull Collection<?> c) {
+    public boolean containsAll(final Collection<?> c) {
         return c.stream().allMatch(this::contains);
     }
 
@@ -278,7 +268,7 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     /// @throws IllegalStateException if not all the elements can be added at this time due to insertion restrictions
     /// @see Collection#addAll(Collection)
     @Override
-    public boolean addAll(final @NotNull Collection<? extends E> c) {
+    public boolean addAll(final Collection<? extends E> c) {
         Preconditions.notNull(c);
         return collection.addAll(new FilteredCollectionView<>(c, filter));
     }
@@ -302,7 +292,7 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     ///         collection or filter does not support null elements or if the specified collection is `null`.
     /// @see Iterator#remove()
     @Override
-    public boolean removeAll(final @NotNull Collection<?> c) {
+    public boolean removeAll(final Collection<?> c) {
         boolean modified = false;
         final Iterator<E> i = iterator();
         while(i.hasNext()) {
@@ -323,7 +313,7 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     /// @throws NullPointerException if the specified filter is null.
     /// @throws UnsupportedOperationException if the `removeIf` operation is not supported by the underlying collection.
     @Override
-    public boolean removeIf(final @NotNull Predicate<? super E> otherFilter) {
+    public boolean removeIf(final Predicate<? super E> otherFilter) {
         return collection.removeIf((E e) -> filter.test(e) && otherFilter.test(e));
     }
 
@@ -337,7 +327,7 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     /// @throws NullPointerException if this collection contains one or more null elements and the specified collection
     ///        does not permit null elements or if the specified collection is null
     @Override
-    public boolean retainAll(final @NotNull Collection<?> c) {
+    public boolean retainAll(final Collection<?> c) {
         boolean modified = false;
         final Iterator<E> i = iterator();
         while(i.hasNext()) {
@@ -368,7 +358,6 @@ public class FilteredCollectionView<E> extends FilteredIterableView<E> implement
     ///
     /// @return a sequential `Stream` over the elements in this filtered collection
     @Override
-    @Contract(pure=true)
     public Stream<E> stream() {
         return collection.stream().filter(filter);
     }

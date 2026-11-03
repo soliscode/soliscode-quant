@@ -15,4 +15,7 @@
  */
 
 /// Views for collections that are not modifiable.
+@NullMarked
 package com.soliscode.quant.collection.view.unmodifiable;
+
+import org.jspecify.annotations.NullMarked;

@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
@@ -403,7 +401,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
          * {@inheritDoc}
          */
         @Override
-        public final @NotNull Builder copy() {
+        public final Builder copy() {
             return new Builder(this);
         }
 
@@ -495,7 +493,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
          * {@inheritDoc}
          */
         @Override
-        public @NotNull FixedCouponBond build() {
+        public FixedCouponBond build() {
             return spec.build(this);
         }
     }

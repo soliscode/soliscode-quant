@@ -23,7 +23,7 @@ import java.util.ListIterator;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.collection.proxy.ListIteratorProxy;
 import com.soliscode.quant.collection.view.Views;
@@ -59,7 +59,7 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
     /// Creates a list sorted by the given comparator.
     ///
     /// @param comparatorArg the comparator that orders the elements
-    protected AbstractSortedList(final @NotNull Comparator<? super E> comparatorArg) {
+    protected AbstractSortedList(final Comparator<? super E> comparatorArg) {
         this.comparator = comparatorArg;
     }
 
@@ -157,14 +157,12 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
 
     /// {@inheritDoc}
     @Override
-    @NotNull
     public ListIterator<E> listIterator() {
         return new SortedListIterator(super.listIterator(0));
     }
 
     /// {@inheritDoc}
     @Override
-    @NotNull
     public SortedList<E> subList(final int fromIndex, final int toIndex) {
         return new SubList(this, fromIndex, toIndex);
     }
@@ -173,7 +171,7 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
     /// elements as it would not preserve the sorting order.
     private class SortedListIterator extends ListIteratorProxy<E> {
 
-        public SortedListIterator(final ListIterator<E> iterator) {
+        SortedListIterator(final ListIterator<E> iterator) {
             super(iterator);
         }
 
@@ -265,7 +263,6 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
         }
 
         @Override
-        @NotNull
         public SortedList<E> subList(final int fIndex, final int tIndex) {
             int newFromIndex = this.fromIndex + fIndex;
             int newToIndex = this.fromIndex + tIndex;
@@ -275,7 +272,8 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
             return new SubList(parent, newFromIndex, newToIndex);
         }
 
-        public @NotNull Comparator<? super E> comparator() {
+        @Override
+        public Comparator<? super E> comparator() {
             return parent.comparator();
         }
 
@@ -299,7 +297,7 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
 
     /// {@inheritDoc}
     @Override
-    public E lower(final E e) {
+    public @Nullable E lower(final E e) {
         final int i = lowerIndex(e);
         if (i >= 0) {
             return get(i);
@@ -315,7 +313,7 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
 
     /// {@inheritDoc}
     @Override
-    public E floor(final E e) {
+    public @Nullable E floor(final E e) {
         final int i = floorIndex(e);
         if (i >= 0) {
             return get(i);
@@ -331,7 +329,7 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
 
     /// {@inheritDoc}
     @Override
-    public E ceiling(final E e) {
+    public @Nullable E ceiling(final E e) {
         final int i = ceilingIndex(e);
         if (i < size()) {
             return get(i);
@@ -346,7 +344,8 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
     }
 
     /// {@inheritDoc}
-    public E higher(final E e) {
+    @Override
+    public @Nullable E higher(final E e) {
         final int i = higherIndex(e);
         if (i < size()) {
             return get(i);
@@ -379,6 +378,7 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
     }
 
     /// {@inheritDoc}
+    @Override
     public SortedList<E> subList(final E from, final E to) {
         return subList(from, true, to, false);
     }
@@ -391,6 +391,7 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
     }
 
     /// {@inheritDoc}
+    @Override
     public SortedList<E> headList(final E to) {
         return headList(to, false);
     }
@@ -405,6 +406,7 @@ public abstract class AbstractSortedList<E> extends AbstractList<E> implements S
 
 
     /// {@inheritDoc}
+    @Override
     public SortedList<E> tailList(final E from) {
         return tailList(from, true);
     }

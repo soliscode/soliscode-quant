@@ -21,7 +21,7 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 
-import org.jetbrains.annotations.Contract;
+import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.test.contract.CollectionMethods;
 
@@ -132,7 +132,6 @@ public class BreakableIterator<E> extends AbstractBreakable implements Iterator<
     /// @return 'true' or 'false' depending on the state of the iterator and the breaks.
     /// @see Iterator#hasNext
     @Override
-    @Contract(pure=true)
     public boolean hasNext() {
         if (hasBreak(ITERATOR_HAS_NEXT_ALWAYS_RETURNS_TRUE)) {
             return true;
@@ -162,8 +161,7 @@ public class BreakableIterator<E> extends AbstractBreakable implements Iterator<
     /// @throws NoSuchElementException if the iteration has no more elements
     /// @see Iterator#next
     @Override
-    @Contract(mutates="this")
-    public E next() {
+    public @Nullable E next() {
         try {
             E element = iterator.next();
             if (hasBreak(ITERATOR_NEXT_ALWAYS_RETURNS_NULL)) {

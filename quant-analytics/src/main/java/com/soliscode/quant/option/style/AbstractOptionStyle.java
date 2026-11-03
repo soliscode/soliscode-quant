@@ -1,7 +1,6 @@
 package com.soliscode.quant.option.style;
 
 import java.time.LocalDate;
-import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.quant.core.builder.NestedAdder;
@@ -36,7 +35,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(noticeDays);
+        return Integer.hashCode(noticeDays);
     }
 
     /**

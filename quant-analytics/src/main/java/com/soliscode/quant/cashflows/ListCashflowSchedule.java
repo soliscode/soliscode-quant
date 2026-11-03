@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
@@ -177,6 +175,7 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
       * @return An {@code Optional} containing the final redemption cashflow if one exists, or {@code Optional.empty()}
       *         if ti does not.
       */
+     @Override
      public Optional<PrincipalPayment> finalRedemption() {
         return Views.reverseList(this).stream()
                 .filter(cf -> cf instanceof PrincipalPayment)
@@ -199,7 +198,7 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
      * @throws UnsupportedOperationException always.
      */
     @Override
-    public boolean addAll(@NotNull final Collection<? extends Cashflow> c) {
+    public boolean addAll(final Collection<? extends Cashflow> c) {
         throw new UnsupportedOperationException("Cashflow schedule is unmodifiable");
     }
 

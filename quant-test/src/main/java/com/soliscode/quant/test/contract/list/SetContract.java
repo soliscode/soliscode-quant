@@ -60,7 +60,6 @@ public interface SetContract<E, L extends List<E>> extends CollectionContractSup
     @DisplayName("Test that the set method throws for invalid index")
     default void testSetThrowsForInvalidIndex() {
         if (supportsMethod(CollectionMethods.Set)) {
-            List<E> values = elementProvider().createUniqueInstances(DEFAULT_SIZE);
             List<E> list = provider().createInstanceWithUniqueElements();
             E e = elementProvider().createInstance();
             assertThrows(IndexOutOfBoundsException.class, () -> list.set(-1, e));

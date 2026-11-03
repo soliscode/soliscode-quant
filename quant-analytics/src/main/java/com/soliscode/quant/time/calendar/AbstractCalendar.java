@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import com.soliscode.quant.core.util.Preconditions;
 
 /**
@@ -32,7 +34,7 @@ public abstract class AbstractCalendar implements Calendar {
      * An index used to quickly determine if a date is a holiday. This avoids scanning all the holidays for the
      * calendar.
      */
-    private Set<LocalDate> holidayIndex = null;
+    private volatile @Nullable Set<LocalDate> holidayIndex;
 
     private final String name;
 
@@ -51,7 +53,7 @@ public abstract class AbstractCalendar implements Calendar {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(name);
+        return Objects.hashCode(name);
     }
 
     /**
@@ -81,18 +83,21 @@ public abstract class AbstractCalendar implements Calendar {
     }
 
     private Set<LocalDate> getHolidayIndex() {
-        if (holidayIndex == null) {
+        Set<LocalDate> index = holidayIndex;
+        if (index == null) {
             // todo: We should initialize the index in the constructor if possible to make the delay more predictable.
-            holidayIndex = new HashSet<>();
+            // Built in full before it is published, so that another thread never sees it half filled.
+            index = new HashSet<>();
             for (int year = MIN_INDEX_YEAR; year <= MAX_INDEX_YEAR; year++) {
                 for (final Holiday holiday : getHolidays()) {
                     if (holiday.existsInYear(year)) {
-                        holidayIndex.add(holiday.observedDateForYear(year));
+                        index.add(holiday.observedDateForYear(year));
                     }
                 }
             }
+            holidayIndex = index;
         }
-        return holidayIndex;
+        return index;
     }
 
     /**

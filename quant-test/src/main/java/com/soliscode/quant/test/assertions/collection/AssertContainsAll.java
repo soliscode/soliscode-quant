@@ -21,6 +21,7 @@ import java.util.Collection;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.platform.commons.util.StringUtils;
 import org.opentest4j.AssertionFailedError;
 
@@ -97,7 +98,7 @@ final class AssertContainsAll extends IterableAssertion {
     }
 
     private static void checkContainsAll(final Iterable<?> expected, final Iterable<?> actual,
-            final Object messageOrSupplier) {
+            final @Nullable Object messageOrSupplier) {
 
         assertIterablesNotNull(expected, actual, messageOrSupplier);
         Set<?> s = IterableTestOps.asSet(actual);
@@ -113,7 +114,7 @@ final class AssertContainsAll extends IterableAssertion {
     }
 
     private static AssertionFailedError buildException(final Iterable<?> expected, final Iterable<?> actual,
-            final Iterable<?> missing, final Object messageOrSupplier) {
+            final Iterable<?> missing, final @Nullable Object messageOrSupplier) {
         return assertionFailure()
                 .message(messageOrSupplier)
                 .expected(expected)

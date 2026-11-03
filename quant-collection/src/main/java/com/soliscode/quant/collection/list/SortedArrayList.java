@@ -23,8 +23,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.RandomAccess;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.core.util.Preconditions;
 
 /// An implementation of the `List` interface that supports a sorted list. Implements all optional list
@@ -58,7 +56,7 @@ public class SortedArrayList<E> extends AbstractSortedList<E> implements RandomA
     /// @throws ClassCastException if the elements are not mutually comparable.
     public SortedArrayList() {
         super();
-        this.elements = new ArrayList<>();
+        this.elements = new ArrayList<>(DEFAULT_CAPACITY);
     }
 
     /// Constructs an empty sorted list with an initial capacity of {@value DEFAULT_CAPACITY} using the ordering of the
@@ -66,9 +64,9 @@ public class SortedArrayList<E> extends AbstractSortedList<E> implements RandomA
     ///
     /// @param comparator the comparator that will be used to order this list.
     /// @throws ClassCastException if the elements are not mutually comparable.
-    public SortedArrayList(final @NotNull Comparator<? super E> comparator) {
+    public SortedArrayList(final Comparator<? super E> comparator) {
         super(comparator);
-        this.elements = new ArrayList<>();
+        this.elements = new ArrayList<>(DEFAULT_CAPACITY);
     }
 
     /// Constructs an empty sorted list the specified initial capacity using the natural
@@ -103,7 +101,7 @@ public class SortedArrayList<E> extends AbstractSortedList<E> implements RandomA
     /// @throws NullPointerException if the specified collection is null
     /// @throws ClassCastException if the collection is not a [SortedList] and the element type does not
     ///         support the [Comparable] interface.
-    public SortedArrayList(final @NotNull Collection<? extends E> c) {
+    public SortedArrayList(final Collection<? extends E> c) {
         super();
         this.elements = new ArrayList<>(c);
         this.elements.sort(comparator());
@@ -117,7 +115,7 @@ public class SortedArrayList<E> extends AbstractSortedList<E> implements RandomA
     /// @throws NullPointerException if the specified collection is null
     /// @throws ClassCastException if the collection is not a [SortedList] and the element type does not
     ///         support the [Comparable] interface.
-    public SortedArrayList(final @NotNull Collection<? extends E> c, final @NotNull Comparator<? super E> comparator) {
+    public SortedArrayList(final Collection<? extends E> c, final Comparator<? super E> comparator) {
         super(comparator);
         this.elements = new ArrayList<>(c);
         this.elements.sort(comparator);

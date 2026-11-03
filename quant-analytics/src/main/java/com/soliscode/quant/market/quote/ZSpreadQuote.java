@@ -4,8 +4,6 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.instrument.Instrument;
@@ -230,7 +228,7 @@ public class ZSpreadQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull Builder copy() {
+        public Builder copy() {
             return new Builder(this);
         }
 
@@ -238,7 +236,7 @@ public class ZSpreadQuote extends AbstractQuote {
          * {@inheritDoc}
          */
         @Override
-        public @NotNull ZSpreadQuote build() {
+        public ZSpreadQuote build() {
             double spread = spreadOption.orElseThrow(() ->
                 new IncompleteBuilderException("missing price")
             );

@@ -20,8 +20,6 @@ import java.lang.reflect.Array;
 import java.util.Iterator;
 import java.util.function.IntFunction;
 
-import org.jetbrains.annotations.NotNull;
-
 /// Utility class for arrays. This contains methods not available in {@link java.util.Arrays}
 ///
 /// @author evanbergstrom
@@ -58,7 +56,7 @@ public final class ArrayOps {
     /// @param <T> the component type of the array
     /// @param array the array to fill
     /// @param value the value to assign
-    public static <T> void fill(final @NotNull T[] array, final T value) {
+    public static <T> void fill(final T[] array, final T value) {
         fill(array, 0, array.length, value);
     }
 
@@ -70,7 +68,7 @@ public final class ArrayOps {
     ///        and fills from index 0
     /// @param end the index of the last element to fill (exclusive)
     /// @param value the value to assign
-    public static <T> void fill(final @NotNull T[] array, final int start, final int end, final T value) {
+    public static <T> void fill(final T[] array, final int start, final int end, final T value) {
         for (int i=0; i < end; i++) {
             array[i] = value;
         }
@@ -83,7 +81,7 @@ public final class ArrayOps {
     /// @param source the iterator that supplies the elements
     /// @return the number of elements assigned
     /// @throws ArrayIndexOutOfBoundsException if the iterator returns more elements than the array holds
-    public static <T> int fill(final @NotNull T[] array, final Iterator<? extends T> source) {
+    public static <T> int fill(final T[] array, final Iterator<? extends T> source) {
         return fill(array, 0, source);
     }
 
@@ -96,7 +94,7 @@ public final class ArrayOps {
     /// @return the index after the last element assigned
     /// @throws ArrayIndexOutOfBoundsException if the iterator returns more elements than the array holds from `start`
     @SuppressWarnings("unchecked")
-    public static <T> int fill(final @NotNull T[] array, final int start, final Iterator<? extends T> source) {
+    public static <T> int fill(final T[] array, final int start, final Iterator<? extends T> source) {
         int i = start;
         while (source.hasNext()) {
             array[i] = source.next();

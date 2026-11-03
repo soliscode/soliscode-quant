@@ -2,8 +2,6 @@ package com.soliscode.quant.test.contract.support;
 
 import java.util.ArrayList;
 
-import org.jetbrains.annotations.NotNull;
-
 import com.soliscode.quant.test.provider.CollectionProvider;
 import com.soliscode.quant.test.provider.CollectionProviders;
 
@@ -22,7 +20,8 @@ public interface WithArrayList<E> extends CollectionProviderSupport<E, ArrayList
     // Returns a collection provider that can be used to create instances of [ArrayList].
     /// @return an `ArrayList` collection provider.
     @Override
-    default @NotNull CollectionProvider<E, ArrayList<E>> provider() {
+    @SuppressWarnings("NonApiType") // the contracts test ArrayList itself, so its type is the point
+    default CollectionProvider<E, ArrayList<E>> provider() {
         return CollectionProviders.provideArrayList(elementProvider());
     }
 }
