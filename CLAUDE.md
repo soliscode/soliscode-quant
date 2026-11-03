@@ -1,0 +1,165 @@
+# CLAUDE.md
+
+SolisCode Quant: Java libraries, built with Maven, for fixed-income analytics (`quant-analytics`), collections (`quant-collection`), small shared utilities (`quant-core`) and JUnit 5 contract testing (`quant-test`). It is a library, with no application or server. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
+
+The build's quality gates are being added (#3, #4, #5), and 55 tests fail (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
+
+## Where things are
+
+| Path | What |
+|------|------|
+| [`docs/design/system/constitution.md`](docs/design/system/constitution.md) | What the project is, its goals, scope, quality requirements, gates and anti-patterns. **Read before writing code**, with `architecture.md`. |
+| [`docs/design/system/architecture.md`](docs/design/system/architecture.md) | The modules, what each may depend on (section 2), the packages, threading |
+| [`docs/design/reference/`](docs/design/reference/) | `java-conventions.md` (naming, `final`, numbers, nullness, Javadoc, imports, tests), `build-and-test.md` (commands, the gates, releases, what the build lacks), `dependency-management.md` |
+| [`docs/design/features/`](docs/design/features/) | One folder per feature, `NNN-<name>/` with `requirements.md` and `design.md`; none yet. The README gives the format. **Read the feature's folder before designing or implementing it.** |
+| [`RELEASES.md`](RELEASES.md) | The version scheme, and each release's entry; `## Unreleased` collects what tasks change for users |
+| `quant-*/` | The four modules |
+| `src/main/javadoc/`, `src/site/` | The Javadoc stylesheet and the Maven site |
+
+When the docs and the code disagree, the code says what exists; fix the doc in the task that finds it, or say why not.
+
+## Claude Code setup
+
+- **Skills** (`.claude/skills/`):
+  - `proceed`: a task from start to ready-to-merge.
+  - `commit-and-merge`.
+  - `gitlab-task`: the task workflow in full.
+  - `gates`.
+  - `codex-review`.
+  - `release`: only on the user's `/release`.
+- **Agents** (`.claude/agents/`): `design-reviewer` and `code-reviewer`. Both are read-only, run on Opus at high effort, and review to [`.claude/review-standard.md`](.claude/review-standard.md), the standard Codex reviews to as well.
+- **Reviews** (the `codex-review` skill). Every task's design is reviewed before its code, and every branch before "commit and merge".
+  - The stand-in agent goes first, and runs again until it approves.
+  - Codex then reviews the approved version once. It reviews again only if its findings lead to changes in behaviour, which the stand-in checks first.
+  - If Codex is at its limit, the stand-in's approval is enough to merge.
+  - To spend fewer tokens: the first round gets a tight brief, later rounds resume the same reviewer on what changed since, and a documentation-only fix waits for the next round.
+  - Run the stand-ins at effort high, not max: max-effort rounds use the usage limits too fast.
+- **Hooks** (`.claude/hooks/`, set in `.claude/settings.json`): edits under `target/` and `generated-sources/` are refused, and so are shell commands that would print or change `~/.m2/settings.xml`.
+- **Settings:** `.claude/settings.json` holds only the schema, the hooks and `deny` rules. Personal allows go in `.claude/settings.local.json`. It is git-ignored, with `.claude/scheduled_tasks.lock`, `.claude/worktrees/` and `.mcp.json`.
+- **Never** print or change `~/.m2/settings.xml`: it holds credentials, and Maven reads it without being told to. Never commit `.claude/settings.local.json` or `.mcp.json`.
+
+## Tasks (GitLab issues)
+
+Tasks are issues in [`soliscode/soliscode-quant`](https://gitlab.com/soliscode/soliscode-quant/-/issues) (project ID `88456548`). GitLab is reached with `glab` only, not an MCP server, and a task lands on `main` as one squash commit.
+- **Numbering.** Issue #N is task `T-N`, padded to four digits (#7 is T-0007). Call tasks by issue number (#7) when talking to the user; the T-tag goes in titles, branch names and commit messages.
+- **Status.** Status is a `workflow::planned`, `workflow::in-progress` or `workflow::blocked` label on an open issue; done is closed. The `gitlab-task` skill has the procedure and the labels.
+
+The rules:
+- **Commit only when the user asks.** "Proceed with #N" means the `proceed` skill: do the task and stop before committing. "Commit and merge" means the `commit-and-merge` skill.
+- **One branch per task**, `T-####-<kebab-slug>` off `main`, made before the first edit, design-only tasks included, never reused. Its child tasks (GitLab Tasks under its issue) are done on it too. Only `main` is pushed (`git push origin main`).
+- **Ship the whole acceptance list.** Don't split a filed task, defer listed work to a follow-up, call it out of scope, or close with a box unticked. If it looks too large for one session, say so before starting, say what makes it large, and ask. Don't quote effort estimates. A regression the work exposes is fixed in the task.
+- **The task's title and opening paragraph say what it is.** If a later section seems to say otherwise, ask.
+- **A blocked task** (`workflow::blocked`) is not started without the user's word. Say what blocks it.
+- **Decisions that are the user's go to the user**, with a recommended option first. That includes a new compile-scope dependency, a change to public API that breaks callers, and a gate rule that doesn't fit the code.
+- **GitLab work items are the only work tracker.** A task is an issue. A step of a task worth tracking on its own (a review round, a decision, a measurement to redo) is a child task under it, never a list in a document. Work on a task may file child tasks under it for its own steps without asking; a new task waits for the user's ask.
+
+## Context
+
+Recommend clearing the context (`/clear`, or a new session) in one line of the closing report; never clear it yourself. The points:
+- after a task merges and its issue is closed, before the next task starts (the issue, this file, the skills and the docs carry what the next task needs);
+- after a release;
+- before a task in an unrelated area, even mid-session;
+- when the session has been compacted and a new task is about to start;
+- never in the middle of a task: its review rounds, its test runs and its merge belong to one context.
+
+## Build and test
+
+All commands run from the repository root. Detail and pitfalls are in [`build-and-test.md`](docs/design/reference/build-and-test.md); the `gates` skill says which to run. **Never run two Maven builds at once**: they share `target/` and `~/.m2`.
+
+Built today (JDK 23 from the Oracle vendor through Maven toolchains, with `--enable-preview`):
+
+```bash
+mvn -B install                                     # compile, test, install every module
+mvn -B -pl <module> -am install                    # one module and the modules it needs, with tests
+mvn -B -pl <module> -Dtest='Class#method' test
+```
+
+`mvn install` fails today, at `quant-test`, on the 55 failing tests (#2). To see every module's result, add `-Dmaven.test.failure.ignore=true`; that is for looking only, never for a gate. Until #2 is closed, a task's tests are judged against #2's list of failures: the `gates` skill says how.
+
+Designed (#3, #4, #5):
+
+```bash
+mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: compile, Checkstyle, ErrorProne/NullAway
+mvn -B verify                                         # everything: every test, the coverage checks, Javadoc
+mvn -B -pl <module> checkstyle:check@validate
+```
+
+Measure performance with `-Djacoco.skip=true`: the coverage agent slows the tests.
+
+## Static-analysis gates
+
+Checkstyle, Javadoc, ErrorProne, NullAway and the coverage checks are **gates, not advisories**: a finding fails the task like a compile error, and "the tests pass" is no substitute.
+
+| Gate | State |
+|------|-------|
+| Checkstyle (`config/checkstyle/checkstyle.xml`, main and test sources, at `validate`) | Designed, #4. A root `checkstyle.xml` at severity warning exists but never runs in the build (only in the `mvn site` report) |
+| Javadoc (`doclint` all, `failOnWarnings`) | Designed, #4 |
+| ErrorProne and NullAway, every module, JSpecify `@NullMarked` packages | Designed, #5 |
+| JaCoCo `check` per module, Maven enforcer | Designed, #3 |
+
+As each is built, the task that builds it marks it Built in every place that names its issue as Designed: `grep -rn '#<N>' CLAUDE.md AGENTS.md RELEASES.md docs .claude` lists them. Before calling Java work done, run every gate that is built and confirm zero new findings. ErrorProne findings print with an `errorprone.info` link and no `[WARNING]` prefix: count them with `grep -c 'errorprone.info' <log>`.
+
+Never use the following without the user's approval in the current session (approval on another task doesn't carry over):
+- `-Dcheckstyle.skip=true`
+- `-Derrorprone.severity=WARN`
+- `-Dmaven.test.skip=true` (`-DskipTests` is fine)
+- `-Dmaven.test.failure.ignore=true` in a gate
+- a `<SuppressionSingleFilter>` for one file
+- `@SuppressWarnings("NullAway"|"checkstyle:...")` on main code (on tests only where the rule truly doesn't apply)
+
+The root POM has no property to demote the checks; don't add one.
+
+If a gate fires on code you didn't touch, pre-existing or not: stop and tell the user the gate, file and count, and offer:
+- (a) fix in line;
+- (b) a filed clean-up task, the default recommendation;
+- (c) a narrow time-boxed suppression, which must come with a filed task to remove it.
+
+## Java tooling
+
+The `LSP` tool, if a Java language server is installed, is reliable for one file: use `documentSymbol` to skim a file's structure, and `hover` and `goToDefinition`. Its cross-file answers (`findReferences`, `workspaceSymbol`, `incomingCalls`) are a lower bound, because a language server that has not imported the Maven build finds only what it has happened to open.
+
+**Before renaming or removing a non-private symbol, find its uses with a text search across every module's `src`, main and test** (`grep -rn '<Name>' quant-*/src`), and use `findReferences` only to add to them. Compile with Maven to find what broke.
+
+## Modules
+
+Four modules; the dependency graph and the packages are in `architecture.md`.
+
+| Module | What | Depends on |
+|--------|------|------------|
+| `quant-core` | `Preconditions`, `Predicates`, `Initializer`; builders; mutable holders; `ObjectProxy` | nothing in the project |
+| `quant-collection` | Sorted array lists, series, identity sets, typed and bidirectional maps, multimaps, views | `quant-core` |
+| `quant-test` | JUnit 5 contracts for collections, iterables, lists, objects and numbers; breakable implementations; providers; assertions | nothing in the project (JUnit at compile scope) |
+| `quant-analytics` | Bonds and embedded options, cash flows, yields, curves, lattice and term-structure models, quotes, solvers, schedules, calendars, day counts | `quant-core`, `quant-collection` |
+
+The other three modules test with `quant-test`, at test scope only.
+
+## Design constraints
+
+- **A module depends only on what `architecture.md` section 2 allows.** `quant-core` and `quant-test` depend on no other module. No main source set depends on `quant-test`.
+- **Nothing depends on a path or project outside this repository.** Dependencies come from Maven Central.
+- **A financial convention cites its source** (an ISDA definition, a SIFMA recommendation, a statute), in the Javadoc of the type that implements it or in its test.
+- **Expected figures in tests come from an independent source**, never from the code under test. A comparison of doubles states its tolerance.
+- **Iterative methods are bounded** and define what happens when they don't converge.
+- **Values are immutable**: instruments, curves, quotes, schedules and results. A mutable type says so. The process-wide registries in `market.Symbols` are the known exception (`architecture.md` section 1).
+- **Invalid arguments are refused** with an exception naming the argument, never answered wrongly. `Preconditions` does not name the argument yet, so give such a check an explicit message.
+- **Collections keep the `java.util` contract** they implement, shown by `quant-test`'s contracts.
+
+## Conventions
+
+- **Checkstyle** (Designed, #4; the rules are in `java-conventions.md`):
+  - `final` parameters;
+  - lines of at most 120 characters;
+  - no star imports;
+  - import order `java`, `javax`, `jakarta`, `net`, `org`, `com`, others, then static;
+  - declaration order;
+  - no hidden fields (constructor parameters that would hide one end in `Arg`);
+  - no `System.out`/`System.err`;
+  - no `Thread.sleep` in tests.
+
+  There is no formatter configuration: match the surrounding code.
+- **Nullness:** JetBrains annotations today; JSpecify `@Nullable` in `@NullMarked` packages from #5.
+- **Javadoc:** every public type and method. Write it in the style of the file you are in: Markdown `///` or classic `/** */`.
+- **Licence:** Apache 2.0 (`quant-core/LICENSE.txt`; there is none at the root). 153 of the 600 source files carry its header; put it on new files.
+- **Mermaid:** no semicolons in diagrams (node text, edge labels, `Note over`); Mermaid reads `;` as a statement end.
+- **Commits:** stage explicitly (no `git add -A`, `git commit -a` or bare `git stash`), and end the message with the `Co-Authored-By:` trailer.
+- **Public API changes** that a user of the libraries would see go under `## Unreleased` in `RELEASES.md`, in the task that makes them.

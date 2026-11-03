@@ -1,0 +1,35 @@
+# SolisCode Quant releases
+
+No release has been made yet.
+
+## The version scheme
+
+- `main` is `0.1-SNAPSHOT`.
+- A release is `0.1.N`: one past the highest `v0.1.*` tag, starting at `0.1.1`. It is tagged `v0.1.N`.
+- A release is installed into the local Maven repository (`~/.m2`) as `com.soliscode:<module>:0.1.N`, with the modules `quant-core`, `quant-collection`, `quant-test` and `quant-analytics`.
+- Releases are local. Nothing is deployed to a remote repository, and tags are pushed only when the user asks.
+- A release is made only when the user runs `/release`, never on a merge (the `release` skill).
+
+Designed (#3): the POM's `${revision}` with the flatten plugin, and `scripts/release/release.sh`, which makes and records a release. Until #3 is done, the POM's version is a fixed `0.1-SNAPSHOT` and no release can be made.
+
+## Entry format
+
+Each release gets an entry, newest first, written by `release.sh`:
+
+```markdown
+## 0.1.N — YYYY-MM-DD
+
+Commit `<hash>`. Full verify: Tests run: <n>, Failures: 0, Errors: 0.
+
+Install coordinates: `com.soliscode:<module>:0.1.N`.
+
+### Changes
+- **<What a user of the libraries sees, in one sentence> (T-####).** <Detail: the types and methods, the old and new behaviour.>
+```
+
+As a task merges, it adds what a user of the libraries will see differently under `## Unreleased`, below. That covers new or changed public API, a changed calculation result, a removed or deprecated type, and a new dependency. At a release, the `release` skill writes the release's changes to a file, starting from `## Unreleased`, and `release.sh --changes <file>` replaces `## Unreleased` with the release's entry made from that file.
+
+## Unreleased
+
+### Changes
+- **The libraries are renamed (the import, commits `ef0ded7` and `7e499bf`).** The packages moved from `org.soliscode.*` to `com.soliscode.quant.*`, and the artifacts are now `com.soliscode:quant-core`, `quant-collection`, `quant-test` and `quant-analytics`. The builder, mutable, proxy and util packages moved from the collection module to `quant-core`. `SegmentedList` was removed, because it was unfinished.

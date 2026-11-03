@@ -1,0 +1,23 @@
+---
+name: release
+description: Make a local release of the libraries (0.1.N) from main — installed in the local Maven repository, recorded in RELEASES.md and tagged, not pushed. Only when the user runs /release.
+disable-model-invocation: true
+---
+
+# Release
+
+A release is made only when the user runs `/release`. Merging a task does not make one. Releases stay local: don't push the tag unless the user asks.
+
+**Built or not.** The release script, `scripts/release/release.sh`, and the `${revision}` version it sets are built by #3. Until #3 has merged (`glab issue view 3` shows it closed), say that releases are not built yet, and stop.
+
+The version scheme is in `RELEASES.md`: `main` is `0.1-SNAPSHOT`; a release is `0.1.N`, one past the highest `v0.1.*` tag, tagged `v0.1.N`. A release covers every task merged since the previous tag.
+
+## Steps
+
+1. **Preconditions.**
+   - Be on `main`, with nothing uncommitted outside `.idea/` and `.claude/` (`git status`). If the Java language server has modified Eclipse files (`.settings/`, `.classpath`, `.project`, `.factorypath`), save them as a patch in the scratchpad, restore them, and reapply the patch at the end.
+   - There must be at least one task merged since the last tag (`git log --first-parent --oneline $(git describe --tags --abbrev=0 --match 'v0.1.*')..HEAD`, or all of `main` before the first release). If there is none, say so and stop.
+2. **Build record.** `release.sh` needs a green full verify on record for HEAD's tree. The record's location and the command that writes it are in `docs/design/reference/build-and-test.md`, "Releases". A task branch's run counts when the squash merge's tree is identical to the branch's. If there is no record, run the full verify once on `main` (the `gates` skill). If it is not green, stop and report the failures.
+3. **Changes.** Write what a user of the libraries sees differently to a file in the scratchpad: new and changed public types and methods, changed results of a calculation, conventions, removed or deprecated API, new dependencies. Group them by task, and write "None." if nothing changes. If the user gave notes with `/release`, use those. If `RELEASES.md` has an `## Unreleased` section, start from it (the tasks wrote it as they merged); `release.sh` replaces that section with the release's.
+4. **Release:** `scripts/release/release.sh --changes <file>`.
+5. **Report** the version, the tag, the tasks it covers, and the summary of changes. The release commit is on local `main`. It reaches `origin` with the next push of `main`; the tag stays local unless the user asks for it to be pushed.

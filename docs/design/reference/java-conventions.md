@@ -1,0 +1,112 @@
+# Java conventions
+
+The conventions the code follows, and the rules the gates will enforce. Each section says whether the rule is **Built** (a gate enforces it today), **Designed** (a gate will, with the issue that adds it), or a **habit** of the code with no gate.
+
+Related: [build-and-test.md](build-and-test.md) for how the gates run, [dependency-management.md](dependency-management.md) for versions.
+
+## Language level
+
+- Java 23 with `--enable-preview` today. Java 25 is Designed (#3), with preview features only where one is used.
+- Records, sealed types, pattern matching and text blocks may be used freely.
+- 4-space indentation, no tabs. Designed (#4): lines at most 120 characters, files at most 2000 lines, no trailing whitespace, a newline at the end of each file.
+
+## Packages
+
+Built. Every package is under `com.soliscode.quant` (the table in [architecture.md](../system/architecture.md) section 3). Package names are lowercase. Most packages have a `package-info.java` that says what it holds (64 today); a new package gets one.
+
+## Naming
+
+| Element | Convention |
+|---------|------------|
+| Types | PascalCase, no `I` prefix, no `Impl` suffix |
+| Methods, parameters, locals, fields | camelCase |
+| Constants | `UPPER_SNAKE_CASE` |
+| Accessors | The code uses JavaBean getters: main code has more than 300 public `getX()` methods. New code follows the class and package it is in. A change of accessor style in public API is the user's decision; don't rename public API outside a task that asks for it |
+| Units in names | Suffix the unit where it is not obvious: `toleranceBps`, `days`, `yearFraction` |
+| Exceptions | `<Subject>Exception`, unchecked. The existing ones (`IncompleteBuilderException`, `InvalidBuilderException`, `MissingFactorException`) have no `serialVersionUID`; give new ones one |
+
+Designed (#4): Checkstyle `TypeName`, `MethodName`, `ParameterName`, `LocalVariableName`, `MemberName`, `ConstantName`.
+
+### Parameters that would hide a field
+
+Designed (#4): Checkstyle `HiddenField`, constructors and setters included. A constructor parameter that would have a field's name ends in `Arg`, and the check message uses the plain name:
+
+```java
+public FixedRateBond(final LocalDate maturityArg, final double couponArg) {
+    this.maturity = Objects.requireNonNull(maturityArg, "maturity");
+    this.coupon = coupon(couponArg);
+}
+```
+
+An ordinary method parameter that would hide a field takes a different word instead. Record components are exempt.
+
+## `final`
+
+- Designed (#4): parameters of methods, constructors, `catch` clauses and for-each loops are `final` (Checkstyle `FinalParameters`). Abstract and interface method parameters, lambda parameters and try-with-resources variables are not.
+- Habit: locals are `final` where they are not reassigned.
+- Fields are `private final` unless they must change.
+- Designed (#4): a class with only private constructors is `final` (`FinalClass`). A utility class is `final` with `private Foo() { }` (`HideUtilityClassConstructor`). Other classes are `final` unless they are designed for extension, and then their Javadoc says how.
+- Visibility is as narrow as it can be: a type used by one package is package-private.
+
+## Value types
+
+- Values (instruments, quotes, curves, schedules, results) are final classes with final fields, most of them made by builders. No value type is a record: main code has one public record, `quant-test`'s `Break`, and four private helper records. A record suits a new small value.
+- The rule, not yet checked across the existing code: collections and arrays given to a constructor are copied, and getters return unmodifiable views or copies.
+- Designed (#5): no arrays in records (ErrorProne `ArrayRecordComponent`).
+- Builders (`core.builder`) build the larger values. A builder refuses an incomplete value with `IncompleteBuilderException`.
+
+## Numbers
+
+- Habit: rates, prices and year fractions are `double`. A `double` is compared in tests with a tolerance that the test states, `assertEquals(expected, actual, 1e-10)` or AssertJ's `isCloseTo(expected, within(1e-10))`. Never compare with `==`.
+- An expected figure in a test comes from an independent source (a published worked example, a hand calculation shown in the test, or another library's result) and the test names it.
+- Solvers (`math.solver`) take a tolerance and a maximum number of iterations, and say what they do when either is reached.
+- Dates are `java.time.LocalDate`. Day counts, calendars and adjustments are in `time.*`, each citing its source.
+
+## Nullness
+
+- Today: JetBrains annotations, mostly `@NotNull` (922 uses), with `@Nullable` (26) and `@Contract` (171). Nothing checks them.
+- Designed (#5): JSpecify. Every package is `@NullMarked` in its `package-info.java`, so everything is non-null unless it is `@Nullable` (`org.jspecify.annotations.Nullable`). NullAway checks it in every module, at ERROR, with `AnnotatedPackages=com.soliscode.quant`.
+- `@Nullable` goes on fields, parameters, return types, record components and type arguments. On a field or method it leads the declaration; on a parameter it follows `final`.
+- Arguments that must not be null are checked with `Objects.requireNonNull(xArg, "x")`. `Preconditions` checks values, but its messages don't name the argument ("value: -1 cannot be negative"), so a check that must name it uses an explicit message until `Preconditions` takes a name.
+- A "not found" result is `@Nullable` or `Optional`; follow the API around it.
+- Designed (#5): no `@SuppressWarnings("NullAway")` in main code.
+
+## Javadoc and comments
+
+- Every public type and method has a doc comment. Both styles are in the code: Markdown `///` comments (JEP 467) in 248 files, and classic `/** ... */` elsewhere. Write new comments in the style of the file you are in. #4 settles which style the Javadoc gate and new files use.
+- Designed (#4): `maven-javadoc-plugin` with `doclint` all and `failOnWarnings`, so a broken link, a missing `@param` or bad HTML fails the build.
+- A convention's source is cited in the doc comment of the type that implements it.
+- Inline comments say why, not what.
+- Designed (#4): `TODO` is allowed; `FIXME:`, `HACK:` and `XXX:` fail Checkstyle (`TodoComment`). Empty blocks need a comment. An empty `catch` is allowed only if its variable is named `expected`, `ignore` or `ignored`.
+- 153 of the 600 source files carry the Apache 2.0 licence header (the licence is `quant-core/LICENSE.txt`). Put it on new files.
+
+## Imports
+
+Designed (#4): Checkstyle `ImportOrder`, with these groups, each separated by a blank line and sorted within the group:
+
+1. `java`
+2. `javax`
+3. `jakarta`
+4. `net`
+5. `org`
+6. `com`
+7. anything else (`one.util.streamex`)
+8. static imports, last
+
+No wildcard imports (`AvoidStarImport`; 201 files have them today), and no unused or redundant imports. Static imports are for tests (JUnit and AssertJ assertions) and for `Math` functions.
+
+## Class layout
+
+Designed (#4): Checkstyle `DeclarationOrder` (static fields, instance fields, constructors, methods, each by descending visibility), constructors kept together, one top-level type per file. Braces on every `if`, `else`, `for`, `while` and `do` (`NeedBraces`); `} else {` on one line (`RightCurly`); `@Override` wherever it applies (`MissingOverride`); uppercase `L` on long literals (`UpperEll`); at most four exceptions in a `throws` clause. No `System.out` or `System.err` in main or test code.
+
+## Tests
+
+- JUnit 5 (Jupiter), with AssertJ where it reads better. Test classes end in `Test`; a test helper that is not a test does not (`*Contract`, `*Support`, `*TestData`). #3 makes Surefire run only `*Test`.
+- A collection is tested with the contracts in `quant-test`: implement the contract interfaces for it rather than writing the same tests again.
+- No `Thread.sleep` in tests.
+- Parameterised tests (`@ParameterizedTest` with `@CsvSource` or `@MethodSource`) for tables of conventions and calculations, each row citing its source where the table does not.
+
+## Errors and validation
+
+- Unchecked exceptions. A refused argument throws `IllegalArgumentException` (or `NullPointerException` for a null) with a message that names the argument and the value.
+- An exception caught and rethrown keeps its cause.
