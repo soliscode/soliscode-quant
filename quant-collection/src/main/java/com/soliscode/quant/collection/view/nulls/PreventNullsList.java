@@ -16,69 +16,79 @@
 
 package com.soliscode.quant.collection.view.nulls;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.CollectionOps;
-import com.soliscode.quant.collection.view.Views;
-
-import java.util.*;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.ListIterator;
+import java.util.Objects;
 import java.util.function.UnaryOperator;
 
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.collection.view.Views;
+
+/// A view of an underlying list that refuses `null` elements.
+///
+/// @param <E> the class of the elements in the list.
 public class PreventNullsList<E> extends PreventNullsCollection<E> implements List<E> {
 
     final List<E> list;
 
-    public PreventNullsList(List<E> list) {
-        super(list);
-        this.list = list;
+    /// Constructs a view of the specified list that refuses `null` elements.
+    ///
+    /// @param listArg the list to view.
+    public PreventNullsList(final List<E> listArg) {
+        super(listArg);
+        this.list = listArg;
     }
 
 
     @Override
-    public boolean addAll(int index, @NotNull Collection<? extends E> c) {
+    public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
         return list.addAll(index, Views.filteredCollection(c, Objects::nonNull));
     }
 
     @Override
-    public void replaceAll(UnaryOperator<E> operator) {
+    public void replaceAll(final UnaryOperator<E> operator) {
         List.super.replaceAll(operator);
     }
 
     @Override
-    public void sort(Comparator<? super E> c) {
+    public void sort(final Comparator<? super E> c) {
         list.sort(c);
     }
 
     @Override
-    public E get(int index) {
+    public E get(final int index) {
         // This could return a null.
         return list.get(index);
     }
 
     @Override
-    public E set(int index, E element) {
+    public E set(final int index, final E element) {
         Objects.requireNonNull(element);
         return list.set(index, element);
     }
 
     @Override
-    public void add(int index, E element) {
+    public void add(final int index, final E element) {
         Objects.requireNonNull(element);
         list.add(index, element);
     }
 
     @Override
-    public E remove(int index) {
+    public E remove(final int index) {
         return list.remove(index);
     }
 
     @Override
-    public int indexOf(Object o) {
+    public int indexOf(final Object o) {
         Objects.requireNonNull(o);
         return list.indexOf(o);
     }
 
     @Override
-    public int lastIndexOf(Object o) {
+    public int lastIndexOf(final Object o) {
         Objects.requireNonNull(o);
         return list.lastIndexOf(o);
     }
@@ -91,24 +101,24 @@ public class PreventNullsList<E> extends PreventNullsCollection<E> implements Li
 
     @NotNull
     @Override
-    public ListIterator<E> listIterator(int index) {
+    public ListIterator<E> listIterator(final int index) {
         return null;
     }
 
     @NotNull
     @Override
-    public List<E> subList(int fromIndex, int toIndex) {
+    public List<E> subList(final int fromIndex, final int toIndex) {
         return new PreventNullsList<>(list.subList(fromIndex, toIndex));
     }
 
     @Override
-    public void addFirst(E e) {
+    public void addFirst(final E e) {
         Objects.requireNonNull(e);
         list.addFirst(e);
     }
 
     @Override
-    public void addLast(E e) {
+    public void addLast(final E e) {
         Objects.requireNonNull(e);
         list.addLast(e);
     }

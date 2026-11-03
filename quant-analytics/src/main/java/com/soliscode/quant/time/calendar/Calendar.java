@@ -1,12 +1,14 @@
 package com.soliscode.quant.time.calendar;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.Period;
+import java.time.temporal.TemporalUnit;
+import java.util.List;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
-
-import java.time.*;
-import java.time.temporal.TemporalUnit;
-import java.util.List;
 
 /**
  * This is the interface and common implementation for holiday calendars. Holiday calendars are used to determine
@@ -238,7 +240,7 @@ public interface Calendar {
      */
     default LocalDate moveForward(final LocalDate date, final Period period, final DateAdjustment dateAdjuster) {
         LocalDate result = date;
-        for (TemporalUnit unit : period.getUnits()) {
+        for (final TemporalUnit unit : period.getUnits()) {
             result = result.plus(period.get(unit), unit);
         }
         return dateAdjuster.adjust(result, this);
@@ -260,7 +262,7 @@ public interface Calendar {
      */
     default LocalDate moveBackward(final LocalDate date, final Period period, final DateAdjustment dateAdjuster) {
         LocalDate result = date;
-        for (TemporalUnit unit : period.getUnits()) {
+        for (final TemporalUnit unit : period.getUnits()) {
             result = result.plus(-period.get(unit), unit);
         }
         return dateAdjuster.adjust(result, this);

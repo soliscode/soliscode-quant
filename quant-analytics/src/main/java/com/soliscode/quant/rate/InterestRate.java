@@ -1,8 +1,8 @@
 package com.soliscode.quant.rate;
 
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.util.Objects;
+
+import com.soliscode.quant.core.util.Preconditions;
 
 /// Base class for classes that represent interest or accrual rates. They will include the information
 /// necessary for determining the rate, as well as the interest rate basis for computing the interest
@@ -16,12 +16,12 @@ public abstract class InterestRate {
     private final InterestRateBasis basis;
 
     /// Fields constructor for `InterestRate`. This should be called by subclasses.
-    /// @param basis the rate basis for the rate.
+    /// @param basisArg the rate basis for the rate.
     /// @throws NullPointerException if the `basis` argument is null.
 
-    protected InterestRate(final InterestRateBasis basis) {
-        Preconditions.notNull(basis);
-        this.basis = basis;
+    protected InterestRate(final InterestRateBasis basisArg) {
+        Preconditions.notNull(basisArg);
+        this.basis = basisArg;
     }
 
     /// Copy constructor for `InterestRate`. This should be called by subclasses.

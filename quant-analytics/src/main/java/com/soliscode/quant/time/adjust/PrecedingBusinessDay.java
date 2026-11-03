@@ -1,9 +1,9 @@
 package com.soliscode.quant.time.adjust;
 
-import com.soliscode.quant.time.calendar.Calendar;
-
 import java.time.LocalDate;
 import java.util.Objects;
+
+import com.soliscode.quant.time.calendar.Calendar;
 
 /**
  * This class will adjust the date for any payment that falls on a holiday to the previous business date.
@@ -24,13 +24,13 @@ public class PrecedingBusinessDay implements DateAdjustment {
     /**
      * This class does not have any state and it designed to be used through a singleton
      * instance provided in the {@link DateAdjustments} class.
-     * @param sameMonth Flag indicating if the new date should be in the same month.
+     * @param sameMonthArg Flag indicating if the new date should be in the same month.
      */
-    public PrecedingBusinessDay(final boolean sameMonth) {
-        this.sameMonth = sameMonth;
+    public PrecedingBusinessDay(final boolean sameMonthArg) {
+        this.sameMonth = sameMonthArg;
     }
 
-     /**
+    /**
      * {@inheritDoc}
      * For the {@link PrecedingBusinessDay} class the value returned by this method
      * will be "Preceding" if the {@code sameMonth} attributer is set to {@code false} or "Modified Preceding"

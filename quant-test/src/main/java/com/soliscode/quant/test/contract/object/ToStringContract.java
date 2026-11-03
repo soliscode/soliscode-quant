@@ -16,10 +16,11 @@
 
 package com.soliscode.quant.test.contract.object;
 
-import org.junit.jupiter.api.Test;
-import com.soliscode.quant.test.contract.support.ContractSupport;
-
 import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.soliscode.quant.test.contract.support.ContractSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -93,12 +94,12 @@ public interface ToStringContract<T> extends ContractSupport<T> {
     /// Tests that the `toString()` method has been overridden.
     ///
     /// @throws org.opentest4j.AssertionFailedError if the test fails.
-     /// @see Object#toString()
+    /// @see Object#toString()
     @Test
     default void testToStringOverridden() {
         if (supportsMethod(ObjectMethods.ToString)) {
             List<T> values = provider().createUniqueInstances(10);
-            for (T value : values) {
+            for (final T value : values) {
                 String defaultString = value.getClass().getName() + '@' + Integer.toHexString(value.hashCode());
                 assertNotEquals(value.toString(), defaultString);
             }

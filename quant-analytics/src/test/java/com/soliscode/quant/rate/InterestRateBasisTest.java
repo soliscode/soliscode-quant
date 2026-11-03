@@ -1,24 +1,29 @@
 package com.soliscode.quant.rate;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import com.soliscode.quant.time.Frequency;
-import com.soliscode.quant.time.daycount.DayCount;
-import com.soliscode.quant.time.daycount.DayCounts;
-
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.stream.Stream;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
-import static org.junit.jupiter.api.Assertions.*;
+import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.daycount.DayCount;
+import com.soliscode.quant.time.daycount.DayCounts;
+
 import static com.soliscode.quant.TestDataUtils.productStream;
 import static com.soliscode.quant.time.Dates.date;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Test the InterestRateBasis class")
 class InterestRateBasisTest implements RateDataProvider {
@@ -59,7 +64,7 @@ class InterestRateBasisTest implements RateDataProvider {
     @DisplayName("test hashCode() for day count: {0},  compounding: {1}, and frequency: {2}")
     void testHashCode() {
         HashSet<InterestRateBasis> bases = new HashSet<>();
-        for (Arguments args : basisArgumentProvider().toList()) {
+        for (final Arguments args : basisArgumentProvider().toList()) {
             DayCount dayCount = (DayCount) args.get()[0];
             Compounding compounding = (Compounding) args.get()[1];
             Frequency frequency = (Frequency) args.get()[2];

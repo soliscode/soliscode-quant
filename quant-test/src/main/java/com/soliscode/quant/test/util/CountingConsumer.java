@@ -11,6 +11,10 @@ public class CountingConsumer<T> implements Consumer<T> {
 
     private int count = 0;
 
+    /// Creates a consumer whose count starts at zero.
+    public CountingConsumer() {
+    }
+
     /// Counts each time this method is called.
     /// @param t This parameter is ignored.
     @Override

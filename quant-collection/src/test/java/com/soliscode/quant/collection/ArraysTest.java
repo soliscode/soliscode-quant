@@ -2,6 +2,7 @@ package com.soliscode.quant.collection;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.collection.array.ArrayOps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,10 +1,10 @@
 package com.soliscode.quant.option.style;
 
-import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.option.EmbeddedOptionEval;
-
 import java.time.LocalDate;
 import java.util.List;
+
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedOptionEval;
 
 /**
  * The option style determines when the holder of an option can exercise it. Each instance of option style will contain

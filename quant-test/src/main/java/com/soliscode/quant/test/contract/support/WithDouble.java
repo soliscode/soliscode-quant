@@ -17,7 +17,7 @@
 package com.soliscode.quant.test.contract.support;
 
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.test.contract.object.ObjectContract;
+
 import com.soliscode.quant.test.provider.DoubleProvider;
 import com.soliscode.quant.test.provider.ObjectProvider;
 
@@ -28,7 +28,7 @@ import com.soliscode.quant.test.provider.ObjectProvider;
 /// ```
 ///
 /// @author evanbergstrom
-/// @see ObjectContract
+/// @see com.soliscode.quant.test.contract.object.ObjectContract
 /// @see DoubleProvider
 /// @since 1.0
 public interface WithDouble extends ContractSupport<Double> {

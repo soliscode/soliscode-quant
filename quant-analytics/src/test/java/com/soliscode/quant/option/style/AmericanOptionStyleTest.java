@@ -1,22 +1,29 @@
 package com.soliscode.quant.option.style;
 
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.option.*;
-
 import java.time.LocalDate;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedOptionEval;
+
+import static com.soliscode.quant.TestDataUtils.d;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static com.soliscode.quant.TestDataUtils.d;
 
 @DisplayName("Tests for AmericanOptionStyle")
 public class AmericanOptionStyleTest {
@@ -56,14 +63,12 @@ public class AmericanOptionStyleTest {
 
     public static Stream<Arguments> getExerciseDatesProvider() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
             //           Initial Exercise Date  Expiration Date  Trade Date      Exercise Dates
             Arguments.of(d(2022, 9, 4),         d(2032, 9, 4),   d(2022, 5, 4),  List.of(d(2022, 9, 4))),
             Arguments.of(d(2022, 9, 4),         d(2032, 9, 4),   d(2022, 8, 16), List.of(d(2022, 9, 15))),
             Arguments.of(d(2022, 9, 4),         d(2032, 9, 4),   d(2026, 8, 16), List.of(d(2026, 9, 15))),
             Arguments.of(d(2022, 9, 4),         d(2032, 9, 4),   d(2032, 8, 5),  List.of(d(2032, 9, 4))),
             Arguments.of(d(2022, 9, 4),         d(2032, 9, 4),   d(2032, 8, 6),  Collections.emptyList())
-            //CHECKSTYLE.ON: LineLength
         );
      }
 
@@ -78,15 +83,19 @@ public class AmericanOptionStyleTest {
 
     public static Stream<Arguments> getEarliestExerciseInRangeProvider() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
-            //           Initial Date   Expiration Date  Trade Date      Range Start,    Range End,     Exercise Dates
-            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2022, 5, 4),  d(2022, 3, 4),  d(2032, 9, 4), Optional.of(d(2022, 9, 4))),
-            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2021, 5, 4),  d(2022, 12, 4), d(2032, 9, 4), Optional.of(d(2022, 12, 4))),
-            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2032, 9, 5), d(2022, 3, 4),   d(2028, 9, 4), Optional.empty())
+            //           Initial Date   Expiration Date  Trade Date
+            //           Range Start,    Range End,     Exercise Dates
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2022, 5, 4),
+                         d(2022, 3, 4),  d(2032, 9, 4), Optional.of(d(2022, 9, 4))),
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2021, 5, 4),
+                         d(2022, 12, 4), d(2032, 9, 4), Optional.of(d(2022, 12, 4))),
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2032, 9, 5),
+                         d(2022, 3, 4),  d(2028, 9, 4), Optional.empty())
         );
     }
 
-    @ParameterizedTest(name = "initial = {0}, expiry = {1}, trade = {2}, range start = {3}, range end = {4}, expiration = {5}")
+    @ParameterizedTest(name = "initial = {0}, expiry = {1}, trade = {2}, range start = {3}, range end = {4}, "
+            + "expiration = {5}")
     @MethodSource("getEarliestExerciseInRangeProvider")
     public void testGetEarliestExerciseInRange(final LocalDate initialExerciseDate, final LocalDate expirationDate,
             final LocalDate tradeDate, final LocalDate rangeStart, final LocalDate rangeEnd,
@@ -99,16 +108,21 @@ public class AmericanOptionStyleTest {
 
     public static Stream<Arguments> getEvaluationsForModelTestData() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
-            //           Initial Date   Expiration Date  Trade Date      Model Dates                               EvalDates
-            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2022, 5, 4),  List.of(d(2022, 10, 15), d(2025, 11, 4)), List.of(d(2022, 9, 4), d(2022, 10, 15), d(2025, 11, 4))),
-            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2022, 11, 1), List.of(d(2022, 10, 15), d(2025, 11, 4)), List.of(d(2022, 12, 1), d(2025, 11, 4))),
-            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2025, 11, 5), List.of(d(2022, 10, 15), d(2025, 11, 4)), List.of(d(2025, 12, 5))),
-            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2032, 9, 5),  List.of(d(2022, 10, 15), d(2033,  9, 6)), Collections.emptyList())
+            //           Initial Date   Expiration Date  Trade Date      Model Dates
+            //           EvalDates
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2022, 5, 4),  List.of(d(2022, 10, 15), d(2025, 11, 4)),
+                         List.of(d(2022, 9, 4), d(2022, 10, 15), d(2025, 11, 4))),
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2022, 11, 1), List.of(d(2022, 10, 15), d(2025, 11, 4)),
+                         List.of(d(2022, 12, 1), d(2025, 11, 4))),
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2025, 11, 5), List.of(d(2022, 10, 15), d(2025, 11, 4)),
+                         List.of(d(2025, 12, 5))),
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2032, 9, 5),  List.of(d(2022, 10, 15), d(2033,  9, 6)),
+                         Collections.emptyList())
         );
     }
 
-    @ParameterizedTest(name = "initial = {0}, expiry = {1}, trade = {2}, range start = {3}, range end = {4}, evals = {5}")
+    @ParameterizedTest(name = "initial = {0}, expiry = {1}, trade = {2}, range start = {3}, range end = {4}, "
+            + "evals = {5}")
     @MethodSource("getEvaluationsForModelTestData")
     public void testGetEvaluationsForModel(final LocalDate initialExerciseDate, final LocalDate expirationDate,
             final LocalDate tradeDate, final List<LocalDate> modelDates, final List<LocalDate> evalDates) {
@@ -116,7 +130,8 @@ public class AmericanOptionStyleTest {
         AmericanOptionStyle style = new AmericanOptionStyle(initialExerciseDate, expirationDate, 30);
         EmbeddedOption option = new EmbeddedFullCallOption(100.0, style, false);
 
-        List<EmbeddedOptionEval> expectedEvals = evalDates.stream().map(d -> new EmbeddedOptionEval(d, option)).collect(Collectors.toList());
+        List<EmbeddedOptionEval> expectedEvals = evalDates.stream().map(d -> new EmbeddedOptionEval(d, option))
+                .collect(Collectors.toList());
         List<EmbeddedOptionEval> actualEvals = style.getEvaluationsForModel(option, tradeDate, modelDates);
         Collections.sort(actualEvals);
         assertThat(actualEvals).containsExactlyElementsOf(expectedEvals);

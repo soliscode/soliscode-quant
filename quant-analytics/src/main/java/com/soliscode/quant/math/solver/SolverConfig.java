@@ -19,36 +19,37 @@ public class SolverConfig {
      * Creates a configuration with a specified accuracy but no limit on the number of evaluations or the value of the
      * result.
      *
-     * @param accuracy the required accuracy for the result.
+     * @param accuracyArg the required accuracy for the result.
      */
-    public SolverConfig(final double accuracy) {
-        this(accuracy, Integer.MAX_VALUE, Double.MIN_VALUE, Double.MAX_VALUE);
+    public SolverConfig(final double accuracyArg) {
+        this(accuracyArg, Integer.MAX_VALUE, Double.MIN_VALUE, Double.MAX_VALUE);
     }
 
     /**
      * Creates a configuration with a specified accuracy and max evaluations, but no limit on the value of the result.
      *
-     * @param accuracy the required accuracy for the result.
-     * @param maxEvals the maximum number of evaluation to perform before failing to solve.
+     * @param accuracyArg the required accuracy for the result.
+     * @param maxEvalsArg the maximum number of evaluation to perform before failing to solve.
      */
-    public SolverConfig(final double accuracy, final int maxEvals) {
-        this(accuracy, maxEvals, Double.MIN_VALUE, Double.MAX_VALUE);
+    public SolverConfig(final double accuracyArg, final int maxEvalsArg) {
+        this(accuracyArg, maxEvalsArg, Double.MIN_VALUE, Double.MAX_VALUE);
     }
 
     /**
      * Creates a configuration with a specified accuracy and max evaluations and a range limit for the result.
      *
-     * @param accuracy the required accuracy for the result.
-     * @param maxEvals the maximum number of evaluation to perform before failing to solve.
-     * @param minValue the minimum value for the result.
-     * @param maxValue the maximum value for the result.
+     * @param accuracyArg the required accuracy for the result.
+     * @param maxEvalsArg the maximum number of evaluation to perform before failing to solve.
+     * @param minValueArg the minimum value for the result.
+     * @param maxValueArg the maximum value for the result.
      */
-    public SolverConfig(final double accuracy, final int maxEvals, final double minValue, final double maxValue) {
-        Preconditions.notNegative(maxEvals);
-        this.accuracy = Math.abs(accuracy);
-        this.maxEvals = maxEvals;
-        this.minValue = minValue;
-        this.maxValue = maxValue;
+    public SolverConfig(final double accuracyArg, final int maxEvalsArg, final double minValueArg,
+        final double maxValueArg) {
+        Preconditions.notNegative(maxEvalsArg);
+        this.accuracy = Math.abs(accuracyArg);
+        this.maxEvals = maxEvalsArg;
+        this.minValue = minValueArg;
+        this.maxValue = maxValueArg;
     }
 
     /**

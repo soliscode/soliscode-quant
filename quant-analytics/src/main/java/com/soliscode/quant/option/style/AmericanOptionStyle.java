@@ -1,5 +1,12 @@
 package com.soliscode.quant.option.style;
 
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.builder.NestedAdder;
 import com.soliscode.quant.core.util.Preconditions;
@@ -8,10 +15,6 @@ import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
 import com.soliscode.quant.time.Dates;
-
-import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * American options can be exercised at any time prior to expiration.
@@ -27,16 +30,16 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
     /**
      * Field constructor for instances of {@code AmericanOptionStyle}.
      *
-     * @param initialExerciseDate The first date the option can be exercised.
-     * @param expirationDate The last date the option can be exercised.
+     * @param initialExerciseDateArg The first date the option can be exercised.
+     * @param expirationDateArg The last date the option can be exercised.
      * @param noticeDays The number of days of notice required before exercise of the option.
      */
-    public AmericanOptionStyle(final LocalDate initialExerciseDate, final LocalDate expirationDate,
+    public AmericanOptionStyle(final LocalDate initialExerciseDateArg, final LocalDate expirationDateArg,
             final int noticeDays) {
         super(noticeDays);
-        Preconditions.notNull(initialExerciseDate, expirationDate);
-        this.initialExerciseDate = initialExerciseDate;
-        this.expirationDate = expirationDate;
+        Preconditions.notNull(initialExerciseDateArg, expirationDateArg);
+        this.initialExerciseDate = initialExerciseDateArg;
+        this.expirationDate = expirationDateArg;
     }
 
     /**
@@ -187,6 +190,8 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
         }
 
         /**
+         * Sets the first date on which the option can be exercised.
+         *
          * @param initialExerciseDate the initial exercise date to set
          * @return an instance of the builder.
          */
@@ -196,6 +201,8 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
         }
 
         /**
+         * Sets the expiration date for the option.
+         *
          * @param expirationDate the expiration date for the option.
          * @return an instance of the builder.
          */

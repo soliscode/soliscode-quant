@@ -1,10 +1,11 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.util.Preconditions;
 
-import java.time.LocalDate;
+import com.soliscode.quant.core.util.Preconditions;
 
 /**
  * This object is used to hold the results of calculating the present value of an instrument based upon
@@ -23,23 +24,23 @@ public class YieldAnalysis implements BondAnalysis {
 
     /**
      * The field constructor used to initialize the object with the results of the analysis.
-     * @param pvD               The present value and the first two derivatives with respect to the yield.
-     * @param price             The price of the bond at the settle date.
-     * @param yield             The yield of the bond at the settle date.
-     * @param settleDate        The settlement date.
-     * @param priceToDate       The final redemption date the bond was priced to.
-     * @param accruedInterest   The accrued interest at the settlement date.
+     * @param pvDArg            The present value and the first two derivatives with respect to the yield.
+     * @param priceArg          The price of the bond at the settle date.
+     * @param yieldArg          The yield of the bond at the settle date.
+     * @param settleDateArg     The settlement date.
+     * @param priceToDateArg    The final redemption date the bond was priced to.
+     * @param accruedInterestArg   The accrued interest at the settlement date.
      */
-    public YieldAnalysis(final DerivativeStructure pvD, final double price, final double yield,
-            final LocalDate settleDate, final LocalDate priceToDate,
-            final double accruedInterest) {
-        Preconditions.notNull(pvD, settleDate, priceToDate);
-        this.pvD = pvD;
-        this.price = price;
-        this.yield = yield;
-        this.settleDate = settleDate;
-        this.priceToDate = priceToDate;
-        this.accruedInterest = accruedInterest;
+    public YieldAnalysis(final DerivativeStructure pvDArg, final double priceArg, final double yieldArg,
+            final LocalDate settleDateArg, final LocalDate priceToDateArg,
+            final double accruedInterestArg) {
+        Preconditions.notNull(pvDArg, settleDateArg, priceToDateArg);
+        this.pvD = pvDArg;
+        this.price = priceArg;
+        this.yield = yieldArg;
+        this.settleDate = settleDateArg;
+        this.priceToDate = priceToDateArg;
+        this.accruedInterest = accruedInterestArg;
     }
 
     /**

@@ -1,14 +1,15 @@
 package com.soliscode.quant.market.quote;
 
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Optional;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;
-
-import java.time.LocalDate;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Quote for an instrument on the market by yield.
@@ -32,13 +33,13 @@ public class YieldQuote extends AbstractQuote {
      *      .build();
      * ```
      *
-     * @param yield  The yield that was quoted to the market.
+     * @param yieldArg  The yield that was quoted to the market.
      * @param tradeDate  The trade date for the quote.
      * @param market The market the yield was quoted on.
      * @throws NullPointerException if the market parameter is null.
      */
-    public YieldQuote(final double yield, final LocalDate tradeDate, final Market market) {
-        this(yield, tradeDate, market.getSettleDate(tradeDate), market);
+    public YieldQuote(final double yieldArg, final LocalDate tradeDate, final Market market) {
+        this(yieldArg, tradeDate, market.getSettleDate(tradeDate), market);
     }
 
     /**
@@ -54,16 +55,16 @@ public class YieldQuote extends AbstractQuote {
      *      .build();
      * ```
      *
-     * @param yield  The yield that was quoted to the market.
+     * @param yieldArg  The yield that was quoted to the market.
      * @param tradeDate  The trade date for the quote.
      * @param settleDate  The settlement date for the quote.
      * @param market The market the yield was quoted on.
      * @throws NullPointerException if the market parameter is null.
      */
-    public YieldQuote(final double yield, final LocalDate tradeDate, final LocalDate settleDate,
+    public YieldQuote(final double yieldArg, final LocalDate tradeDate, final LocalDate settleDate,
             final Market market) {
         super(tradeDate, settleDate, market);
-        this.yield = yield;
+        this.yield = yieldArg;
     }
 
     /**

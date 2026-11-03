@@ -1,13 +1,14 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
 
 
 /**
@@ -193,7 +194,7 @@ public final class InterestAtMaturityBondYieldCalculations {
         return discountFactor.multiply(redemptionValue);
     }
 
-/**
+    /**
      * Analyze the present value from the yield for a set of cashflows and return the present value and it's
      * derivatives with respect to the yield. Each cashflow will be discounted to the settlement date using
      * the yield rate and basis. Any embedded options will be considered based upon the provided option convention.

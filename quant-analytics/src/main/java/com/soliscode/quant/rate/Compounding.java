@@ -32,7 +32,8 @@ public interface Compounding {
     ///
     /// @param annualRate The annual interest rate at which interest is accruing.
     /// @param years      The number of years the interest accrues over.
-    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding formulae.
+    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding
+    ///                   formulae.
     /// @return The future value (*i.e.* The amount of money accumulated, including interest)
 
     double compoundFactor(double annualRate, double years, Frequency frequency);
@@ -45,7 +46,8 @@ public interface Compounding {
     /// @param annualRate The annual interest rate at which interest is accruing. The order of this parameter will
     ///                   determine the order of the return value.
     /// @param years      The number of years the interest accrues over.
-    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding formulae.
+    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding
+    ///                   formulae.
     /// @return The future value and the first n derivatives with respect to the annual rate.
 
     <N> N compoundFactor(N annualRate, double years, Frequency frequency);
@@ -55,7 +57,8 @@ public interface Compounding {
     ///
     /// @param annualRate The annual interest rate at which interest is accruing.
     /// @param years      The number of years the interest accrues over.
-    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding formulae.
+    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding
+    ///                   formulae.
     /// @return The interest that has accrued.
 
     default double accrualFactor(final double annualRate, final double years, final Frequency frequency) {
@@ -69,7 +72,8 @@ public interface Compounding {
     /// @param annualRate The annual interest rate at which interest is accruing. The order of this parameter will
     ///                   determine the order of the return value.
     /// @param years      The number of years the interest accrues over.
-    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding formulae.
+    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding
+    ///                   formulae.
     /// @return The accrual value and the first n derivatives with respect to the annual rate.
 
     default <N> N accrualFactor(final N annualRate, final double years, final Frequency frequency) {
@@ -83,10 +87,11 @@ public interface Compounding {
     ///
     /// @param annualRate The annual interest rate at which interest is accruing.
     /// @param years      The number of years in the future that interest accrues over.
-    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding formulae.
+    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding
+    ///                   formulae.
     /// @return The present value (*i.e.* The current value of the future amount).
 
-    default double discountFactor(double annualRate, double years, Frequency frequency) {
+    default double discountFactor(final double annualRate, final double years, final Frequency frequency) {
         return 1.0 / compoundFactor(annualRate, years, frequency);
     }
 
@@ -99,7 +104,8 @@ public interface Compounding {
     /// @param annualRate The annual interest rate at which interest is accruing. The order of this parameter will
     ///                   determine the order of the return value.
     /// @param years      The number of years in the future that interest accrues over.
-    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding formulae.
+    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding
+    ///                   formulae.
     /// @return The present value and the first n derivatives with respect to the annual rate.
 
     default <N> N discountFactor(final N annualRate, final double years, final Frequency frequency) {
@@ -108,8 +114,8 @@ public interface Compounding {
     }
 
     /// Returns the rate that would be needed over the specified period and frequency to arrive at a compounding factor.
-    /// It is used to figure out the rate implied by a current valuation of future cashflows. It is the reflexive form of
-    /// the compounding formula.
+    /// It is used to figure out the rate implied by a current valuation of future cashflows. It is the reflexive form
+    /// of the compounding formula.
     ///
     /// @param compoundFactor The compounding factor to calculate the rate for.
     /// @param years          The number of years between the current and future cashflow.

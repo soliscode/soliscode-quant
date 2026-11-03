@@ -16,19 +16,30 @@
 
 package com.soliscode.quant.collection.view.mapping;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.Iterator;
 import java.util.function.Function;
 
+import org.jetbrains.annotations.NotNull;
+
+/// A view of an underlying iterable whose elements are the results of applying a mapping function to the elements of
+/// the underlying iterable.
+///
+/// @param <E> the class of the elements in the underlying iterable.
+/// @param <R> the class of the elements in this view.
 public class MappedIterableView<E,R> implements Iterable<R>{
 
-    private final Iterable<E> iterable;
+    /// The function applied to each element of the underlying iterable.
     protected final Function<? super E, ? extends R> mapper;
 
-    public MappedIterableView(Iterable<E> iterable, Function<? super E, ? extends R> mapper) {
-        this.iterable = iterable;
-        this.mapper = mapper;
+    private final Iterable<E> iterable;
+
+    /// Constructs a mapped view of the specified iterable using the provided mapping function.
+    ///
+    /// @param iterableArg the iterable whose elements will be mapped.
+    /// @param mapperArg the function applied to each element.
+    public MappedIterableView(final Iterable<E> iterableArg, final Function<? super E, ? extends R> mapperArg) {
+        this.iterable = iterableArg;
+        this.mapper = mapperArg;
     }
 
     @NotNull

@@ -1,9 +1,9 @@
 package com.soliscode.quant.option;
 
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.time.LocalDate;
 import java.util.Objects;
+
+import com.soliscode.quant.core.util.Preconditions;
 
 /**
  * Represents an evaluation of an option on a particular date. The date of the option evaluation is
@@ -21,13 +21,13 @@ public class EmbeddedOptionEval implements Comparable<EmbeddedOptionEval> {
     /**
      * Creates and instance of `EmbeddedOptionEval`.
      *
-     * @param date    the date of the evaluation.
-     * @param option  the option being evaluated.
+     * @param dateArg the date of the evaluation.
+     * @param optionArg  the option being evaluated.
      */
-    public EmbeddedOptionEval(final LocalDate date, final EmbeddedOption option) {
-        Preconditions.notNull(date, option);
-        this.date = date;
-        this.option = option;
+    public EmbeddedOptionEval(final LocalDate dateArg, final EmbeddedOption optionArg) {
+        Preconditions.notNull(dateArg, optionArg);
+        this.date = dateArg;
+        this.option = optionArg;
     }
 
     /**

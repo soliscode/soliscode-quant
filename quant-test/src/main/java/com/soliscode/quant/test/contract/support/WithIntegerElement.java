@@ -1,6 +1,7 @@
 package com.soliscode.quant.test.contract.support;
 
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.test.provider.IntegerProvider;
 import com.soliscode.quant.test.provider.ObjectProvider;
 

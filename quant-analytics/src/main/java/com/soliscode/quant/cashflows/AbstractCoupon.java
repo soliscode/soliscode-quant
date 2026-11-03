@@ -1,11 +1,13 @@
 package com.soliscode.quant.cashflows;
 
-import com.soliscode.quant.rate.*;
-import com.soliscode.quant.schedule.SchedulePeriod;
-import com.soliscode.quant.time.daycount.DayCount;
-
 import java.time.LocalDate;
 import java.util.Optional;
+
+import com.soliscode.quant.rate.FixedRate;
+import com.soliscode.quant.rate.FloatingRate;
+import com.soliscode.quant.rate.InterestRate;
+import com.soliscode.quant.schedule.SchedulePeriod;
+import com.soliscode.quant.time.daycount.DayCount;
 
 /**
  * The implementation base class for cashflow classes that implement the
@@ -30,35 +32,36 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
      * {@link SchedulePeriod} instead of a start and end date for convenience when constructing periodic cashflows.
      * This will be called from the constructors of the subclasses.
      *
-     * @param accrualRate   The interest accrual rate for the coupon payment.
+     * @param accrualRateArg   The interest accrual rate for the coupon payment.
      * @param period        The period over which the interest accrues.
-     * @param exCouponDate  The ex-coupon date for the coupon payment if one exists.
+     * @param exCouponDateArg  The ex-coupon date for the coupon payment if one exists.
      */
-    protected AbstractCoupon(final R accrualRate, final SchedulePeriod period, final Optional<LocalDate> exCouponDate) {
-        this.accrualRate = accrualRate;
+    protected AbstractCoupon(final R accrualRateArg, final SchedulePeriod period,
+        final Optional<LocalDate> exCouponDateArg) {
+        this.accrualRate = accrualRateArg;
         this.startDate = period.getStartDate();
         this.endDate = period.getEndDate();
-        this.exCouponDate = exCouponDate;
-        this.periodFraction = period.periodFraction(accrualRate.getBasis().getDayCount())
-            * accrualRate.getBasis().getFrequency().getYearFraction();
+        this.exCouponDate = exCouponDateArg;
+        this.periodFraction = period.periodFraction(accrualRateArg.getBasis().getDayCount())
+            * accrualRateArg.getBasis().getFrequency().getYearFraction();
     }
 
     /**
      * The fields constructor for the {@code AbstractCoupon} class. This will be called from the constructors of the
      * subclasses.
      *
-     * @param accrualRate   The interest accrual rate for the coupon payment.
-     * @param startDate     The date that the interest starts accruing.
-     * @param endDate       The date that the interest stops accruing.
-     * @param exCouponDate  The ex-coupon date for the coupon payment if one exists.
+     * @param accrualRateArg   The interest accrual rate for the coupon payment.
+     * @param startDateArg  The date that the interest starts accruing.
+     * @param endDateArg    The date that the interest stops accruing.
+     * @param exCouponDateArg  The ex-coupon date for the coupon payment if one exists.
      */
-    protected AbstractCoupon(final R accrualRate, final LocalDate startDate, final LocalDate endDate,
-            final Optional<LocalDate> exCouponDate) {
-        this.accrualRate = accrualRate;
-        this.startDate = startDate;
-        this.endDate = endDate;
-        this.exCouponDate = exCouponDate;
-        this.periodFraction = accrualRate.getBasis().getDayCount().yearFraction(startDate, endDate);
+    protected AbstractCoupon(final R accrualRateArg, final LocalDate startDateArg, final LocalDate endDateArg,
+            final Optional<LocalDate> exCouponDateArg) {
+        this.accrualRate = accrualRateArg;
+        this.startDate = startDateArg;
+        this.endDate = endDateArg;
+        this.exCouponDate = exCouponDateArg;
+        this.periodFraction = accrualRateArg.getBasis().getDayCount().yearFraction(startDateArg, endDateArg);
     }
 
     /**

@@ -1,13 +1,13 @@
 package com.soliscode.quant.model;
 
+import java.time.LocalDate;
+import java.util.Optional;
+
 import com.soliscode.quant.collection.series.ArraySeries;
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
-import java.util.Optional;
 
 /**
  * A time series of values for rates sampled at discrete time points. This class does not do any interpolation of
@@ -25,17 +25,17 @@ public class DiscreteRatePath implements RatePath {
     /**
      * Fields constructor for {@code DiscreteRatePath} objects.
      *
-     * @param rateSeries The underlying rate series.
-     * @param baseDate The based date for the rate path.
-     * @param basis The interest rate basis for the rate path.
+     * @param rateSeriesArg The underlying rate series.
+     * @param baseDateArg The based date for the rate path.
+     * @param basisArg The interest rate basis for the rate path.
      * @throws NullPointerException if the {@code rateSeries}, {@code baseDate}, or {@code basis} arguments are null.
      */
-    public DiscreteRatePath(final ArraySeries<LocalDate, Double> rateSeries, final LocalDate baseDate,
-                            final InterestRateBasis basis) {
-        Preconditions.notNull(rateSeries, baseDate, basis);
-        this.rateSeries = rateSeries;
-        this.basis = basis;
-        this.baseDate = baseDate;
+    public DiscreteRatePath(final ArraySeries<LocalDate, Double> rateSeriesArg, final LocalDate baseDateArg,
+                            final InterestRateBasis basisArg) {
+        Preconditions.notNull(rateSeriesArg, baseDateArg, basisArg);
+        this.rateSeries = rateSeriesArg;
+        this.basis = basisArg;
+        this.baseDate = baseDateArg;
     }
 
     /**
@@ -94,6 +94,12 @@ public class DiscreteRatePath implements RatePath {
         private Optional<InterestRateBasis> basis = Optional.empty();
 
         /**
+         * Creates a new {@code Builder}.
+         */
+        public Builder() {
+        }
+
+        /**
          * Add a rate to the rate path at a given date.
          * @param date the date to add the rate for.
          * @param value the rate value to add.
@@ -107,11 +113,11 @@ public class DiscreteRatePath implements RatePath {
         /**
          * Sets the interest rate basis for the rates in the rate path.
          *
-         * @param basis the interest rate basis.
+         * @param basisArg the interest rate basis.
          * @return An instance of the builder.
          */
-        public Builder setBasis(final InterestRateBasis basis) {
-            this.basis = Optional.of(basis);
+        public Builder setBasis(final InterestRateBasis basisArg) {
+            this.basis = Optional.of(basisArg);
             return this;
         }
 

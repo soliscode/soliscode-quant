@@ -1,9 +1,9 @@
 package com.soliscode.quant.model.curve.interpolate;
 
+import java.util.List;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.model.curve.CurvePoint;
-
-import java.util.List;
 
 /**
  * A linear extrapolation methodology used to extrapolate a set of curve points. The two points at the end
@@ -25,14 +25,14 @@ public class LinearExtrapolator implements Extrapolator {
     /**
      * Constructs a linear extrapolator for a set of curve points.
      *
-     * @param points the point on the curve to be extrapolated.
+     * @param pointsArg the point on the curve to be extrapolated.
      * @throws NullPointerException if the {@code points} argument is null.
      * @throws IllegalArgumentException if the {@code points} argument is empty.
      */
-    public LinearExtrapolator(final List<? extends CurvePoint> points) {
-        Preconditions.notNull(points);
-        Preconditions.notEmpty(points);
-        this.points = points;
+    public LinearExtrapolator(final List<? extends CurvePoint> pointsArg) {
+        Preconditions.notNull(pointsArg);
+        Preconditions.notEmpty(pointsArg);
+        this.points = pointsArg;
     }
 
     /**

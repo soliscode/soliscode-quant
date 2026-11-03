@@ -16,11 +16,17 @@
 
 package com.soliscode.quant.collection.list;
 
+import java.util.AbstractList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.ListIterator;
+import java.util.Objects;
+import java.util.Optional;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.collection.proxy.ListIteratorProxy;
 import com.soliscode.quant.collection.view.Views;
-
-import java.util.*;
 
 /// This class provides a skeletal implementation of the [SortedList] interface to minimize the effort required
 /// to implement this interface.
@@ -37,20 +43,24 @@ import java.util.*;
 /// @param <E> The type of the element in the list.
 /// @author evanbergstrom
 /// @since 1.0
- public abstract class AbstractSortedList<E> extends AbstractList<E> implements SortedList<E> {
+public abstract class AbstractSortedList<E> extends AbstractList<E> implements SortedList<E> {
 
     private final Comparator<? super E> comparator;
 
+    /// Creates a list sorted by the natural ordering of its elements, which must implement [Comparable].
     protected AbstractSortedList() {
         this.comparator = (o1, o2) -> {
             @SuppressWarnings("unchecked")
             Comparable<E> c1 = (Comparable<E>)o1;
             return c1.compareTo(o2);
-        };;
+        };
     }
 
-    protected AbstractSortedList(@NotNull Comparator<? super E> comparator) {
-        this.comparator = comparator;
+    /// Creates a list sorted by the given comparator.
+    ///
+    /// @param comparatorArg the comparator that orders the elements
+    protected AbstractSortedList(final @NotNull Comparator<? super E> comparatorArg) {
+        this.comparator = comparatorArg;
     }
 
     // Methods for Collection Interface
@@ -84,7 +94,7 @@ import java.util.*;
     /// then this method will run in *constant time*, otherwise it will run in *logarithmic time*.
     ///
     /// @param element The element to be added to this list
-    /// @return `true` (as specified by [Collection#add])
+    /// @return `true` (as specified by [java.util.Collection#add])
     /// @throws NullPointerException if the specified element is `null`.
     @Override
     public boolean add(final E element) {
@@ -184,12 +194,12 @@ import java.util.*;
         private int fromIndex;
         private int toIndex;
 
-        SubList(final SortedList<E> parent, final int fromIndex, final int toIndex) {
+        SubList(final SortedList<E> parentArg, final int fromIndexArg, final int toIndexArg) {
             super(AbstractSortedList.this.comparator);
-            Objects.checkFromToIndex(fromIndex, toIndex, parent.size());
-            this.parent = parent;
-            this.fromIndex = fromIndex;
-            this.toIndex = toIndex;
+            Objects.checkFromToIndex(fromIndexArg, toIndexArg, parentArg.size());
+            this.parent = parentArg;
+            this.fromIndex = fromIndexArg;
+            this.toIndex = toIndexArg;
         }
 
         @Override
@@ -205,7 +215,9 @@ import java.util.*;
         @Override
         public boolean remove(final Object o) {
             int i = parent.indexOf(o);
-            if (i < 0 || i < fromIndex  || i >= toIndex) return false;
+            if (i < 0 || i < fromIndex  || i >= toIndex) {
+                return false;
+            }
             parent.remove(i);
             return true;
         }
@@ -399,6 +411,11 @@ import java.util.*;
 
     // Implementation Methods
 
+    /// Returns the object as the element type of this list, if its class is assignable from the class of the first
+    /// element of this list.
+    ///
+    /// @param o the object to convert
+    /// @return the object as an element, or an empty optional if it is not of a compatible class
     @SuppressWarnings("unchecked")
     protected Optional<E> asElementType(final Object o) {
         if (o.getClass().isAssignableFrom(get(0).getClass())) {
@@ -408,18 +425,28 @@ import java.util.*;
         }
     }
 
+    /// Tests whether inserting the element at the given index would keep this list in sorted order.
+    ///
+    /// @param index the index at which the element would be inserted
+    /// @param element the element to insert
+    /// @return `true` if inserting the element at the index keeps the list sorted
     protected boolean isCorrectLocation(final int index, final E element) {
-        Comparator<? super E> comparator = comparator();
-        if (index == 0 && (isEmpty() || comparator.compare(get(0), element) >= 0)) {
+        Comparator<? super E> order = comparator();
+        if (index == 0 && (isEmpty() || order.compare(get(0), element) >= 0)) {
             return true;
         }
-        if (index == size() && (isEmpty() || comparator.compare(get(size() - 1), element) <= 0)) {
+        if (index == size() && (isEmpty() || order.compare(get(size() - 1), element) <= 0)) {
             return true;
         }
-        return index > 0 && index < size() && comparator.compare(get(index - 1), element) < 0
-                && comparator.compare(get(index), element) >= 0;
+        return index > 0 && index < size() && order.compare(get(index - 1), element) < 0
+                && order.compare(get(index), element) >= 0;
     }
 
+    /// Returns the index of an element equal to the object under this list's ordering, found by binary search.
+    /// If several elements are equal to it, which one's index is returned is not specified.
+    ///
+    /// @param o the object to search for
+    /// @return the index of an element equal to the object, or `-1` if there is none
     protected int anyIndexOf(final Object o) {
         if (isEmpty()) {
             return -1;

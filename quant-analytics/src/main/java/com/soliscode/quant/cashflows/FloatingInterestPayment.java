@@ -1,10 +1,10 @@
 package com.soliscode.quant.cashflows;
 
+import java.time.LocalDate;
+
 import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
-
-import java.time.LocalDate;
 
 /**
  * Interface for an interest payment cashflow that is based upon a floating rate of accrual.
@@ -29,7 +29,7 @@ public interface FloatingInterestPayment extends InterestPayment {
      * @param notional The notional amount during the payment period.
      * @return the amount of the cashflow.
      */
-    default double getCashAmount(final Scenario scenario, double notional) {
+    default double getCashAmount(final Scenario scenario, final double notional) {
         RatePath benchmarkPath = scenario.getFactor(getBenchmarkRateSymbol());
         if (benchmarkPath == null) {
             throw new IllegalArgumentException("The scenario must contain a benchmark rate "

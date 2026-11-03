@@ -32,7 +32,7 @@ public interface Holiday {
      * @param year the year.
      * @return 'true' if the holiday existed in the year, 'false' if it did not.
      */
-    default boolean existsInYear(int year) {
+    default boolean existsInYear(final int year) {
         return true;
     }
 
@@ -48,7 +48,7 @@ public interface Holiday {
      * @param date The date being tested
      * @return returns true if the date is the observed date for the holiday.
      */
-    default boolean isObserved(LocalDate date) {
+    default boolean isObserved(final LocalDate date) {
         return isHoliday(date);
     }
 
@@ -57,7 +57,7 @@ public interface Holiday {
      * @param year The year to find the holiday for.
      * @return The observed date of the holiday for the given year.
      */
-    default LocalDate observedDateForYear(int year) {
+    default LocalDate observedDateForYear(final int year) {
         return dateForYear(year);
     }
 }

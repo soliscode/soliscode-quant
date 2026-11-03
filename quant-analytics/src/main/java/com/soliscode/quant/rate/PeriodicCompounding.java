@@ -18,6 +18,10 @@ import static java.lang.Math.pow;
 /// @since 1.0.0
 public class PeriodicCompounding implements Compounding {
 
+    /// Creates a new `PeriodicCompounding`.
+    public PeriodicCompounding() {
+    }
+
 
 
     /// {@inheritDoc}
@@ -71,7 +75,6 @@ public class PeriodicCompounding implements Compounding {
        }
     }
 
-    // CHECKSTYLE.OFF: LineLength
     /**
      * {@inheritDoc}
      *
@@ -79,7 +82,8 @@ public class PeriodicCompounding implements Compounding {
      *
      * \\[ C = 1 + \\left(\\dfrac{r}{n}\\right)^{n t} \\]
      * \\[ C' = \\frac{dC}{d r} = \\dfrac{n t\\cdot\\left(\\frac{r}{n}\\right)^{n t}}{r} \\]
-     * \\[ C'' = \\frac{d^2 C}{d r^2} = \\dfrac{n t\\cdot\\left(n t-1\\right)\\cdot\\left(\\frac{r}{n}\\right)^{n t}}{r^2} \\]
+     * \\[ C'' = \\frac{d^2 C}{d r^2}
+     *     = \\dfrac{n t\\cdot\\left(n t-1\\right)\\cdot\\left(\\frac{r}{n}\\right)^{n t}}{r^2} \\]
      *
      * - \\( C \\) = The compounding factor
      * - \\( r \\) = The annual interest rate
@@ -99,7 +103,6 @@ public class PeriodicCompounding implements Compounding {
      * ```
      * @throws NullPointerException if the {@code annualRate} or {@code frequency} arguments are null.
      */
-    // CHECKSTYLE.ON: LineLength
 
     @Override
     public <N> N compoundFactor(final N annualRate, final double years, final Frequency frequency) {
@@ -147,14 +150,18 @@ public class PeriodicCompounding implements Compounding {
         return Compounding.super.discountFactor(annualRate, years, frequency);
     }
 
-    // CHECKSTYLE.OFF: LineLength
     /**
      * {@inheritDoc}
      * The formula for the discount factor and its first two derivative are:
      *
      * \\[ D = \\frac{1}{(1 + \\frac{r}{n})^{n t}} \\]
-     * \\[ D' = \\frac{d D}{d r} = -\\dfrac{n t\\cdot\\left(\\frac{r}{n}\\right)^{n t}}{r\\cdot\\left(\\left(\\frac{r}{n}\\right)^{n t}+1\\right)^2} \\]
-     * \\[ D' = \\frac{d^2 D}{d r^2} = \\dfrac{n t\\cdot\\left(\\frac{r}{n}\\right)^{n t}\\,\\left(\\left(n t+1\\right)\\cdot\\left(\\frac{}{n}\\right)^{n t}-n t+1\\right)}{r^2\\cdot\\left(\\left(\\frac{r}{n}\\right)^{n t}+1\\right)^3} \\]
+     * \\[ D' = \\frac{d D}{d r}
+     *     = -\\dfrac{n t\\cdot\\left(\\frac{r}{n}\\right)^{n t}}
+     *       {r\\cdot\\left(\\left(\\frac{r}{n}\\right)^{n t}+1\\right)^2} \\]
+     * \\[ D' = \\frac{d^2 D}{d r^2}
+     *     = \\dfrac{n t\\cdot\\left(\\frac{r}{n}\\right)^{n t}\\,
+     *       \\left(\\left(n t+1\\right)\\cdot\\left(\\frac{}{n}\\right)^{n t}-n t+1\\right)}
+     *       {r^2\\cdot\\left(\\left(\\frac{r}{n}\\right)^{n t}+1\\right)^3} \\]
      *
      * Where:
      * - \\( D \\) = The discount factor
@@ -175,7 +182,6 @@ public class PeriodicCompounding implements Compounding {
      * ```
      * @throws NullPointerException if the {@code annualRate} or {@code frequency} arguments are null.
      */
-    // CHECKSTYLE.ON: LineLength
     @Override
     public <N> N discountFactor(final N annualRate, final double years, final Frequency frequency) {
         // This method is only defined to provide class-specific javadoc

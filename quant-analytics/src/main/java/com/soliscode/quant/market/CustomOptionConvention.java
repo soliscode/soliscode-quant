@@ -1,8 +1,12 @@
 package com.soliscode.quant.market;
 
-import com.soliscode.quant.option.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
-import java.util.*;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.ExercisePolicy;
+import com.soliscode.quant.option.ExerciseStrategy;
 
 /**
  * Allows the construction of a custom option convention. This calls allows the specification of the option
@@ -21,18 +25,19 @@ public class CustomOptionConvention implements OptionConvention {
      * Field constructor for {@code CustomOptionConvention} objects. Consider using the
      * {@link OptionConvention.Builder} class instead of calling this constructor.
      *
-     * @param strategyByOption a map of the option exercise strategies by option type.
-     * @param defaultStrategy the default option strategy if none is in the map for an option type.
+     * @param strategyByOptionArg a map of the option exercise strategies by option type.
+     * @param defaultStrategyArg the default option strategy if none is in the map for an option type.
      */
-    public CustomOptionConvention(final Map<Class<? extends EmbeddedOption>, ExerciseStrategy> strategyByOption,
-            final ExerciseStrategy defaultStrategy) {
-        this.strategyByOption = strategyByOption;
-        this.defaultStrategy = defaultStrategy;
+    public CustomOptionConvention(final Map<Class<? extends EmbeddedOption>, ExerciseStrategy> strategyByOptionArg,
+            final ExerciseStrategy defaultStrategyArg) {
+        this.strategyByOption = strategyByOptionArg;
+        this.defaultStrategy = defaultStrategyArg;
     }
 
     /**
      * {@inheritDoc}
      */
+    @Override
     public final boolean includeOption(final EmbeddedOption option, final List<EmbeddedOption> allOptions) {
         ExercisePolicy policy = getStrategyForOption(option).getPolicy();
         switch (policy) {
@@ -51,6 +56,7 @@ public class CustomOptionConvention implements OptionConvention {
     /**
      * {@inheritDoc}
      */
+    @Override
     public ExerciseStrategy getStrategyForOption(final EmbeddedOption option) {
         return strategyByOption.getOrDefault(option.getClass(), defaultStrategy);
     }

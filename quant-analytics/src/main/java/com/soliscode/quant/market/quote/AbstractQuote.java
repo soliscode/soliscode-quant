@@ -1,11 +1,11 @@
 package com.soliscode.quant.market.quote;
 
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.market.Market;
-
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.market.Market;
 
 /**
  * Base class for implementations of the Quote interface.
@@ -21,15 +21,15 @@ public abstract class AbstractQuote implements Quote {
 
     /**
      * Fields constructor for subclasses of {@code AbstractQuote}.
-     * @param tradeDate the date the instrument would trade.
-     * @param settleDate the date the instrument would settle.
-     * @param market the market the instrument would be quoted on.
+     * @param tradeDateArg the date the instrument would trade.
+     * @param settleDateArg the date the instrument would settle.
+     * @param marketArg the market the instrument would be quoted on.
      */
-    public AbstractQuote(final LocalDate tradeDate, final LocalDate settleDate, final Market market) {
-        Preconditions.notNull(tradeDate, settleDate, market);
-        this.tradeDate = tradeDate;
-        this.settleDate = settleDate;
-        this.market = market;
+    public AbstractQuote(final LocalDate tradeDateArg, final LocalDate settleDateArg, final Market marketArg) {
+        Preconditions.notNull(tradeDateArg, settleDateArg, marketArg);
+        this.tradeDate = tradeDateArg;
+        this.settleDate = settleDateArg;
+        this.market = marketArg;
     }
 
     /**

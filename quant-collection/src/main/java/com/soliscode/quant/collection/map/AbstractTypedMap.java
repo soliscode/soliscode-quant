@@ -16,14 +16,18 @@
 
 package com.soliscode.quant.collection.map;
 
+import java.util.AbstractSet;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.CollectionOps;
+
 import com.soliscode.quant.collection.view.Views;
 import com.soliscode.quant.collection.view.filter.FilteredIteratorView;
 import com.soliscode.quant.collection.view.mapping.MappedIteratorView;
-
-import java.util.*;
-import java.util.stream.Stream;
 
 /// Utility class for implementing the [TypedMap] interface.
 ///
@@ -32,6 +36,13 @@ import java.util.stream.Stream;
 /// @since 1.0
 public abstract class AbstractTypedMap<K> implements TypedMap<K> {
 
+    /// Creates an abstract typed map; for use by subclasses.
+    public AbstractTypedMap() {
+    }
+
+    /// Returns the map that holds this map's entries, to which the methods of this class delegate.
+    ///
+    /// @return the underlying map
     protected abstract @NotNull Map<TypedKey<K, ?>, Object> internalMap();
 
     /// Returns the number of key-value pairs in this map.
@@ -143,7 +154,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
     /// Returns a [Collection] view of the values contains in this map that are assignable to the class provided as a
     /// filter.
     ///
-    /// @param <V> The type of the values returned.</V>
+    /// @param <V> The type of the values returned.
     /// @param classFilter The class to use as a filter for the values.
     /// @return a collection view of values that are assignable to the filter class.
     public <V> Collection<V> values(final Class<V> classFilter) {
@@ -195,9 +206,10 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
         private final Set<Map.Entry<TypedKey<K,?>,Object>> entrySet;
         private final Class<V> valueClass;
 
-        public ClassFilteredEntrySet(Set<Map.Entry<TypedKey<K,?>,Object>> entrySet, Class<V> valueClass) {
-            this.entrySet = entrySet;
-            this.valueClass = valueClass;
+        public ClassFilteredEntrySet(final Set<Map.Entry<TypedKey<K,?>,Object>> entrySetArg,
+                                     final Class<V> valueClassArg) {
+            this.entrySet = entrySetArg;
+            this.valueClass = valueClassArg;
         }
 
         @Override
@@ -212,7 +224,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
         }
 
         @Override
-        public boolean contains(Object o) {
+        public boolean contains(final Object o) {
             if (isEntryWithFilteredValue(o)) {
                 return entrySet.contains(o);
             }
@@ -223,13 +235,14 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
         @Override
         @SuppressWarnings("unchecked")
         public Iterator<Map.Entry<TypedKey<K,?>, V>> iterator() {
-            Iterator<Map.Entry<TypedKey<K,?>, Object>> filtered = new FilteredIteratorView<>(entrySet.iterator(), this::isEntryWithFilteredValue);
+            Iterator<Map.Entry<TypedKey<K,?>, Object>> filtered =
+                    new FilteredIteratorView<>(entrySet.iterator(), this::isEntryWithFilteredValue);
             return new MappedIteratorView<>(filtered, (e) -> (Map.Entry<TypedKey<K,?>, V>)e);
         }
 
         @Override
         @SuppressWarnings("unchecked")
-        public boolean add(Map.Entry<TypedKey<K,?>, V> kvEntry) {
+        public boolean add(final Map.Entry<TypedKey<K,?>, V> kvEntry) {
             if (isEntryWithFilteredValue(kvEntry)) {
                 return entrySet.add((Map.Entry<TypedKey<K,?>, Object>)kvEntry);
             }
@@ -237,7 +250,7 @@ public abstract class AbstractTypedMap<K> implements TypedMap<K> {
         }
 
         @Override
-        public boolean remove(Object o) {
+        public boolean remove(final Object o) {
             if (isEntryWithFilteredValue(o)) {
                 return entrySet.remove(o);
             }

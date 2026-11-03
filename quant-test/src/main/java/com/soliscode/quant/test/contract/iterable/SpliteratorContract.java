@@ -16,18 +16,34 @@
 
 package com.soliscode.quant.test.contract.iterable;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Spliterator;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.util.*;
-
-import static java.util.Spliterator.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.*;
 import static com.soliscode.quant.test.assertions.Assertions.assertLessThan;
-import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.*;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsSameByIdentity;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertEqualsByIdentity;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertIsEmpty;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertSameSize;
 import static com.soliscode.quant.test.util.IterableTestOps.contains;
 import static com.soliscode.quant.test.util.IterableTestOps.size;
+import static java.util.Spliterator.CONCURRENT;
+import static java.util.Spliterator.DISTINCT;
+import static java.util.Spliterator.IMMUTABLE;
+import static java.util.Spliterator.NONNULL;
+import static java.util.Spliterator.SIZED;
+import static java.util.Spliterator.SORTED;
+import static java.util.Spliterator.SUBSIZED;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// This interface tests if a collection class has implemented the [spliterator()][Iterable#spliterator] method
 /// correctly and that the spliterator that is returned satisfies the [Spliterator] contract.
@@ -50,7 +66,7 @@ public interface SpliteratorContract<E, I extends Iterable<E>> extends IteratorC
         Iterable<E> iterable = provider().emptyInstance();
         Spliterator<E> iterator = iterable.spliterator();
 
-        for (int mask : CHARACTERISTIC_VALUES) {
+        for (final int mask : CHARACTERISTIC_VALUES) {
             boolean hasCharacteristic = (iterator.characteristics() & mask) != 0;
             assertEquals(hasCharacteristic, iterator.hasCharacteristics(mask));
         }

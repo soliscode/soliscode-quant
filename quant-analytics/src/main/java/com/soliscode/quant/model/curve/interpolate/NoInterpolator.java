@@ -11,6 +11,12 @@ package com.soliscode.quant.model.curve.interpolate;
 public class NoInterpolator implements Interpolator {
 
     /**
+     * Creates a new {@code NoInterpolator}.
+     */
+    public NoInterpolator() {
+    }
+
+    /**
      * Does not do any interpolation and always throws a {@link UnsupportedOperationException}.
      *
      * @param lowerIndex the index of the point with the lower x-coordinate.

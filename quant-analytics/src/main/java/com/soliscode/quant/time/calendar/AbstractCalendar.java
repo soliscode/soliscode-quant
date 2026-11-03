@@ -1,10 +1,13 @@
 package com.soliscode.quant.time.calendar;
 
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+import com.soliscode.quant.core.util.Preconditions;
 
 /**
  * This is the base class for most holiday calendars. Subclasses only need to define a list of
@@ -35,11 +38,11 @@ public abstract class AbstractCalendar implements Calendar {
 
     /**
      * Default constructor used by subclasses of {@code AbstractCalendar}.
-     * @param name The name of the calendar.
+     * @param nameArg The name of the calendar.
      */
-    public AbstractCalendar(final String name) {
-        Preconditions.notNull(name);
-        this.name = name;
+    public AbstractCalendar(final String nameArg) {
+        Preconditions.notNull(nameArg);
+        this.name = nameArg;
     }
 
     /**
@@ -82,7 +85,7 @@ public abstract class AbstractCalendar implements Calendar {
             // todo: We should initialize the index in the constructor if possible to make the delay more predictable.
             holidayIndex = new HashSet<>();
             for (int year = MIN_INDEX_YEAR; year <= MAX_INDEX_YEAR; year++) {
-                for (Holiday holiday : getHolidays()) {
+                for (final Holiday holiday : getHolidays()) {
                     if (holiday.existsInYear(year)) {
                         holidayIndex.add(holiday.observedDateForYear(year));
                     }
@@ -103,6 +106,7 @@ public abstract class AbstractCalendar implements Calendar {
     /**
      * {@inheritDoc}
      */
+    @Override
     public List<DayOfWeek> getWeekendDays() {
         return STANDARD_WEEKEND_DAYS;
     }
@@ -110,6 +114,7 @@ public abstract class AbstractCalendar implements Calendar {
     /**
      * {@inheritDoc}
      */
+    @Override
     public boolean isHoliday(final LocalDate date) {
         if (isWeekendDay(date)) {
             return true;
@@ -118,7 +123,7 @@ public abstract class AbstractCalendar implements Calendar {
             if (year >= MIN_INDEX_YEAR && year <= MAX_INDEX_YEAR) {
                 return getHolidayIndex().contains(date);
             } else {
-                for (Holiday holiday : getHolidays()) {
+                for (final Holiday holiday : getHolidays()) {
                     if (holiday.isObserved(date)) {
                         return true;
                     }

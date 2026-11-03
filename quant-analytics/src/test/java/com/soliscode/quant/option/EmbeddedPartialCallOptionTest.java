@@ -1,23 +1,31 @@
 package com.soliscode.quant.option;
 
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.aggregator.*;
+import org.junit.jupiter.params.aggregator.AggregateWith;
+import org.junit.jupiter.params.aggregator.ArgumentsAccessor;
+import org.junit.jupiter.params.aggregator.ArgumentsAggregator;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+
 import com.soliscode.quant.TestDataUtils;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.option.style.*;
-
-import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Stream;
+import com.soliscode.quant.option.style.AmericanOptionStyle;
+import com.soliscode.quant.option.style.BermudanOptionStyle;
+import com.soliscode.quant.option.style.EuropeanOptionStyle;
+import com.soliscode.quant.option.style.OptionStyle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -63,7 +71,7 @@ public class EmbeddedPartialCallOptionTest {
                 getConstructorArgsProvider());
     }
 
-    @ParameterizedTest()
+    @ParameterizedTest
     @MethodSource("getConstructorArgsProvider")
     public void testConstructor(final double price, final double notional, final boolean isDefeased,
             final OptionStyle style) {
@@ -84,7 +92,7 @@ public class EmbeddedPartialCallOptionTest {
     @Test
     public void testHashCode() {
         final Set<Integer> codes = new HashSet<>();
-        for (EmbeddedPartialCallOption option : getConstructedObjects()) {
+        for (final EmbeddedPartialCallOption option : getConstructedObjects()) {
             int code = option.hashCode();
             assertThat(codes).doesNotContain(code);
             codes.add(code);
@@ -94,8 +102,8 @@ public class EmbeddedPartialCallOptionTest {
     @Test
     public void testEquals() {
         List<EmbeddedPartialCallOption> options = getConstructedObjects();
-        for (EmbeddedPartialCallOption option : options) {
-            for (EmbeddedPartialCallOption other : options) {
+        for (final EmbeddedPartialCallOption option : options) {
+            for (final EmbeddedPartialCallOption other : options) {
                 if (option == other) {
                     assertThat(option).isEqualTo(other);
 
@@ -183,17 +191,26 @@ public class EmbeddedPartialCallOptionTest {
         OptionStyle american1 = new AmericanOptionStyle(LocalDate.of(2020, 5, 17), LocalDate.of(2025, 5, 17), 0);
 
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
-            //           date,                      price, notional, style,     pv,    strategy,                      original, current, exercised, cash, notional
-            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 100.0,    american1, 102.0, ExerciseStrategy.OPTIMAL_FULL, 100.0,    100.0,   true,      100.0, 100.0),  // in-the-money call.
-            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 100.0,    american1, 98.0,  ExerciseStrategy.OPTIMAL_FULL, 100.0,    100.0,   false,       0.0,   0.0),  // out-of-the-money call
-            Arguments.of(LocalDate.of(2023, 5, 17), 101.0, 100.0,    american1, 102.0, ExerciseStrategy.OPTIMAL_FULL, 100.0,    100.0,   true,      101.0, 100.0),  // in-the-money premium call
-            Arguments.of(LocalDate.of(2023, 5, 17), 101.0, 100.0,    american1, 100.5, ExerciseStrategy.OPTIMAL_FULL, 100.0,    100.0,   false,       0.0,   0.0),  // out-of-the-money premium call
-            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 100.0,    american1, 102.0, ExerciseStrategy.NEVER,        100.0,    100.0,   false,       0.0,   0.0),  // in-the-money call, strategy=never
-            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 100.0,    american1, 98.0,  ExerciseStrategy.ALWAYS_FULL,  100.0,    100.0,   true,      100.0, 100.0),   // out-of-the-money call, strategy=always
-            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 10.0,     american1, 102.0, ExerciseStrategy.OPTIMAL_PROPORTIONAL, 100.0,    100.0,   true,      10.0, 10.0),  // in-the-money call, proportional
-            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 10.0,     american1, 98.0,  ExerciseStrategy.ALWAYS_PROPORTIONAL,  100.0,    100.0,   true,      10.0, 10.0)   // out-of-the-money call, strategy=always
-            //CHECKSTYLE.ON: LineLength
+            //           date,                      price, notional, style,     pv,    strategy,
+            //           original, current, exercised, cash, notional
+            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 100.0,    american1, 102.0, ExerciseStrategy.OPTIMAL_FULL,
+                         100.0,    100.0,   true,      100.0, 100.0),  // in-the-money call.
+            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 100.0,    american1, 98.0,  ExerciseStrategy.OPTIMAL_FULL,
+                         100.0,    100.0,   false,       0.0,   0.0),  // out-of-the-money call
+            Arguments.of(LocalDate.of(2023, 5, 17), 101.0, 100.0,    american1, 102.0, ExerciseStrategy.OPTIMAL_FULL,
+                         100.0,    100.0,   true,      101.0, 100.0),  // in-the-money premium call
+            Arguments.of(LocalDate.of(2023, 5, 17), 101.0, 100.0,    american1, 100.5, ExerciseStrategy.OPTIMAL_FULL,
+                         100.0,    100.0,   false,       0.0,   0.0),  // out-of-the-money premium call
+            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 100.0,    american1, 102.0, ExerciseStrategy.NEVER,
+                         100.0,    100.0,   false,       0.0,   0.0),  // in-the-money call, strategy=never
+            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 100.0,    american1, 98.0,  ExerciseStrategy.ALWAYS_FULL,
+                         100.0,    100.0,   true,      100.0, 100.0),   // out-of-the-money call, strategy=always
+            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 10.0,     american1, 102.0,
+                         ExerciseStrategy.OPTIMAL_PROPORTIONAL,
+                         100.0,    100.0,   true,      10.0, 10.0),  // in-the-money call, proportional
+            Arguments.of(LocalDate.of(2023, 5, 17), 100.0, 10.0,     american1, 98.0,
+                         ExerciseStrategy.ALWAYS_PROPORTIONAL,
+                         100.0,    100.0,   true,      10.0, 10.0)   // out-of-the-money call, strategy=always
         );
     }
 

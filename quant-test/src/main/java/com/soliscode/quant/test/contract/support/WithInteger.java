@@ -17,13 +17,14 @@
 package com.soliscode.quant.test.contract.support;
 
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.test.contract.object.ObjectContract;
-import com.soliscode.quant.test.provider.*;
+
+import com.soliscode.quant.test.provider.IntegerNumberProvider;
+import com.soliscode.quant.test.provider.IntegerProvider;
 
 /// Provides an implementation of the [#provider()] method that provides instances of [Integer].
 ///
 /// @author evanbergstrom
-/// @see ObjectContract
+/// @see com.soliscode.quant.test.contract.object.ObjectContract
 /// @see IntegerProvider
 /// @since 1.0
 public interface WithInteger extends IntegerSupport<Integer> {

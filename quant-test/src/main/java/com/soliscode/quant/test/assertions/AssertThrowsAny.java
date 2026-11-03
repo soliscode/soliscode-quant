@@ -16,11 +16,11 @@
 
 package com.soliscode.quant.test.assertions;
 
-import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.function.Executable;
-
 import java.util.Collection;
 import java.util.function.Supplier;
+
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.function.Executable;
 
 import static java.lang.String.format;
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
@@ -63,9 +63,8 @@ public final class AssertThrowsAny {
                                        final @NotNull Executable executable, final Object messageOrSupplier) {
         try {
             executable.execute();
-        }
-        catch (Throwable actualException) {
-            for (Class<?> expectedType : expectedTypes) {
+        } catch (final Throwable actualException) {
+            for (final Class<?> expectedType : expectedTypes) {
                 if (expectedType.isInstance(actualException)) {
                     return;
                 }

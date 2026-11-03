@@ -16,11 +16,11 @@
 
 package com.soliscode.quant.test.assertions.collection;
 
-import org.junit.platform.commons.util.StringUtils;
-import org.opentest4j.AssertionFailedError;
-
 import java.util.Collection;
 import java.util.function.Supplier;
+
+import org.junit.platform.commons.util.StringUtils;
+import org.opentest4j.AssertionFailedError;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
@@ -80,7 +80,7 @@ final class AssertContains extends IterableAssertion {
                 throw buildException(expected, actual, messageOrSupplier);
             }
         } else {
-            for (Object e : actual) {
+            for (final Object e : actual) {
                 if (e.equals(expected)) {
                     return;
                 }

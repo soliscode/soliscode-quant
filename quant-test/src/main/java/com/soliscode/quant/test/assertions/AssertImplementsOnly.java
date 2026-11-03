@@ -1,10 +1,12 @@
 package com.soliscode.quant.test.assertions;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.function.Supplier;
 
-import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 import static com.soliscode.quant.test.util.CollectionTestOps.toCSVString;
+import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
 /// A collection of utility methods that support asserting that an object is an instance of a class that implements
 /// interfaces only from a set of permitted interfaces.
@@ -38,15 +40,18 @@ public final class AssertImplementsOnly {
         }
     }
 
-    private static void failImplementsOnly(Collection<Class<?>> expected, Object actual, Object messageOrSupplier) {
-        if (messageOrSupplier == null) {
-            Collection<Class<?>> unexpectedInterfaces = new ArrayList<>(Arrays.asList(actual.getClass().getInterfaces()));
+    private static void failImplementsOnly(final Collection<Class<?>> expected, final Object actual,
+                                           final Object messageOrSupplier) {
+        Object message = messageOrSupplier;
+        if (message == null) {
+            Collection<Class<?>> unexpectedInterfaces =
+                    new ArrayList<>(Arrays.asList(actual.getClass().getInterfaces()));
             unexpectedInterfaces.removeAll(expected);
-            messageOrSupplier = actual.getClass() + " is expected to only be an instance of " + toCSVString(expected) +
+            message = actual.getClass() + " is expected to only be an instance of " + toCSVString(expected) +
                     " but is an instance of " + toCSVString(unexpectedInterfaces);
         }
         assertionFailure()
-                .message(messageOrSupplier)
+                .message(message)
                 .expected(expected)
                 .actual(actual)
                 .buildAndThrow();

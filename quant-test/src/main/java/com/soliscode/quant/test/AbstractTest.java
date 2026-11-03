@@ -16,13 +16,14 @@
 
 package com.soliscode.quant.test;
 
-import com.soliscode.quant.test.contract.support.ContractSupport;
-
 /// Utility class for adding optional method support to contract classes.
 ///
 /// @author evanbergstrom
 /// @since 1.0
-/// @see ContractSupport
+/// @see com.soliscode.quant.test.contract.support.ContractSupport
 public abstract class AbstractTest extends OptionalMethodSupport {
 
+    /// Creates a test with no unsupported methods.
+    public AbstractTest() {
+    }
 }

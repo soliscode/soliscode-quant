@@ -16,23 +16,24 @@ public class MissingFactorException extends RuntimeException {
     /**
      * Constructor on the missing key.
      *
-     * @param factorKey the missing factor key.
+     * @param factorKeyArg the missing factor key.
      */
-    public MissingFactorException(final Symbol<?> factorKey) {
-        super("Missing market factor [" + factorKey.getKey() + "] of type " + factorKey.getClass().getSimpleName());
-        this.factorKey = factorKey;
+    public MissingFactorException(final Symbol<?> factorKeyArg) {
+        super("Missing market factor [" + factorKeyArg.getKey() + "] of type "
+                + factorKeyArg.getClass().getSimpleName());
+        this.factorKey = factorKeyArg;
     }
 
     /**
      * Constructor on the missing key and an additional message.
      *
-     * @param factorKey the missing factor key.
+     * @param factorKeyArg the missing factor key.
      * @param message the additional message.
     */
-    public MissingFactorException(final Symbol<?> factorKey, final String message) {
-        super("Missing market factor [" + factorKey.getKey() + "] of type " + factorKey.getClass().getSimpleName()
+    public MissingFactorException(final Symbol<?> factorKeyArg, final String message) {
+        super("Missing market factor [" + factorKeyArg.getKey() + "] of type " + factorKeyArg.getClass().getSimpleName()
              + ":" + message);
-        this.factorKey = factorKey;
+        this.factorKey = factorKeyArg;
     }
 
     /**

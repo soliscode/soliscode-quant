@@ -1,11 +1,27 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+import java.util.Optional;
+
+import com.soliscode.quant.calc.BondAnalysis;
+import com.soliscode.quant.calc.BondCalculations;
+import com.soliscode.quant.calc.CashflowCalculations;
+import com.soliscode.quant.calc.CashflowOASCalculations;
+import com.soliscode.quant.calc.CashflowZSpreadCalculations;
+import com.soliscode.quant.calc.OASAnalysis;
+import com.soliscode.quant.calc.YieldAnalysis;
+import com.soliscode.quant.calc.ZSpreadAnalysis;
 import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.calc.*;
 import com.soliscode.quant.instrument.spec.BondSpec;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
-import com.soliscode.quant.market.quote.*;
+import com.soliscode.quant.market.quote.OASQuote;
+import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
+import com.soliscode.quant.market.quote.SpreadQuote;
+import com.soliscode.quant.market.quote.YieldQuote;
+import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
@@ -15,9 +31,6 @@ import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.Optional;
 
 /**
  * The implementation base class for instrument classes that implement the {@link Bond} interface.
@@ -39,27 +52,27 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      * The fields constructor for {@code AbstractBond}. This will be called by subclasses of AbstractBond.
      *
      * @param market                Market the bonds trades in.
-     * @param firstSettleDate       Date the bond can settle after issuance.
-     * @param maturityDate          Date the bond matures and the final principal payment is made.
+     * @param firstSettleDateArg    Date the bond can settle after issuance.
+     * @param maturityDateArg       Date the bond matures and the final principal payment is made.
      * @param calendar              Calendar used to define the business days for the market.
-     * @param yieldBasis            Basis used for computing the yield.
-     * @param originalNotional      The original notional amount for the bond.
-     * @param offeringYield         Yield of the bond based upon it's offering price.
-     * @param offeringPrice         Price at offering.
-     * @param priceConvention       The convention used to quote the price of the bond.
+     * @param yieldBasisArg         Basis used for computing the yield.
+     * @param originalNotionalArg   The original notional amount for the bond.
+     * @param offeringYieldArg      Yield of the bond based upon it's offering price.
+     * @param offeringPriceArg      Price at offering.
+     * @param priceConventionArg    The convention used to quote the price of the bond.
      */
-    protected AbstractBond(final BondMarket market, final LocalDate firstSettleDate, final LocalDate maturityDate,
-                final Calendar calendar, final InterestRateBasis yieldBasis,
-                final double originalNotional, final double offeringYield, final double offeringPrice,
-                final PriceConvention priceConvention) {
+    protected AbstractBond(final BondMarket market, final LocalDate firstSettleDateArg, final LocalDate maturityDateArg,
+                final Calendar calendar, final InterestRateBasis yieldBasisArg,
+                final double originalNotionalArg, final double offeringYieldArg, final double offeringPriceArg,
+                final PriceConvention priceConventionArg) {
         super(market, calendar);
-        this.firstSettleDate = firstSettleDate;
-        this.maturityDate = maturityDate;
-        this.yieldBasis = yieldBasis;
-        this.originalNotional = originalNotional;
-        this.offeringYield = offeringYield;
-        this.offeringPrice = offeringPrice;
-        this.priceConvention = priceConvention;
+        this.firstSettleDate = firstSettleDateArg;
+        this.maturityDate = maturityDateArg;
+        this.yieldBasis = yieldBasisArg;
+        this.originalNotional = originalNotionalArg;
+        this.offeringYield = offeringYieldArg;
+        this.offeringPrice = offeringPriceArg;
+        this.priceConvention = priceConventionArg;
     }
 
     /**
@@ -135,7 +148,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
     @Override
     public double presentValueFromZSpread(final ZSpreadQuote quote, final Scenario scenario) {
         ZeroRateCurve zeroCurve = scenario.getFactor(quote.getDiscountCurveSymbol());
-        return CashflowZSpreadCalculations.presentValueFromZSpread(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
+        return CashflowZSpreadCalculations.presentValueFromZSpread(getCashflows(), quote.getTradeDate(),
+                quote.getSettleDate(),
                 quote.getValue(), zeroCurve, getOptions(), getOptionConvention(), scenario);
     }
 
@@ -143,6 +157,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
     /**
      * {@inheritDoc}
      */
+    @Override
     public double presentValueFromOAS(final OASQuote quote, final Scenario scenario) {
         RateLattice lattice = getLatticeFromScenario(this, scenario);
         return CashflowOASCalculations.presentValueFromOAS(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
@@ -710,6 +725,11 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             this.priceConventionOption = Optional.of(other.getPriceConvention());
         }
 
+        /**
+         * Creates a builder and sets the default values from a specification.
+         *
+         * @param spec The specification that sets the default values.
+         */
         protected Builder(final BondSpec<B, I> spec) {
             spec.setDefaults(self());
         }

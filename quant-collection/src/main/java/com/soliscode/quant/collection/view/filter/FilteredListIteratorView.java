@@ -21,6 +21,10 @@ import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+/// A list iterator over the elements of an underlying list iterator that satisfy a filter, skipping any elements
+/// that do not satisfy it.
+///
+/// @param <E> the class of the elements returned by the iterator.
 public class FilteredListIteratorView<E> implements ListIterator<E> {
 
     private final ListIterator<E> iterator;
@@ -30,12 +34,18 @@ public class FilteredListIteratorView<E> implements ListIterator<E> {
     private E lookBehind = null;
     private int lookBehindIndex = -1;
 
-    public FilteredListIteratorView(final ListIterator<E> iterator, final Predicate<? super E> filter) {
-        this.iterator = iterator;
-        this.filter = filter;
+    /// Constructs a filtered view of the specified list iterator using the provided predicate.
+    ///
+    /// @param iteratorArg the list iterator that will be filtered.
+    /// @param filterArg the filter that the elements must satisfy.
+    public FilteredListIteratorView(final ListIterator<E> iteratorArg, final Predicate<? super E> filterArg) {
+        this.iterator = iteratorArg;
+        this.filter = filterArg;
 
         // If the list has any filtered elements, the iterator should start on the first filtered element.
-        if (hasNext()) next();
+        if (hasNext()) {
+            next();
+        }
     }
 
 
@@ -162,11 +172,12 @@ public class FilteredListIteratorView<E> implements ListIterator<E> {
     }
 
     @Override
-    public void forEachRemaining(Consumer<? super E> action) {
+    public void forEachRemaining(final Consumer<? super E> action) {
         if (lookBehind != null) {
             action.accept(lookBehind);
             lookBehind = null;
-        } if (lookAhead != null) {
+        }
+        if (lookAhead != null) {
             action.accept(lookAhead);
             lookAhead = null;
         }
@@ -178,13 +189,13 @@ public class FilteredListIteratorView<E> implements ListIterator<E> {
     }
 
     @Override
-    public void set(E e) {
+    public void set(final E e) {
         resetToCurrent();
         iterator.set(e);
     }
 
     @Override
-    public void add(E e) {
+    public void add(final E e) {
         resetToCurrent();
         iterator.set(e);
     }

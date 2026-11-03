@@ -15,11 +15,15 @@
  */
 package com.soliscode.quant.test.breakable;
 
-import org.jetbrains.annotations.Contract;
-import com.soliscode.quant.test.contract.CollectionMethods;
-
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.NoSuchElementException;
 import java.util.function.Consumer;
+
+import org.jetbrains.annotations.Contract;
+
+import com.soliscode.quant.test.contract.CollectionMethods;
 
 /// An iterator that can be broken in well-defined ways in order to test collection utilities or testing classes.
 ///
@@ -34,7 +38,6 @@ import java.util.function.Consumer;
 /// @since 1.0
 /// @see Iterator
 public class BreakableIterator<E> extends AbstractBreakable implements Iterator<E> {
-    private final Iterator<E> iterator;
 
     /// The iterator will always have no elements
     public static final Break ITERATOR_IS_ALWAYS_EMPTY = new Break("iterator has no elements");
@@ -43,59 +46,70 @@ public class BreakableIterator<E> extends AbstractBreakable implements Iterator<
     public static final Break ITERATOR_SKIPS_FIRST_ELEMENT = new Break("iterator skips the first element.");
 
     /// The iterator `hasNext` method will always return a true.
-    /// @see BreakableIterator#hasNext();
-    public static final Break ITERATOR_HAS_NEXT_ALWAYS_RETURNS_TRUE = new Break("iterator hasNext always returns true.");
+    /// @see BreakableIterator#hasNext()
+    public static final Break ITERATOR_HAS_NEXT_ALWAYS_RETURNS_TRUE =
+            new Break("iterator hasNext always returns true.");
 
     /// The iterator `hasNext` method will always return a false.
-    /// @see BreakableIterator#hasNext();
-    public static final Break ITERATOR_HAS_NEXT_ALWAYS_RETURNS_FALSE = new Break("iterator hasNext always returns false.");
+    /// @see BreakableIterator#hasNext()
+    public static final Break ITERATOR_HAS_NEXT_ALWAYS_RETURNS_FALSE =
+            new Break("iterator hasNext always returns false.");
 
     /// The iterator `hasNext` method will always return the opposite value
-    /// @see BreakableIterator#hasNext();
-    public static final Break ITERATOR_HAS_NEXT_RETURNS_OPPOSITE_VALUE = new Break("iterator hasNext always returns opposite value");
+    /// @see BreakableIterator#hasNext()
+    public static final Break ITERATOR_HAS_NEXT_RETURNS_OPPOSITE_VALUE =
+            new Break("iterator hasNext always returns opposite value");
 
     /// The iterator `next` method will always return `null`
-    /// @see BreakableIterator#next();
+    /// @see BreakableIterator#next()
     public static final Break ITERATOR_NEXT_ALWAYS_RETURNS_NULL = new Break("iterator next method returns null");
 
     /// The iterator `next` method will always return `null`
-    /// @see BreakableIterator#next();
-    public static final Break ITERATOR_NEXT_THROWS_WRONG_EXCEPTION = new Break("iterator next method always returns null");
+    /// @see BreakableIterator#next()
+    public static final Break ITERATOR_NEXT_THROWS_WRONG_EXCEPTION =
+            new Break("iterator next method always returns null");
 
     /// The iterator 'remove' method does not remove the element at the current iterator position.
-    /// @see BreakableIterator#remove();
-    public static final Break ITERATOR_REMOVE_DOES_NOT_REMOVE_ELEMENT = new Break("iterator remove does not remove elements");
+    /// @see BreakableIterator#remove()
+    public static final Break ITERATOR_REMOVE_DOES_NOT_REMOVE_ELEMENT =
+            new Break("iterator remove does not remove elements");
 
     /// The iterator 'remove' method throws the wrong exception for an illegal state
-    /// @see BreakableIterator#remove();
-    public static final Break ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_FOR_ILLEGAL_STATE = new Break("iterator remove throws wrong exception for illegal state");
+    /// @see BreakableIterator#remove()
+    public static final Break ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_FOR_ILLEGAL_STATE =
+            new Break("iterator remove throws wrong exception for illegal state");
 
     /// The iterator 'remove' method throws the wrong exception nif it is not supported.
-    /// @see BreakableIterator#remove();
-    public static final Break ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED = new Break("iterator remove method throws wrong exception if not supported.");
+    /// @see BreakableIterator#remove()
+    public static final Break ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED =
+            new Break("iterator remove method throws wrong exception if not supported.");
 
     /// The iterator 'forEachRemaining' does not call the action
-    /// @see BreakableIterator#forEachRemaining(Consumer);
-    public static final Break ITERATOR_FOR_EACH_REMAINING_DOES_NOT_CALL_ACTION = new Break("iterator forEachRemaining does not call action");
+    /// @see BreakableIterator#forEachRemaining(Consumer)
+    public static final Break ITERATOR_FOR_EACH_REMAINING_DOES_NOT_CALL_ACTION =
+            new Break("iterator forEachRemaining does not call action");
 
     /// The iterator 'forEachRemaining' throws the wrong exception for a `null` argument.
-    /// @see BreakableIterator#forEachRemaining(Consumer);
-    public static final Break ITERATOR_FOR_EACH_REMAINING_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT = new Break("iterator forEachRemaining throws wrong exception for null argument.");
+    /// @see BreakableIterator#forEachRemaining(Consumer)
+    public static final Break ITERATOR_FOR_EACH_REMAINING_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT =
+            new Break("iterator forEachRemaining throws wrong exception for null argument.");
+
+    private final Iterator<E> iterator;
 
     /// Constructs a breakable iterator from a iterator that will provide the implementation.
     ///
-    /// @param iterator The iterator that will provide the implementation
+    /// @param iteratorArg The iterator that will provide the implementation
     /// @param breaks The breaks that define how the iterator is broken.
     /// @param characteristics A mask that indicates the characteristics of the iterator.
-    public BreakableIterator(final Iterator<E> iterator, final Collection<Break> breaks, final int characteristics) {
+    public BreakableIterator(final Iterator<E> iteratorArg, final Collection<Break> breaks, final int characteristics) {
         super(breaks);
         if (hasBreak(ITERATOR_IS_ALWAYS_EMPTY)) {
             this.iterator = Collections.emptyIterator();
         } else {
-            this.iterator = iterator;
+            this.iterator = iteratorArg;
         }
-        if (hasBreak(ITERATOR_SKIPS_FIRST_ELEMENT) && iterator.hasNext()) {
-            iterator.next();
+        if (hasBreak(ITERATOR_SKIPS_FIRST_ELEMENT) && iteratorArg.hasNext()) {
+            iteratorArg.next();
         }
     }
 
@@ -157,7 +171,7 @@ public class BreakableIterator<E> extends AbstractBreakable implements Iterator<
             } else {
                 return element;
             }
-        } catch (NoSuchElementException e) {
+        } catch (final NoSuchElementException e) {
             if (hasBreak(ITERATOR_NEXT_THROWS_WRONG_EXCEPTION)) {
                 throw new RuntimeException();
             } else {
@@ -171,8 +185,8 @@ public class BreakableIterator<E> extends AbstractBreakable implements Iterator<
     /// #Breaks
     /// This method can be broken using the following collection breaks:
     /// - [ITERATOR_REMOVE_DOES_NOT_REMOVE_ELEMENT][BreakableIterator#ITERATOR_REMOVE_DOES_NOT_REMOVE_ELEMENT]
-    /// - [ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED][BreakableIterator#ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED]
-    /// - [ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_FOR_ILLEGAL_STATE][BreakableIterator#ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_FOR_ILLEGAL_STATE]
+    /// - [#ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED]
+    /// - [#ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_FOR_ILLEGAL_STATE]
     ///
     /// A iterator that has any of these breaks can be constructed using the `BreakableIterator` builder:
     /// ```java
@@ -190,7 +204,7 @@ public class BreakableIterator<E> extends AbstractBreakable implements Iterator<
             if (!hasBreak(ITERATOR_REMOVE_DOES_NOT_REMOVE_ELEMENT)) {
                 try {
                     iterator.remove();
-                } catch (UnsupportedOperationException e) {
+                } catch (final UnsupportedOperationException e) {
                     if (hasBreak(ITERATOR_REMOVE_THROWS_WRONG_EXCEPTION_FOR_ILLEGAL_STATE)) {
                         throw new RuntimeException();
                     } else {
@@ -211,8 +225,8 @@ public class BreakableIterator<E> extends AbstractBreakable implements Iterator<
     ///
     /// #Breaks
     /// This method can be broken using the following iterable breaks:
-    /// - [ITERATOR_FOR_EACH_REMAINING_DOES_NOT_CALL_ACTION][BreakableIterator#ITERATOR_FOR_EACH_REMAINING_DOES_NOT_CALL_ACTION]
-    /// - [ITERATOR_FOR_EACH_REMAINING_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT][BreakableIterator#ITERATOR_FOR_EACH_REMAINING_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT]
+    /// - [#ITERATOR_FOR_EACH_REMAINING_DOES_NOT_CALL_ACTION]
+    /// - [#ITERATOR_FOR_EACH_REMAINING_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT]
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
     /// ```java

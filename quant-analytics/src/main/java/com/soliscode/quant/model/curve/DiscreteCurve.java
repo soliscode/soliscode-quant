@@ -1,9 +1,16 @@
 package com.soliscode.quant.model.curve;
 
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.model.curve.interpolate.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-import java.util.*;
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.model.curve.interpolate.ExtrapolationMethod;
+import com.soliscode.quant.model.curve.interpolate.ExtrapolationMethods;
+import com.soliscode.quant.model.curve.interpolate.Extrapolator;
+import com.soliscode.quant.model.curve.interpolate.InterpolationMethod;
+import com.soliscode.quant.model.curve.interpolate.InterpolationMethods;
+import com.soliscode.quant.model.curve.interpolate.Interpolator;
 
 /**
  * A curve with discrete points that supports interpolation and extrapolation.
@@ -20,31 +27,31 @@ public class DiscreteCurve implements Curve {
 
     /**
      * Fields constructor for {@code DiscreteCurve} objects.
-     * @param points The curve points.
-     * @param interpolator The interpolator to use for values between the discrete points.
-     * @param lowerExtrapolator The extrapolator to use for values above the highest discrete point.
-     * @param higherExtrapolator The extrapolator to use for values below the lowest discrete point.
+     * @param pointsArg The curve points.
+     * @param interpolatorArg The interpolator to use for values between the discrete points.
+     * @param lowerExtrapolatorArg The extrapolator to use for values above the highest discrete point.
+     * @param higherExtrapolatorArg The extrapolator to use for values below the lowest discrete point.
      * @throws NullPointerException if any of the arguments are null.
      */
-    public DiscreteCurve(final List<Point> points, final Interpolator interpolator,
-            final Extrapolator lowerExtrapolator, final Extrapolator higherExtrapolator) {
-        Preconditions.notNull(points, interpolator, lowerExtrapolator, higherExtrapolator);
-        this.points = points;
-        this.interpolator = interpolator;
-        this.lowerExtrapolator = lowerExtrapolator;
-        this.higherExtrapolator = higherExtrapolator;
+    public DiscreteCurve(final List<Point> pointsArg, final Interpolator interpolatorArg,
+            final Extrapolator lowerExtrapolatorArg, final Extrapolator higherExtrapolatorArg) {
+        Preconditions.notNull(pointsArg, interpolatorArg, lowerExtrapolatorArg, higherExtrapolatorArg);
+        this.points = pointsArg;
+        this.interpolator = interpolatorArg;
+        this.lowerExtrapolator = lowerExtrapolatorArg;
+        this.higherExtrapolator = higherExtrapolatorArg;
     }
 
     /**
      * Constructor for a {@code DiscreteCurve} with no points.
-     * @param interpolator The interpolator to use for values between the discrete points.
-     * @param lowerExtrapolator The extrapolator to use for values above the highest discrete point.
-     * @param higherExtrapolator The extrapolator to use for values below the lowest discrete point.
+     * @param interpolatorArg The interpolator to use for values between the discrete points.
+     * @param lowerExtrapolatorArg The extrapolator to use for values above the highest discrete point.
+     * @param higherExtrapolatorArg The extrapolator to use for values below the lowest discrete point.
      * @throws NullPointerException if any of the arguments are null.
      */
-    public DiscreteCurve(final Interpolator interpolator, final Extrapolator lowerExtrapolator,
-            final Extrapolator higherExtrapolator) {
-        this(new ArrayList<>(), interpolator, lowerExtrapolator, higherExtrapolator);
+    public DiscreteCurve(final Interpolator interpolatorArg, final Extrapolator lowerExtrapolatorArg,
+            final Extrapolator higherExtrapolatorArg) {
+        this(new ArrayList<>(), interpolatorArg, lowerExtrapolatorArg, higherExtrapolatorArg);
     }
 
     @Override
@@ -104,12 +111,12 @@ public class DiscreteCurve implements Curve {
         /**
          * Constructor for {@code DiscreteCurve.Point} objects.
          *
-         * @param xValue the x-coordinate.
-         * @param yValue the y-coordinate.
+         * @param xValueArg the x-coordinate.
+         * @param yValueArg the y-coordinate.
          */
-        public Point(final double xValue, final double yValue) {
-            this.xValue = xValue;
-            this.yValue = yValue;
+        public Point(final double xValueArg, final double yValueArg) {
+            this.xValue = xValueArg;
+            this.yValue = yValueArg;
         }
 
         @Override
@@ -142,6 +149,12 @@ public class DiscreteCurve implements Curve {
         private InterpolationMethod interpolation = InterpolationMethods.LINEAR;
         private ExtrapolationMethod lowerExtrapolation = ExtrapolationMethods.CONSTANT;
         private ExtrapolationMethod higherExtrapolation = ExtrapolationMethods.CONSTANT;
+
+        /**
+         * Creates a new {@code Builder}.
+         */
+        public Builder() {
+        }
 
         /**
          * {@inheritDoc}

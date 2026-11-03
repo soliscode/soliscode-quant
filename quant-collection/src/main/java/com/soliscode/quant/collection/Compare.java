@@ -26,6 +26,9 @@ import java.util.function.Function;
 /// @since 1.0.0
 public final class Compare {
 
+    private static final Comparator<LocalDate> NATURAL_DATE_ORDER = Comparator.naturalOrder();
+    private static final Comparator<LocalDate> REVERSE_DATE_ORDER = Comparator.reverseOrder();
+
     private Compare() {
     }
 
@@ -114,8 +117,6 @@ public final class Compare {
         return NATURAL_DATE_ORDER;
     }
 
-    private static final Comparator<LocalDate> NATURAL_DATE_ORDER = Comparator.naturalOrder();
-
 
     /// The [LocalDate] class does not implement the [Comparable] interface. This method returns a comparator that
     /// implements the reverse ordering (*i.e. latest to earliest*) on dates.
@@ -124,8 +125,6 @@ public final class Compare {
     public static Comparator<LocalDate> reverseDateOrder() {
         return REVERSE_DATE_ORDER;
     }
-
-    private static final Comparator<LocalDate> REVERSE_DATE_ORDER = Comparator.reverseOrder();
 
     /// Create a comparator for comparable objects that implements the natural ordering for the objects based upon
     /// a mapping of that object to a comparable type.

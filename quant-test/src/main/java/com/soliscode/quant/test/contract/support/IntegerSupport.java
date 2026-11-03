@@ -1,6 +1,7 @@
 package com.soliscode.quant.test.contract.support;
 
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.test.provider.IntegerNumberProvider;
 
 /// Common interface for contracts that test classes that implement the [Number] interface and have integer values

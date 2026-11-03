@@ -1,17 +1,22 @@
 package com.soliscode.quant.test.contract.collection;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.assertions.Assertions;
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 import com.soliscode.quant.test.util.MatchNothing;
 
-import java.util.*;
-
-import static org.junit.jupiter.api.Assertions.*;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsNone;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertDoesNotContain;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// This interface tests if a collection class has implemented the `removeAll` method correctly.
 ///

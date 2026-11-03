@@ -16,10 +16,10 @@
 
 package com.soliscode.quant.test.interfaces;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.ArrayList;
 import java.util.List;
+
+import org.jetbrains.annotations.NotNull;
 
 /// The `NumberOnly` lass wraps any object and only exposes the methods on the [Number] interface. This is used for
 /// testing a class or method implementation that operates on a `Number` without any optimizations for the
@@ -36,16 +36,17 @@ import java.util.List;
 /// @since 1.0
 public class NumberOnly extends Number {
 
+    /// The number this instance wraps.
     private final Number number;
 
     /// Creates an instance of `NumberOnly` that wraps an instance of `Number` and narrows the interface to only the
     /// methods available in the `Number` interface.
-    /// @param number an instance of number to wrap.
-    public NumberOnly(final @NotNull Number number) {
-        if (number instanceof NumberOnly other) {
+    /// @param numberArg an instance of number to wrap.
+    public NumberOnly(final @NotNull Number numberArg) {
+        if (numberArg instanceof NumberOnly other) {
             this.number = other.number;
         } else {
-            this.number = number;
+            this.number = numberArg;
         }
     }
 
@@ -57,10 +58,11 @@ public class NumberOnly extends Number {
 
     /// {@inheritDoc}
     @Override
-    public boolean equals(Object obj) {
+    public boolean equals(final Object obj) {
         if (obj instanceof NumberOnly only) {
             return number.equals(only.number);
-        } if (obj instanceof Number n) {
+        }
+        if (obj instanceof Number n) {
             return number.equals(n);
         } else {
             return false;
@@ -102,7 +104,7 @@ public class NumberOnly extends Number {
     /// @return a list of `NumberOnly` values.
     public static List<NumberOnly> listOf(final int... values) {
         List<NumberOnly> result = new ArrayList<>(values.length);
-        for (int i : values) {
+        for (final int i : values) {
             result.add(new NumberOnly(i));
         }
         return result;

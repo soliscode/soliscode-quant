@@ -27,6 +27,12 @@ import org.jetbrains.annotations.NotNull;
 public class MatchNothing implements Comparable<MatchNothing> {
 
     /**
+     * Creates an object that matches no other object.
+     */
+    public MatchNothing() {
+    }
+
+    /**
      * Always returns {@code false}.
      * @param obj The object to compare for equality (not used).
      * @return The value {@code false}.

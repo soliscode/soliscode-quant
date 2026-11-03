@@ -1,15 +1,18 @@
 package com.soliscode.quant.market.quote;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.market.*;
-import com.soliscode.quant.model.RatePath;
-import com.soliscode.quant.model.Scenario;
-
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.market.Market;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.model.RatePath;
+import com.soliscode.quant.model.Scenario;
 
 /**
  * Quote for an instrument on the market by spread to a benchmark rate.
@@ -25,33 +28,33 @@ public class SpreadQuote extends AbstractQuote {
     /**
      * Creates a spread quote for the specified price, benchmark rate and market.
      *
-     * @param spread              The spread that was quoted to the market.
-     * @param benchmarkRateSymbol The benchmark rate that the spread is applied to.
+     * @param spreadArg           The spread that was quoted to the market.
+     * @param benchmarkRateSymbolArg The benchmark rate that the spread is applied to.
      * @param tradeDate           The date of the quote.
      * @param market              The market the spread was quoted on.
      * @throws NullPointerException if the {@code benchmarkRateKey}, {@code date} or {@code market} arguments are null.
      */
-    public SpreadQuote(final double spread, final Symbol<RatePath> benchmarkRateSymbol, final LocalDate tradeDate,
+    public SpreadQuote(final double spreadArg, final Symbol<RatePath> benchmarkRateSymbolArg, final LocalDate tradeDate,
             final Market market) {
-        this(spread, benchmarkRateSymbol, tradeDate, market.getSettleDate(tradeDate), market);
+        this(spreadArg, benchmarkRateSymbolArg, tradeDate, market.getSettleDate(tradeDate), market);
     }
 
-   /**
+    /**
      * Creates a spread quote for the specified price, benchmark rate and market.
      *
-     * @param spread              The spread that was quoted to the market.
-     * @param benchmarkRateSymbol The benchmark rate that the spread is applied to.
+     * @param spreadArg           The spread that was quoted to the market.
+     * @param benchmarkRateSymbolArg The benchmark rate that the spread is applied to.
      * @param tradeDate           The date of the quote.
      * @param settleDate          The settlement date for the quote.
      * @param market              The market the spread was quoted on.
      * @throws NullPointerException if the {@code benchmarkRateKey}, {@code date} or {@code market} arguments are null.
      */
-    public SpreadQuote(final double spread, final Symbol<RatePath> benchmarkRateSymbol, final LocalDate tradeDate,
+    public SpreadQuote(final double spreadArg, final Symbol<RatePath> benchmarkRateSymbolArg, final LocalDate tradeDate,
             final LocalDate settleDate, final Market market) {
         super(tradeDate, settleDate, market);
-        Preconditions.notNull(benchmarkRateSymbol);
-        this.spread = spread;
-        this.benchmarkRateSymbol = benchmarkRateSymbol;
+        Preconditions.notNull(benchmarkRateSymbolArg);
+        this.spread = spreadArg;
+        this.benchmarkRateSymbol = benchmarkRateSymbolArg;
     }
 
     /**

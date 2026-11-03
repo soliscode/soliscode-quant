@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+
 import com.soliscode.quant.time.Frequency;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DisplayName("Test for SimpleCompounding class")
 class SimpleCompoundingTest implements RateDataProvider {
-    private Compounding compounding = CompoundingMethod.SIMPLE;
     private static final double TOLERANCE = 0.001;
+    private Compounding compounding = CompoundingMethod.SIMPLE;
 
     @ParameterizedTest(name = "test compoundFactor method for rate {0}, years {1}, and frequency {2}")
     @MethodSource("simpleRateTestCaseProvider")

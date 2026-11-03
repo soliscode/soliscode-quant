@@ -24,6 +24,10 @@ import org.jetbrains.annotations.NotNull;
 /// @since 1.0.0
 public class DoubleProvider implements DoubleNumberProvider<Double> {
 
+    /// Creates a provider of [Double] instances.
+    public DoubleProvider() {
+    }
+
     /// Creates an instance of the [Integer] class with a numeric value equal to the
     /// primitive double value.
     ///

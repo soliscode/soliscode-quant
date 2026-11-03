@@ -1,12 +1,12 @@
 package com.soliscode.quant.option;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import com.soliscode.quant.core.builder.NestedAdder;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.option.style.OptionStyle;
-
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * This is a base class for all embedded call option classes. In addition to the standard options
@@ -22,13 +22,13 @@ public abstract class EmbeddedCallOption extends EmbeddedOption {
     /**
      * Fields constructor for {@code EmbeddedCallOption} objects.
      *
-     * @param price          The price paid by the issuer to the holder of the instrument.
+     * @param priceArg       The price paid by the issuer to the holder of the instrument.
      * @param exerciseStyle  The exercise style to use when determining exercise and any resulting payments.
      * @param isDefeased     {@code true} the call is still exercisable, {@code false} if it has been defeased.
      */
-    protected EmbeddedCallOption(final double price, final OptionStyle exerciseStyle, final boolean isDefeased) {
+    protected EmbeddedCallOption(final double priceArg, final OptionStyle exerciseStyle, final boolean isDefeased) {
         super(exerciseStyle, isDefeased);
-        this.price = price;
+        this.price = priceArg;
     }
 
     /**

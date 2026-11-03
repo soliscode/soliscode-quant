@@ -16,19 +16,30 @@
 
 package com.soliscode.quant.collection.view.mapping;
 
-import org.jetbrains.annotations.NotNull;
-
-import java.util.*;
+import java.util.AbstractList;
+import java.util.Collection;
+import java.util.List;
 import java.util.function.Function;
 
+import org.jetbrains.annotations.NotNull;
+
+/// A view of an underlying list whose elements are the results of applying a mapping function to the elements of the
+/// underlying list.
+///
+/// @param <E> the class of the elements in the underlying list.
+/// @param <R> the class of the elements in this view.
 public class MappedListView<E, R> extends AbstractList<R> {
 
     private final List<E> list;
     private final Function<? super E, ? extends R> mapper;
 
-    public MappedListView(final List<E> list, final Function<? super E, ? extends R> mapper) {
-        this.list = list;
-        this.mapper = mapper;
+    /// Constructs a mapped view of the specified list.
+    ///
+    /// @param listArg the list whose elements will be mapped.
+    /// @param mapperArg the function applied to each element.
+    public MappedListView(final List<E> listArg, final Function<? super E, ? extends R> mapperArg) {
+        this.list = listArg;
+        this.mapper = mapperArg;
     }
 
     @Override

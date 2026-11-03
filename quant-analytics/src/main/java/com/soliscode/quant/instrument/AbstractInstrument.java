@@ -1,11 +1,11 @@
 package com.soliscode.quant.instrument;
 
+import java.util.Optional;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.instrument.spec.InstrumentSpec;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.time.calendar.Calendar;
-
-import java.util.Optional;
 
 /**
  * This is the implementation base class for instrument calculators. It provides the
@@ -23,14 +23,14 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
     /**
      * Fields constructor for {@code AbstractInstrument} to be called by subclasses.
      *
-     * @param market                The market the instrument trades in.
-     * @param calendar              The holiday calendar used to find business days.
+     * @param marketArg             The market the instrument trades in.
+     * @param calendarArg           The holiday calendar used to find business days.
      * @throws NullPointerException If the {@code market} or {@code calendar} arguments are {@code null}.
      */
-    protected AbstractInstrument(final M market, final Calendar calendar) {
-        Preconditions.notNull(market, calendar);
-        this.market = market;
-        this.calendar = calendar;
+    protected AbstractInstrument(final M marketArg, final Calendar calendarArg) {
+        Preconditions.notNull(marketArg, calendarArg);
+        this.market = marketArg;
+        this.calendar = calendarArg;
     }
 
     /**
@@ -108,6 +108,11 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
             this.calendarOption = Optional.of(instrument.getCalendar());
         }
 
+        /**
+         * Creates a builder and sets the default values from a specification.
+         *
+         * @param spec The specification that sets the default values.
+         */
         protected Builder(final InstrumentSpec<B, M, I> spec) {
             spec.setDefaults(self());
         }
@@ -116,6 +121,7 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
          * {@inheritDoc}
          * @throws NullPointerException if the {@code calendar} argument is null.
          */
+        @Override
         public B setHolidayCalendar(final Calendar calendar) {
             this.calendarOption = Optional.of(calendar);
             return self();
@@ -124,6 +130,7 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
         /**
          * {@inheritDoc}
          */
+        @Override
         public Optional<Calendar> getHolidayCalendar() {
             return calendarOption;
         }
@@ -132,6 +139,7 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
          * {@inheritDoc}
          * @throws NullPointerException if the {@code market} argument is null.
          */
+        @Override
         public B setMarket(final M market) {
             marketOption = Optional.of(market);
             setHolidayCalendar(market.getDefaultCalendar());
@@ -141,6 +149,7 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
         /**
          * {@inheritDoc}
          */
+        @Override
         public Optional<M> getMarket() {
             return marketOption;
         }

@@ -1,17 +1,18 @@
 package com.soliscode.quant.time.calendar.us;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
-import com.soliscode.quant.time.adjust.DateAdjustment;
-import com.soliscode.quant.time.calendar.AbstractCalendarTest;
-import com.soliscode.quant.time.calendar.Holiday;
-
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import com.soliscode.quant.time.adjust.DateAdjustment;
+import com.soliscode.quant.time.calendar.AbstractCalendarTest;
+import com.soliscode.quant.time.calendar.Holiday;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

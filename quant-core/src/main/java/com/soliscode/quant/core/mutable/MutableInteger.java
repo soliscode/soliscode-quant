@@ -16,29 +16,30 @@
 
 package com.soliscode.quant.core.mutable;
 
+import java.io.Serializable;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.io.Serializable;
 
 /// The MutableInteger class wraps a value of the primitive type `int` in an object. An object of type
 /// `MutableInteger` contains a single field whose type is `int`. This class should be used in cases where a
 /// `mutable` version of the 'Integer' class is needed.
 ///
 /// @author evanbergstrom
- /// @since  1.0
- /// @see Integer
-public class MutableInteger extends Number implements Comparable<MutableInteger>, Mutable<Integer>, Serializable {
+/// @since  1.0
+/// @see Integer
+public final class MutableInteger extends Number implements Comparable<MutableInteger>, Mutable<Integer>, Serializable {
 
     @java.io.Serial
     private static final long serialVersionUID = 1L;
 
+    /// The value held, part of the serialized form.
     private int value;
 
     /// Creates a `MutableInteger` object representing the `value` argument.
-    /// @param   value   the value of the `MutableInteger`.
-    private MutableInteger(final int value) {
-        this.value = value;
+    /// @param   valueArg   the value of the `MutableInteger`.
+    private MutableInteger(final int valueArg) {
+        this.value = valueArg;
     }
 
     /// Returns a `MutableInteger` instance representing the specified `int` value.
@@ -52,16 +53,16 @@ public class MutableInteger extends Number implements Comparable<MutableInteger>
     /// Returns a `MutableInteger` with a value represented by the specified string.
     ///
     /// @param   value a string.
-     /// @return  the `MutableInteger` value represented by the string.
+    /// @return  the `MutableInteger` value represented by the string.
     public static @NotNull MutableInteger valueOf(final String value) {
         return new MutableInteger(Integer.parseInt(value));
     }
 
     /// Sets the value to `value`.
     ///
-    /// @param value the new value.
-    public void set(final int value) {
-        this.value = value;
+    /// @param valueArg the new value.
+    public void set(final int valueArg) {
+        this.value = valueArg;
     }
 
     /// Returns the current value.
@@ -84,7 +85,7 @@ public class MutableInteger extends Number implements Comparable<MutableInteger>
     /// @param   obj   the object to compare with.
     /// @return  `true` if the MutableInteger objects represent the same value, `false` otherwise.
     @Override
-    public boolean equals(@Nullable Object obj) {
+    public boolean equals(final @Nullable Object obj) {
         if (obj instanceof MutableInteger other) {
             return value == other.value;
         }
@@ -102,7 +103,7 @@ public class MutableInteger extends Number implements Comparable<MutableInteger>
     }
 
     @Override
-    public int compareTo(@NotNull MutableInteger o) {
+    public int compareTo(final @NotNull MutableInteger o) {
         return Integer.compare(value, o.value);
     }
 

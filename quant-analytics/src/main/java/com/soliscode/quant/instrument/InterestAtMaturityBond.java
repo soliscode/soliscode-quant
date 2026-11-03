@@ -1,22 +1,34 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+
 import com.soliscode.quant.calc.InterestAtMaturityBondYieldCalculations;
 import com.soliscode.quant.calc.YieldAnalysis;
-import com.soliscode.quant.cashflows.*;
-import com.soliscode.quant.market.*;
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.FixedCoupon;
+import com.soliscode.quant.cashflows.FullPrincipalPayment;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.OptionConventions;
+import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.rate.*;
+import com.soliscode.quant.rate.Compounding;
+import com.soliscode.quant.rate.FixedRate;
+import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.*;
 
 /**
  * A bond that does not pay any coupons, and pays back the original principal and interest at the maturity date.
@@ -41,7 +53,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      * @param market                Market the bonds trades in.
      * @param firstSettleDate       Date the bond can settle after issuance.
      * @param maturityDate          Date the bond matures and the final principal payment is made.
-     * @param accrualRate           Interest accrual rate expressed as a decimal (e.g. 5% = 0.05).
+     * @param accrualRateArg        Interest accrual rate expressed as a decimal (e.g. 5% = 0.05).
      * @param notional              Notional amount (face value) of the bond.
      * @param calendar              Calendar used to define the business days for the market.
      * @param yieldBasis            Basis used for computing the yield.
@@ -50,18 +62,19 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      * @param priceConvention       The convention used to quote the price of the bond.
      */
     public InterestAtMaturityBond(final BondMarket market, final LocalDate firstSettleDate,
-                                  final LocalDate maturityDate, final FixedRate accrualRate, final double notional,
+                                  final LocalDate maturityDate, final FixedRate accrualRateArg, final double notional,
                                   final Calendar calendar, final InterestRateBasis yieldBasis,
-                                  final double offeringYield, final double offeringPrice, final PriceConvention priceConvention) {
+                                  final double offeringYield, final double offeringPrice,
+                                          final PriceConvention priceConvention) {
         super(market, firstSettleDate, maturityDate, calendar, yieldBasis, notional,
                 offeringYield, offeringPrice, priceConvention);
 
         List<Cashflow> listOfCashflows = List.of(
-                new FixedCoupon(accrualRate, firstSettleDate, maturityDate),
+                new FixedCoupon(accrualRateArg, firstSettleDate, maturityDate),
                 new FullPrincipalPayment(maturityDate)
             );
 
-        this.accrualRate = accrualRate;
+        this.accrualRate = accrualRateArg;
         this.cashflows = CashflowSchedule.of(listOfCashflows, getOriginalNotional());
     }
 
@@ -154,7 +167,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
     // ----------------------------------------------------------------------------------------------------------------
 
 
-     /**
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -170,7 +183,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
         return Collections.emptyList();
     }
 
-     /**
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -179,6 +192,8 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
     }
 
     /**
+     * Returns the rate at which interest accrues.
+     *
      * @return the accrualRate
      */
     public FixedRate getAccrualRate() {
@@ -327,6 +342,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
         /**
          * {@inheritDoc}
          */
+        @Override
         public Optional<Double> getAnnualRate() {
             return annualRateOption;
         }
@@ -352,6 +368,8 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
         }
 
         /**
+         * Returns the accrual frequency, if it has been set.
+         *
          * @return the accrualFrequencyOption
          */
         public Optional<Frequency> getAccrualFrequency() {
@@ -368,6 +386,8 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
         }
 
         /**
+         * Returns the day count, if it has been set.
+         *
          * @return the dayCountOption
          */
         public Optional<DayCount> getDayCount() {
@@ -384,6 +404,8 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
         }
 
         /**
+         * Returns the compounding method, if it has been set.
+         *
          * @return the compoundingOption
          */
         public Optional<Compounding> getCompounding() {

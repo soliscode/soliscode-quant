@@ -1,15 +1,16 @@
 package com.soliscode.quant.test.contract.collection;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import com.soliscode.quant.test.contract.support.CollectionContractSupport;
-
 import java.util.Collection;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.soliscode.quant.test.contract.support.CollectionContractSupport;
+
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertEqualsByIdentity;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertSameSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /// This interface tests if a collection class has implemented the `stream()` method
 /// correctly and that the iterator that is returned satisfies the [Stream] contract.

@@ -16,10 +16,10 @@
 
 package com.soliscode.quant.core.mutable;
 
+import java.io.Serializable;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.io.Serializable;
 
 /// The MutableBoolean class wraps a value of the primitive type `boolean` in an object. An object of type
 /// `MutableBoolean` contains a single field whose type is `boolean`. This class should be used in cases where a
@@ -28,17 +28,18 @@ import java.io.Serializable;
 /// @author evanbergstrom
 /// @since  1.0
 /// @see Boolean
-public class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boolean>, Serializable {
+public final class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boolean>, Serializable {
 
     @java.io.Serial
     private static final long serialVersionUID = 1L;
 
+    /// The value held, part of the serialized form.
     private boolean value;
 
     /// Creates a `MutableBoolean` object representing the `value` argument.
-    /// @param   value   the value of the `MutableBoolean`.
-    private MutableBoolean(final boolean value) {
-        this.value = value;
+    /// @param   valueArg   the value of the `MutableBoolean`.
+    private MutableBoolean(final boolean valueArg) {
+        this.value = valueArg;
     }
 
     /// Returns a `MutableBoolean` instance representing the specified `boolean` value.
@@ -61,9 +62,9 @@ public class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boole
 
     /// Sets the value to `value`.
     ///
-    /// @param value the new value.
-    public void set(final boolean value) {
-        this.value = value;
+    /// @param valueArg the new value.
+    public void set(final boolean valueArg) {
+        this.value = valueArg;
     }
 
     /// Returns the current value.
@@ -86,7 +87,7 @@ public class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boole
     /// @param   obj   the object to compare with.
     /// @return  `true` if the MutableBoolean objects represent the same value, `false` otherwise.
     @Override
-    public boolean equals(@Nullable Object obj) {
+    public boolean equals(final @Nullable Object obj) {
         if (obj instanceof MutableBoolean other) {
             return value == other.value;
         }
@@ -120,7 +121,7 @@ public class MutableBoolean implements Comparable<MutableBoolean>, Mutable<Boole
     /// @throws  NullPointerException if the argument is `null`
     /// @see     Comparable
     @Override
-    public int compareTo(@NotNull MutableBoolean obj) {
+    public int compareTo(final @NotNull MutableBoolean obj) {
         return Boolean.compare(value, obj.value);
     }
 }

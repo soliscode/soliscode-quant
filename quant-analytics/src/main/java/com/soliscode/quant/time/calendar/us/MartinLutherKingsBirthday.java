@@ -1,8 +1,10 @@
 package com.soliscode.quant.time.calendar.us;
 
-import com.soliscode.quant.time.calendar.Holiday;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.Month;
 
-import java.time.*;
+import com.soliscode.quant.time.calendar.Holiday;
 
 import static com.soliscode.quant.time.Dates.dayOfWeekInMonth;
 import static com.soliscode.quant.time.Dates.isDayOfWeekInMonth;
@@ -17,6 +19,12 @@ public class MartinLutherKingsBirthday implements Holiday {
 
     /** The year that the holiday started being observed. */
     private static final int START_YEAR = 1983;
+
+    /**
+     * Creates a new {@code MartinLutherKingsBirthday}.
+     */
+    public MartinLutherKingsBirthday() {
+    }
 
     /**
      * {@inheritDoc}

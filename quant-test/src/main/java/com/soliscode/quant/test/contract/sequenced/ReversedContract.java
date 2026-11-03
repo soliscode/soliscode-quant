@@ -1,10 +1,15 @@
 package com.soliscode.quant.test.contract.sequenced;
 
-import org.junit.jupiter.api.*;
+import java.util.Iterator;
+import java.util.List;
+import java.util.SequencedCollection;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
-
-import java.util.*;
 
 /// Test for the reversed method in the [SequencedCollection] interface. This contract class can be used individually
 /// by a test class, but it is normally used through the [SequencedCollectionContract] class:
@@ -12,9 +17,10 @@ import java.util.*;
 /// public class MyCollectionTest extends SequencedCollectionContract<Integer, MyCollection<Integer>> {
 /// }
 /// ```
-/// If a test is using the SequencedCollectionContract class, but the class being tested does not implement the `reversed`
-/// method based upon the specification in the `SequencedCollection` class, then it can be omitted from the tests using the
-/// `doesNotSupportMethod()` method:
+/// If a test is using the SequencedCollectionContract class, but the class being tested does not implement the
+/// `reversed`
+/// method based upon the specification in the `SequencedCollection` class, then it can be omitted from the tests using
+/// the `doesNotSupportMethod()` method:
 /// ```java
 /// public class MyCollectionTest extends SequencedCollectionContract<Integer, MyCollection<Integer>> {
 ///     public MyCollectionTest() {

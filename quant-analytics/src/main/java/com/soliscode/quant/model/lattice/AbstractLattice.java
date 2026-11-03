@@ -1,11 +1,11 @@
 package com.soliscode.quant.model.lattice;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import com.soliscode.quant.collection.array.ArrayOps;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.List;
 
 /**
  * The base class implementation for classes that implement the {@link Lattice} interface. The base class
@@ -33,16 +33,16 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      * Constructs a lattice from a list of dates and a day count convention. The lattice will be constructed with
      * on level for each date, and the day count convention will be used to compute the time in years to each
      * level.
-     * @param levelDates the dates to use for each level of the lattice.
-     * @param dayCount the day count convention to use to convert the dates to time in years.
+     * @param levelDatesArg the dates to use for each level of the lattice.
+     * @param dayCountArg the day count convention to use to convert the dates to time in years.
      * @throws NullPointerException if the {@code levelDates} or {@code dayCount} arguments are null.
      * @throws IllegalArgumentException if the levelDates list is empty.
      */
-    protected AbstractLattice(final List<LocalDate> levelDates, final DayCount dayCount) {
-        Preconditions.notNull(levelDates, dayCount);
-        Preconditions.notEmpty(levelDates);
-        this.levelDates = levelDates;
-        this.dayCount = dayCount;
+    protected AbstractLattice(final List<LocalDate> levelDatesArg, final DayCount dayCountArg) {
+        Preconditions.notNull(levelDatesArg, dayCountArg);
+        Preconditions.notEmpty(levelDatesArg);
+        this.levelDates = levelDatesArg;
+        this.dayCount = dayCountArg;
     }
 
     /**

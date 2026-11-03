@@ -1,18 +1,19 @@
 package com.soliscode.quant.model.lattice;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.analysis.solvers.NewtonRaphsonSolver;
 import org.apache.commons.math3.exception.DimensionMismatchException;
+
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.math.ZeroAtValueFunction;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
-import java.util.List;
 
 /**
  * A binomial lattice of interest rates constructed from a rate curve. The lattice is constructed by
@@ -33,14 +34,14 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
      * Constructs a binomial lattice from a sequential set of dates and a rate curve.
      *
      * @param levelDates the dates that go with each level of the lattice.
-     * @param rateCurve the rate curve used to build the lattice.
-     * @param volatilityPath the volatilities used to build the lattice.
+     * @param rateCurveArg the rate curve used to build the lattice.
+     * @param volatilityPathArg the volatilities used to build the lattice.
      */
-    public RateLattice(final List<LocalDate> levelDates, final ZeroRateCurve rateCurve,
-            final FactorPath<Double> volatilityPath) {
-       super(levelDates, rateCurve.getBasis().getDayCount());
-       this.rateCurve = rateCurve;
-       this.volatilityPath = volatilityPath;
+    public RateLattice(final List<LocalDate> levelDates, final ZeroRateCurve rateCurveArg,
+            final FactorPath<Double> volatilityPathArg) {
+       super(levelDates, rateCurveArg.getBasis().getDayCount());
+       this.rateCurve = rateCurveArg;
+       this.volatilityPath = volatilityPathArg;
        buildLattice();
     }
 
@@ -63,13 +64,13 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
         private final RateLatticeNode[] nodes;
         private final InterestRateBasis basis;
 
-        WgtAvgDiscount(final RateLatticeNode[][] levels, final int level, final double timeStep,
-                final double volatility) {
-            this.levels = levels;
-            this.level = level;
-            this.timeStep = timeStep;
-            this.volatility = volatility;
-            this.nodes = levels[level];
+        WgtAvgDiscount(final RateLatticeNode[][] levelsArg, final int levelArg, final double timeStepArg,
+                final double volatilityArg) {
+            this.levels = levelsArg;
+            this.level = levelArg;
+            this.timeStep = timeStepArg;
+            this.volatility = volatilityArg;
+            this.nodes = levelsArg[levelArg];
             this.basis = rateCurve.getBasis();
         }
 
@@ -176,7 +177,7 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
                         node.setSpotDiscount(avgParentSpotDiscount(levels, lvl, pos) * node.getDiscount());
                     }
                     prevMaxRate = highRateMax;
-                } catch (Exception e) {
+                } catch (final Exception e) {
                     throw new RuntimeException("Failed to build lattice level " + lvl + " for spot rate "
                             + rateCurve.getAtYear(time) + ", guess = " + highRateGuess + ", min = " + highRateMin
                             + ", max = " + highRateMax, e);
@@ -188,9 +189,9 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
     private void initNodeWeights(final RateLatticeNode[][] levels) {
         RateLatticeNode root = levels[0][0];
         root.setWeight(1.0);
-        for (RateLatticeNode[] level : levels) {
-            for (RateLatticeNode node : level) {
-                for (RateLatticeNode child : node.getChildren()) {
+        for (final RateLatticeNode[] level : levels) {
+            for (final RateLatticeNode node : level) {
+                for (final RateLatticeNode child : node.getChildren()) {
                     child.setWeight(child.getWeight() + node.getWeight() / 2);
                 }
             }
@@ -207,6 +208,8 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
     }
 
     /**
+     * Returns the volatility path used to build the lattice.
+     *
      * @return the volatilityPath
      */
     public FactorPath<Double> getVolatility() {

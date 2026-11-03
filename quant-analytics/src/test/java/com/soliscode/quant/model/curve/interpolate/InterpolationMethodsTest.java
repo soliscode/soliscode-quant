@@ -1,10 +1,11 @@
 package com.soliscode.quant.model.curve.interpolate;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import com.soliscode.quant.model.curve.DiscreteCurve;
 
-import java.util.List;
+import com.soliscode.quant.model.curve.DiscreteCurve;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 

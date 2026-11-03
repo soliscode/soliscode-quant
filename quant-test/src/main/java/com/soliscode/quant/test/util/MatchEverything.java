@@ -27,6 +27,12 @@ import org.jetbrains.annotations.NotNull;
 public class MatchEverything implements Comparable<MatchEverything> {
 
     /**
+     * Creates an object that matches every other object.
+     */
+    public MatchEverything() {
+    }
+
+    /**
      * Always returns {@code true}.
      * @param obj The object to compare for equality (not used).
      * @return The value {@code true}.

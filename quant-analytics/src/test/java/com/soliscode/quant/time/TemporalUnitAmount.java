@@ -1,6 +1,8 @@
 package com.soliscode.quant.time;
 
-import java.time.temporal.*;
+import java.time.temporal.Temporal;
+import java.time.temporal.TemporalAmount;
+import java.time.temporal.TemporalUnit;
 import java.util.Collections;
 import java.util.List;
 
@@ -8,9 +10,9 @@ public final class TemporalUnitAmount implements TemporalAmount {
     private final TemporalUnit unit;
     private final long amount;
 
-    private TemporalUnitAmount(final long amount, final TemporalUnit unit) {
-        this.amount = amount;
-        this.unit = unit;
+    private TemporalUnitAmount(final long amountArg, final TemporalUnit unitArg) {
+        this.amount = amountArg;
+        this.unit = unitArg;
     }
 
     /**

@@ -1,12 +1,12 @@
 package com.soliscode.quant.model;
 
+import java.time.LocalDate;
+import java.util.function.Function;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.model.curve.Curve;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
-import java.util.function.Function;
 
 /**
  * A continuous set of rates over time.
@@ -23,32 +23,32 @@ public class ContinuousRatePath implements RatePath {
     /**
      * Constructor for {@code ContinuousRatePath} objects using an underlying function.
      *
-     * @param rates the underlying function that represents the rates.
-     * @param baseDate the base date for the rate path.
-     * @param basis the interest rate basis for the rates.
+     * @param ratesArg the underlying function that represents the rates.
+     * @param baseDateArg the base date for the rate path.
+     * @param basisArg the interest rate basis for the rates.
      * @throws NullPointerException if the {@code rates}, {@code baseDate}, or {@code basis} arguments are null.
      */
-    public ContinuousRatePath(final Curve rates, final LocalDate baseDate, final InterestRateBasis basis) {
-        Preconditions.notNull(rates, baseDate, basis);
-        this.rates = rates.asFunction();
-        this.baseDate = baseDate;
-        this.basis = basis;
+    public ContinuousRatePath(final Curve ratesArg, final LocalDate baseDateArg, final InterestRateBasis basisArg) {
+        Preconditions.notNull(ratesArg, baseDateArg, basisArg);
+        this.rates = ratesArg.asFunction();
+        this.baseDate = baseDateArg;
+        this.basis = basisArg;
     }
 
     /**
      * Constructor for {@code ContinuousRatePath} objects using an underlying curve.
      *
-     * @param rates the underlying curve that represents the rates.
-     * @param baseDate the base date for the rate path.
-     * @param basis the interest rate basis for the rates.
+     * @param ratesArg the underlying curve that represents the rates.
+     * @param baseDateArg the base date for the rate path.
+     * @param basisArg the interest rate basis for the rates.
      * @throws NullPointerException if the {@code rates}, {@code baseDate}, or {@code basis} arguments are null.
      */
-    public ContinuousRatePath(final Function<Double, Double> rates, final LocalDate baseDate,
-            final InterestRateBasis basis) {
-        Preconditions.notNull(rates, baseDate, basis);
-        this.rates = rates;
-        this.baseDate = baseDate;
-        this.basis = basis;
+    public ContinuousRatePath(final Function<Double, Double> ratesArg, final LocalDate baseDateArg,
+            final InterestRateBasis basisArg) {
+        Preconditions.notNull(ratesArg, baseDateArg, basisArg);
+        this.rates = ratesArg;
+        this.baseDate = baseDateArg;
+        this.basis = basisArg;
     }
 
     /**

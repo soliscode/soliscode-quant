@@ -19,12 +19,19 @@ package com.soliscode.quant.collection.view.nulls;
 import java.util.Iterator;
 import java.util.function.Consumer;
 
+/// A view of an underlying iterator meant to skip `null` elements. Only [#forEachRemaining(Consumer)] skips them so
+/// far; [#hasNext()] and [#next()] delegate to the underlying iterator unchanged.
+///
+/// @param <E> the class of the elements returned by the iterator.
 public class PreventNullsIterator<E> implements Iterator<E> {
 
     private final Iterator<E> iterator;
 
-    public PreventNullsIterator(Iterator<E> iterator) {
-        this.iterator = iterator;
+    /// Constructs a view of the specified iterator that skips `null` elements.
+    ///
+    /// @param iteratorArg the iterator to view.
+    public PreventNullsIterator(final Iterator<E> iteratorArg) {
+        this.iterator = iteratorArg;
     }
 
     @Override
@@ -45,7 +52,7 @@ public class PreventNullsIterator<E> implements Iterator<E> {
     }
 
     @Override
-    public void forEachRemaining(Consumer<? super E> action) {
+    public void forEachRemaining(final Consumer<? super E> action) {
         iterator.forEachRemaining((e) -> {
             if (e != null) {
                 action.accept(e);

@@ -1,9 +1,5 @@
 package com.soliscode.quant;
 
-import org.junit.jupiter.api.extension.ParameterContext;
-import org.junit.jupiter.params.aggregator.*;
-import org.junit.jupiter.params.provider.Arguments;
-
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.time.LocalDate;
@@ -11,6 +7,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import org.junit.jupiter.api.extension.ParameterContext;
+import org.junit.jupiter.params.aggregator.ArgumentsAccessor;
+import org.junit.jupiter.params.aggregator.ArgumentsAggregator;
+import org.junit.jupiter.params.aggregator.DefaultArgumentsAccessor;
+import org.junit.jupiter.params.provider.Arguments;
 
 public final class TestDataUtils {
 
@@ -89,8 +91,8 @@ public final class TestDataUtils {
 
         private Parameter parameter;
 
-        SimpleParameterContext(final Parameter parameter) {
-            this.parameter = parameter;
+        SimpleParameterContext(final Parameter parameterArg) {
+            this.parameter = parameterArg;
         }
 
         @Override
@@ -123,9 +125,9 @@ public final class TestDataUtils {
                         TestDataUtils.class.getClassLoader(), args.get());
                 return (T) aggregator.aggregateArguments(accessor, context);
             }).collect(Collectors.toList());
-        } catch (NoSuchMethodException e) {
+        } catch (final NoSuchMethodException e) {
             throw new RuntimeException("internal error", e);
-        } catch (SecurityException e) {
+        } catch (final SecurityException e) {
             throw new RuntimeException("internal error", e);
         }
     }

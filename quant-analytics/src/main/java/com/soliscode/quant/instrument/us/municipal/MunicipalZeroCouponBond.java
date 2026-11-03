@@ -1,9 +1,17 @@
 package com.soliscode.quant.instrument.us.municipal;
 
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.ZeroCouponBond;
-import com.soliscode.quant.market.*;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -11,10 +19,7 @@ import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
 
-import java.time.LocalDate;
-import java.util.Collections;
-import java.util.List;
-
+/// A zero coupon bond in the U.S. municipal bond market.
 public class MunicipalZeroCouponBond extends ZeroCouponBond {
 
     MunicipalZeroCouponBond(final BondMarket market, final LocalDate firstSettlementDate,
@@ -27,6 +32,8 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
                     offeringYield, offeringPrice, priceConvention, options, optionStrategy);
     }
 
+    /// A builder for `MunicipalZeroCouponBond` objects. Its market is set to
+    /// [Markets#US_MUNICIPAL_BOND_MARKET] when it is created.
     public static class Builder extends ZeroCouponBond.AbstractBuilder<Builder, ZeroCouponBond> {
 
         Builder() {

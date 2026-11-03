@@ -1,9 +1,9 @@
 package com.soliscode.quant.schedule;
 
+import java.time.LocalDate;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
 
 /**
  * One period in a periodic schedule.
@@ -22,22 +22,22 @@ public final class SchedulePeriod {
     /**
      * Fields constructor for {@code SchedulePeriod} objects.
      *
-     * @param startDate     The start date for the period.
-     * @param endDate       The end date for the period.
-     * @param refStartDate  The start date of the regular period for this time period.
-     * @param refEndDate    The end date of the regular period for this time period.
-     * @param length        The period length type.
+     * @param startDateArg  The start date for the period.
+     * @param endDateArg    The end date for the period.
+     * @param refStartDateArg  The start date of the regular period for this time period.
+     * @param refEndDateArg The end date of the regular period for this time period.
+     * @param lengthArg     The period length type.
      */
-    public SchedulePeriod(final LocalDate startDate, final LocalDate endDate, final LocalDate refStartDate,
-            final LocalDate refEndDate, final PeriodLength length) {
-        Preconditions.notNull(startDate, endDate, refStartDate, refEndDate, length);
-        Preconditions.nonEmptyDateRange(startDate, endDate);
-        Preconditions.nonEmptyDateRange(refStartDate, refEndDate);
-        this.startDate = startDate;
-        this.endDate = endDate;
-        this.refStartDate = refStartDate;
-        this.refEndDate = refEndDate;
-        this.length = length;
+    public SchedulePeriod(final LocalDate startDateArg, final LocalDate endDateArg, final LocalDate refStartDateArg,
+            final LocalDate refEndDateArg, final PeriodLength lengthArg) {
+        Preconditions.notNull(startDateArg, endDateArg, refStartDateArg, refEndDateArg, lengthArg);
+        Preconditions.nonEmptyDateRange(startDateArg, endDateArg);
+        Preconditions.nonEmptyDateRange(refStartDateArg, refEndDateArg);
+        this.startDate = startDateArg;
+        this.endDate = endDateArg;
+        this.refStartDate = refStartDateArg;
+        this.refEndDate = refEndDateArg;
+        this.length = lengthArg;
     }
 
     /**
@@ -88,7 +88,7 @@ public final class SchedulePeriod {
         return endDate;
     }
 
-     /**
+    /**
      * Gets the start date for the reference period or this one.
      *
      * @return the start date for this regular period.
@@ -97,7 +97,7 @@ public final class SchedulePeriod {
         return refStartDate;
     }
 
-     /**
+    /**
      * Gets the end date for the reference period or this one.
      *
      * @return the end date for this regular period.

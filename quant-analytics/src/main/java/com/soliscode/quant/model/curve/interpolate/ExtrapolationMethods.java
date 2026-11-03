@@ -8,10 +8,6 @@ package com.soliscode.quant.model.curve.interpolate;
  */
 public final class ExtrapolationMethods {
 
-    // Don't allow instantiation this utility class
-    private ExtrapolationMethods() {
-    }
-
     /** Builds an extrapolator for a curve that does not support extrapolation. */
     public static final ExtrapolationMethod NONE = points -> new NoExtrapolator();
 
@@ -20,4 +16,8 @@ public final class ExtrapolationMethods {
 
     /** Builds a linear extrapolator for a curve. */
     public static final ExtrapolationMethod LINEAR = LinearExtrapolator::new;
+
+    // Don't allow instantiation this utility class
+    private ExtrapolationMethods() {
+    }
 }

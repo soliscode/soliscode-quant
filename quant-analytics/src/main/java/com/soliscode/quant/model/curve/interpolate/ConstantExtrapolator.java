@@ -1,8 +1,8 @@
 package com.soliscode.quant.model.curve.interpolate;
 
-import com.soliscode.quant.model.curve.CurvePoint;
-
 import java.util.List;
+
+import com.soliscode.quant.model.curve.CurvePoint;
 
 /**
  * A constant extrapolation methodology used to extrapolate a set of curve points. The y-coordinates of the points at
@@ -24,15 +24,15 @@ public class ConstantExtrapolator implements Extrapolator {
     /**
      * Constructs a constant extrapolator for a set of curve points.
      *
-     * @param points the point on the curve to be extrapolated.
+     * @param pointsArg the point on the curve to be extrapolated.
      * @throws NullPointerException if the {@code points} argument is null.
      * @throws IllegalArgumentException if the {@code points} argument is empty.
      */
-    public ConstantExtrapolator(final List<? extends CurvePoint> points) {
-        if (points.isEmpty()) {
+    public ConstantExtrapolator(final List<? extends CurvePoint> pointsArg) {
+        if (pointsArg.isEmpty()) {
             throw new IllegalArgumentException("Point list must be non-empty");
         }
-        this.points = points;
+        this.points = pointsArg;
     }
 
     /**

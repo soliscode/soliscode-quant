@@ -1,8 +1,8 @@
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.Collection;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Provides instances of [Collection] for use in testing.
 ///

@@ -15,13 +15,13 @@ public class FixedRate extends InterestRate {
     ///
     /// Fields constructor for `FixedRate` objects.
     ///
-    /// @param annualRate the annual rate of interest accrual.
+    /// @param annualRateArg the annual rate of interest accrual.
     /// @param basis the interest rate basis.
     /// @throws NullPointerException if the `basis` argument is null.
 
-    public FixedRate(final double annualRate, final InterestRateBasis basis) {
+    public FixedRate(final double annualRateArg, final InterestRateBasis basis) {
         super(basis);
-        this.annualRate = annualRate;
+        this.annualRate = annualRateArg;
     }
 
     ///

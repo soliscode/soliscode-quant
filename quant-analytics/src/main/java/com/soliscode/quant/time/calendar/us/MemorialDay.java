@@ -1,8 +1,10 @@
 package com.soliscode.quant.time.calendar.us;
 
-import com.soliscode.quant.time.calendar.Holiday;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.Month;
 
-import java.time.*;
+import com.soliscode.quant.time.calendar.Holiday;
 
 import static com.soliscode.quant.time.Dates.lastDayOfWeekInMonth;
 
@@ -18,6 +20,12 @@ public class MemorialDay implements Holiday {
 
     /** The earliest day of the month that the holiday could fall on. */
     private static final int EARLIEST_DAY_OF_MONTH = 25;
+
+    /**
+     * Creates a new {@code MemorialDay}.
+     */
+    public MemorialDay() {
+    }
 
     /**
      * {@inheritDoc}

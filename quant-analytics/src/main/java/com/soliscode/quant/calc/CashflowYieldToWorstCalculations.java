@@ -1,18 +1,26 @@
 package com.soliscode.quant.calc;
 
-import one.util.streamex.StreamEx;
+import java.time.LocalDate;
+import java.util.List;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
-import com.soliscode.quant.cashflows.*;
-import com.soliscode.quant.market.*;
+
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.FullPrincipalPayment;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.OptionConventions;
+import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.option.*;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedOptionEval;
 import com.soliscode.quant.rate.InterestRateBasis;
 
-import java.time.LocalDate;
-import java.util.List;
+import one.util.streamex.StreamEx;
 
 import static com.soliscode.quant.calc.CashflowCalculations.accruedInterest;
 
@@ -235,7 +243,8 @@ public final class CashflowYieldToWorstCalculations {
         if (!settleDate.isBefore(redemptionDate)) {
             return 0.0;
         } else {
-            return CashflowYieldCalculations.solveForYield(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
+            return CashflowYieldCalculations.solveForYield(presentValue, solverConfig,
+                new UnivariateDifferentiableFunction() {
                 @Override
                 public double value(final double yield) {
                     return presentValueFromYieldToRedemption(cashflows, yield, basis, settleDate, redemptionDate,

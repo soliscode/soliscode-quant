@@ -1,28 +1,43 @@
 package com.soliscode.quant.instrument.spec;
 
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+
 import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.market.*;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.rate.*;
+import com.soliscode.quant.rate.Compounding;
+import com.soliscode.quant.rate.FixedRate;
+import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
 
-import java.time.LocalDate;
-import java.util.Collections;
-import java.util.List;
-
+/// The base class for fixed coupon bond specifications. It builds a [FixedCouponBond] from the values in its
+/// builder.
 public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond.Builder, FixedCouponBond> {
 
-    protected void setDefaultsFromMarket(FixedCouponBond.Builder builder, final BondMarket market) {
+    /// Creates a new `FixedCouponBondSpec`.
+    public FixedCouponBondSpec() {
+    }
+
+    /// Sets the coupon bond defaults (see [CouponBondSpec]) and the market's default option convention in the
+    /// builder.
+    ///
+    /// @param builder The builder to set the values in.
+    /// @param market  The market to take the values from.
+    protected void setDefaultsFromMarket(final FixedCouponBond.Builder builder, final BondMarket market) {
         super.setDefaultsFromMarket(builder, market);
         builder.setOptionConvention(market.getDefaultOptionConvention());
     }
 
     @Override
-    public FixedCouponBond build(FixedCouponBond.Builder builder) {
+    public FixedCouponBond build(final FixedCouponBond.Builder builder) {
         BondMarket market = builder.getMarket().orElseThrow(missingField("Market"));
 
         LocalDate maturityDate = builder.getMaturityDate().orElseThrow(missingField("MaturityDate"));

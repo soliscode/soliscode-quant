@@ -1,8 +1,8 @@
 package com.soliscode.quant.time.calendar.us;
 
-import com.soliscode.quant.time.calendar.Holiday;
-
 import java.util.List;
+
+import com.soliscode.quant.time.calendar.Holiday;
 
 /**
  * This class contains instance constants for all the Holidays in the United States. all the holiday classes
@@ -10,9 +10,6 @@ import java.util.List;
  * will be used in holiday calendars for different U.S. markets.
  */
 public final class USHolidays {
-
-    private USHolidays() {
-    }
 
     /**
      * The first day of the new year on the Gregorian calendar.
@@ -102,4 +99,7 @@ public final class USHolidays {
         VETERANS_DAY,
         THANKSGIVING_DAY,
         CHRISTMAS_DAY);
+
+    private USHolidays() {
+    }
 }

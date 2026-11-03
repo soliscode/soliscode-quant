@@ -1,12 +1,25 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.calc.*;
+
+import com.soliscode.quant.calc.BondCalculations;
+import com.soliscode.quant.calc.DiscountBondYieldCalculations;
+import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.market.*;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.OptionConventions;
+import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
@@ -17,9 +30,6 @@ import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.*;
 
 /**
  * A bond that does not pay interest to the holder and is sold at a discount to face value.
@@ -46,24 +56,24 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      * @param offeringYield         Yield of the bond based upon it's offering price.
      * @param offeringPrice         Price at offering.
      * @param priceConvention       The convention used to quote the price of the bond.
-     * @param options               The embedded options for the bond.
-     * @param optionConvention      The convention used to determine how to handle embedded options during calculation.
+     * @param optionsArg            The embedded options for the bond.
+     * @param optionConventionArg   The convention used to determine how to handle embedded options during calculation.
      */
     protected ZeroCouponBond(final BondMarket market, final LocalDate firstSettleDate, final LocalDate maturityDate,
                              final Calendar calendar, final InterestRateBasis yieldBasis,
                              final double originalNotional, final double offeringYield, final double offeringPrice,
-                             final PriceConvention priceConvention, final List<EmbeddedOption> options,
-                             final OptionConvention optionConvention) {
+                             final PriceConvention priceConvention, final List<EmbeddedOption> optionsArg,
+                             final OptionConvention optionConventionArg) {
         super(market, firstSettleDate, maturityDate, calendar, yieldBasis, originalNotional,
                 offeringYield, offeringPrice, priceConvention);
-        Preconditions.notNull(options, optionConvention);
+        Preconditions.notNull(optionsArg, optionConventionArg);
 
         this.cashflows = CashflowSchedule.of(
             Collections.singletonList(new FullPrincipalPayment(maturityDate)), originalNotional
             );
 
-        this.options = options;
-        this.optionConvention = optionConvention;
+        this.options = optionsArg;
+        this.optionConvention = optionConventionArg;
     }
 
     /**
@@ -97,7 +107,8 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final double presentValueFromYield(final YieldQuote quote, final Scenario scenario) {
-        return DiscountBondYieldCalculations.presentValueFromYield(getMaturityDate(), getOriginalNotional(), quote.getValue(),
+        return DiscountBondYieldCalculations.presentValueFromYield(getMaturityDate(), getOriginalNotional(),
+                quote.getValue(),
                 getYieldBasis(), quote.getSettleDate(), options, optionConvention);
     }
 
@@ -119,7 +130,8 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final YieldAnalysis priceAnalysisFromYield(final YieldQuote quote, final Scenario scenario) {
-        return DiscountBondYieldCalculations.priceFromYieldAnalysis(getMaturityDate(), getOriginalNotional(), quote.getValue(),
+        return DiscountBondYieldCalculations.priceFromYieldAnalysis(getMaturityDate(), getOriginalNotional(),
+                quote.getValue(),
                 getYieldBasis(), quote.getSettleDate(), options, getOptionConvention());
     }
 
@@ -142,7 +154,8 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return DiscountBondYieldCalculations.yieldFromPriceAnalysis(getMaturityDate(), getOriginalNotional(), quote.getValue(),
+        return DiscountBondYieldCalculations.yieldFromPriceAnalysis(getMaturityDate(), getOriginalNotional(),
+                quote.getValue(),
                 getYieldBasis(), quote.getSettleDate(), options, getOptionConvention(),
                 BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
     }
@@ -299,7 +312,7 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
         /**
          * {@inheritDoc}
          */
-         @Override
+        @Override
         public B setOptionConvention(final OptionConvention optionConvention) {
             optionConventionOption = Optional.of(optionConvention);
             return self();

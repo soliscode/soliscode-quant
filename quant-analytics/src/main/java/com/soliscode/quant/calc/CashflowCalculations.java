@@ -1,12 +1,17 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+
 import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.FixedInterestPayment;
+import com.soliscode.quant.cashflows.FloatingInterestPayment;
+import com.soliscode.quant.cashflows.InterestPayment;
 import com.soliscode.quant.collection.series.ArraySeries;
-import com.soliscode.quant.cashflows.*;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
-
-import java.time.LocalDate;
 
 /// This utility class contains non-valuation calculations based upon the instrument cashflows.
 ///
@@ -103,7 +108,7 @@ public final class CashflowCalculations {
                                            final @NotNull Scenario scenario) {
 
         double remainingNotional = cashflows.getOriginalNotional();
-        for (Cashflow cf : cashflows) {
+        for (final Cashflow cf : cashflows) {
             if (cf.isPrincipal() && cf.getDate().isBefore(settleDate)) {
                 final double principalAmount = cf.getNotionalAmount(scenario, remainingNotional);
                 remainingNotional -= principalAmount;
@@ -118,7 +123,7 @@ public final class CashflowCalculations {
         final ArraySeries<LocalDate, Double> notionalSeries = new ArraySeries<>();
         double notional = remainingCashflows.getOriginalNotional();
         notionalSeries.add(settleDate, notional);
-        for (Cashflow cf : remainingCashflows) {
+        for (final Cashflow cf : remainingCashflows) {
             if (cf.isPrincipal()) {
                 notional -= cf.getNotionalAmount(scenario, notional);
                 notionalSeries.add(cf.getDate(), notional);
@@ -139,7 +144,7 @@ public final class CashflowCalculations {
 
         double totalInterest = 0.0;
         double remainingNotional = cashflows.getOriginalNotional();
-        for (Cashflow cf : cashflows) {
+        for (final Cashflow cf : cashflows) {
             if (cf.isPrincipal()) {
                 final double cfNotionalAmount = cf.getNotionalAmount(scenario, remainingNotional);
                 remainingNotional -= cfNotionalAmount;

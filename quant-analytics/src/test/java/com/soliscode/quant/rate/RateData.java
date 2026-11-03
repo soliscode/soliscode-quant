@@ -23,29 +23,29 @@ public class RateData {
     /**
      * Fields constructor for dates data.
      *
-     * @param compounding the compounding method.
-     * @param rate the annual rate.
-     * @param years the number of years of compounding.
-     * @param frequency the frequency of the compounding.
-     * @param compoundFactor the compound factor for the rate over the number of years.
-     * @param dCFdR the first derivative of the compound factor.
+     * @param compoundingArg the compounding method.
+     * @param rateArg the annual rate.
+     * @param yearsArg the number of years of compounding.
+     * @param frequencyArg the frequency of the compounding.
+     * @param compoundFactorArg the compound factor for the rate over the number of years.
+     * @param dCFdRArg the first derivative of the compound factor.
      * @param d2cFdR2 the second derivative of the compound factor.
-     * @param discountFactor the discount factor for the rate over the number of years.
-     * @param dDFdR the first derivative of the discount factor.
+     * @param discountFactorArg the discount factor for the rate over the number of years.
+     * @param dDFdRArg the first derivative of the discount factor.
      * @param d2dFdR2 the second derivative of the discount factor.
      */
-    public RateData(final Compounding compounding, final double rate, final double years, final Frequency frequency,
-            final double compoundFactor, final double dCFdR, final double d2cFdR2, final double discountFactor,
-            final double dDFdR, final double d2dFdR2) {
-        this.compounding = compounding;
-        this.rate = rate;
-        this.years = years;
-        this.frequency = frequency;
-        this.compoundFactor = compoundFactor;
-        this.dCFdR = dCFdR;
+    public RateData(final Compounding compoundingArg, final double rateArg, final double yearsArg,
+            final Frequency frequencyArg, final double compoundFactorArg, final double dCFdRArg, final double d2cFdR2,
+            final double discountFactorArg, final double dDFdRArg, final double d2dFdR2) {
+        this.compounding = compoundingArg;
+        this.rate = rateArg;
+        this.years = yearsArg;
+        this.frequency = frequencyArg;
+        this.compoundFactor = compoundFactorArg;
+        this.dCFdR = dCFdRArg;
         d2CFdR2 = d2cFdR2;
-        this.discountFactor = discountFactor;
-        this.dDFdR = dDFdR;
+        this.discountFactor = discountFactorArg;
+        this.dDFdR = dDFdRArg;
         d2DFdR2 = d2dFdR2;
     }
 

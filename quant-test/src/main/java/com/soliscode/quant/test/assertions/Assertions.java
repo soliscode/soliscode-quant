@@ -16,12 +16,12 @@
 
 package com.soliscode.quant.test.assertions;
 
-import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.function.Executable;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Supplier;
+
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.function.Executable;
 
 /// Utility class containing methods that support asserting conditions in tests. These methods are complimentary to the
 /// assertions provided in the [Assertions][org.junit.jupiter.api.Assertions] class provided by the JUnit library
@@ -29,7 +29,7 @@ import java.util.function.Supplier;
 /// @author evanbergstrom
 /// @since 1.0
 /// @see org.junit.jupiter.api.Assertions
-public class Assertions {
+public final class Assertions {
 
     private Assertions() {}
 
@@ -55,7 +55,7 @@ public class Assertions {
     /// @param executable the executable to test.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
     public static void assertThrowsAny(final @NotNull Collection<Class<? extends Throwable>> expectedTypes,
-                                       final @NotNull Executable executable, Supplier<String> messageSupplier) {
+                                       final @NotNull Executable executable, final Supplier<String> messageSupplier) {
         AssertThrowsAny.assertThrowsAny(expectedTypes, executable, messageSupplier);
     }
 
@@ -98,7 +98,8 @@ public class Assertions {
     /// @param executable the executable to test.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
     public static void assertThrowsDifferent(final @NotNull Collection<Class<? extends Throwable>> prohibitedTypes,
-                                             final @NotNull Executable executable, Supplier<String> messageSupplier) {
+                                             final @NotNull Executable executable,
+                                             final Supplier<String> messageSupplier) {
         AssertThrowsDifferent.assertThrowsDifferent(prohibitedTypes, executable, messageSupplier);
     }
 
@@ -107,7 +108,8 @@ public class Assertions {
     /// @param executable the executable to test.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
     public static void assertThrowsDifferent(final @NotNull Class<? extends Throwable> prohibitedType,
-                                             final @NotNull Executable executable, Supplier<String> messageSupplier) {
+                                             final @NotNull Executable executable,
+                                             final Supplier<String> messageSupplier) {
         AssertThrowsDifferent.assertThrowsDifferent(prohibitedType, executable, messageSupplier);
     }
 
@@ -144,7 +146,6 @@ public class Assertions {
     /// interfaces. This will only test for interfaces that the class of the object implements directly.
     /// @param expected the classes or interfaces that the object can be an instance of.
     /// @param actual The object being tested.
-    /// @param <T> The type that is not expected.
     public static void assertImplementsOnly(final Class<?> expected, final Object actual) {
         AssertImplementsOnly.assertImplementsOnly(List.of(expected), actual);
     }
@@ -153,7 +154,6 @@ public class Assertions {
     /// interfaces. This will only test for interfaces that the class of the object implements directly.
     /// @param expected the classes or interfaces that the object can be an instance of.
     /// @param actual The object being tested.
-    /// @param <T> The type that is not expected.
     public static void assertImplementsOnly(final Collection<Class<?>> expected, final Object actual) {
         AssertImplementsOnly.assertImplementsOnly(expected, actual);
     }
@@ -198,15 +198,33 @@ public class Assertions {
         AssertImplementsOnly.assertImplementsOnly(expected, actual, messageSupplier);
     }
 
-    public static <T extends Comparable<T>> void assertLessThan(T first, T second) {
+    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
+    /// @param first the value that `second` must be less than.
+    /// @param second the value being tested.
+    /// @param <T> the type of the values.
+    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
+    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second) {
         AssertLessThan.assertLessThan(first, second);
     }
 
-    public static <T extends Comparable<T>> void assertLessThan(T first, T second, String message) {
+    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
+    /// @param first the value that `second` must be less than.
+    /// @param second the value being tested.
+    /// @param message the message to include in the exception if the assertion fails.
+    /// @param <T> the type of the values.
+    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
+    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second, final String message) {
         AssertLessThan.assertLessThan(first, second, message);
     }
 
-    public static <T extends Comparable<T>> void assertLessThan(T first, T second, final Supplier<String> messageSupplier) {
+    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
+    /// @param first the value that `second` must be less than.
+    /// @param second the value being tested.
+    /// @param messageSupplier the supplier of the message to include in the exception if the assertion fails.
+    /// @param <T> the type of the values.
+    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
+    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second,
+                                                                final Supplier<String> messageSupplier) {
         AssertLessThan.assertLessThan(first, second, messageSupplier);
     }
 }

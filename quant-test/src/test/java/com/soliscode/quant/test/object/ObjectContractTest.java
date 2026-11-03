@@ -2,6 +2,7 @@ package com.soliscode.quant.test.object;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.contract.object.ObjectContract;
 import com.soliscode.quant.test.contract.support.WithString;

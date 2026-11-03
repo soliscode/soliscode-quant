@@ -16,12 +16,11 @@
 
 package com.soliscode.quant.collection.view.filter;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.CollectionOps;
-
 import java.util.SequencedCollection;
 import java.util.function.Predicate;
+
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
 
 /// Returns a filtered view of the specified sequenced collection. Query operations on the returned collection
 /// "read through" to the specified collection, filtering out any elements that do not satisfy the filter. write
@@ -29,11 +28,11 @@ import java.util.function.Predicate;
 /// the filter will result in an [IllegalArgumentException] being thrown. Any exceptions thrown by the filter will be
 /// relayed to the caller of the view method.
 ///
-/// When creating a filtered collection, the [CollectionOps][CollectionOps] utility class
+/// When creating a filtered collection, the [Views][com.soliscode.quant.collection.view.Views] utility class
 /// should be used:
 /// ```java
- ///     SequencedCollection<T> filtered = CollectionOps.filteredSequencedCollection(underlying, filter);
- /// ```
+///     SequencedCollection<T> filtered = Views.filteredSequencedCollection(underlying, filter);
+/// ```
 /// If the goal is to perform an operation on the filtered collection rather than pass it along to another method, it
 /// may be more efficient to use a filtered stream:
 /// ```java
@@ -49,22 +48,23 @@ import java.util.function.Predicate;
 /// @see FilteredCollectionView
 public class FilteredSequencedCollectionView<E> extends FilteredCollectionView<E> implements SequencedCollection<E> {
 
+    /// The underlying sequenced collection that this view filters.
     private final @NotNull SequencedCollection<E> sequenced;
 
     /// Constructs a filtered view of the specified sequenced collection using the provided predicate.
     ///
-    /// @param sequenced the collection that will be filtered
+    /// @param sequencedArg the collection that will be filtered
     /// @param filter the filter that the collection elements must satisfy.
     /// @throws NullPointerException if the specified collection or filter is null
-    public FilteredSequencedCollectionView(final @NotNull SequencedCollection<E> sequenced,
+    public FilteredSequencedCollectionView(final @NotNull SequencedCollection<E> sequencedArg,
                                            final @NotNull Predicate<? super E> filter) {
-        super(sequenced, filter);
-        this.sequenced = sequenced;
+        super(sequencedArg, filter);
+        this.sequenced = sequencedArg;
     }
 
-    /// Attempts to add the specified element to the front of this sequenced collection if it satisfies the given filter.
-    /// If the operation completes successfully and the element passes the filter, it will be the first element in the
-    /// encounter order of this collection.
+    /// Attempts to add the specified element to the front of this sequenced collection if it satisfies the given
+    /// filter. If the operation completes successfully and the element passes the filter, it will be the first element
+    /// in the encounter order of this collection.
     ///
     /// If the filter condition is not satisfied, an `IllegalArgumentException` will be thrown, and the collection
     /// will remain unchanged. If null elements are not permitted by this collection, passing a `null` element will
@@ -74,7 +74,8 @@ public class FilteredSequencedCollectionView<E> extends FilteredCollectionView<E
     /// @throws NullPointerException if the specified element is null and this collection does not permit null elements.
     /// @throws UnsupportedOperationException if the collection does not support the `addFirst` operation.
     /// @throws IllegalArgumentException if the element does not satisfy the filter condition.
-    @Override @Contract(mutates = "this")
+    @Override
+    @Contract(mutates = "this")
     public void addFirst(final E e) {
         if (filter.test(e)) {
             sequenced.addFirst(e);
@@ -95,8 +96,9 @@ public class FilteredSequencedCollectionView<E> extends FilteredCollectionView<E
     /// @throws NullPointerException if the specified element is null and this collection does not permit null elements.
     /// @throws UnsupportedOperationException if the collection does not support the `addLast` operation.
     /// @throws IllegalArgumentException if the element does not satisfy the filter condition.
-    @Override @Contract(mutates = "this")
-    public void addLast(E e) {
+    @Override
+    @Contract(mutates = "this")
+    public void addLast(final E e) {
         if (filter.test(e)) {
             sequenced.addLast(e);
         } else {

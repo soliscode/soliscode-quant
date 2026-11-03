@@ -1,8 +1,13 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.function.BiFunction;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
+
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.market.OptionConvention;
@@ -11,10 +16,6 @@ import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
-import java.util.List;
-import java.util.function.BiFunction;
 
 /**
  * This class contains methods for performing yield calculations for a bond that pays only principal at redemption and
@@ -200,7 +201,7 @@ public final class DiscountBondYieldCalculations {
                 optionConvention).getPresentValue();
     }
 
-/**
+    /**
      * Calculate the present value and it's derivatives from the yield for a discount bond. Any embedded options will
      * be considered based upon the provided option convention. The number of derivatives calculated will depend on how
      * the {@link org.apache.commons.math3.analysis.differentiation.DerivativeStructure} that is provided is
@@ -266,7 +267,8 @@ public final class DiscountBondYieldCalculations {
             return yieldBasis.impliedRate(notional / presentValue, settleDate, maturityDate);
         }
 
-        return CashflowYieldCalculations.solveForYield(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
+        return CashflowYieldCalculations.solveForYield(presentValue, solverConfig,
+            new UnivariateDifferentiableFunction() {
             @Override
             public double value(final double yield) {
                 return presentValueFromYield(maturityDate, notional, yield, yieldBasis, settleDate, options,
@@ -296,7 +298,8 @@ public final class DiscountBondYieldCalculations {
             final LocalDate settleDate, final List<EmbeddedOption> options, final OptionConvention optionConvention) {
 
         return presentValueToOptionExercise(maturityDate, notional, settleDate, options, optionConvention,
-                yield.createConstant(0.0), (currentDate, futureDate) -> yieldBasis.discountFactor(yield, currentDate, futureDate));
+                yield.createConstant(0.0), (currentDate, futureDate) -> yieldBasis.discountFactor(yield, currentDate,
+                        futureDate));
     }
 
     // TODO: These methods need to use option evals, and should be unified using an algebra.

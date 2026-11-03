@@ -1,12 +1,13 @@
 package com.soliscode.quant.rate;
 
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import com.soliscode.quant.time.daycount.DayCounts;
 
-import java.util.stream.Stream;
+import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -16,7 +17,6 @@ public class FixedRateTest implements RateDataProvider {
 
      public static Stream<Arguments> testCaseProvider() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
             //          (rate,   Basis
             Arguments.of(1.00,    InterestRateBases.US_MUNI_BOND),
             Arguments.of(-1.00,    InterestRateBases.US_MUNI_BOND),

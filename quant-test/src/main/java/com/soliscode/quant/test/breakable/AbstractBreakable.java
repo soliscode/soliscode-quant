@@ -15,10 +15,15 @@
  */
 package com.soliscode.quant.test.breakable;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.test.OptionalMethodSupport;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 
-import java.util.*;
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.test.OptionalMethodSupport;
 
 /// Utility class for implementing the [Breakable] interface.
 ///
@@ -42,10 +47,10 @@ public abstract class AbstractBreakable extends OptionalMethodSupport implements
     }
 
     /// Create a breakable object with a specified set of breaks.
-    /// @param breaks the set of breaks for the object.
-    public AbstractBreakable(final @NotNull Collection<Break> breaks) {
+    /// @param breaksArg the set of breaks for the object.
+    public AbstractBreakable(final @NotNull Collection<Break> breaksArg) {
         super();
-        this.breaks = new HashSet<>(Objects.requireNonNull(breaks));
+        this.breaks = new HashSet<>(Objects.requireNonNull(breaksArg));
     }
 
     @Override
@@ -59,7 +64,7 @@ public abstract class AbstractBreakable extends OptionalMethodSupport implements
     }
 
     @Override
-    public void addBreaks(final @NotNull Collection<Break> breaks) {
-        this.breaks.addAll(breaks);
+    public void addBreaks(final @NotNull Collection<Break> additional) {
+        this.breaks.addAll(additional);
     }
 }

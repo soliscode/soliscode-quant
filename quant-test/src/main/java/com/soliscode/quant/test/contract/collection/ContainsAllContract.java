@@ -1,13 +1,17 @@
 package com.soliscode.quant.test.contract.collection;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 import com.soliscode.quant.test.util.CollectionTestOps;
 import com.soliscode.quant.test.util.MatchNothing;
-
-import java.util.*;
-import java.util.function.Supplier;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

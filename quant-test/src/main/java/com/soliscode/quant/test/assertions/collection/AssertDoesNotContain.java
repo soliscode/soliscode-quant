@@ -16,11 +16,11 @@
 
 package com.soliscode.quant.test.assertions.collection;
 
-import org.junit.platform.commons.util.StringUtils;
-import org.opentest4j.AssertionFailedError;
-
 import java.util.Collection;
 import java.util.function.Supplier;
+
+import org.junit.platform.commons.util.StringUtils;
+import org.opentest4j.AssertionFailedError;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
@@ -35,8 +35,8 @@ final class AssertDoesNotContain extends IterableAssertion {
     private AssertDoesNotContain() {
     }
 
-    /// Test if an iterable does not contain a specific element. The elements are considered the same if the `equals` method
-    /// returns true.
+    /// Test if an iterable does not contain a specific element. The elements are considered the same if the `equals`
+    /// method returns true.
     ///
     /// @param expected  The element it should not contain
     /// @param actual    The iterable that should not contain the elements.
@@ -80,7 +80,7 @@ final class AssertDoesNotContain extends IterableAssertion {
                 throw buildException(expected, actual, messageOrSupplier);
             }
         } else {
-            for (Object e : actual) {
+            for (final Object e : actual) {
                 if (e.equals(expected)) {
                     throw buildException(expected, actual, messageOrSupplier);
                 }

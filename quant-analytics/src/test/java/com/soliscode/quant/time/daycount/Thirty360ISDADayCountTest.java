@@ -1,17 +1,17 @@
 package com.soliscode.quant.time.daycount;
 
+import java.time.LocalDate;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.time.LocalDate;
-import java.util.stream.Stream;
-
+import static com.soliscode.quant.time.Dates.date;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static com.soliscode.quant.time.Dates.date;
 
 @DisplayName("Test for Thirty360ISDADayCount")
 public final class Thirty360ISDADayCountTest {

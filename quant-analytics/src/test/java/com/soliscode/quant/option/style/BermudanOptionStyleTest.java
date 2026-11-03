@@ -1,23 +1,28 @@
 package com.soliscode.quant.option.style;
 
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.option.*;
-
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedOptionEval;
+
+import static com.soliscode.quant.TestDataUtils.d;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static com.soliscode.quant.TestDataUtils.d;
 
 @DisplayName("Tests for AmericanOptionStyle")
 public class BermudanOptionStyleTest {
@@ -62,12 +67,14 @@ public class BermudanOptionStyleTest {
 
     public static Stream<Arguments> getExerciseDatesProvider() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
-            //           Exercise Dates                                          Notice  Trade Date       Expected Exercise Dates
-            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2022, 9, 9),  List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10))),
-            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2022, 9, 10), List.of(d(2023, 9, 10), d(2024, 9, 10))),
-            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2024, 9, 11), Collections.emptyList())
-            //CHECKSTYLE.ON: LineLength
+            //           Exercise Dates                                          Notice  Trade Date
+            //           Expected Exercise Dates
+            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2022, 9, 9),
+                         List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10))),
+            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2022, 9, 10),
+                         List.of(d(2023, 9, 10), d(2024, 9, 10))),
+            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2024, 9, 11),
+                         Collections.emptyList())
         );
      }
 
@@ -82,15 +89,23 @@ public class BermudanOptionStyleTest {
 
     public static Stream<Arguments> getEvaluationsForModelTestData() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
-            //             Exercise Dates                                          Notice, Trade Date       Model Dates                            EvalDates
-            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)),  0,      d(2022, 9,  9),  List.of(d(2023, 5, 1), d(2024, 5, 1)), List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10))),
-            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)),  0,      d(2022, 9,  10), List.of(d(2023, 5, 1), d(2024, 5, 1)), List.of(d(2023, 9, 10), d(2024, 9, 10))),
-            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)),  0,      d(2024, 9,  11), List.of(d(2024, 9, 11), d(2024, 5, 1)), Collections.emptyList())
+            //           Exercise Dates                                         Notice, Trade Date
+            //           Model Dates
+            //           EvalDates
+            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2022, 9,  9),
+                         List.of(d(2023, 5, 1), d(2024, 5, 1)),
+                         List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10))),
+            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2022, 9,  10),
+                         List.of(d(2023, 5, 1), d(2024, 5, 1)),
+                         List.of(d(2023, 9, 10), d(2024, 9, 10))),
+            Arguments.of(List.of(d(2022, 9, 10), d(2023, 9, 10), d(2024, 9, 10)), 0,      d(2024, 9,  11),
+                         List.of(d(2024, 9, 11), d(2024, 5, 1)),
+                         Collections.emptyList())
         );
     }
 
-    @ParameterizedTest(name = "expiry = {0}, notice = {1}, trade = {2}, range start = {3}, range end = {4}, evals = {5}")
+    @ParameterizedTest(name = "expiry = {0}, notice = {1}, trade = {2}, range start = {3}, range end = {4}, "
+            + "evals = {5}")
     @MethodSource("getEvaluationsForModelTestData")
     public void testGetEvaluationsForModel(final List<LocalDate> exerciseDates, final int noticeDays,
             final LocalDate tradeDate, final List<LocalDate> modelDates, final List<LocalDate> expectedExerciseDates) {
@@ -134,7 +149,8 @@ public class BermudanOptionStyleTest {
             assertThat(exerciseStyle.getInitialExerciseDate()).isEqualTo(d(2022, 9, 10));
             assertThat(exerciseStyle.getExpirationDate()).isEqualTo(d(2023, 9, 10));
             assertThat(exerciseStyle.getNoticeDays()).isEqualTo(10);
-            assertThat(exerciseStyle.getExerciseDates(d(2021, 9, 10))).containsExactlyElementsOf(List.of(d(2022, 9, 10), d(2023, 9, 10)));
+            assertThat(exerciseStyle.getExerciseDates(d(2021, 9, 10)))
+                    .containsExactlyElementsOf(List.of(d(2022, 9, 10), d(2023, 9, 10)));
         }
 
         @Test
@@ -161,7 +177,8 @@ public class BermudanOptionStyleTest {
             assertThat(exerciseStyle.getInitialExerciseDate()).isEqualTo(d(2022, 9, 10));
             assertThat(exerciseStyle.getExpirationDate()).isEqualTo(d(2023, 9, 10));
             assertThat(exerciseStyle.getNoticeDays()).isEqualTo(20);
-            assertThat(exerciseStyle.getExerciseDates(d(2021, 9, 10))).containsExactlyElementsOf(List.of(d(2022, 9, 10), d(2023, 9, 10)));
+            assertThat(exerciseStyle.getExerciseDates(d(2021, 9, 10)))
+                    .containsExactlyElementsOf(List.of(d(2022, 9, 10), d(2023, 9, 10)));
         }
 
         @Test

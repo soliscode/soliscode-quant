@@ -18,6 +18,12 @@ public final class Thirty360PSADayCount implements DayCount {
     private static final int DAYS_IN_MONTH = 30;
 
     /**
+     * Creates a new {@code Thirty360PSADayCount}.
+     */
+    public Thirty360PSADayCount() {
+    }
+
+    /**
      * {@inheritDoc}
      * @return {@value NAME}
      */

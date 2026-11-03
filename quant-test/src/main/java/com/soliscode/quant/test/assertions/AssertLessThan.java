@@ -4,34 +4,52 @@ import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
+/// A collection of utility methods that support asserting that a value is less than another value.
 public final class AssertLessThan {
 
-    /// A collection of utility methods that support asserting that a value is less than another value.
     private AssertLessThan() {}
 
-    public static <T extends Comparable<T>> void assertLessThan(T first, T second) {
+    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
+    /// @param first the value that `second` must be less than.
+    /// @param second the value being tested.
+    /// @param <T> the type of the values.
+    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
+    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second) {
         if (second.compareTo(first) >= 0) {
             failLessThan(first, second, expectedLessThanMessage(first, second));
         }
     }
 
-    public static <T extends Comparable<T>> void assertLessThan(T first, T second, String message) {
+    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
+    /// @param first the value that `second` must be less than.
+    /// @param second the value being tested.
+    /// @param message the message to include in the exception if the assertion fails.
+    /// @param <T> the type of the values.
+    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
+    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second, final String message) {
         if (second.compareTo(first) >= 0) {
             failLessThan(first, second, message);
         }
     }
 
-    public static <T extends Comparable<T>> void assertLessThan(T first, T second, final Supplier<String> messageSupplier) {
+    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
+    /// @param first the value that `second` must be less than.
+    /// @param second the value being tested.
+    /// @param messageSupplier the supplier of the message to include in the exception if the assertion fails.
+    /// @param <T> the type of the values.
+    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
+    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second,
+                                                                final Supplier<String> messageSupplier) {
         if (second.compareTo(first) >= 0) {
             failLessThan(first, second, messageSupplier);
         }
     }
 
-    private static String expectedLessThanMessage(Object first, Object second) {
+    private static String expectedLessThanMessage(final Object first, final Object second) {
         return "Expected " + second + " to be less than " + first;
     }
 
-    private static void failLessThan(Object first, Object second, Object messageOrSupplier) {
+    private static void failLessThan(final Object first, final Object second, final Object messageOrSupplier) {
         assertionFailure()
                 .message(messageOrSupplier)
                 .expected(first)

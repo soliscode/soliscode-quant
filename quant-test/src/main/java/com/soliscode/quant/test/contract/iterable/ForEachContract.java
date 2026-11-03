@@ -16,13 +16,14 @@
 
 package com.soliscode.quant.test.contract.iterable;
 
+import java.util.function.Consumer;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.assertions.actions.AssertActions;
 import com.soliscode.quant.test.assertions.actions.AssertConsumer;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
-
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 

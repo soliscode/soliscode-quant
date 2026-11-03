@@ -25,6 +25,10 @@ import org.jetbrains.annotations.NotNull;
 /// @see Short
 public class ShortProvider implements IntegerNumberProvider<Short> {
 
+    /// Creates a provider of [Short] instances.
+    public ShortProvider() {
+    }
+
     /// Creates an instance of the [Short] class with a numeric value equal to the primitive short value.
     ///
     /// @param value the primitive short value.

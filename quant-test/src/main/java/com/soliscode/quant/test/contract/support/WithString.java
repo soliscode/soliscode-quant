@@ -17,6 +17,7 @@
 package com.soliscode.quant.test.contract.support;
 
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.test.contract.object.ObjectContract;
 import com.soliscode.quant.test.provider.ObjectProvider;
 import com.soliscode.quant.test.provider.StringProvider;

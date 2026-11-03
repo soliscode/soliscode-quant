@@ -1,12 +1,13 @@
 package com.soliscode.quant.model.curve;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import com.soliscode.quant.model.curve.interpolate.InterpolationMethods;
-import com.soliscode.quant.rate.InterestRateBases;
-
 import java.time.LocalDate;
 import java.util.function.Function;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.soliscode.quant.model.curve.interpolate.InterpolationMethods;
+import com.soliscode.quant.rate.InterestRateBases;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

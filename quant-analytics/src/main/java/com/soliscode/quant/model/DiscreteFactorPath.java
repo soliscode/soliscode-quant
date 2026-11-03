@@ -1,9 +1,9 @@
 package com.soliscode.quant.model;
 
+import java.time.LocalDate;
+
 import com.soliscode.quant.collection.series.ArraySeries;
 import com.soliscode.quant.core.util.Preconditions;
-
-import java.time.LocalDate;
 
 /**
  * A time series of values for a factor sampled at discrete time points. This class does not do any interpolation of
@@ -19,12 +19,12 @@ public class DiscreteFactorPath<T> implements FactorPath<T> {
 
     /**
      * Constructs a factor path on a dated series of values.
-     * @param factorSeries the dates value series.
+     * @param factorSeriesArg the dates value series.
      * @throws NullPointerException if the {@code factorSeries} argument is null.
      */
-    public DiscreteFactorPath(final ArraySeries<LocalDate, T> factorSeries) {
-        Preconditions.notNull(factorSeries);
-        this.factorSeries = factorSeries;
+    public DiscreteFactorPath(final ArraySeries<LocalDate, T> factorSeriesArg) {
+        Preconditions.notNull(factorSeriesArg);
+        this.factorSeries = factorSeriesArg;
     }
 
     /**

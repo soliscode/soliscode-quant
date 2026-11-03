@@ -32,9 +32,6 @@ import com.soliscode.quant.market.us.USTreasuryBondMarket;
  */
 public final class Markets {
 
-    private Markets() {
-    }
-
     /** The default market used by instruments that have not had the market set. */
     public static final DefaultMarket DEFAULT_MARKET = new DefaultMarket();
 
@@ -46,6 +43,9 @@ public final class Markets {
 
     /** The U.S. Treasury Bond Market */
     public static final USTreasuryBondMarket US_TREASURY_BOND_MARKET = new USTreasuryBondMarket();
+
+    private Markets() {
+    }
 
     /**
      * Gets an instance of the default market.

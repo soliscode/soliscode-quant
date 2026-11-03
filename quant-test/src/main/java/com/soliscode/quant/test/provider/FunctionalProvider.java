@@ -1,10 +1,10 @@
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
+
+import org.jetbrains.annotations.NotNull;
 
 /// An provider that uses a set of functions to construct instances of the class. There are two
 /// elements required to create a collection provider using this class:
@@ -27,27 +27,27 @@ public class FunctionalProvider<T> implements ObjectProvider<T> {
 
     /// Create an instance of this collection provider that uses the methods and element provider specified in the
     /// arguments for its implementation.
-    /// @param defaultConstructor the supplier to use to create default instances of the collection.
-    /// @param copyConstructor the function to use to create a copy of the collection.
-    /// @param seedConstructor the function to use to create an instance of the class from an integer seed value.
+    /// @param defaultConstructorArg the supplier to use to create default instances of the collection.
+    /// @param copyConstructorArg the function to use to create a copy of the collection.
+    /// @param seedConstructorArg the function to use to create an instance of the class from an integer seed value.
     /// @throws NullPointerException if any of the arguments are `null`
-    public FunctionalProvider(final @NotNull Supplier<T> defaultConstructor,
-                              final @NotNull Function<T, T> copyConstructor,
-                              final @NotNull Function<Integer, T> seedConstructor) {
-        this.defaultConstructor = Objects.requireNonNull(defaultConstructor);
-        this.copyConstructor = Objects.requireNonNull(copyConstructor);
-        this.seedConstructor = Objects.requireNonNull(seedConstructor);
+    public FunctionalProvider(final @NotNull Supplier<T> defaultConstructorArg,
+                              final @NotNull Function<T, T> copyConstructorArg,
+                              final @NotNull Function<Integer, T> seedConstructorArg) {
+        this.defaultConstructor = Objects.requireNonNull(defaultConstructorArg);
+        this.copyConstructor = Objects.requireNonNull(copyConstructorArg);
+        this.seedConstructor = Objects.requireNonNull(seedConstructorArg);
     }
 
     /// Create an instance of this collection provider that uses the methods and element provider specified in the
     /// arguments for its implementation.
-    /// @param defaultConstructor the supplier to use to create default instances of the collection.
-    /// @param copyConstructor the function to use to create a copy of the collection.
+    /// @param defaultConstructorArg the supplier to use to create default instances of the collection.
+    /// @param copyConstructorArg the function to use to create a copy of the collection.
     /// @throws NullPointerException if any of the arguments are `null`
-    protected FunctionalProvider(final @NotNull Supplier<T> defaultConstructor,
-                                 final @NotNull Function<T, T> copyConstructor) {
-        this.defaultConstructor = Objects.requireNonNull(defaultConstructor);
-        this.copyConstructor = Objects.requireNonNull(copyConstructor);
+    protected FunctionalProvider(final @NotNull Supplier<T> defaultConstructorArg,
+                                 final @NotNull Function<T, T> copyConstructorArg) {
+        this.defaultConstructor = Objects.requireNonNull(defaultConstructorArg);
+        this.copyConstructor = Objects.requireNonNull(copyConstructorArg);
         this.seedConstructor = null;
     }
 
@@ -62,7 +62,7 @@ public class FunctionalProvider<T> implements ObjectProvider<T> {
     }
 
     @Override
-    public @NotNull T createInstance(int seed) {
+    public @NotNull T createInstance(final int seed) {
         if (seedConstructor != null) {
             return seedConstructor.apply(seed);
         } else {

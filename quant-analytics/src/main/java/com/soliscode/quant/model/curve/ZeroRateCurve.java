@@ -1,14 +1,15 @@
 package com.soliscode.quant.model.curve;
 
+import java.time.LocalDate;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+
 import com.soliscode.quant.calc.CashflowZSpreadCalculations;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.FixedRateBond;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
 
 /**
  * Models a curve of zero rates. A zero rate curve, also known as a spot rate curve or yield curve, is a graphical
@@ -238,7 +239,7 @@ public class ZeroRateCurve extends AbstractRateCurve {
      */
     public final ZeroRateCurve withBasis(final InterestRateBasis newBasis) {
         Curve.Builder builder = getRates().builder();
-        for (double years : getRates().getKnotXValues()) {
+        for (final double years : getRates().getKnotXValues()) {
             double newRate = getBasis().convertRateToBasis(getRates().getY(years), years, newBasis);
             builder.addPoint(years, newRate);
         }

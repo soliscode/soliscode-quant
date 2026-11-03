@@ -1,9 +1,9 @@
 package com.soliscode.quant.model;
 
+import java.time.LocalDate;
+
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
 
 /**
  * A factor path the support a rate. This represents the same rate at different points in time along the rate path.

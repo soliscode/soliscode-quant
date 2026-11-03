@@ -1,22 +1,25 @@
 package com.soliscode.quant.model.lattice;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CurveBootstrapCalculations;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.model.*;
+import com.soliscode.quant.model.ConstantFactorPath;
+import com.soliscode.quant.model.FactorPath;
+import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.termstructure.YieldTermStructure;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
-
-import java.time.LocalDate;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -48,7 +51,8 @@ public class RateLatticeTest {
             .addTerm(Quote.ofYield(0.045), builder.setMaturityDate(LocalDate.of(2022, 11, 1)).setAnnualRate(0.045))
             .build();
 
-        ZeroRateCurve zeroRateCurve = CurveBootstrapCalculations.bootstrapZeroRateCurve(yieldTermStruct, Scenario.empty());
+        ZeroRateCurve zeroRateCurve = CurveBootstrapCalculations.bootstrapZeroRateCurve(yieldTermStruct,
+                Scenario.empty());
 
         assertThat(zeroRateCurve.forwardRate(0.0, 1.0)).isCloseTo(0.03500, within(accuracy));
         assertThat(zeroRateCurve.forwardRate(1.0, 2.0)).isCloseTo(0.04523, within(accuracy));

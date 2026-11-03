@@ -16,8 +16,15 @@
 
 package com.soliscode.quant.collection.map;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Map;
+import java.util.NavigableSet;
 
+/// A [TypedSortedMap] with navigation methods that return the closest matches for given search targets, in the
+/// manner of [java.util.NavigableMap].
+///
+/// @param <K> the type of the keys wrapped by the typed keys
 public interface TypedNavigableMap<K> extends TypedSortedMap<K> {
 
     /// Returns a key-value mapping associated with the greatest key strictly less than the given key, or

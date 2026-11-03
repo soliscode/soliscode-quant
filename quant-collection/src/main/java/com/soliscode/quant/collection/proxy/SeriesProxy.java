@@ -1,128 +1,142 @@
 package com.soliscode.quant.collection.proxy;
 
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.collection.list.SortedList;
 import com.soliscode.quant.collection.series.Series;
 
-import java.util.*;
-
+/// This class proxies an original [Series] and passes all of the method calls through to it. Classes that extend it
+/// only need to implement the methods where the behavior differs from the original series.
+///
+/// @param <K> the type of the keys
+/// @param <V> the type of the values
 public class SeriesProxy<K,V> extends SortedListProxy<Series.Point<K,V>> implements Series<K,V>{
 
     private final @NotNull Series<K,V> series;
 
-    public SeriesProxy(@NotNull Series<K, V> series) {
-        super(series);
-        this.series = series;
+    /// Creates a proxy that passes all methods called through to the original series.
+    ///
+    /// @param seriesArg the original series being proxied
+    public SeriesProxy(final @NotNull Series<K, V> seriesArg) {
+        super(seriesArg);
+        this.series = seriesArg;
     }
 
+    /// Returns the original series being proxied.
+    ///
+    /// @return the original series being proxied
     public Series<K,V> origin() {
         return series;
     }
 
     @Contract(pure = true)
     @Override
-    public V get(@NotNull K key) {
+    public V get(final @NotNull K key) {
         return series.get(key);
     }
 
     @Contract(pure = true)
     @Override
-    public K getKey(int index) {
+    public K getKey(final int index) {
         return series.getKey(index);
     }
 
     @Contract(pure = true)
     @Override
-    public V getValue(int index) {
+    public V getValue(final int index) {
         return series.getValue(index);
     }
 
     @Override
-    public int indexOfKey(@NotNull K key) {
+    public int indexOfKey(final @NotNull K key) {
         return series.indexOfKey(key);
     }
 
     @Contract(mutates = "this")
     @Override
-    public boolean add(@NotNull K key, V value) {
+    public boolean add(final @NotNull K key, final V value) {
         return series.add(key, value);
     }
 
     @Contract(mutates = "this")
     @Override
-    public V removeKey(@NotNull K key) {
+    public V removeKey(final @NotNull K key) {
         return series.removeKey(key);
     }
 
     @Contract(mutates = "this")
     @Override
-    public boolean removeKeys(@NotNull Collection<K> keys) {
+    public boolean removeKeys(final @NotNull Collection<K> keys) {
         return series.removeKeys(keys);
     }
 
     @Override
-    public boolean retainKeys(@NotNull Collection<K> keys) {
+    public boolean retainKeys(final @NotNull Collection<K> keys) {
         return series.retainKeys(keys);
     }
 
     @Contract(pure = true)
     @Override
-    public boolean containsKey(@NotNull K key) {
+    public boolean containsKey(final @NotNull K key) {
         return series.containsKey(key);
     }
 
     @Contract(pure = true)
     @Override
-    public Point<K, V> lowerPoint(@NotNull K key) {
+    public Point<K, V> lowerPoint(final @NotNull K key) {
         return series.lowerPoint(key);
     }
 
     @Contract(pure = true)
     @Override
-    public K lowerKey(@NotNull K key) {
+    public K lowerKey(final @NotNull K key) {
         return series.lowerKey(key);
     }
 
     @Contract(pure = true)
     @Override
-    public int lowerKeyIndex(@NotNull K key) {
+    public int lowerKeyIndex(final @NotNull K key) {
         return series.lowerKeyIndex(key);
     }
 
     @Contract(pure = true)
     @Override
-    public Point<K, V> higherPoint(@NotNull K key) {
+    public Point<K, V> higherPoint(final @NotNull K key) {
         return series.higherPoint(key);
     }
 
     @Contract(pure = true)
     @Override
-    public K higherKey(@NotNull K key) {
+    public K higherKey(final @NotNull K key) {
         return series.higherKey(key);
     }
 
     @Contract(pure = true)
     @Override
-    public int higherKeyIndex(@NotNull K key) {
+    public int higherKeyIndex(final @NotNull K key) {
         return series.higherKeyIndex(key);
     }
 
     @Contract(pure = true)
     @Override
-    public Point<K, V> floorPoint(@NotNull K key) {
+    public Point<K, V> floorPoint(final @NotNull K key) {
         return series.floorPoint(key);
     }
 
     @Contract(pure = true)
     @Override
-    public K floorKey(@NotNull K key) {
+    public K floorKey(final @NotNull K key) {
         return series.floorKey(key);
     }
 
     @Contract(pure = true)
     @Override
-    public int floorKeyIndex(@NotNull K key) {
+    public int floorKeyIndex(final @NotNull K key) {
         return series.floorKeyIndex(key);
     }
 
@@ -134,13 +148,13 @@ public class SeriesProxy<K,V> extends SortedListProxy<Series.Point<K,V>> impleme
 
     @Contract(pure = true)
     @Override
-    public K ceilingKey(@NotNull K key) {
+    public K ceilingKey(final @NotNull K key) {
         return series.ceilingKey(key);
     }
 
     @Contract(pure = true)
     @Override
-    public int ceilingKeyIndex(@NotNull K key) {
+    public int ceilingKeyIndex(final @NotNull K key) {
         return series.ceilingKeyIndex(key);
     }
 

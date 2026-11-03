@@ -1,11 +1,11 @@
 package com.soliscode.quant.option;
 
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -14,16 +14,24 @@ public class ExerciseStrategyTest {
 
     public static Stream<Arguments> testCaseProvider() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
-            //           Strategy,                              Policy,                 Partial Portion,                     isNever, isOptimal, isAlways, isNone, isProportional, isFull
-            Arguments.of(ExerciseStrategy.NEVER,                ExercisePolicy.NEVER,   PartialExercisePortion.NONE,         true,    false,     false,    true,   false,          false),
-            Arguments.of(ExerciseStrategy.OPTIMAL,              ExercisePolicy.OPTIMAL, PartialExercisePortion.NONE,         false,   true,      false,    true,   false,          false),
-            Arguments.of(ExerciseStrategy.ALWAYS,               ExercisePolicy.ALWAYS,  PartialExercisePortion.NONE,         false,   false,     true,     true,   false,          false),
-            Arguments.of(ExerciseStrategy.OPTIMAL_PROPORTIONAL, ExercisePolicy.OPTIMAL, PartialExercisePortion.PROPORTIONAL, false,   true,      false,    false,  true,           false),
-            Arguments.of(ExerciseStrategy.ALWAYS_PROPORTIONAL,  ExercisePolicy.ALWAYS,  PartialExercisePortion.PROPORTIONAL, false,   false,     true,     false,  true,           false),
-            Arguments.of(ExerciseStrategy.OPTIMAL_FULL,         ExercisePolicy.OPTIMAL, PartialExercisePortion.FULL,         false,   true,      false,    false,  false,          true),
-            Arguments.of(ExerciseStrategy.ALWAYS_FULL,          ExercisePolicy.ALWAYS,  PartialExercisePortion.FULL,         false,   false,     true,     false,  false,          true)
-            //CHECKSTYLE.ON: LineLength
+            //           Strategy,                              Policy,                 Partial Portion,
+            //           isNever, isOptimal, isAlways, isNone, isProportional, isFull
+            Arguments.of(ExerciseStrategy.NEVER,                ExercisePolicy.NEVER,   PartialExercisePortion.NONE,
+                         true,    false,     false,    true,   false,          false),
+            Arguments.of(ExerciseStrategy.OPTIMAL,              ExercisePolicy.OPTIMAL, PartialExercisePortion.NONE,
+                         false,   true,      false,    true,   false,          false),
+            Arguments.of(ExerciseStrategy.ALWAYS,               ExercisePolicy.ALWAYS,  PartialExercisePortion.NONE,
+                         false,   false,     true,     true,   false,          false),
+            Arguments.of(ExerciseStrategy.OPTIMAL_PROPORTIONAL, ExercisePolicy.OPTIMAL,
+                         PartialExercisePortion.PROPORTIONAL,
+                         false,   true,      false,    false,  true,           false),
+            Arguments.of(ExerciseStrategy.ALWAYS_PROPORTIONAL,  ExercisePolicy.ALWAYS,
+                         PartialExercisePortion.PROPORTIONAL,
+                         false,   false,     true,     false,  true,           false),
+            Arguments.of(ExerciseStrategy.OPTIMAL_FULL,         ExercisePolicy.OPTIMAL, PartialExercisePortion.FULL,
+                         false,   true,      false,    false,  false,          true),
+            Arguments.of(ExerciseStrategy.ALWAYS_FULL,          ExercisePolicy.ALWAYS,  PartialExercisePortion.FULL,
+                         false,   false,     true,     false,  false,          true)
         );
     }
 

@@ -16,18 +16,20 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Provides [Object] instances for use in testing.
 ///
 /// @implSpec
 /// Implementations of this interface must provide two methods:
-/// - [createObject(int)][#createObject(int)]
-/// - [copyObject()][#copyObject()]
+/// - [createInstance(int)][#createInstance(int)]
+/// - [copyInstance(T)][#copyInstance(Object)]
 ///
 /// @param <T> the type being tested.
 /// @author evanbergstrom
@@ -76,8 +78,8 @@ public interface ObjectProvider<T> {
     /// Returns the number of unique instances of the class that can be created.
     ///
     /// @implSpec
-    /// The default implementation returns [Integer#MAX_VALUE]. This should be overridden for enumerations or any classes
-    /// that have a bounded number of unique values.
+    /// The default implementation returns [Integer#MAX_VALUE]. This should be overridden for enumerations or any
+    /// classes that have a bounded number of unique values.
     ///
     /// @return     the maximum number of unique instances that can be created.
     /// @complexity _constant time_.
@@ -112,16 +114,17 @@ public interface ObjectProvider<T> {
     /// guaranteed for all instances created by this supplier. Instances may not be unique from multiple suppliers.
     ///
     /// @implSpec
-     /// The supplier should produce unique instances of the class for each the call to `get()`, and it should be callable
-     /// a number of times up to the value returned by `uniqueSizeLimit()`. If it is called more that `uniqueSizeLimit`
-     /// times, it should throw an [IllegalStateException].
-     ///
-     /// @implNote
-     /// The default implementation will call `createInstance(int)` with successive integers starting with 0.
-     ///
-     /// @return A supplier the returns instances of the class that are unique.
-     /// @throws IllegalStateException if `get` is called on the supplier more than `uniqueSizeLimit` times.
-     /// @complexity _constant time_.
+    /// The supplier should produce unique instances of the class for each the call to `get()`, and it should be
+    /// callable
+    /// a number of times up to the value returned by `uniqueSizeLimit()`. If it is called more that `uniqueSizeLimit`
+    /// times, it should throw an [IllegalStateException].
+    ///
+    /// @implNote
+    /// The default implementation will call `createInstance(int)` with successive integers starting with 0.
+    ///
+    /// @return A supplier the returns instances of the class that are unique.
+    /// @throws IllegalStateException if `get` is called on the supplier more than `uniqueSizeLimit` times.
+    /// @complexity _constant time_.
     default @NotNull Supplier<T> uniqueInstanceSupplier() {
         return uniqueInstanceSupplier(0);
     }
@@ -130,7 +133,8 @@ public interface ObjectProvider<T> {
     /// guaranteed for all instances created by this supplier. Instances may not be unique from multiple suppliers.
     ///
     /// @implSpec
-    /// The supplier should produce unique instances of the class for each the call to `get()`, and it should be callable
+    /// The supplier should produce unique instances of the class for each the call to `get()`, and it should be
+    /// callable
     /// a number of times up to the value returned by `uniqueSizeLimit()`. If it is called more that `uniqueSizeLimit`
     /// times, it should throw an [IllegalStateException].
     ///
@@ -150,7 +154,8 @@ public interface ObjectProvider<T> {
             @Override
             public T get() {
                 if (i >= uniqueSizeLimit()) {
-                    throw new IllegalStateException("cannot create " + i + " unique instances, limit is " + uniqueSizeLimit());
+                    throw new IllegalStateException("cannot create " + i + " unique instances, limit is "
+                            + uniqueSizeLimit());
                 }
                 return provider.createInstance(i++);
             }
@@ -160,7 +165,7 @@ public interface ObjectProvider<T> {
     /// Creates a [Supplier] that will generate random instances of the class being provided. This should be used where
     /// the individual values of the instances is not important, such here we are testing for performance of some part
     /// of the implementation, but where creating instances with successive seed values might bias the algorithm (_e.g._
-    /// hash code distribution). In most cases, the methods [#uniqueObjectSupplier] should be
+    /// hash code distribution). In most cases, the methods [#uniqueInstanceSupplier()] should be
     /// preferred so that the test data is stable across executions.
     ///
     /// @implSpec
@@ -189,17 +194,17 @@ public interface ObjectProvider<T> {
     /// @param size The number of equal instances to create.
     /// @return A list of equal instances.
     /// @complexity _linear time_ based upon the number of instance (the `size` argument).
-    default @NotNull List<T> createEqualObjects(int size) {
+    default @NotNull List<T> createEqualObjects(final int size) {
         return Stream.generate(equalInstanceSupplier()).limit(size).toList();
     }
 
     /// Creates multiple instances of class being tested with unique values.
     ///
     /// @param size the number of instances to create.
-     /// @return a list of the created instances.
-     /// @throws IllegalArgumentException if size is greater than `uniqueSizeLimit()`
-     /// @complexity _linear time_ based upon the number of instance (the `size` argument).
-    default @NotNull List<T> createUniqueInstances(int size) {
+    /// @return a list of the created instances.
+    /// @throws IllegalArgumentException if size is greater than `uniqueSizeLimit()`
+    /// @complexity _linear time_ based upon the number of instance (the `size` argument).
+    default @NotNull List<T> createUniqueInstances(final int size) {
         return createUniqueInstances(size, 0);
     }
 
@@ -210,22 +215,23 @@ public interface ObjectProvider<T> {
     /// @return a list of the created instances.
     /// @throws IllegalArgumentException if size is greater than `uniqueSizeLimit()`
     /// @complexity _linear time_ based upon the number of instance (the `size` argument).
-    default @NotNull List<T> createUniqueInstances(int size, int seed) {
+    default @NotNull List<T> createUniqueInstances(final int size, final int seed) {
         if (size > uniqueSizeLimit()) {
-            throw new IllegalArgumentException("cannot create " + size + " unique instances, limit is " + uniqueSizeLimit());
+            throw new IllegalArgumentException("cannot create " + size + " unique instances, limit is "
+                    + uniqueSizeLimit());
         }
         return new ArrayList<>(Stream.generate(uniqueInstanceSupplier(seed)).limit(size).toList());
     }
 
     /// Creates multiple instances of class being tested with random values. This should be used where the individual
     /// values of the instances is not important, such as here we are testing for performance of some part of the
-    /// implementation (_e.g._ hash code distribution). In most cases, the method [#createUniqueObjects] should be
-    /// preferred so that the test data is stable across executions.
+    /// implementation (_e.g._ hash code distribution). In most cases, the method [#createUniqueInstances(int)] should
+    /// be preferred so that the test data is stable across executions.
     ///
     /// @param size the number of instances to create.
     /// @return a list of the created instances.
     /// @complexity _linear time_ based upon the number of instance (the `size` argument).
-    default @NotNull List<T> createRandoInstances(int size) {
+    default @NotNull List<T> createRandoInstances(final int size) {
         return new ArrayList<>(Stream.generate(randomInstanceSupplier()).limit(size).toList());
     }
 }

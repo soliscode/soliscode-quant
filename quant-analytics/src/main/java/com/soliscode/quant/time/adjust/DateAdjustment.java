@@ -1,8 +1,8 @@
 package com.soliscode.quant.time.adjust;
 
-import com.soliscode.quant.time.calendar.Calendar;
-
 import java.time.LocalDate;
+
+import com.soliscode.quant.time.calendar.Calendar;
 
 /**
  * The interface for classes that implement date adjustment methodologies. When a payment for an instrument falls

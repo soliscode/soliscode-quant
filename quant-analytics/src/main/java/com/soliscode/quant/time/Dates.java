@@ -1,6 +1,9 @@
 package com.soliscode.quant.time;
 
-import java.time.*;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
 
 /**
@@ -13,10 +16,10 @@ public final class Dates {
 
     private static final int DAYS_IN_DECEMBER = 31;
 
+    private static final int[][] WEEK_RANGE = {{1, 7}, {8, 14}, {15, 21}, {22, 28}};
+
     private Dates() {
     }
-
-    private static final int[][] WEEK_RANGE = {{1, 7}, {8, 14}, {15, 21}, {22, 28}};
 
     /**
      * Get the date for a weekday in a particular week in the month (i.e. 3rd Wednesday in March).

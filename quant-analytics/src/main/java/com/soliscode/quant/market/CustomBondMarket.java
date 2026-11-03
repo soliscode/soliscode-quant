@@ -1,6 +1,10 @@
 package com.soliscode.quant.market;
 
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
@@ -9,9 +13,6 @@ import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
-
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Used to define a bond market object that is not already defined in the class {@link Markets}.
@@ -82,7 +83,7 @@ public class CustomBondMarket extends AbstractBondMarket {
         private static final int DEFAULT_SETTLE_DELAY = 1;
         private static final int DEFAULT_CALL_NOTICE_DAYS = 0;
 
-        private static final AtomicInteger id = new AtomicInteger(0);
+        private static final AtomicInteger NEXT_ID = new AtomicInteger(0);
 
         private Optional<String> nameOption;
         private Optional<Calendar> defaultCalendarOption;
@@ -170,7 +171,7 @@ public class CustomBondMarket extends AbstractBondMarket {
          */
         @Override
         public @NotNull CustomBondMarket build() {
-            String name = nameOption.orElseGet(() -> "custom-bond-market-" + id.incrementAndGet());
+            String name = nameOption.orElseGet(() -> "custom-bond-market-" + NEXT_ID.incrementAndGet());
             Calendar defaultCalendar = defaultCalendarOption.orElse(Calendars.DEFAULT);
             int defaultSettleDelay = defaultSettleDelayOption.orElse(DEFAULT_SETTLE_DELAY);
             InterestRateBasis defaultYieldBasis = defaultYieldBasisOption.orElse(InterestRateBases.DEFAULT);
@@ -228,6 +229,8 @@ public class CustomBondMarket extends AbstractBondMarket {
         }
 
         /**
+         * Sets the default coupon rate basis into the builder.
+         *
          * @param defaultCouponRateBasis the default coupon rate basis to set.
          * @return An instance of the builder.
          */
@@ -261,6 +264,8 @@ public class CustomBondMarket extends AbstractBondMarket {
         }
 
         /**
+         * Sets the default roll convention into the builder.
+         *
          * @param defaultRollConvention the default roll convention to set.
          * @return An instance of the builder.
          */
@@ -270,6 +275,8 @@ public class CustomBondMarket extends AbstractBondMarket {
         }
 
         /**
+         * Sets the default option convention into the builder.
+         *
          * @param defaultOptionConvention the default option convention to set.
          * @return An instance of the builder.
          */
@@ -279,6 +286,8 @@ public class CustomBondMarket extends AbstractBondMarket {
         }
 
         /**
+         * Sets the default price convention into the builder.
+         *
          * @param defaultPriceConvention the default price convention to set.
          * @return An instance of the builder.
          */

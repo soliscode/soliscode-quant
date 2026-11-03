@@ -1,13 +1,13 @@
 package com.soliscode.quant.time;
 
+import java.time.LocalDate;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import java.time.LocalDate;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -17,11 +17,12 @@ public class DatesTest {
 
     public static Stream<Arguments> testCaseProvider() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
-            //           Date1,                     Date2,                     Min                        Max
-            Arguments.of(LocalDate.of(2023, 3, 1),  LocalDate.of(2023, 3, 15), LocalDate.of(2023, 3, 1),  LocalDate.of(2023, 3, 15)),
-            Arguments.of(LocalDate.of(2023, 3, 7),  LocalDate.of(2023, 2, 27), LocalDate.of(2023, 2, 27), LocalDate.of(2023, 3, 7))
-            //CHECKSTYLE.ON: LineLength
+            //           Date1,                     Date2,
+            //           Min                        Max
+            Arguments.of(LocalDate.of(2023, 3, 1),  LocalDate.of(2023, 3, 15),
+                         LocalDate.of(2023, 3, 1),  LocalDate.of(2023, 3, 15)),
+            Arguments.of(LocalDate.of(2023, 3, 7),  LocalDate.of(2023, 2, 27),
+                         LocalDate.of(2023, 2, 27), LocalDate.of(2023, 3, 7))
         );
     }
 

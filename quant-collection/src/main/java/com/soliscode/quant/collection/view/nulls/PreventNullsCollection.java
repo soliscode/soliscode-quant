@@ -16,16 +16,24 @@
 
 package com.soliscode.quant.collection.view.nulls;
 
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.Objects;
+
 import org.jetbrains.annotations.NotNull;
 
-import java.util.*;
-
+/// A view of an underlying collection that refuses `null` elements.
+///
+/// @param <E> the class of the elements in the collection.
 public class PreventNullsCollection<E> implements Collection<E> {
 
     private final Collection<E> collection;
 
-    public PreventNullsCollection(final Collection<E> collection) {
-        this.collection = collection;
+    /// Constructs a view of the specified collection that refuses `null` elements.
+    ///
+    /// @param collectionArg the collection to view.
+    public PreventNullsCollection(final Collection<E> collectionArg) {
+        this.collection = collectionArg;
     }
 
     @Override
@@ -121,7 +129,7 @@ public class PreventNullsCollection<E> implements Collection<E> {
     }
 
     @Override
-    public boolean equals(Object obj) {
+    public boolean equals(final Object obj) {
         if (obj == this) {
             return true;
         } else if (obj instanceof PreventNullsCollection<?> prevent) {

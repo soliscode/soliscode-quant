@@ -15,9 +15,9 @@
  */
 package com.soliscode.quant.test.breakable;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.Collection;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Utility class for creating breakable objects for testing contract classes.
 /// @author evanbergstrom
@@ -84,6 +84,7 @@ public final class Breakables {
     /// Makes sure that the iterator is not a broken iterator. If the argument is an instance of `BreakableIterator`
     /// then the underlying iterator used as the element store is returned.
     /// @param i an instance of iterator.
+    /// @param <E> the element type.
     /// @return an unbroken iterator.
     public static <E> Iterable<E> ensureUnbroken(final @NotNull Iterable<E> i) {
         if (i instanceof BreakableIterable<E> b) {
@@ -93,9 +94,11 @@ public final class Breakables {
         }
     }
 
-    /// Makes sure that the collection is not a broken collection. If the argument is an instance of `BreakableCollection`
+    /// Makes sure that the collection is not a broken collection. If the argument is an instance of
+    /// `BreakableCollection`
     /// then the underlying collection used as the element store is returned.
     /// @param i an instance of collection.
+    /// @param <E> the element type.
     /// @return an unbroken collection.
     public static <E> Collection<E> ensureUnbroken(final @NotNull Collection<E> i) {
         if (i instanceof BreakableCollection<E> b) {

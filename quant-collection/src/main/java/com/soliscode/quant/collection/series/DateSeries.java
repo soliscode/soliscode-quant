@@ -30,7 +30,15 @@ public class DateSeries<T> extends ArraySeries<LocalDate, T> {
         super(other);
     }
 
-    public DateSeries<T> subSeries(LocalDate from, Period interval) {
+    /**
+     * Returns a view of the portion of this series from the date {@code from} (inclusive) to the date
+     * {@code from} plus {@code interval} (exclusive).
+     *
+     * @param from the first date of the view (inclusive)
+     * @param interval the length of the view; its end date (exclusive) is {@code from} plus this period
+     * @return a view of the specified range within this series
+     */
+    public DateSeries<T> subSeries(final LocalDate from, final Period interval) {
         return (DateSeries<T>) subSeries(from, from.plus(interval));
     }
 }

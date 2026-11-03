@@ -16,13 +16,14 @@
 
 package com.soliscode.quant.collection.series;
 
+import java.util.List;
+import java.util.RandomAccess;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.collection.list.ListOps;
 import com.soliscode.quant.collection.list.SortedArrayList;
 import com.soliscode.quant.collection.view.Views;
-
-import java.util.List;
-import java.util.RandomAccess;
 
 
 /// A list of linear coordinates with associated values. The list will be maintained in sorted order based on the
@@ -50,11 +51,18 @@ public class ArraySeries<K, V> extends AbstractListSeries<K, V> implements Rando
     }
 
     /// {@inheritDoc}
+    @Override
     public boolean equals(final Object o) {
         if (o instanceof ArraySeries<?,?> series) {
             return points.equals(series.points);
         }
         return false;
+    }
+
+    /// {@inheritDoc}
+    @Override
+    public int hashCode() {
+        return super.hashCode();
     }
 
     /// Gets the value for a specific coordinate in the series.

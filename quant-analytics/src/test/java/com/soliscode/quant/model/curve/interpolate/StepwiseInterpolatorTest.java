@@ -1,11 +1,12 @@
 package com.soliscode.quant.model.curve.interpolate;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import com.soliscode.quant.model.curve.DiscreteCurve;
 
-import java.util.List;
+import com.soliscode.quant.model.curve.DiscreteCurve;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -23,7 +24,7 @@ public class StepwiseInterpolatorTest {
     @CsvSource({
         "0,  1, 1.0, 1.0",
         "0,  1, 1.5, 1.0",
-        "0,  1, 1.999, 1.0",
+        "0,  1, 1.999, 1.0"
     })
     public void testExtrapolate(final int low, final int high, final double x, final double y) {
         Interpolator interpolator = new StepwiseInterpolator(points);

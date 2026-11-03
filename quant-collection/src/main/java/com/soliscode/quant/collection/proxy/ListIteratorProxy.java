@@ -1,15 +1,23 @@
 package com.soliscode.quant.collection.proxy;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.ListIterator;
 
+import org.jetbrains.annotations.NotNull;
+
+/// This class proxies an original [ListIterator] and passes all of the method calls through to it. Classes that
+/// extend it only need to implement the methods where the behavior differs from the original iterator.
+///
+/// @param <E> the type of the elements
 public class ListIteratorProxy<E> implements ListIterator<E> {
 
+    /// The original list iterator being proxied.
     protected final @NotNull ListIterator<E> original;
 
-    public ListIteratorProxy(@NotNull ListIterator<E> original) {
-        this.original = original;
+    /// Creates a proxy that passes all methods called through to the original list iterator.
+    ///
+    /// @param originalArg the original list iterator being proxied
+    public ListIteratorProxy(final @NotNull ListIterator<E> originalArg) {
+        this.original = originalArg;
     }
 
     @Override
@@ -48,12 +56,12 @@ public class ListIteratorProxy<E> implements ListIterator<E> {
     }
 
     @Override
-    public void set(E e) {
+    public void set(final E e) {
         original.set(e);
     }
 
     @Override
-    public void add(E e) {
+    public void add(final E e) {
         original.add(e);
     }
 }

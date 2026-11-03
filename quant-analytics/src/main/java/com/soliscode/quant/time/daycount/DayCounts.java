@@ -9,9 +9,6 @@ import java.util.List;
  */
 public final class DayCounts {
 
-    private DayCounts() {
-    }
-
     /** Default day count to use when one is not specified. */
     public static final DayCount DEFAULT = new Thirty360ISDADayCount();
 
@@ -52,4 +49,7 @@ public final class DayCounts {
      * A list of all the defined day counting conventions.
      */
     public static final List<DayCount> VALUES = Arrays.asList(ACTUAL_ACTUAL_ISDA, THIRTY_360_ISDA);
+
+    private DayCounts() {
+    }
 }

@@ -1,11 +1,11 @@
 package com.soliscode.quant.market;
 
+import java.util.Objects;
+
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
-
-import java.util.Objects;
 
 /// Utility class for implementing the [BondMarket] interface.
 ///
@@ -28,30 +28,30 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     /// [BondMarket.Builder] instead of calling this constructor.
     ///
     /// @param name the name of the market;
-    /// @param defaultCalendar the default holiday calendar used by the market.
-    /// @param defaultSettleDelay the number of days between trade and settlement.
-    /// @param defaultYieldBasis the conventional basis used to compute the yield.
-    /// @param defaultCouponRateBasis the basis used to compute interest payments.
-    /// @param defaultCallNoticeDays the number of days a holder must be notified before a call is exercised.
-    /// @param dateAdjustment the adjustment used when payments fall on holidays.
-    /// @param defaultRollConvention the convention used when payments fall on the end of the month.
-    /// @param defaultOptionConvention the convention used when considering embedded options during calculations.
-    /// @param defaultPriceConvention the convention used when quoting the price.
-    public AbstractBondMarket(final String name, final Calendar defaultCalendar,
-            final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
-            final InterestRateBasis defaultCouponRateBasis, final int defaultCallNoticeDays,
-            final DateAdjustment dateAdjustment, final RollConvention defaultRollConvention,
-            final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention) {
+    /// @param defaultCalendarArg the default holiday calendar used by the market.
+    /// @param defaultSettleDelayArg the number of days between trade and settlement.
+    /// @param defaultYieldBasisArg the conventional basis used to compute the yield.
+    /// @param defaultCouponRateBasisArg the basis used to compute interest payments.
+    /// @param defaultCallNoticeDaysArg the number of days a holder must be notified before a call is exercised.
+    /// @param dateAdjustmentArg the adjustment used when payments fall on holidays.
+    /// @param defaultRollConventionArg the convention used when payments fall on the end of the month.
+    /// @param defaultOptionConventionArg the convention used when considering embedded options during calculations.
+    /// @param defaultPriceConventionArg the convention used when quoting the price.
+    public AbstractBondMarket(final String name, final Calendar defaultCalendarArg,
+            final int defaultSettleDelayArg, final InterestRateBasis defaultYieldBasisArg,
+            final InterestRateBasis defaultCouponRateBasisArg, final int defaultCallNoticeDaysArg,
+            final DateAdjustment dateAdjustmentArg, final RollConvention defaultRollConventionArg,
+            final OptionConvention defaultOptionConventionArg, final PriceConvention defaultPriceConventionArg) {
         super(name);
-        this.defaultCalendar = defaultCalendar;
-        this.defaultSettleDelay = defaultSettleDelay;
-        this.defaultYieldBasis = defaultYieldBasis;
-        this.defaultCouponRateBasis = defaultCouponRateBasis;
-        this.defaultCallNoticeDays = defaultCallNoticeDays;
-        this.dateAdjustment = dateAdjustment;
-        this.defaultRollConvention = defaultRollConvention;
-        this.defaultOptionConvention = defaultOptionConvention;
-        this.defaultPriceConvention = defaultPriceConvention;
+        this.defaultCalendar = defaultCalendarArg;
+        this.defaultSettleDelay = defaultSettleDelayArg;
+        this.defaultYieldBasis = defaultYieldBasisArg;
+        this.defaultCouponRateBasis = defaultCouponRateBasisArg;
+        this.defaultCallNoticeDays = defaultCallNoticeDaysArg;
+        this.dateAdjustment = dateAdjustmentArg;
+        this.defaultRollConvention = defaultRollConventionArg;
+        this.defaultOptionConvention = defaultOptionConventionArg;
+        this.defaultPriceConvention = defaultPriceConventionArg;
     }
 
     /// Provides a hash code for this object.

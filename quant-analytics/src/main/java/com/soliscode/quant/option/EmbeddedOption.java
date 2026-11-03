@@ -1,9 +1,17 @@
 package com.soliscode.quant.option;
 
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.core.builder.NestedAdder;
 import com.soliscode.quant.core.builder.NestedBuilder;
 import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.OptionConvention;
@@ -14,10 +22,6 @@ import com.soliscode.quant.option.style.AmericanOptionStyle;
 import com.soliscode.quant.option.style.BermudanOptionStyle;
 import com.soliscode.quant.option.style.EuropeanOptionStyle;
 import com.soliscode.quant.option.style.OptionStyle;
-
-import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -42,15 +46,15 @@ public abstract class EmbeddedOption {
     /**
      * The constructor that will be used by all the subclasses to initialize the instance.
      *
-     * @param exerciseStyle The style of option exercise (see {@link OptionStyle}).
-     * @param isDefeased    If the option has been defeased (is not longer exercisable).
+     * @param exerciseStyleArg The style of option exercise (see {@link OptionStyle}).
+     * @param isDefeasedArg If the option has been defeased (is not longer exercisable).
      * @throws NullPointerException if the {@code startDate}, {@code endDate}, or {@code exerciseStyle} arguments
      *                              are null.
      */
-    public EmbeddedOption(final OptionStyle exerciseStyle, final boolean isDefeased) {
-        Preconditions.notNull(exerciseStyle);
-        this.exerciseStyle = exerciseStyle;
-        this.isDefeased = isDefeased;
+    public EmbeddedOption(final OptionStyle exerciseStyleArg, final boolean isDefeasedArg) {
+        Preconditions.notNull(exerciseStyleArg);
+        this.exerciseStyle = exerciseStyleArg;
+        this.isDefeased = isDefeasedArg;
     }
 
     /**
@@ -253,7 +257,7 @@ public abstract class EmbeddedOption {
         private Optional<OptionStyle> exerciseStyleOption = Optional.empty();
         private Optional<Boolean> isDefeasedOption = Optional.empty();
 
-         /**
+        /**
          * This constructor for the embedded option builder. This constructor must be called in all subclasses.
          *
          * @param adder The nested adder object that will add the {@code EmbeddedOption} object this builder
@@ -393,7 +397,7 @@ public abstract class EmbeddedOption {
      * @param modelDates the dates the model will compute the present value for.
      * @return all the options evaluations in sorted order.
      */
-        public static List<EmbeddedOptionEval> remainingEvalautionsForModel(final List<EmbeddedOption> options,
+    public static List<EmbeddedOptionEval> remainingEvalautionsForModel(final List<EmbeddedOption> options,
             final LocalDate tradeDate, final OptionConvention convention, final List<LocalDate> modelDates) {
         final List<EmbeddedOptionEval> evals = options.stream()
                 .filter(opt -> opt.isRemaining(tradeDate) && convention.includeOption(opt, options))

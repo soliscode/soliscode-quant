@@ -16,9 +16,9 @@
 
 package com.soliscode.quant.test.provider;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.Objects;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Provides instances of an [String] for the purposes of testing.
 ///
@@ -26,6 +26,10 @@ import java.util.Objects;
 /// @since 1.0
 /// @see String
 public class StringProvider implements ObjectProvider<String> {
+
+    /// Creates a provider of [String] instances.
+    public StringProvider() {
+    }
 
     @Override
     public @NotNull String defaultInstance() {
@@ -38,7 +42,7 @@ public class StringProvider implements ObjectProvider<String> {
     /// @param seed a primitive integer value.
     /// @return an instance of the `String` class
     @Override
-    public @NotNull String createInstance(int seed) {
+    public @NotNull String createInstance(final int seed) {
         return String.valueOf(seed);
     }
 

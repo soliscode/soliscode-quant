@@ -10,9 +10,6 @@ import java.time.LocalDate;
 */
 public final class RollConventions {
 
-    private RollConventions() {
-    }
-
     /**
      * Roll convention for performing no business date roll.
      */
@@ -62,5 +59,8 @@ public final class RollConventions {
     /**
      * The roll convention to use when one has not been specified.
      */
-     public static final RollConvention DEFAULT = END_OF_MONTH;
+    public static final RollConvention DEFAULT = END_OF_MONTH;
+
+    private RollConventions() {
+    }
 }

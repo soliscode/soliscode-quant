@@ -1,15 +1,18 @@
 package com.soliscode.quant.market.quote;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.market.*;
-import com.soliscode.quant.model.FactorPath;
-import com.soliscode.quant.model.curve.ZeroRateCurve;
-
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.market.Market;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.model.FactorPath;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
 
 /**
  * Quote for an instrument on the market by option adjusted spread.
@@ -26,38 +29,38 @@ public class OASQuote extends AbstractQuote {
     /**
      * Creates a oas quote for the specified price, discount curve,  volatility, and market.
      *
-     * @param oas                 The oas that was quoted to the market.
-     * @param discountCurveSymbol The discount rate curve that the spread is applied to.
-     * @param volatilitySymbol    The volatility used to build the lattice.
+     * @param oasArg              The oas that was quoted to the market.
+     * @param discountCurveSymbolArg The discount rate curve that the spread is applied to.
+     * @param volatilitySymbolArg The volatility used to build the lattice.
      * @param tradeDate           The date of the quote.
      * @param market              The market the spread was quoted on.
      * @throws NullPointerException if the `benchmarkRateSymbol`, `date`, or `market` arguments are null.
      */
-    public OASQuote(final double oas, final Symbol<ZeroRateCurve> discountCurveSymbol,
-            final Symbol<FactorPath<Double>> volatilitySymbol, final LocalDate tradeDate,
+    public OASQuote(final double oasArg, final Symbol<ZeroRateCurve> discountCurveSymbolArg,
+            final Symbol<FactorPath<Double>> volatilitySymbolArg, final LocalDate tradeDate,
             final Market market) {
-        this(oas, discountCurveSymbol, volatilitySymbol, tradeDate, market.getSettleDate(tradeDate), market);
+        this(oasArg, discountCurveSymbolArg, volatilitySymbolArg, tradeDate, market.getSettleDate(tradeDate), market);
     }
 
-     /**
+    /**
      * Creates a oas quote for the specified price, discount curve,  volatility, and market.
      *
-     * @param oas                 The oas that was quoted to the market.
-     * @param discountCurveSymbol The discount rate curve that the spread is applied to.
-     * @param volatilitySymbol    The volatility used to build the lattice.
+     * @param oasArg              The oas that was quoted to the market.
+     * @param discountCurveSymbolArg The discount rate curve that the spread is applied to.
+     * @param volatilitySymbolArg The volatility used to build the lattice.
      * @param tradeDate           The trade date for the quote.
      * @param settleDate          The settlement date for the quote.
      * @param market              The market the spread was quoted on.
      * @throws NullPointerException if the `benchmarkRateSymbol`, `date`, or `market` arguments are null.
      */
-    public OASQuote(final double oas, final Symbol<ZeroRateCurve> discountCurveSymbol,
-            final Symbol<FactorPath<Double>> volatilitySymbol, final LocalDate tradeDate,
+    public OASQuote(final double oasArg, final Symbol<ZeroRateCurve> discountCurveSymbolArg,
+            final Symbol<FactorPath<Double>> volatilitySymbolArg, final LocalDate tradeDate,
             final LocalDate settleDate, final Market market) {
         super(tradeDate, settleDate, market);
-        Preconditions.notNull(discountCurveSymbol, volatilitySymbol, tradeDate, settleDate, market);
-        this.oas = oas;
-        this.discountCurveSymbol = discountCurveSymbol;
-        this.volatilitySymbol = volatilitySymbol;
+        Preconditions.notNull(discountCurveSymbolArg, volatilitySymbolArg, tradeDate, settleDate, market);
+        this.oas = oasArg;
+        this.discountCurveSymbol = discountCurveSymbolArg;
+        this.volatilitySymbol = volatilitySymbolArg;
     }
 
     /**
@@ -249,7 +252,8 @@ public class OASQuote extends AbstractQuote {
 
             final Market market = getMarketOption().orElse(Markets.defaultMarket());
 
-            Symbol<ZeroRateCurve> discountCurveSymbol = discountCurveSymbolOption.orElseGet(market::getDiscountCurveSymbol);
+            Symbol<ZeroRateCurve> discountCurveSymbol =
+                    discountCurveSymbolOption.orElseGet(market::getDiscountCurveSymbol);
 
             Symbol<FactorPath<Double>> volatitySymbol = volatilitySymbolOption.orElseGet(market::getVolatilitySymbol);
 

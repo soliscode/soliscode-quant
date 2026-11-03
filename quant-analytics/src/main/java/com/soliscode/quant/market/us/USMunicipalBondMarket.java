@@ -1,6 +1,10 @@
 package com.soliscode.quant.market.us;
 
-import com.soliscode.quant.market.*;
+import com.soliscode.quant.market.AbstractMarket;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.OptionConventions;
+import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
@@ -25,13 +29,13 @@ import com.soliscode.quant.time.daycount.Thirty360ISDADayCount;
  */
 public class USMunicipalBondMarket extends AbstractMarket implements BondMarket {
 
-    private static final String NAME = "U.S. Municipal Bond Market";
-
     /** Default number of days ({@value}) between the trade date and the settlement date. */
     public static final int DEFAULT_SETTLE_DATE_OFFSET = 2;
 
     /** Default number of days ({@value}) that a call notice must be issued before a call can be exercised. */
     public static final int DEFAULT_CALL_NOTICE_DAYS = 30;
+
+    private static final String NAME = "U.S. Municipal Bond Market";
 
     /**
      * Default constructor for {@code USMunicipalBondMarket} class.

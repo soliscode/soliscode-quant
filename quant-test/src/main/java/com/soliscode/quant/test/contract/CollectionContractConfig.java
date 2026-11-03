@@ -5,6 +5,10 @@ package com.soliscode.quant.test.contract;
 /// @author evanbergstrom
 /// @since 1.0
 public interface CollectionContractConfig {
+
+    /** The default number of elements ({@value}) to use for a test. */
+    int DEFAULT_SIZE = 10;
+
     /**
      * Determines if the collection being tested allows nulls.
      * @return {@code true} if the collection allows nulls, {@code false} otherwise.

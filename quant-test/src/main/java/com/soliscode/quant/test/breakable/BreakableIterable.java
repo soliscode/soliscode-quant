@@ -15,14 +15,23 @@
  */
 package com.soliscode.quant.test.breakable;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
+import java.util.Spliterator;
+import java.util.function.Consumer;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.test.OptionalMethod;
 import com.soliscode.quant.test.contract.support.CollectionProviderSupport;
-import com.soliscode.quant.test.provider.*;
+import com.soliscode.quant.test.provider.CollectionProvider;
+import com.soliscode.quant.test.provider.CollectionProviders;
+import com.soliscode.quant.test.provider.ObjectProvider;
 import com.soliscode.quant.test.util.IterableTestOps;
-
-import java.util.*;
-import java.util.function.Consumer;
 
 /// An iterable that can be broken in well-defined ways in order to test collection utilities or testing classes.
 ///
@@ -49,26 +58,31 @@ import java.util.function.Consumer;
 /// @since 1.0
 public class BreakableIterable<E> extends AbstractBreakable implements Iterable<E> {
 
+    /// The method `forEach` does not call the action on any of the elements.
+    /// @see BreakableIterable#forEach(Consumer)
+    public static final Break FOR_EACH_DOES_NOT_CALL_ACTION =
+            new Break("The method `forEach` does not call the action on any of the elements");
+
+    /// The `forEach` method does not call the action on the first element.
+    /// @see BreakableIterable#forEach(Consumer)
+    public static final Break FOR_EACH_SKIPS_FIRST_ELEMENT =
+            new Break("The `forEach` method does not call the action on the first element");
+
+    /// The method `forEach` does not call the action on the last element.
+    /// @see BreakableIterable#forEach(Consumer)
+    public static final Break FOR_EACH_SKIPS_LAST_ELEMENT =
+            new Break("The method `forEach` does not call the action on the last element.");
+
+    /// The method `forEach` throws the wrong exception when passes a `null` action argument.
+    /// @see BreakableIterable#forEach(Consumer)
+    public static final Break FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT =
+            new Break("The method `forEach` throws the wrong exception when passes a `null` action argument.");
+
+    /// The default capacity for collections created by breakable classes.
     protected static final int DEFAULT_CAPACITY = 10;
 
     private final @NotNull Iterable<E> iterable;
     private final int characteristics;
-
-    /// The method `forEach` does not call the action on any of the elements.
-    /// @see BreakableIterable#forEach(Consumer)
-    public static final Break FOR_EACH_DOES_NOT_CALL_ACTION = new Break("The method `forEach` does not call the action on any of the elements");
-
-    /// The `forEach` method does not call the action on the first element.
-    /// @see BreakableIterable#forEach(Consumer)
-    public static final Break FOR_EACH_SKIPS_FIRST_ELEMENT = new Break("The `forEach` method does not call the action on the first element");
-
-    /// The method `forEach` does not call the action on the last element.
-    /// @see BreakableIterable#forEach(Consumer)
-    public static final Break FOR_EACH_SKIPS_LAST_ELEMENT = new Break("The method `forEach` does not call the action on the last element.");
-
-    /// The method `forEach` throws the wrong exception when passes a `null` action argument.
-    /// @see BreakableIterable#forEach(Consumer)
-    public static final Break FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT = new Break("The method `forEach` throws the wrong exception when passes a `null` action argument.");
 
     /// Creates and empty breakable iterable with no breaks. The spliterator for this iterable will have no
     /// characteristics set.
@@ -102,17 +116,17 @@ public class BreakableIterable<E> extends AbstractBreakable implements Iterable<
     /// other arguments.
     /// @param i the iterable to use for the elements.
     /// @param breaks the set of breaks to include.
-    /// @param characteristics the characteristics of the iterable.
+    /// @param characteristicsArg the characteristics of the iterable.
     public BreakableIterable(final @NotNull Iterable<E> i, final @NotNull Collection<Break> breaks,
-                             final int characteristics) {
+                             final int characteristicsArg) {
         super(breaks);
         this.iterable = i;
-        this.characteristics = characteristics;
+        this.characteristics = characteristicsArg;
     }
 
     /// {@inheritDoc}
     @Override
-    public boolean equals(Object obj) {
+    public boolean equals(final Object obj) {
         if (obj == this) {
             return true;
         } else if (obj instanceof BreakableIterable<?> other) {
@@ -158,7 +172,7 @@ public class BreakableIterable<E> extends AbstractBreakable implements Iterable<
     /// - [FOR_EACH_DOES_NOT_CALL_ACTION][BreakableIterable#FOR_EACH_DOES_NOT_CALL_ACTION]
     /// - [FOR_EACH_SKIPS_FIRST_ELEMENT][BreakableIterable#FOR_EACH_SKIPS_FIRST_ELEMENT]
     /// - [FOR_EACH_SKIPS_LAST_ELEMENT][BreakableIterable#FOR_EACH_SKIPS_LAST_ELEMENT]
-    /// - [FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT][BreakableIterable#FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT]
+    /// - [#FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT]
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
     /// ```java
@@ -224,26 +238,39 @@ public class BreakableIterable<E> extends AbstractBreakable implements Iterable<
     }
 
     /// Utility class for use by subclasses of `BreakableIterator` to make implementing a builder class easier.
+    /// @param <B> the builder type
+    /// @param <C> the breakable iterable type
+    /// @param <E> the element type
     /// @author evanbergstrom
     /// @since 1.0
-    protected static abstract class AbstractBuilder<B extends AbstractBuilder<B, C, E>, C extends BreakableIterable<E>, E> {
+    protected abstract static class AbstractBuilder<B extends AbstractBuilder<B, C, E>, C extends BreakableIterable<E>,
+            E> {
 
+        /// The elements of the iterable being built.
         protected final @NotNull Collection<E> elements;
+        /// The breaks to apply to the iterable being built.
         protected final @NotNull Set<Break> breaks;
+        /// The optional methods that the iterable being built does not support.
         protected final @NotNull Set<OptionalMethod> unsupportedMethods;
+        /// The spliterator characteristics of the iterable being built.
         protected int characteristics;
 
+        /// Creates a builder with no elements, no breaks and no characteristics.
         public AbstractBuilder() {
             this(new ArrayList<>());
         }
 
-        public AbstractBuilder(final @NotNull Collection<E> elements) {
-            this.elements = elements;
+        /// Creates a builder that adds elements to the collection provided, with no breaks and no characteristics.
+        /// @param elementsArg the collection that holds the elements of the iterable being built.
+        public AbstractBuilder(final @NotNull Collection<E> elementsArg) {
+            this.elements = elementsArg;
             this.breaks = new HashSet<>();
             this.unsupportedMethods = new HashSet<>();
             this.characteristics = 0;
         }
 
+        /// Creates a builder with a copy of the elements, breaks, unsupported methods and characteristics of another.
+        /// @param other the builder to copy.
         protected AbstractBuilder(final @NotNull AbstractBuilder<B, C, E> other) {
             this.elements = new ArrayList<>(other.elements);
             this.breaks = new HashSet<>(other.breaks);
@@ -251,35 +278,57 @@ public class BreakableIterable<E> extends AbstractBreakable implements Iterable<
             this.characteristics = other.characteristics;
         }
 
-        abstract public B self();
+        /// Returns this builder as its concrete type.
+        /// @return this builder.
+        public abstract B self();
 
-        abstract public B copy();
+        /// Creates a copy of this builder.
+        /// @return a new builder with the same settings as this one.
+        public abstract B copy();
 
-        abstract public C build();
+        /// Creates a breakable iterable from the settings of this builder.
+        /// @return the breakable iterable.
+        public abstract C build();
 
+        /// Adds a break to the iterable being built.
+        /// @param aBreak the break to add.
+        /// @return this builder.
         public final B addBreak(final @NotNull Break aBreak) {
             breaks.add(aBreak);
             return self();
         }
 
-        public final B setCharacteristics(final int characteristics) {
-            this.characteristics = this.characteristics | characteristics;
+        /// Adds spliterator characteristics to the iterable being built. The characteristics are combined with any
+        /// already set.
+        /// @param characteristicsArg the characteristics to add.
+        /// @return this builder.
+        public final B setCharacteristics(final int characteristicsArg) {
+            this.characteristics = this.characteristics | characteristicsArg;
             return self();
         }
 
+        /// Adds the elements of an iterable to the iterable being built.
+        /// @param i the elements to add.
+        /// @return this builder.
         public final B addElements(final @NotNull Iterable<E> i) {
-            for(E e : i) {
+            for(final E e : i) {
                 elements.add(e);
             }
             return self();
         }
 
+        /// Adds elements to the iterable being built.
+        /// @param e the elements to add.
+        /// @return this builder.
         @SafeVarargs
-        public final B addElements(E... e) {
+        public final B addElements(final E... e) {
             Collections.addAll(elements, e);
             return self();
         }
 
+        /// Marks an optional method as not supported by the iterable being built.
+        /// @param method the method that is not supported.
+        /// @return this builder.
         public final B doesNotSupport(final @NotNull OptionalMethod method) {
             unsupportedMethods.add(method);
             return self();
@@ -323,7 +372,12 @@ public class BreakableIterable<E> extends AbstractBreakable implements Iterable<
         }
     }
 
-    public static <E> @NotNull CollectionProvider<E, BreakableIterable<E>> iterableProvider(final @NotNull ObjectProvider<E> elementProvider) {
+    /// Creates a collection provider for breakable iterables that have no breaks.
+    /// @param elementProvider the provider of the elements.
+    /// @param <E> the element type.
+    /// @return the collection provider.
+    public static <E> @NotNull CollectionProvider<E, BreakableIterable<E>> iterableProvider(
+            final @NotNull ObjectProvider<E> elementProvider) {
         return CollectionProviders.from(
                 BreakableIterable::new,
                 BreakableIterable::new,
@@ -332,6 +386,11 @@ public class BreakableIterable<E> extends AbstractBreakable implements Iterable<
         );
     }
 
+    /// Creates a collection provider for breakable iterables that have a set of breaks.
+    /// @param elementProvider the provider of the elements.
+    /// @param breaks the breaks for each iterable the provider creates.
+    /// @param <E> the element type.
+    /// @return the collection provider.
     public static <E> @NotNull CollectionProvider<E, BreakableIterable<E>> iterableProvider(
             final @NotNull ObjectProvider<E> elementProvider,
             final @NotNull Set<Break> breaks) {
@@ -343,6 +402,9 @@ public class BreakableIterable<E> extends AbstractBreakable implements Iterable<
         );
     }
 
+    /// Mixin interface that adds an implementation of the `provider()` method that provides instances of
+    /// `BreakableIterable` that do not have any breaks applied.
+    /// @param <E> the element type.
     public interface WithProvider<E> extends CollectionProviderSupport<E, BreakableIterable<E>>  {
         @Override
         public default @NotNull CollectionProvider<E, BreakableIterable<E>> provider() {

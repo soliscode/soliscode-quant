@@ -1,11 +1,11 @@
 package com.soliscode.quant.test.contract.list;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.opentest4j.AssertionFailedError;
-import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
-import java.util.List;
+import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 public interface GetContract<E, L extends List<E>> extends CollectionContractSupport<E, L> {
 
     /// Tests that the [get][List#get] method works.
-    /// @throws AssertionFailedError if the test fails.
+    /// @throws org.opentest4j.AssertionFailedError if the test fails.
     @Test
     @DisplayName("Test that the get method works")
     default void testGet() {
@@ -32,7 +32,7 @@ public interface GetContract<E, L extends List<E>> extends CollectionContractSup
     }
 
     /// Tests that the [get][List#get] method works on an empty list.
-    /// @throws AssertionFailedError if the test fails.
+    /// @throws org.opentest4j.AssertionFailedError if the test fails.
     @Test
     @DisplayName("Test that the get method works on an empty list")
     @SuppressWarnings("SequencedCollectionMethodCanBeUsed")
@@ -42,7 +42,7 @@ public interface GetContract<E, L extends List<E>> extends CollectionContractSup
     }
 
     /// Tests that the [get][List#get] method throws for an invalid index.
-    /// @throws AssertionFailedError if the test fails.
+    /// @throws org.opentest4j.AssertionFailedError if the test fails.
     @Test
     @DisplayName("Test that the get method throws for invalid index")
     @SuppressWarnings("DataFlowIssue")

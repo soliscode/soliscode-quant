@@ -1,8 +1,11 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
+
 import com.soliscode.quant.collection.series.Series;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Symbol;
@@ -11,16 +14,15 @@ import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.math.ZeroAtValueFunction;
 import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
 import com.soliscode.quant.math.solver.SolverConfig;
-import com.soliscode.quant.collection.series.DateSeries;
 import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.model.curve.*;
+import com.soliscode.quant.model.curve.Curve;
+import com.soliscode.quant.model.curve.DiscreteCurve;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.curve.interpolate.ExtrapolationMethods;
 import com.soliscode.quant.model.curve.interpolate.InterpolationMethods;
 import com.soliscode.quant.model.termstructure.YieldTerm;
 import com.soliscode.quant.model.termstructure.YieldTermStructure;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
 
 /**
  * This class contains methods using the bootstrapping methodology for curve construction to derive the zero-coupon
@@ -92,7 +94,7 @@ public final class CurveBootstrapCalculations {
         final LocalDate baseDate = termStructure.getBaseDate();
         final InterestRateBasis basis = termStructure.getBasis();
 
-        for (Series.Point<LocalDate,YieldTerm> point : termStructure.getTerms()) {
+        for (final Series.Point<LocalDate,YieldTerm> point : termStructure.getTerms()) {
             final YieldTerm term = point.getValue();
             final Bond bond = term.getInstrument();
             final Symbol<ZeroRateCurve> discountCurveKey = bond.getMarket().getDiscountCurveSymbol();
@@ -109,7 +111,8 @@ public final class CurveBootstrapCalculations {
             final ZSpreadQuote zeroZSpread = Quote.ofZSpread(0.0, tradeDate, baseDate, bond.getMarket());
 
             // TODO: Avoid constructing the ZeroRateCurve for each iteration.
-            solveForZeroRate(pv, BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG, yield, new UnivariateDifferentiableFunction() {
+            solveForZeroRate(pv, BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG, yield,
+                    new UnivariateDifferentiableFunction() {
 
                 @Override
                 public double value(final double zeroRate) {

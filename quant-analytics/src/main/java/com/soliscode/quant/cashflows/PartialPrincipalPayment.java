@@ -1,12 +1,12 @@
 package com.soliscode.quant.cashflows;
 
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.market.Symbol;
-import com.soliscode.quant.model.Scenario;
-
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
+
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.model.Scenario;
 
 /**
  * A partial principal payment.
@@ -23,28 +23,29 @@ public class PartialPrincipalPayment implements PrincipalPayment {
     /**
      * Fields constructor for {@code PartialPrincipalPayment} objects.
      *
-     * @param date           The date of the payment.
-     * @param cashAmount     The amount of cash that will be paid.
-     * @param notionalAmount The notional amount of the instrument that will be paid off.
+     * @param dateArg        The date of the payment.
+     * @param cashAmountArg  The amount of cash that will be paid.
+     * @param notionalAmountArg The notional amount of the instrument that will be paid off.
      * @throws NullPointerException if the {@code date} argument is null.
      */
-    public PartialPrincipalPayment(final LocalDate date, final double cashAmount, final double notionalAmount) {
-        Preconditions.notNull(date);
-        this.date = date;
-        this.cashAmount = cashAmount;
-        this.notionalAmount = notionalAmount;
+    public PartialPrincipalPayment(final LocalDate dateArg, final double cashAmountArg,
+        final double notionalAmountArg) {
+        Preconditions.notNull(dateArg);
+        this.date = dateArg;
+        this.cashAmount = cashAmountArg;
+        this.notionalAmount = notionalAmountArg;
     }
 
     /**
      * Constructs a {@code PartialPrincipalPayment} object where the cash amount and the amount of notional
      * redeemed is the same.
      *
-     * @param date     The date of the payment.
+     * @param dateArg  The date of the payment.
      * @param amount   The amount of notional that will be paid back to the holder.
      * @throws NullPointerException if the {@code date} argument is null.
      */
-    public PartialPrincipalPayment(final LocalDate date, final double amount) {
-        this(date, amount, amount);
+    public PartialPrincipalPayment(final LocalDate dateArg, final double amount) {
+        this(dateArg, amount, amount);
     }
 
     /*

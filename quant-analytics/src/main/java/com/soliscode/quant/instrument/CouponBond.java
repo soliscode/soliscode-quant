@@ -1,5 +1,8 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+import java.util.Optional;
+
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
@@ -8,9 +11,6 @@ import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.Optional;
 
 /**
  * Interface for all coupon-paying bonds.
@@ -162,7 +162,7 @@ public interface CouponBond extends Bond {
          * @return An instance of the builder.
          * @see RollConvention
          */
-         B setRollConvention(RollConvention rollConvention);
+        B setRollConvention(RollConvention rollConvention);
 
         /**
          * Set the first regular coupon date for the bond. This is for bonds that

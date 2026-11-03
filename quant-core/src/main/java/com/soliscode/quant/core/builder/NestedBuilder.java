@@ -31,11 +31,11 @@ public abstract class NestedBuilder<P, B extends NestedBuilder<P, B, C>, C> {
     private final NestedAdder<P, C> adder;
 
     /// Constructor for a `NestedAdder` object.
-    /// @param adder The nested adder object used to pass built objects to the parent.
+    /// @param adderArg The nested adder object used to pass built objects to the parent.
     /// @throws NullPointerException if the `adder` argument is null.
-    protected NestedBuilder(final NestedAdder<P, C> adder) {
-        Preconditions.notNull(adder);
-        this.adder = adder;
+    protected NestedBuilder(final NestedAdder<P, C> adderArg) {
+        Preconditions.notNull(adderArg);
+        this.adder = adderArg;
     }
 
     /// Gets the adder object.

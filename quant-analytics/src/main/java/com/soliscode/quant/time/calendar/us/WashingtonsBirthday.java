@@ -1,22 +1,30 @@
 package com.soliscode.quant.time.calendar.us;
 
-import com.soliscode.quant.time.calendar.Holiday;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.Month;
 
-import java.time.*;
+import com.soliscode.quant.time.calendar.Holiday;
 
 import static com.soliscode.quant.time.Dates.dayOfWeekInMonth;
 import static com.soliscode.quant.time.Dates.isDayOfWeekInMonth;
 
- /**
-  * Washington's Birthday, also called President's Day, is a holiday in the United States
-  * celebrated on the third Monday of February.
-  * @author evanbergstrom
-  * @since 1.0.0
-  */
+/**
+ * Washington's Birthday, also called President's Day, is a holiday in the United States
+ * celebrated on the third Monday of February.
+ * @author evanbergstrom
+ * @since 1.0.0
+ */
 public class WashingtonsBirthday implements Holiday {
 
     /** Week of the month that the holiday occurs in. */
     private static final int WEEK_OF_MONTH = 3;
+
+    /**
+     * Creates a new {@code WashingtonsBirthday}.
+     */
+    public WashingtonsBirthday() {
+    }
 
     /**
      * {@inheritDoc}

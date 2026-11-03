@@ -1,16 +1,17 @@
 package com.soliscode.quant.test.assertions;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.opentest4j.AssertionFailedError;
-import com.soliscode.quant.test.assertions.collection.CollectionAssertions;
-import com.soliscode.quant.test.interfaces.IterableOnly;
-
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.opentest4j.AssertionFailedError;
+
+import com.soliscode.quant.test.assertions.collection.CollectionAssertions;
+import com.soliscode.quant.test.interfaces.IterableOnly;
+
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContains;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DisplayName("Tests for assertContains")
 public class AssertContainsTest {

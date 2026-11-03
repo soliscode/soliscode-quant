@@ -15,9 +15,10 @@
  */
 package com.soliscode.quant.test.breakable;
 
-import org.jetbrains.annotations.NotNull;
+import java.util.Collection;
+import java.util.Set;
 
-import java.util.*;
+import org.jetbrains.annotations.NotNull;
 
 /// Interface for classes that can be "broken" programmatically to test contract classes. Classes implementing
 /// this interface can use the utility class [AbstractBreakable] to simplify the implementation.

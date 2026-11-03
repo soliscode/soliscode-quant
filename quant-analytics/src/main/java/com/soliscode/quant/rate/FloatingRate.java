@@ -1,13 +1,13 @@
 package com.soliscode.quant.rate;
 
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Optional;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.time.Dates;
 import com.soliscode.quant.time.Frequency;
-
-import java.time.LocalDate;
-import java.util.Objects;
-import java.util.Optional;
 
 
 /// Represents a rate of interest that floats on an benchmark rate. The rate is computed by adding a spread to the
@@ -30,27 +30,27 @@ public class FloatingRate extends InterestRate {
 
     /// Fields constructor for `FloatingRate` objects.
     ///
-    /// @param benchmarkSymbol the symbol for the benchmark rate that this rate is floating on.
-    /// @param multiplier a multiplier of the benchmark rate.
-    /// @param spread a fixed spread value added to the benchmark rate.
+    /// @param benchmarkSymbolArg the symbol for the benchmark rate that this rate is floating on.
+    /// @param multiplierArg a multiplier of the benchmark rate.
+    /// @param spreadArg a fixed spread value added to the benchmark rate.
     /// @param basis the interest rate basis for the rate.
-    /// @param resetFrequency the frequency of rate resets.
-    /// @param rateCap the maximum value the rate can be.
-    /// @param rateFloor the minimum value the rate can be.
+    /// @param resetFrequencyArg the frequency of rate resets.
+    /// @param rateCapArg the maximum value the rate can be.
+    /// @param rateFloorArg the minimum value the rate can be.
     /// @throws NullPointerException if the `benchmarkSymbol`, `basis`, `resetFrequency`, `rateCap`, or `rateFloor`
-    //          arguments are null.
+    ///         arguments are null.
 
-    public FloatingRate(final String benchmarkSymbol, final double multiplier, final double spread,
-            final InterestRateBasis basis, final Frequency resetFrequency, final Optional<Double> rateCap,
-            final Optional<Double> rateFloor) {
+    public FloatingRate(final String benchmarkSymbolArg, final double multiplierArg, final double spreadArg,
+            final InterestRateBasis basis, final Frequency resetFrequencyArg, final Optional<Double> rateCapArg,
+            final Optional<Double> rateFloorArg) {
         super(basis);
-        Preconditions.notNull(benchmarkSymbol, resetFrequency, rateCap, rateFloor);
-        this.benchmarkSymbol = benchmarkSymbol;
-        this.multiplier = multiplier;
-        this.spread = spread;
-        this.resetFrequency = resetFrequency;
-        this.rateCap = rateCap;
-        this.rateFloor = rateFloor;
+        Preconditions.notNull(benchmarkSymbolArg, resetFrequencyArg, rateCapArg, rateFloorArg);
+        this.benchmarkSymbol = benchmarkSymbolArg;
+        this.multiplier = multiplierArg;
+        this.spread = spreadArg;
+        this.resetFrequency = resetFrequencyArg;
+        this.rateCap = rateCapArg;
+        this.rateFloor = rateFloorArg;
     }
 
     /// Copy constructor for `FloatingRate` objects.

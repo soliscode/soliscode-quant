@@ -1,8 +1,8 @@
 package com.soliscode.quant.math.algebra;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-
 import java.util.stream.Collector;
+
+import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 
 /**
  * Implements as algebra on instances of {@code DerivativeStructure}.
@@ -11,6 +11,12 @@ import java.util.stream.Collector;
  * @since 1.0.0
  */
 public class DerivativeStructureAlgebra implements Algebra<DerivativeStructure> {
+
+    /**
+     * Creates a new {@code DerivativeStructureAlgebra}.
+     */
+    public DerivativeStructureAlgebra() {
+    }
 
     /**
      * Adds the two {@code DerivativeStructure} values and returns the result.

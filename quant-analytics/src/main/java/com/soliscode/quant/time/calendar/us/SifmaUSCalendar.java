@@ -1,9 +1,9 @@
 package com.soliscode.quant.time.calendar.us;
 
+import java.util.List;
+
 import com.soliscode.quant.time.calendar.AbstractCalendar;
 import com.soliscode.quant.time.calendar.Holiday;
-
-import java.util.List;
 
 /**
  * Holiday schedule of recommended holidays for trading of U.S. dollar-denominated securities in the U.S. market.

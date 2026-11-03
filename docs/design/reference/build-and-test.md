@@ -13,23 +13,24 @@ How to build and test, what each gate is, and what the build does not have yet. 
 Built (#3):
 
 ```bash
-mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, compile, tests compiled not run
+mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, Checkstyle, compile, tests compiled not run, Javadoc
 scripts/verify.sh                                     # the full verify from clean, recorded for releases
 mvn -B verify                                         # the same build, unrecorded: every test, the coverage checks
 mvn -B install                                        # compile, test, install every module
 mvn -B -pl <module> -am install                       # one module and the modules it needs
 mvn -B -pl <module> -Dtest='Class#method' test
+mvn -B -pl <module> checkstyle:check@validate         # Checkstyle alone, on one module's main and test sources
 mvn -B dependency:analyze                             # libraries used but not declared, or declared but not used
 scripts/install-git-hooks.sh                          # once per clone
 ```
 
-Designed: Checkstyle in the install gate and `mvn -B -pl <module> checkstyle:check@validate` (#4); Javadoc in the verify (#4); ErrorProne and NullAway in the install gate (#5). The full verify takes about 30 seconds.
+Built (#4): Checkstyle at `validate`, so every build above runs it first (the empty `.mvn/jvm.config` marks the root, so that `${maven.multiModuleProjectDirectory}` finds `config/checkstyle/checkstyle.xml` from a module's directory too), and Javadoc at `verify`, which `install` passes through too. Designed: ErrorProne and NullAway in the install gate (#5). The full verify takes about 30 seconds.
 
 **Never run two Maven builds at once.** They share `target/` and `~/.m2`.
 
 ## Tests today
 
-Built. 5,140 tests in four modules on 2026-11-03, on JUnit 6.1.3 since #3, and every one passes: 1,081 in `quant-test`, 22 in `quant-core`, 53 in `quant-collection` and 3,984 in `quant-analytics`. The 55 that failed at the import were fixed by #2, which gives the reason for each. `mvn install` stops at the first module with a failure; `mvn -Dmaven.test.failure.ignore=true install` shows every module's result. That flag is for looking only: no gate may use it.
+Built. 5,146 tests in four modules on 2026-11-03, on JUnit 6.1.3 since #3, and every one passes: 1,083 in `quant-test`, 22 in `quant-core`, 57 in `quant-collection` and 3,984 in `quant-analytics` (#4 added 6, for `equals` and `hashCode`). The 55 that failed at the import were fixed by #2, which gives the reason for each. `mvn install` stops at the first module with a failure; `mvn -Dmaven.test.failure.ignore=true install` shows every module's result. That flag is for looking only: no gate may use it.
 
 Built (#3): Surefire 3.6.1, with the JUnit 5 tree reporter (2.2.0, which works with JUnit 6). Until #3 its `<includes>` held an `<exclude>` by mistake, which Maven read as one more include, of `**/Test*.java`, so helpers whose names began with `Test` ran as tests. `TestableIterableOnlyTestContract` was one, and it caused 34 of the 55 failures at the import (#2). Now Surefire runs the classes named `**/*Test.java` and no others; JUnit runs no abstract class. So a test class ends in `Test`, an abstract base class of tests that ends in `Test` begins with `Abstract` (`AbstractCalendarTest`), and a helper that is not a test does not end in `Test` (`*Contract`, `*Support`, `*TestData`, `*Utils`). #3 renamed the abstract base `ContractTest` in `quant-test`'s tests to `AbstractContractTest`, and removed two empty test classes (`CashfowScheduleTest` in `quant-analytics`, `CollectionOpsTest` in `quant-collection`). The helper `TestDataUtils` no longer matches; it held no tests, so no test was lost.
 
@@ -37,8 +38,8 @@ Built (#3): Surefire 3.6.1, with the JUnit 5 tree reporter (2.2.0, which works w
 
 | Gate | Phase | State |
 |------|-------|-------|
-| Checkstyle, `config/checkstyle/checkstyle.xml`, main and test sources, severity error | `validate` | Designed (#4). Today a root `checkstyle.xml` (the Sun rules at severity warning) is configured but never runs in the build, only in the `mvn site` report |
-| Javadoc, `doclint` all, `failOnWarnings` | `verify` | Designed (#4) |
+| Checkstyle 13.4.2, `config/checkstyle/checkstyle.xml` (the rules in [java-conventions.md](java-conventions.md)), main and test sources, severity error, `failsOnError` | `validate` | Built (#4). A finding prints as `[ERROR] <file>:<line>:<col>: <message> [<Rule>]` |
+| Javadoc, `doclint` all, `failOnWarnings`, `javadoc-no-fork` on main sources; reads classic and Markdown `///` comments; the custom tags `apiNote`, `implSpec`, `implNote` and `complexity` are registered | `verify` | Built (#4). A finding prints as `<file>:<line>: warning:` or `error:` |
 | ErrorProne and NullAway, in every module, with JSpecify | `compile` | Designed (#5) |
 | JaCoCo `check`, one minimum per module (`jacoco.minimum.coverage`) | `verify` | Built (#3) |
 | Maven enforcer: Java 25, Maven 3.9, dependency convergence, no class twice on a module's classpath | `validate` | Built (#3). `scripts/verify.sh` also refuses a class in two modules' jars, which the enforcer cannot see |
@@ -126,7 +127,7 @@ Built (#3). `scripts/install-git-hooks.sh` points the clone at `scripts/git-hook
 
 ## Site and reports
 
-Configured, not checked since the import: `mvn site` is set up to produce Javadoc, a source cross-reference, the Checkstyle report and the JaCoCo report. It has not been run here. Its Javadoc runs with `-Xdoclint:all`, so it may fail. #3 removed the script the Javadoc pages loaded from `polyfill.io` (a domain that served malicious code after it changed hands in 2024), and the OWASP report, which runs in its own profile now. The pages still load MathJax from `cdn.jsdelivr.net`. The Javadoc stylesheet is `src/main/javadoc/stylesheet.css`.
+Configured, not checked since the import: `mvn site` is set up to produce Javadoc, a source cross-reference, the Checkstyle report (from `config/checkstyle/checkstyle.xml` since #4) and the JaCoCo report. It has not been run here. The Checkstyle report goal, run alone (`checkstyle:checkstyle`), fails on 2026-11-03 with the site skin (`Cannot use skin: has [1.11.1,2.0.0-M1) Doxia Sitetools prerequisite, but current is 2.0.0`); the gate, `checkstyle:check`, is not affected. #3 removed the script the Javadoc pages loaded from `polyfill.io` (a domain that served malicious code after it changed hands in 2024), and the OWASP report, which runs in its own profile now. The pages still load MathJax from `cdn.jsdelivr.net`. The Javadoc stylesheet is `src/main/javadoc/stylesheet.css`.
 
 ## What the build does not have
 

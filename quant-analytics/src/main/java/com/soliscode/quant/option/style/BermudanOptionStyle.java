@@ -1,5 +1,11 @@
 package com.soliscode.quant.option.style;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.builder.NestedAdder;
 import com.soliscode.quant.core.util.Preconditions;
@@ -7,10 +13,6 @@ import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
-
-import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Bermudan options allow the holder to exercise the option at specific predefined dates before the option's
@@ -29,13 +31,13 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
     /**
      * Creates an instance of `BermudanOptionStyle`.
      *
-     * @param exerciseDates  The dates the option can be exercised.
+     * @param exerciseDatesArg  The dates the option can be exercised.
      * @param noticeDays The number of days of notice that must be given before option exercise.
      */
-    public BermudanOptionStyle(final List<LocalDate> exerciseDates, final int noticeDays) {
+    public BermudanOptionStyle(final List<LocalDate> exerciseDatesArg, final int noticeDays) {
         super(noticeDays);
-        Preconditions.notEmpty(exerciseDates);
-        this.exerciseDates = exerciseDates;
+        Preconditions.notEmpty(exerciseDatesArg);
+        this.exerciseDates = exerciseDatesArg;
     }
 
     /**
@@ -150,6 +152,7 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
         /**
          * {@inheritDoc}
          */
+        @Override
         public Builder<P> self() {
             return this;
         }

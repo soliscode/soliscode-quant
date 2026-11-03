@@ -1,9 +1,11 @@
 package com.soliscode.quant.math.algebra;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.junit.jupiter.api.*;
-
 import java.util.List;
+
+import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

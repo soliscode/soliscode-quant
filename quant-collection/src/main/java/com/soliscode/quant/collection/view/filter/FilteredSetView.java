@@ -16,13 +16,12 @@
 
 package com.soliscode.quant.collection.view.filter;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.CollectionOps;
-
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Set;
 import java.util.function.Predicate;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Returns a filtered view of the specified set. Query operations on the returned collection "read through"
 /// to the specified set, filtering out any elements that do not satisfy the filter. write operation will write
@@ -30,10 +29,10 @@ import java.util.function.Predicate;
 /// in an [IllegalArgumentException] being thrown. Any exceptions thrown by the filter will be relayed to the caller of
 /// the view method.
 ///
-/// When creating a filtered set, the [CollectionOps][CollectionOps] utility class
+/// When creating a filtered set, the [Views][com.soliscode.quant.collection.view.Views] utility class
 /// should be used:
 /// ```java
-///     Set<T> filtered = CollectionOps.filteredSet(underlying, filter);
+///     Set<T> filtered = Views.filteredSet(underlying, filter);
 /// ```
 /// If the goal is to perform an operation on the filtered set rather than pass it along to another method, it
 /// may be more efficient to use a filtered stream:

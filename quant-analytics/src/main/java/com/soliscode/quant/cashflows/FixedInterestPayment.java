@@ -1,11 +1,11 @@
 package com.soliscode.quant.cashflows;
 
-import com.soliscode.quant.market.Symbol;
-import com.soliscode.quant.model.Scenario;
-
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
+
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.model.Scenario;
 
 /**
  * Interface for an interest payment cashflow that is based upon a fixed rate of accrual.
@@ -29,7 +29,7 @@ public interface FixedInterestPayment extends InterestPayment {
      * ignored.
      */
     @Override
-    default double getCashAmount(Scenario scenario, double notional) {
+    default double getCashAmount(final Scenario scenario, final double notional) {
         return getCashAmount(notional);
     }
 
@@ -42,14 +42,14 @@ public interface FixedInterestPayment extends InterestPayment {
      */
     double accruedInterest(LocalDate settleDate, double notional);
 
-     /**
+    /**
      * {@inheritDoc}
      * <p>
      * Fixed interest payments do not depend on the market scenario, so the {@code Scenario} parameter will be
      * ignored.
      */
     @Override
-    default double accruedInterest(Scenario scenario, LocalDate settleDate, double notional) {
+    default double accruedInterest(final Scenario scenario, final LocalDate settleDate, final double notional) {
         return accruedInterest(settleDate, notional);
     }
 

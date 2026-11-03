@@ -1,15 +1,19 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+import java.util.Optional;
+
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.market.quote.*;
+import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
+import com.soliscode.quant.market.quote.SpreadQuote;
+import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
-
-import java.time.LocalDate;
-import java.util.Optional;
 
 /**
  * This is the common interface for all financial instruments.

@@ -1,13 +1,18 @@
 package com.soliscode.quant.test.contract.collection;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.assertions.Assertions;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
-import java.util.*;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// This interface tests if a collection class has implemented the `toArray` method
 /// correctly.
@@ -40,7 +45,7 @@ public interface ToArrayContract<E, C extends Collection<E>> extends CollectionC
         assertEquals(collection.size(), array.length);
 
         ArrayList<E> elements = new ArrayList<>(collection);
-        for (Object obj : array) {
+        for (final Object obj : array) {
             assertTrue(collection.contains(obj));
             elements.remove(obj);
         }
@@ -58,7 +63,7 @@ public interface ToArrayContract<E, C extends Collection<E>> extends CollectionC
         E newValue = elementProvider().createInstance();
         Arrays.fill(collection.toArray(), newValue);
 
-        for (E e : values) {
+        for (final E e : values) {
             assertTrue(collection.contains(e));
         }
     }
@@ -86,7 +91,7 @@ public interface ToArrayContract<E, C extends Collection<E>> extends CollectionC
         assertEquals(collection.size(), array.length);
 
         ArrayList<E> elements = new ArrayList<>(collection);
-        for (E e : array) {
+        for (final E e : array) {
             assertTrue(collection.contains(e));
             elements.remove(e);
         }

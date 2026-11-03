@@ -1,14 +1,15 @@
 package com.soliscode.quant.test.contract.collection;
 
+import java.util.Collection;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
-import java.util.Collection;
-
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertIsEmpty;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /// This interface tests if a collection class has implemented the `clear()` method
 /// correctly.

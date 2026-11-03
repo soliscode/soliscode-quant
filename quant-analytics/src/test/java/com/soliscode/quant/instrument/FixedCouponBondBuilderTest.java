@@ -1,7 +1,10 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
@@ -15,9 +18,9 @@ import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendars;
 import com.soliscode.quant.time.daycount.DayCounts;
 
-import java.time.LocalDate;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DisplayName("Test for FixedCouponBond.Builder")
 class FixedCouponBondBuilderTest {

@@ -1,17 +1,18 @@
 package com.soliscode.quant.test.interfaces;
 
+import java.util.ArrayList;
+import java.util.Collection;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.assertions.Assertions;
 import com.soliscode.quant.test.contract.collection.CollectionContract;
 import com.soliscode.quant.test.contract.support.WithIntegerElement;
 import com.soliscode.quant.test.provider.CollectionProvider;
 import com.soliscode.quant.test.provider.FunctionalCollectionProvider;
-
-import java.util.ArrayList;
-import java.util.Collection;
 
 /// Tests for the [CollectionOnly] class.
 ///

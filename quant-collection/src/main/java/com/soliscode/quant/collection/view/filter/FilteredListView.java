@@ -16,12 +16,15 @@
 
 package com.soliscode.quant.collection.view.filter;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-
-import java.util.*;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.ListIterator;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
+
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
 
 /// Provides a filtered view of a specified list. Query operations on the returned collection "read through"
 /// to the underlying list, automatically filtering out any elements that do not satisfy the provided filter.
@@ -29,10 +32,10 @@ import java.util.function.UnaryOperator;
 /// that do not meet the filter criteria will result in an `IllegalArgumentException`. Any exceptions thrown by the
 /// filter itself are passed directly to the caller.
 ///
-/// To create a filtered list, the [com.soliscode.quant.collection.CollectionOps#filteredList] utility method should be used,
-/// as shown in the following example:
+/// To create a filtered list, the [com.soliscode.quant.collection.view.Views#filteredList] utility method should be
+/// used, as shown in the following example:
 /// ```java
-/// List<T> filtered = CollectionOps.filteredList(underlying, filter);
+/// List<T> filtered = Views.filteredList(underlying, filter);
 /// ```
 /// If the goal is to apply operations directly on the filtered list, consider using a filtered stream for
 /// better performance:
@@ -51,17 +54,18 @@ import java.util.function.UnaryOperator;
 /// @since 1.0
 public class FilteredListView<E> extends FilteredSequencedCollectionView<E> implements List<E> {
 
+    /// The underlying list that this view filters.
     private final List<E> list;
 
-    /// Constructs a filtered view of the specified list using the provided predicate.
+    /// Constructs a filtered view of the specified list using the provided predicate. This is a _constant time_
+    /// operation.
     ///
-    /// @param list the list that will be filtered.
+    /// @param listArg the list that will be filtered.
     /// @param filter the filter that the list elements must satisfy.
     /// @throws NullPointerException if the specified list or filter is null.
-    /// @complexity _constant time_.
-    public FilteredListView(final @NotNull List<E> list, final @NotNull Predicate<? super E> filter) {
-        super(list, filter);
-        this.list = list;
+    public FilteredListView(final @NotNull List<E> listArg, final @NotNull Predicate<? super E> filter) {
+        super(listArg, filter);
+        this.list = listArg;
     }
 
     /// Inserts all elements from the specified collection that satisfy the filter into this list at the specified
@@ -73,8 +77,8 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
     /// collection's iterator.
     ///
     /// The behavior of this operation is undefined if the specified collection is modified while the operation
-    /// is in progress. For example, if the specified collection is this list and it is non-empty, concurrent modifications
-    /// may lead to unpredictable results.
+    /// is in progress. For example, if the specified collection is this list and it is non-empty, concurrent
+    /// modifications may lead to unpredictable results.
     ///
     /// @param index the index at which the first element from the specified collection will be inserted.
     /// @param c the collection containing elements to be added to this list.
@@ -83,12 +87,14 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
     /// @throws ClassCastException if the class of an element in the specified collection prevents it from being added
     ///         to this list
     /// @throws NullPointerException if the specified collection is `null` or contains one or more `null` elements and
-    ///         either this list or its filter does not permit `null` elements, or if the specified collection itself is `null`.
+    ///         either this list or its filter does not permit `null` elements, or if the specified collection itself
+    ///         is `null`.
     /// @throws IllegalArgumentException if an element in the specified collection does not satisfy the filter, or if
     ///         any property of an element prevents it from being added to the underlying list.
     /// @throws IndexOutOfBoundsException if the index is out of range.
     /// @complexity _linear time_ based upon the number of elements in the list and the specified collection.
-    @Override @Contract(mutates="this")
+    @Override
+    @Contract(mutates="this")
     public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
         return list.addAll(findUnfilteredIndex(index), new FilteredCollectionView<>(c, filter));
     }
@@ -108,7 +114,8 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
     /// @throws IllegalArgumentException if the result of applying the operator to any element does not satisfy the
     ///        filter
     /// @complexity _linear time_ based upon the number of elements in the underlying list.
-    @Override @Contract(mutates="this")
+    @Override
+    @Contract(mutates="this")
     public void replaceAll(final @NotNull UnaryOperator<E> operator) {
         list.replaceAll(e -> {
            if (filter.test(e)) {
@@ -122,7 +129,8 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
         });
     }
 
-    @Override @Contract(mutates="this")
+    @Override
+    @Contract(mutates="this")
     public void sort(final Comparator<? super E> c) {
         list.sort(c);
     }
@@ -155,7 +163,8 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
     ///         the element prevents it from being added to the underlying list.
     /// @throws IndexOutOfBoundsException if the index is out of range.
     /// @complexity _linear time_ based upon the index and the size of the underlying collection.
-    @Override @Contract(mutates="this")
+    @Override
+    @Contract(mutates="this")
     public E set(final int index, final E element) {
         return list.set(findUnfilteredIndex(index), element);
     }
@@ -176,7 +185,8 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
     ///         element prevents it from being added to the underlying list.
     /// @throws IndexOutOfBoundsException if the index is out of range.
     /// @complexity _linear time_ based upon the index and the size of the underlying collection.
-    @Override @Contract(mutates="this")
+    @Override
+    @Contract(mutates="this")
     public void add(final int index, final E element) {
         list.add(findUnfilteredIndex(index), element);
     }
@@ -195,20 +205,21 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
         return list.remove(findUnfilteredIndex(index));
     }
 
-    /// Returns the index of the first occurrence of the specified element in this filtered list, or -1 if this list does
-    /// not contain the element.
+    /// Returns the index of the first occurrence of the specified element in this filtered list, or -1 if this list
+    /// does not contain the element.
     ///
     /// @param o element to search for.
-    /// @return the index of the first occurrence of the specified element in this filtered list, or -1 if this list does
-    ///         not contain the element
+    /// @return the index of the first occurrence of the specified element in this filtered list, or -1 if this list
+    ///         does not contain the element
     /// @throws ClassCastException if the type of the specified element is incompatible with the underlying list.
     /// @throws NullPointerException if the specified element is null and the underling list or the filter does not
     ///         permit null elements.
     /// @complexity _linear time_ based upon the size of the underlying collection.
-    @Override @Contract(pure=true)
+    @Override
+    @Contract(pure=true)
     public int indexOf(final Object o) {
         int i = 0;
-        for (E e : list) {
+        for (final E e : list) {
             if (applyFilter(e)) {
                 if (e.equals(o)) {
                     return i;
@@ -219,21 +230,22 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
         return -1;
     }
 
-    /// Returns the index of the last occurrence of the specified element in this filtered list, or -1 if this list does
-    /// not contain the element.
+    /// Returns the index of the last occurrence of the specified element in this filtered list, or -1 if this list
+    /// does not contain the element.
     ///
     /// @param o element to search for.
-    /// @return the index of the last occurrence of the specified element in this filtered list, or -1 if this list does
-    ///         not contain the element
+    /// @return the index of the last occurrence of the specified element in this filtered list, or -1 if this list
+    ///         does not contain the element
     /// @throws ClassCastException if the type of the specified element is incompatible with the underlying list.
     /// @throws NullPointerException if the specified element is null and the underling list or the filter does not
     ///         permit null elements.
     /// @complexity _linear time_ based upon the size of the underlying collection.
-    @Override @Contract(pure=true)
+    @Override
+    @Contract(pure=true)
     public int lastIndexOf(final Object o) {
         int i = 0;
         int found = -1;
-        for (E e : list) {
+        for (final E e : list) {
             if (applyFilter(e)) {
                 if (e.equals(o)) {
                     found = i;
@@ -255,13 +267,13 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
 
     /// Returns a list iterator over the elements in this list that satisfy the filter (in proper sequence), starting at
     /// the specified position in the list. The specified index indicates the first element that would be
-    /// returned by an initial call to [next][#next].
+    /// returned by an initial call to [next][ListIterator#next()].
     ///
     /// @param index index of the first element to be returned from the list iterator.
     /// @return a list iterator over the elements in the filtered list (in proper sequence), starting at the specified
     ///         position in the list
     /// @throws IndexOutOfBoundsException if the index is out of range
-     /// @complexity _constant time_
+    /// @complexity _constant time_
     @Override
     public @NotNull  ListIterator<E> listIterator(final int index) {
         return new FilteredListIteratorView<>(list.listIterator(index), filter);
@@ -282,7 +294,8 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
     /// @complexity _linear time_ based upon the size of the underlying collection.
     @Override
     public @NotNull  List<E> subList(final int fromIndex, final int toIndex) {
-        return new FilteredListView<>(list.subList(findUnfilteredIndex(fromIndex), findUnfilteredIndex(toIndex)), filter);
+        return new FilteredListView<>(list.subList(findUnfilteredIndex(fromIndex), findUnfilteredIndex(toIndex)),
+                filter);
     }
 
     /// {@inheritDoc}
@@ -293,9 +306,10 @@ public class FilteredListView<E> extends FilteredSequencedCollectionView<E> impl
         return new FilteredListView<>(list.reversed(), filter);
     }
 
-    private int findUnfilteredIndex(int i) {
+    private int findUnfilteredIndex(final int i) {
+        int remaining = i;
         for (int u = 0; u < list.size(); u++) {
-            if (filter.test(get(u)) && --i == 0) {
+            if (filter.test(get(u)) && --remaining == 0) {
                 return u;
             }
         }

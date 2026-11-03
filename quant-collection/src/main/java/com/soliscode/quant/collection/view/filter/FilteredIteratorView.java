@@ -16,11 +16,15 @@
 
 package com.soliscode.quant.collection.view.filter;
 
-import org.jetbrains.annotations.*;
-
-import java.util.*;
+import java.util.Iterator;
+import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /// Returns a filtered view of the specified iterator. The iterartor will skip any elements that do not satisfy the
 /// filter. Any exceptions thrown by the filter will be relayed to the caller of the view method.
@@ -48,12 +52,12 @@ public class FilteredIteratorView<E> implements Iterator<E> {
 
     /// Constructs a filtered view of the specified iterator using the provided predicate.
     ///
-    /// @param iterator the iterator that will be filtered
-    /// @param filter the filter that the elements must satisfy.
+    /// @param iteratorArg the iterator that will be filtered
+    /// @param filterArg the filter that the elements must satisfy.
     /// @throws NullPointerException if the specified iterator or filter is null
-    public FilteredIteratorView(final @NotNull Iterator<E> iterator, final @NotNull Predicate<? super E> filter) {
-        this.iterator = Objects.requireNonNull(iterator);
-        this.filter = Objects.requireNonNull(filter);
+    public FilteredIteratorView(final @NotNull Iterator<E> iteratorArg, final @NotNull Predicate<? super E> filterArg) {
+        this.iterator = Objects.requireNonNull(iteratorArg);
+        this.filter = Objects.requireNonNull(filterArg);
     }
 
     /// Returns `true` if the iteration has more elements that satisfy the filter. The iterator will skip any elements
@@ -61,7 +65,8 @@ public class FilteredIteratorView<E> implements Iterator<E> {
     ///
     /// @return `true` if the iteration has more elements that satisfy the filter.
     /// @see Iterator#hasNext
-    @Override @Contract(mutates="this")
+    @Override
+    @Contract(mutates="this")
     public boolean hasNext() {
         if (lookAhead != null) {
             return true;
@@ -83,7 +88,8 @@ public class FilteredIteratorView<E> implements Iterator<E> {
     ///
     /// @return the next element in the iteration that satisfies the filter
     /// @throws NoSuchElementException if the iteration has no more elements
-    @Override @Contract(mutates="this")
+    @Override
+    @Contract(mutates="this")
     public E next() {
         if (lookAhead != null) {
             E next = lookAhead;

@@ -10,10 +10,6 @@ import com.soliscode.quant.option.ExerciseStrategy;
  */
 public final class OptionConventions {
 
-    // Do not allow instantiation of this utility class. */
-    private OptionConventions() {
-    }
-
     // ----------------------------------------------------------------------
     // Common Conventions
     // ----------------------------------------------------------------------
@@ -25,7 +21,6 @@ public final class OptionConventions {
     public static final OptionConvention ALL_NEVER = new CustomOptionConvention.Builder()
             .setDefaultStrategy(ExerciseStrategy.NEVER)
             .build();
-
 
     /**
      * Selects the {@link ExerciseStrategy#OPTIMAL} for all option types. This will cause
@@ -89,4 +84,8 @@ public final class OptionConventions {
      * call exercise (i.e. Yield-To-Worst).
      */
     public static final OptionConvention US_MUNICIPAL = ONLY_OPTIMAL_CALLS;
+
+    // Do not allow instantiation of this utility class.
+    private OptionConventions() {
+    }
 }

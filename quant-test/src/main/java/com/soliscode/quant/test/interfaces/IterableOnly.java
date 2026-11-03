@@ -16,9 +16,13 @@
 
 package com.soliscode.quant.test.interfaces;
 
-import org.jetbrains.annotations.NotNull;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Spliterator;
 
-import java.util.*;
+import org.jetbrains.annotations.NotNull;
 
 /// An iterable that is provided for tests that only implement the [Iterable] interface. If the code that is
 /// being tested tries to detect the kind of iterable to optimize the algorithm, it will be forced to use only the

@@ -33,16 +33,32 @@ public class MunicipalFixedCouponBondSpec extends FixedCouponBondSpec {
 
     private static final FixedCouponBondSpec INSTANCE = new MunicipalFixedCouponBondSpec();
 
+    /**
+     * Creates a new {@code MunicipalFixedCouponBondSpec}.
+     */
+    public MunicipalFixedCouponBondSpec() {
+    }
+
+    /**
+     * Returns the shared instance of this specification.
+     *
+     * @return The shared instance.
+     */
     public static FixedCouponBondSpec getInstance() {
         return INSTANCE;
     }
 
     @Override
-    public void setDefaults(FixedCouponBond.Builder builder) {
+    public void setDefaults(final FixedCouponBond.Builder builder) {
         BondMarket market = Markets.US_MUNICIPAL_BOND_MARKET;
         setDefaultsFromMarket(builder, market);
     }
 
+    /**
+     * Returns a new fixed coupon bond builder that uses the shared instance of this specification.
+     *
+     * @return A new builder.
+     */
     public static FixedCouponBond.Builder builder() {
         return new FixedCouponBond.Builder(getInstance());
     }

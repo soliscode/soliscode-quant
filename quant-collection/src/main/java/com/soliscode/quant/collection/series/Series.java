@@ -16,12 +16,17 @@
 
 package com.soliscode.quant.collection.series;
 
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Objects;
+
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.collection.list.ListOps;
 import com.soliscode.quant.collection.list.SortedList;
-
-import java.util.*;
 
 /// A collection of ordered keys with associated values. The list will be maintained in sorted order based on the
 /// keys as new points are added. When retrieving values by the key, the series will return the value
@@ -266,7 +271,7 @@ public interface Series<K, V>
     /// @throws ClassCastException if the specified key cannot be compared with the keys currently in the map
     /// @throws NullPointerException if the specified key is null.
     @Contract(pure=true)
-    default Series.Point<K,V> floorPoint(@NotNull K key) {
+    default Series.Point<K,V> floorPoint(final @NotNull K key) {
         int i = floorKeyIndex(key);
         if (i < 0) {
             return null;
@@ -393,8 +398,8 @@ public interface Series<K, V>
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if either of the keys is `null`.
     /// @throws IllegalArgumentException if the toKey is less than the fromKey.
-    default @NotNull Series<K, V> subSeries(@NotNull K fromKey, boolean fromInclusive,
-                                            @NotNull K toKey, boolean toInclusive) {
+    default @NotNull Series<K, V> subSeries(final @NotNull K fromKey, final boolean fromInclusive,
+                                            final @NotNull K toKey, final boolean toInclusive) {
         int fromIndex = ListOps.adjustIndexInclusion(indexOfKey(fromKey), fromInclusive);
         int toIndex = ListOps.adjustIndexInclusion(indexOf(toKey), toInclusive);
         return subSeries(fromIndex, toIndex);
@@ -426,7 +431,7 @@ public interface Series<K, V>
     /// @param inclusive `true` is the subSeries includes the point for `fromKey`, false if it does not.
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if the fromKey is `null`.
-    default @NotNull Series<K, V> headSeries(@NotNull  K fromKey, boolean inclusive) {
+    default @NotNull Series<K, V> headSeries(final @NotNull  K fromKey, final boolean inclusive) {
         int fromIndex = ListOps.adjustIndexInclusion(indexOfKey(fromKey), inclusive);
         return subSeries(fromIndex, size());
     }
@@ -462,7 +467,7 @@ public interface Series<K, V>
     /// @param inclusive `true` is the subSeries includes the point for `toKey`, false if it does not.
     /// @return a view of the specified range within this series
     /// @throws NullPointerException if the toKey is `null`.
-    default @NotNull Series<K, V> tailSeries(final @NotNull K toKey, boolean inclusive) {
+    default @NotNull Series<K, V> tailSeries(final @NotNull K toKey, final boolean inclusive) {
         int toIndex = ListOps.adjustIndexInclusion(indexOf(toKey), inclusive);
         return subSeries(0, toIndex);
     }
@@ -477,10 +482,10 @@ public interface Series<K, V>
     /// @return a list view of the keys contained in this map
     @NotNull SortedList<K> keys();
 
-    /// Returns a [List] view of the values contained in this series. The list is backed by the series, so changes to the
-    /// series are reflected in the list, and vice-versa.  If the series is modified while an iteration over the list is
-    /// in progress (except through the iterators own `remove` operation), the results of the iteration are undefined.
-    /// The list supports point removal, which removes the corresponding point from the series, via the
+    /// Returns a [List] view of the values contained in this series. The list is backed by the series, so changes to
+    /// the series are reflected in the list, and vice-versa.  If the series is modified while an iteration over the
+    /// list is in progress (except through the iterators own `remove` operation), the results of the iteration are
+    /// undefined. The list supports point removal, which removes the corresponding point from the series, via the
     /// `Iterator.remove`, `List.remove`, `removeAll`, `retainAll`, and `clear` operations.  It does not support the
     /// `add` or `addAll` operations.
     ///

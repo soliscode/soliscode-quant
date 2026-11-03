@@ -25,6 +25,10 @@ import org.jetbrains.annotations.NotNull;
 /// @see Integer
 public class IntegerProvider implements IntegerNumberProvider<Integer> {
 
+    /// Creates a provider of [Integer] instances.
+    public IntegerProvider() {
+    }
+
     /// Creates an instance of the [Integer] class with a numeric value equal to the
     /// primitive integer value.
     ///

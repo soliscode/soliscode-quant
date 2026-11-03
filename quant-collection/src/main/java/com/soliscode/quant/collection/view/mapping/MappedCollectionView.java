@@ -16,32 +16,54 @@
 
 package com.soliscode.quant.collection.view.mapping;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.util.Preconditions;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.core.util.Preconditions;
+
+/// A view of an underlying collection whose elements are the results of applying a mapping function to the elements
+/// of the underlying collection. Write operations are supported only when an inverse mapping function is given.
+///
+/// @param <E> the class of the elements in the underlying collection.
+/// @param <R> the class of the elements in this view.
 public class MappedCollectionView<E, R> implements Collection<R> {
 
     private final Collection<E> collection;
     private final Function<? super E, ? extends R> mapper;
     private final Function<? super R, ? extends E> unmapper;
 
-    public MappedCollectionView(final @NotNull Collection<E> collection,
-                                final @NotNull Function<? super E, ? extends R> mapper) {
-        this.collection = Objects.requireNonNull(collection);
-        this.mapper = Objects.requireNonNull(mapper);
+    /// Constructs a mapped view of the specified collection with no inverse mapping function.
+    ///
+    /// @param collectionArg the collection whose elements will be mapped.
+    /// @param mapperArg the function applied to each element.
+    /// @throws NullPointerException if the collection or the mapping function is null.
+    public MappedCollectionView(final @NotNull Collection<E> collectionArg,
+                                final @NotNull Function<? super E, ? extends R> mapperArg) {
+        this.collection = Objects.requireNonNull(collectionArg);
+        this.mapper = Objects.requireNonNull(mapperArg);
         this.unmapper = null;
     }
 
-    public MappedCollectionView(final @NotNull Collection<E> collection,
-                                final @NotNull Function<? super E, ? extends R> mapper,
-                                final Function<? super R, ? extends E> unmapper) {
-        Preconditions.notNull(collection, mapper, unmapper);
-        this.collection = Objects.requireNonNull(collection);
-        this.mapper = Objects.requireNonNull(mapper);
-        this.unmapper = unmapper;
+    /// Constructs a mapped view of the specified collection with an inverse mapping function, which is applied to
+    /// elements added to or removed from the view.
+    ///
+    /// @param collectionArg the collection whose elements will be mapped.
+    /// @param mapperArg the function applied to each element.
+    /// @param unmapperArg the inverse of the mapping function.
+    /// @throws NullPointerException if any argument is null.
+    public MappedCollectionView(final @NotNull Collection<E> collectionArg,
+                                final @NotNull Function<? super E, ? extends R> mapperArg,
+                                final Function<? super R, ? extends E> unmapperArg) {
+        Preconditions.notNull(collectionArg, mapperArg, unmapperArg);
+        this.collection = Objects.requireNonNull(collectionArg);
+        this.mapper = Objects.requireNonNull(mapperArg);
+        this.unmapper = unmapperArg;
     }
 
     @Override
@@ -70,7 +92,7 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     @NotNull
     public Object @NotNull [] toArray() {
         final List<R> mapped = new ArrayList<>(collection.size());
-        for (E e : collection) {
+        for (final E e : collection) {
             mapped.add(mapper.apply(e));
         }
         return mapped.toArray();
@@ -105,7 +127,7 @@ public class MappedCollectionView<E, R> implements Collection<R> {
 
     @Override
     public boolean containsAll(final Collection<?> c) {
-        for (Object o : c) {
+        for (final Object o : c) {
             if (!collection.contains(o)) {
                 return false;
             }
@@ -117,7 +139,7 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     public boolean addAll(@NotNull final Collection<? extends R> c) {
         if (unmapper != null) {
             boolean changed = false;
-            for (R o : c) {
+            for (final R o : c) {
                 changed |= collection.add(unmapper.apply(o));
             }
             return changed;
@@ -130,7 +152,7 @@ public class MappedCollectionView<E, R> implements Collection<R> {
     public boolean removeAll(@NotNull final Collection<?> c) {
         if (unmapper != null) {
             boolean changed = false;
-            for (Object o : c) {
+            for (final Object o : c) {
                 @SuppressWarnings("unchecked")
                 R r = (R) o;
                 changed |= collection.remove(unmapper.apply(r));

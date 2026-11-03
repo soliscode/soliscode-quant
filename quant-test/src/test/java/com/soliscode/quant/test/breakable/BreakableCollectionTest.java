@@ -1,8 +1,11 @@
 package com.soliscode.quant.test.breakable;
 
+import java.util.List;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.collection.CollectionContract;
@@ -10,13 +13,16 @@ import com.soliscode.quant.test.contract.support.WithIntegerElement;
 import com.soliscode.quant.test.interfaces.CollectionOnly;
 import com.soliscode.quant.test.provider.CollectionProvider;
 
-import java.util.Collection;
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
 import static com.soliscode.quant.test.assertions.ArrayAssertions.assertLengthEquals;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContains;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertDoesNotContain;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// Tests for the [BreakableCollection] class. These tests determine if the breaks supported by this class result in the
 /// behavior expected.
@@ -187,8 +193,8 @@ public class BreakableCollectionTest extends AbstractTest
         assertArrayEquals(new Object[]{1, 2}, array);
     }
 
-    /// Test that the `TO_ARRAY_STORE_RETURNS_NULL` break causes the `toArray(Object[])` method to always return `null`.`
-    /// value.
+    /// Test that the `TO_ARRAY_STORE_RETURNS_NULL` break causes the `toArray(Object[])` method to always return
+    /// `null`.` value.
     /// @see BreakableCollection#toArray(Object[])
     @Test
     @DisplayName("Test the `toArray(Object[])` method with the TO_ARRAY_STORE_RETURNS_NULL break")
@@ -200,8 +206,8 @@ public class BreakableCollectionTest extends AbstractTest
         assertNull(collection.toArray(new Object[]{0, 0, 0}));
     }
 
-    /// Test that the `TO_ARRAY_STORE_RETURNS_EMPTY_ARRAY` break causes the `toArray(Object[])` method to always returns an empty
-    /// array.
+    /// Test that the `TO_ARRAY_STORE_RETURNS_EMPTY_ARRAY` break causes the `toArray(Object[])` method to always returns
+    /// an empty array.
     /// @see BreakableCollection#toArray(Object[])
     @Test
     @DisplayName("Test the `toArray(Object[])` method with the TO_ARRAY_STORE_RETURNS_EMPTY_ARRAY break")
@@ -212,8 +218,8 @@ public class BreakableCollectionTest extends AbstractTest
         assertArrayEquals(new Object[]{null, null, null}, collection.toArray(new Object[]{1, 2, 3}));
     }
 
-    /// Test that the `TO_ARRAY_STORE_MISSING_FIRST_ELEMENT` break causes the `toArray()` method to return an array that is
-    /// missing the first element.
+    /// Test that the `TO_ARRAY_STORE_MISSING_FIRST_ELEMENT` break causes the `toArray()` method to return an array that
+    /// is missing the first element.
     /// @see BreakableCollection#toArray(Object[])
     @Test
     @DisplayName("Test the `toArray(Object[])` method with the TO_ARRAY_STORE_MISSING_FIRST_ELEMENT break")
@@ -226,7 +232,8 @@ public class BreakableCollectionTest extends AbstractTest
         assertArrayEquals(new Object[]{2, 3, null}, array);
     }
 
-    /// Test that the `TO_ARRAY_STORE_MISSING_LAST_ELEMENT` break causes the `toArray(Object[])` method to return an array that is
+    /// Test that the `TO_ARRAY_STORE_MISSING_LAST_ELEMENT` break causes the `toArray(Object[])` method to return an
+    /// array that is
     /// missing the last element.
     /// @see BreakableCollection#toArray(Object[])
     @Test
@@ -240,7 +247,8 @@ public class BreakableCollectionTest extends AbstractTest
         assertArrayEquals(new Object[]{1, 2, null}, array);
     }
 
-    /// Test that the `TO_ARRAY_STORE_DOES_NOT_COPY_ELEMENTS` break causes the `toArray(Object[])` method to return an array that is
+    /// Test that the `TO_ARRAY_STORE_DOES_NOT_COPY_ELEMENTS` break causes the `toArray(Object[])` method to return an
+    /// array that is
     /// missing the last element.
     /// @see BreakableCollection#toArray()
     @Test
@@ -340,7 +348,8 @@ public class BreakableCollectionTest extends AbstractTest
         assertFalse(collection.remove(4));
     }
 
-    /// Test that the `REMOVE_ALWAYS_RETURNS_OPPOSITE_VALUE` break causes the `remove(Object)` method always returns `false`.
+    /// Test that the `REMOVE_ALWAYS_RETURNS_OPPOSITE_VALUE` break causes the `remove(Object)` method always returns
+    /// `false`.
     /// @see BreakableCollection#remove(Object)
     @Test
     @DisplayName("test the `remove(Object)` method with the REMOVE_ALWAYS_RETURNS_OPPOSITE_VALUE break")
@@ -353,7 +362,7 @@ public class BreakableCollectionTest extends AbstractTest
     }
 
     /// Test that the `CONTAINS_ALL_ALWAYS_RETURNS_TRUE` break causes the `containsAll` method to always return `true`.
-    /// @see BreakableCollection#containsAll(Collection)
+    /// @see BreakableCollection#containsAll(java.util.Collection)
     @Test
     @DisplayName("Test the `containsAll(Collection)` method with the CONTAINS_ALL_ALWAYS_RETURNS_TRUE break")
     public void testContainsAllAlwaysReturnsTrueBreak() {
@@ -364,8 +373,9 @@ public class BreakableCollectionTest extends AbstractTest
         assertTrue(collection.containsAll(CollectionOnly.of(4)));
     }
 
-    /// Test that the `CONTAINS_ALL_ALWAYS_RETURNS_FALSE` break causes the `containsAll(Collection)` method to always return `true`.
-    /// @see BreakableCollection#containsAll(Collection)
+    /// Test that the `CONTAINS_ALL_ALWAYS_RETURNS_FALSE` break causes the `containsAll(Collection)` method to always
+    /// return `true`.
+    /// @see BreakableCollection#containsAll(java.util.Collection)
     @Test
     @DisplayName("Test the `contains(Object)` method with the CONTAINS_ALL_ALWAYS_RETURNS_FALSE break")
     public void testContainsAllAlwaysReturnsFalseBreak() {
@@ -376,9 +386,10 @@ public class BreakableCollectionTest extends AbstractTest
         assertFalse(collection.containsAll(CollectionOnly.of(4)));
     }
 
-    /// Test that the `CONTAINS_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE` break causes the `containsAll(Collection)` method to always return the opposite
+    /// Test that the `CONTAINS_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE` break causes the `containsAll(Collection)` method to
+    /// always return the opposite
     /// value.
-    /// @see BreakableCollection#containsAll(Collection)
+    /// @see BreakableCollection#containsAll(java.util.Collection)
     @Test
     @DisplayName("Test the `containsAll(Collection)` method with the CONTAINS_ALL_ALWAYS_RETURNS_OPPOSITE_VALUE break")
     public void testContainsAllReturnsOppositeValueBreak() {
@@ -455,7 +466,7 @@ public class BreakableCollectionTest extends AbstractTest
     }
 
     /// Test that the `REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION` break makes `removeAll(null)` return `false`.
-    /// @see BreakableCollection#removeAll(Collection)
+    /// @see BreakableCollection#removeAll(java.util.Collection)
     @Test
     @DisplayName("Test the `removeAll` method with the REMOVE_ALL_DOES_NOT_THROW_ON_NULL_COLLECTION break")
     public void testRemoveAllDoesNotThrowOnNullCollectionBreak() {

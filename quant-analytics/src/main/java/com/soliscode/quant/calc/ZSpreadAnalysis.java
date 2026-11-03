@@ -1,10 +1,11 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.model.curve.ZeroRateCurve;
 
-import java.time.LocalDate;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
 
 /**
  * This object is used to hold the results of calculating the present value of an instrument based upon
@@ -28,28 +29,28 @@ public class ZSpreadAnalysis implements BondAnalysis {
     /**
      * The field constructor used to initialize the object with the results of the analysis.
      *
-     * @param pvD               The present value and the first two derivatives with respect to the spread.
-     * @param price             The price of the bond at the settle date.
-     * @param spread            The z-spread of the bond at the settle date.
-     * @param priceToDate       The final redemption date the bond was priced to.
-     * @param accruedInterest   The accrued interest at the settlement date.
-     * @param averageLife       The weighted-average life for the bond.
-     * @param tradeDate         The date the bond is traded.
-     * @param settleDate        The date that the trade is settled.
-     * @param zeroCurve         The zero-rate curve used discount the cashflows.
+     * @param pvDArg            The present value and the first two derivatives with respect to the spread.
+     * @param priceArg          The price of the bond at the settle date.
+     * @param spreadArg         The z-spread of the bond at the settle date.
+     * @param priceToDateArg    The final redemption date the bond was priced to.
+     * @param accruedInterestArg   The accrued interest at the settlement date.
+     * @param averageLifeArg    The weighted-average life for the bond.
+     * @param tradeDateArg      The date the bond is traded.
+     * @param settleDateArg     The date that the trade is settled.
+     * @param zeroCurveArg      The zero-rate curve used discount the cashflows.
      */
-    public ZSpreadAnalysis(final DerivativeStructure pvD, final double price, final double spread,
-            final double accruedInterest, final LocalDate priceToDate, final double averageLife,
-            final LocalDate tradeDate, final LocalDate settleDate, final ZeroRateCurve zeroCurve) {
-        this.pvD = pvD;
-        this.price = price;
-        this.spread = spread;
-        this.accruedInterest = accruedInterest;
-        this.priceToDate = priceToDate;
-        this.averageLife = averageLife;
-        this.tradeDate = tradeDate;
-        this.settleDate = settleDate;
-        this.zeroCurve = zeroCurve;
+    public ZSpreadAnalysis(final DerivativeStructure pvDArg, final double priceArg, final double spreadArg,
+            final double accruedInterestArg, final LocalDate priceToDateArg, final double averageLifeArg,
+            final LocalDate tradeDateArg, final LocalDate settleDateArg, final ZeroRateCurve zeroCurveArg) {
+        this.pvD = pvDArg;
+        this.price = priceArg;
+        this.spread = spreadArg;
+        this.accruedInterest = accruedInterestArg;
+        this.priceToDate = priceToDateArg;
+        this.averageLife = averageLifeArg;
+        this.tradeDate = tradeDateArg;
+        this.settleDate = settleDateArg;
+        this.zeroCurve = zeroCurveArg;
     }
 
     /**

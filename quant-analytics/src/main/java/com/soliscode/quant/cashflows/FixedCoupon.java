@@ -1,10 +1,10 @@
 package com.soliscode.quant.cashflows;
 
-import com.soliscode.quant.rate.FixedRate;
-import com.soliscode.quant.schedule.SchedulePeriod;
-
 import java.time.LocalDate;
 import java.util.Optional;
+
+import com.soliscode.quant.rate.FixedRate;
+import com.soliscode.quant.schedule.SchedulePeriod;
 
 /**
  * The cashflow that results from the payment of a coupon based upon a fixed coupon rate.

@@ -16,15 +16,16 @@
 
 package com.soliscode.quant.collection.view.filter;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.mutable.MutableBoolean;
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.util.Comparator;
 import java.util.Spliterator;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.core.mutable.MutableBoolean;
+import com.soliscode.quant.core.util.Preconditions;
 
 /// Returns a filtered view of the specified spliterator. The spliterator will skip any elements that do not satisfy the
 /// filter. Any exceptions thrown by the filter will be relayed to the caller of the view method.
@@ -50,13 +51,14 @@ public class FilteredSpliteratorView<E> implements Spliterator<E> {
 
     /// Constructs a filtered view of the specified spliterator using the provided predicate.
     ///
-    /// @param iterator the spliterator that will be filtered
-    /// @param filter the filter that the elements must satisfy.
+    /// @param iteratorArg the spliterator that will be filtered
+    /// @param filterArg the filter that the elements must satisfy.
     /// @throws NullPointerException if the specified iterator or filter is null
-    public FilteredSpliteratorView(final @NotNull Spliterator<E> iterator, final @NotNull Predicate<? super E> filter) {
-        Preconditions.notNull(iterator, filter);
-        this.iterator = iterator;
-        this.filter = filter;
+    public FilteredSpliteratorView(final @NotNull Spliterator<E> iteratorArg,
+                                   final @NotNull Predicate<? super E> filterArg) {
+        Preconditions.notNull(iteratorArg, filterArg);
+        this.iterator = iteratorArg;
+        this.filter = filterArg;
     }
 
     /// If a remaining element that satisfies the filter exists: performs the given action on it, returning `true`; else
@@ -68,8 +70,9 @@ public class FilteredSpliteratorView<E> implements Spliterator<E> {
     /// @param action The action whose operation is performed at-most once
     /// @return `false` if no remaining elements that satisfy the filter existed upon entry to this method, else `true`.
     /// @throws NullPointerException if the specified action is null
-    @Override @Contract(mutates="this")
-    public boolean tryAdvance(Consumer<? super E> action) {
+    @Override
+    @Contract(mutates="this")
+    public boolean tryAdvance(final Consumer<? super E> action) {
         final MutableBoolean found = MutableBoolean.valueOf(false);
         while (!found.get()) {
             boolean done = iterator.tryAdvance((e) -> {
@@ -86,7 +89,7 @@ public class FilteredSpliteratorView<E> implements Spliterator<E> {
     }
 
     @Override
-    public void forEachRemaining(Consumer<? super E> action) {
+    public void forEachRemaining(final Consumer<? super E> action) {
         iterator.forEachRemaining((e) -> {
             if (filter.test(e)) {
                 action.accept(e);
@@ -110,7 +113,7 @@ public class FilteredSpliteratorView<E> implements Spliterator<E> {
     }
 
     @Override
-    public boolean hasCharacteristics(int characteristics) {
+    public boolean hasCharacteristics(final int characteristics) {
         return iterator.hasCharacteristics(characteristics);
     }
 

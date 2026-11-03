@@ -1,11 +1,11 @@
 package com.soliscode.quant.model;
 
+import java.time.LocalDate;
+import java.util.function.Function;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.model.curve.Curve;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.function.Function;
 
 /**
  * A factor path that can represent different factor value for every date.
@@ -22,32 +22,32 @@ public class ContinuousFactorPath implements FactorPath<Double> {
     /**
      * Fields constructor for {@code ContinuousFactorPath} using an underlying function.
      *
-     * @param factors the underlying representation of the factors.
-     * @param baseDate the base date for the factor path.
-     * @param dayCount the day count convention used to convert the factor dates to time in years.
+     * @param factorsArg the underlying representation of the factors.
+     * @param baseDateArg the base date for the factor path.
+     * @param dayCountArg the day count convention used to convert the factor dates to time in years.
      * @throws NullPointerException if the {@code Factors}, {@code baseDate}. or {@code dayCount} arguments are null.
      */
-    public ContinuousFactorPath(final Curve factors, final LocalDate baseDate, final DayCount dayCount) {
-        Preconditions.notNull(factors, baseDate, dayCount);
-        this.factors = factors.asFunction();
-        this.baseDate = baseDate;
-        this.dayCount = dayCount;
+    public ContinuousFactorPath(final Curve factorsArg, final LocalDate baseDateArg, final DayCount dayCountArg) {
+        Preconditions.notNull(factorsArg, baseDateArg, dayCountArg);
+        this.factors = factorsArg.asFunction();
+        this.baseDate = baseDateArg;
+        this.dayCount = dayCountArg;
     }
 
     /**
      * Fields constructor for {@code ContinuousFactorPath} using an underlying curve.
      *
-     * @param factors the underlying representation of the factors.
-     * @param baseDate the base date for the factor path.
-     * @param dayCount the day count convention used to convert the factor dates to time in years.
+     * @param factorsArg the underlying representation of the factors.
+     * @param baseDateArg the base date for the factor path.
+     * @param dayCountArg the day count convention used to convert the factor dates to time in years.
      * @throws NullPointerException if the {@code Factors}, {@code baseDate}. or {@code dayCount} arguments are null.
      */
-    public ContinuousFactorPath(final Function<Double, Double> factors, final LocalDate baseDate,
-            final DayCount dayCount) {
-        Preconditions.notNull(factors, baseDate, dayCount);
-        this.factors = factors;
-        this.baseDate = baseDate;
-        this.dayCount = dayCount;
+    public ContinuousFactorPath(final Function<Double, Double> factorsArg, final LocalDate baseDateArg,
+            final DayCount dayCountArg) {
+        Preconditions.notNull(factorsArg, baseDateArg, dayCountArg);
+        this.factors = factorsArg;
+        this.baseDate = baseDateArg;
+        this.dayCount = dayCountArg;
     }
 
     /**

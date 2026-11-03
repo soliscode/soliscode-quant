@@ -23,7 +23,9 @@ import java.util.function.Predicate;
 /// @since 1.0
 public final class Predicates {
 
-    Predicates() {}
+    private Predicates() {
+        // no instances: a holder of static methods
+    }
 
     /// Creates a predicate object that always returns `true`.
     /// @param <T> the argument type for the predicate.

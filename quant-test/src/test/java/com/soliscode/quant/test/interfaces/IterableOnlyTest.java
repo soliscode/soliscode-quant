@@ -1,18 +1,18 @@
 package com.soliscode.quant.test.interfaces;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.assertions.Assertions;
 import com.soliscode.quant.test.contract.iterable.IterableContract;
 import com.soliscode.quant.test.contract.support.WithIntegerElement;
 import com.soliscode.quant.test.provider.CollectionProvider;
 import com.soliscode.quant.test.provider.FunctionalCollectionProvider;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
 
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsAll;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertIsEmpty;

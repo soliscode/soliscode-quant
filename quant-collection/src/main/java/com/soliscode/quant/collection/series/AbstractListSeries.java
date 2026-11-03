@@ -1,13 +1,17 @@
 package com.soliscode.quant.collection.series;
 
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.ListIterator;
+
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.collection.CollectionOps;
 import com.soliscode.quant.collection.list.ListOps;
 import com.soliscode.quant.collection.list.SortedList;
 import com.soliscode.quant.collection.view.Views;
-
-import java.util.*;
 
 /// This class provides a partial implementation of the [Series] interface using a SortedList as the underlying data
 /// store. It is used to minimize the effort required to implement this interface.
@@ -21,17 +25,27 @@ import java.util.*;
 /// @since 1.0
 public abstract class AbstractListSeries<K,V> extends AbstractSeries<K,V> {
 
+    /// The sorted list that stores the points of this series.
     protected final @NotNull SortedList<Series.Point<K,V>> points;
 
-    protected AbstractListSeries(@NotNull SortedList<Series.Point<K,V>> points) {
+    /// Creates a series stored in the given sorted list, with its points ordered by the natural ordering of their
+    /// keys.
+    ///
+    /// @param pointsArg the sorted list that stores the points
+    protected AbstractListSeries(final @NotNull SortedList<Series.Point<K,V>> pointsArg) {
         super();
-        this.points = points;
+        this.points = pointsArg;
     }
 
-    protected AbstractListSeries(@NotNull SortedList<Series.Point<K,V>> points,
-                                 @NotNull Comparator<? super K> keyComparator) {
+    /// Creates a series stored in the given sorted list, with its points ordered by their keys using the given
+    /// comparator.
+    ///
+    /// @param pointsArg the sorted list that stores the points
+    /// @param keyComparator the comparator that orders the keys
+    protected AbstractListSeries(final @NotNull SortedList<Series.Point<K,V>> pointsArg,
+                                 final @NotNull Comparator<? super K> keyComparator) {
         super(keyComparator);
-        this.points = points;
+        this.points = pointsArg;
     }
 
     @Override
@@ -122,28 +136,28 @@ public abstract class AbstractListSeries<K,V> extends AbstractSeries<K,V> {
 
     @Contract(pure = true)
     @Override
-    public int lowerKeyIndex(@NotNull K key) {
+    public int lowerKeyIndex(final @NotNull K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binaryLowerIndexSearch(keyList, key, keyComparator());
     }
 
     @Contract(pure = true)
     @Override
-    public int higherKeyIndex(@NotNull K key) {
+    public int higherKeyIndex(final @NotNull K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binaryHigherIndexSearch(keyList,key, keyComparator());
     }
 
     @Contract(pure = true)
     @Override
-    public int floorKeyIndex(@NotNull K key) {
+    public int floorKeyIndex(final @NotNull K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binaryFloorIndexSearch(keyList, key, keyComparator());
     }
 
     @Contract(pure = true)
     @Override
-    public int ceilingKeyIndex(@NotNull K key) {
+    public int ceilingKeyIndex(final @NotNull K key) {
         List<K> keyList = Views.mappedList(points, Series.Point::getKey);
         return ListOps.binaryCeilingIndexSearch(keyList, key, keyComparator());
     }

@@ -65,4 +65,4 @@ Built. The libraries start no threads. Immutable values (constitution section 6)
 
 ## 5. Build
 
-Partly built. The root POM holds the build: every version, Java 25, the enforcer, the coverage checks and the `${revision}` version (#3). Checkstyle, Javadoc (#4), ErrorProne and NullAway (#5) are Designed; [build-and-test.md](../reference/build-and-test.md) says what runs today and what is to come.
+Partly built. The root POM holds the build: every version, Java 25, the enforcer, the coverage checks and the `${revision}` version (#3), and the Checkstyle and Javadoc gates (#4). ErrorProne and NullAway (#5) are Designed; [build-and-test.md](../reference/build-and-test.md) says what runs today and what is to come.

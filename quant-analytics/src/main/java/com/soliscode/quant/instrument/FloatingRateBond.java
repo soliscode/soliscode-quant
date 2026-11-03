@@ -1,13 +1,23 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+
 import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.calc.ZSpreadAnalysis;
-import com.soliscode.quant.market.*;
-import com.soliscode.quant.market.quote.*;
-import com.soliscode.quant.model.*;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.OptionConventions;
+import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
+import com.soliscode.quant.market.quote.SpreadQuote;
+import com.soliscode.quant.market.quote.YieldQuote;
+import com.soliscode.quant.market.quote.ZSpreadQuote;
+import com.soliscode.quant.model.MissingFactorException;
+import com.soliscode.quant.model.RatePath;
+import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-
-import java.time.LocalDate;
 
 /**
  * This is the interface for bonds that pay a floating rate of interest. The index rate that the coupon rate will
@@ -82,7 +92,7 @@ public interface FloatingRateBond extends Bond {
      * @return The present value of the bond.
      * @throws MissingFactorException if the bond required other market factors for calculation.
      */
-    default double presentValueFromPrice(LocalDate tradeDate, double price, final RatePath indexRatePath) {
+    default double presentValueFromPrice(final LocalDate tradeDate, final double price, final RatePath indexRatePath) {
         final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
         return presentValueFromPrice(quote, Scenario.of(getIndexRateSymbol(), indexRatePath));
     }
@@ -105,12 +115,12 @@ public interface FloatingRateBond extends Bond {
      * @return The price of the bond.
      * @throws MissingFactorException if the bond required other market factors for calculation.
      */
-    default double presentValueFromYield(LocalDate tradeDate, double yield, final RatePath indexRatePath) {
+    default double presentValueFromYield(final LocalDate tradeDate, final double yield, final RatePath indexRatePath) {
         final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate).build();
         return presentValueFromYield(quote, Scenario.of(getIndexRateSymbol(), indexRatePath));
     }
 
-   /**
+    /**
      * Calculate the present value from the spread to the zero-rate curve (z-spread) for the bond. Each cashflow will
      * be discounted to the settlement date using the z-spread applied to the zero rate curve. Any embedded options
      * will be considered based upon the option convention convention for the bond.
@@ -340,8 +350,8 @@ public interface FloatingRateBond extends Bond {
         return yieldFromPrice(quote, Scenario.of(getIndexRateSymbol(), indexRatePath));
     }
 
-   /**
-     * Calculate the yield from the pride for a trade date. The yield is the rate of return used to calculate the
+    /**
+     * Calculate the yield from the price for a trade date. The yield is the rate of return used to calculate the
      * present value of all the cashflows. The yield will be calculated from the present value based upon the price
      * and accrued interest (for coupon paying bonds) and the {@link PriceConvention} that
      * will determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
@@ -360,7 +370,8 @@ public interface FloatingRateBond extends Bond {
      * @return The yield of the bond at the time of the trade.
      * @throws MissingFactorException if the bond required other market factors for calculation.
      */
-    default YieldAnalysis yieldAnalysisFromPrice(LocalDate tradeDate, double price, RatePath indexRatePath) {
+    default YieldAnalysis yieldAnalysisFromPrice(final LocalDate tradeDate, final double price,
+        final RatePath indexRatePath) {
         final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
         return yieldAnalysisFromPrice(quote, Scenario.of(getIndexRateSymbol(), indexRatePath));
     }
@@ -431,7 +442,7 @@ public interface FloatingRateBond extends Bond {
      * @throws MissingFactorException if the bond required other market factors for calculation.
      */
     default ZSpreadAnalysis zSpreadAnalysisFromPrice(final LocalDate tradeDate, final double price,
-            final ZeroRateCurve zeroCurve, RatePath indexRatePath) {
+            final ZeroRateCurve zeroCurve, final RatePath indexRatePath) {
         final PriceQuote quote = PriceQuote.builder(this)
             .setPrice(price)
             .setTradeDate(tradeDate)

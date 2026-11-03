@@ -1,8 +1,8 @@
 package com.soliscode.quant.model.curve.interpolate;
 
-import com.soliscode.quant.model.curve.CurvePoint;
-
 import java.util.List;
+
+import com.soliscode.quant.model.curve.CurvePoint;
 
 /**
  * Interface for interpolation method builder classes. Instances of these classes are provided to curve

@@ -1,10 +1,10 @@
 package com.soliscode.quant.cashflows;
 
-import com.soliscode.quant.market.Symbol;
-import com.soliscode.quant.model.Scenario;
-
 import java.time.LocalDate;
 import java.util.Collection;
+
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.model.Scenario;
 
 /**
  * This is the base interface for all cashflow classes.
@@ -87,7 +87,7 @@ public interface Cashflow extends Comparable<Cashflow> {
      *                  have occurred, if it is set to {@code false} they have not.
      * @return {@code true} if the cashflow has occurred, {@code false} if it has not.
      */
-    default boolean hasOccurred(LocalDate date, boolean inclusive) {
+    default boolean hasOccurred(final LocalDate date, final boolean inclusive) {
         if (date.isBefore(this.getDate())) {
             return false;
         } else if (date.isAfter(this.getDate())) {
@@ -149,7 +149,7 @@ public interface Cashflow extends Comparable<Cashflow> {
      * start of the coupon period, not the end).
      */
     @Override
-    default int compareTo(Cashflow other) {
+    default int compareTo(final Cashflow other) {
         int value = getDate().compareTo(other.getDate());
         if (value == 0) {
 

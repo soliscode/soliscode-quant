@@ -1,11 +1,12 @@
 package com.soliscode.quant.cashflows;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBases;
-
-import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;

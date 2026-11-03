@@ -1,9 +1,9 @@
 package com.soliscode.quant.model.curve;
 
-import com.soliscode.quant.time.daycount.DayCount;
-
 import java.time.LocalDate;
 import java.util.function.Function;
+
+import com.soliscode.quant.time.daycount.DayCount;
 
 /**
  * Interface for curves that can be accessed by date. The x-axis of a date curve represents

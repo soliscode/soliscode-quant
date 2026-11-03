@@ -1,11 +1,12 @@
 package com.soliscode.quant.test.contract.list;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.collection.AddContract;
-
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

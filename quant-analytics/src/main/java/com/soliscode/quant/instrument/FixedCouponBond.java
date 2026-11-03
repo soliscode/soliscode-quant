@@ -1,12 +1,28 @@
 package com.soliscode.quant.instrument;
 
-import one.util.streamex.StreamEx;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.calc.BondCalculations;
+import com.soliscode.quant.calc.CashflowCalculations;
+import com.soliscode.quant.calc.CashflowYieldCalculations;
+import com.soliscode.quant.calc.YieldAnalysis;
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.FixedCoupon;
+import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.calc.*;
-import com.soliscode.quant.cashflows.*;
-import com.soliscode.quant.instrument.spec.*;
-import com.soliscode.quant.market.*;
+import com.soliscode.quant.instrument.spec.BondSpecs;
+import com.soliscode.quant.instrument.spec.DefaultFixedCouponBondSpec;
+import com.soliscode.quant.instrument.spec.FixedCouponBondSpec;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
@@ -14,13 +30,13 @@ import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.WithOptionsBuilder;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
-import com.soliscode.quant.schedule.*;
+import com.soliscode.quant.schedule.BackwardPeriodicSchedule;
+import com.soliscode.quant.schedule.RollConvention;
+import com.soliscode.quant.schedule.Schedule;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 
-import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Collectors;
+import one.util.streamex.StreamEx;
 
 ///
 /// Models a bond that pays coupons periodically based upon a fixed interest rate. This is the base class
@@ -46,7 +62,7 @@ import java.util.stream.Collectors;
 /// | :------------------------ | :------- | :------------------------------------------- |
 /// | Maturity Date             | Yes      | None                                         |
 /// | Coupon Rate               | Yes      | None                                         |
-/// | Market                    | No       | [Markets#defaultBondMarket()]                |
+/// | Market                    | No       | [com.soliscode.quant.market.Markets#defaultBondMarket()] |
 /// | Settlement Date Offset    | No       | From Market (1)                              |
 /// | Calendar                  | No       | From Market (Weekends Only)                  |
 /// | YieldBasis                | No       | From Market (Semiannual, Actual/Actual)      |
@@ -110,31 +126,33 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      * @param rollConvention        The convention used to determine coupon dates that occur at the end of the month.
      * @param firstRegularDate      The first regular coupon date after an irregular first period.
      * @param lastRegularDate       The last regular coupon date before an irregular last period.
-     * @param options               The embedded options for the bond.
-     * @param optionConvention      The convention used to determine how to handle embedded options during calculation.
-     * @param couponRate            The rate used to calculate the coupon payments.
+     * @param optionsArg            The embedded options for the bond.
+     * @param optionConventionArg   The convention used to determine how to handle embedded options during calculation.
+     * @param couponRateArg         The rate used to calculate the coupon payments.
      */
     public FixedCouponBond(final BondMarket market, final LocalDate firstSettleDate,
                            final LocalDate maturityDate, final Calendar calendar, final InterestRateBasis yieldBasis,
-                           final double originalNotional, final DateAdjustment dateAdjustment, final FixedRate couponRate,
+                           final double originalNotional, final DateAdjustment dateAdjustment,
+                           final FixedRate couponRateArg,
                            final RollConvention rollConvention, final Optional<LocalDate> firstRegularDate,
                            final Optional<LocalDate> lastRegularDate, final double offeringYield,
-                           final double offeringPrice, final PriceConvention priceConvention, final List<EmbeddedOption> options,
-                           final OptionConvention optionConvention) {
+                           final double offeringPrice, final PriceConvention priceConvention,
+                           final List<EmbeddedOption> optionsArg,
+                           final OptionConvention optionConventionArg) {
         super(market, firstSettleDate, maturityDate, calendar, yieldBasis, originalNotional,
                 dateAdjustment, rollConvention, firstRegularDate, lastRegularDate, offeringYield,
                 offeringPrice, priceConvention);
-        Preconditions.notNull(couponRate, options, optionConvention);
-        this.couponRate = couponRate;
-        this.options = options;
-        this.optionConvention = optionConvention;
+        Preconditions.notNull(couponRateArg, optionsArg, optionConventionArg);
+        this.couponRate = couponRateArg;
+        this.options = optionsArg;
+        this.optionConvention = optionConventionArg;
 
         Schedule schedule = new BackwardPeriodicSchedule(firstSettleDate, maturityDate,
-                couponRate.getBasis().getFrequency().getPeriod(), calendar, dateAdjustment, rollConvention,
+                couponRateArg.getBasis().getFrequency().getPeriod(), calendar, dateAdjustment, rollConvention,
                 firstRegularDate, lastRegularDate);
 
         List<Cashflow> unmodifiableCashflows = StreamEx.of(schedule.getPeriods())
-                .map(period -> (Cashflow) new FixedCoupon(couponRate, period))
+                .map(period -> (Cashflow) new FixedCoupon(couponRateArg, period))
                 .append(new FullPrincipalPayment(maturityDate))
                 .collect(Collectors.toList());
 
@@ -264,7 +282,9 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
     }
 
     /**
-     * @return the couponRate
+     * Returns the rate used to calculate the coupon payments.
+     *
+     * @return the coupon rate.
      */
     public FixedRate getCouponRate() {
         return couponRate;
@@ -334,8 +354,13 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         private Optional<OptionConvention> optionConventionOption = Optional.empty();
         private FixedCouponBondSpec spec = DefaultFixedCouponBondSpec.getInstance();
 
-        public Builder(final FixedCouponBondSpec spec) {
-            setSpec(spec);
+        /**
+         * Creates a builder that takes its default values from a specification.
+         *
+         * @param specArg The specification that sets the defaults and builds the bond.
+         */
+        public Builder(final FixedCouponBondSpec specArg) {
+            setSpec(specArg);
         }
 
         /**
@@ -384,11 +409,11 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
 
         /**
          * Set the specification used to determine the default values and how to build the bond.
-         * @param spec the specification.
+         * @param specArg the specification.
          * @return An instance of the builder.
          */
-        public Builder setSpec(final FixedCouponBondSpec spec) {
-            this.spec = spec;
+        public Builder setSpec(final FixedCouponBondSpec specArg) {
+            this.spec = specArg;
             this.spec.setDefaults(this);
             return this;
         }
@@ -401,7 +426,10 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         }
 
         /**
-         * {@inheritDoc}
+         * Sets the coupon rate for the bond, using the annual rate of the given fixed rate.
+         *
+         * @param couponRate The coupon rate.
+         * @return An instance of the builder.
          */
         public final Builder setCouponRate(final FixedRate couponRate) {
             this.annualRateOption = Optional.of(couponRate.getAnnualRate());
@@ -409,7 +437,10 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         }
 
         /**
-         * {@inheritDoc}
+         * Sets the annual coupon rate for the bond.
+         *
+         * @param annualRate The annual coupon rate.
+         * @return An instance of the builder.
          */
         public final Builder setAnnualRate(final double annualRate) {
             this.annualRateOption = Optional.of(annualRate);
@@ -417,7 +448,9 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the annual coupon rate, if it has been set.
+         *
+         * @return The annual coupon rate, or an empty optional if it has not been set.
          */
         public Optional<Double> getAnnualRate() {
             return annualRateOption;
@@ -426,6 +459,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         /**
          * {@inheritDoc}
          */
+        @Override
         public Builder addOption(final EmbeddedOption option) {
             options.add(option);
             return self();
@@ -434,6 +468,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         /**
          * {@inheritDoc}
          */
+        @Override
         public List<EmbeddedOption> getOptions() {
             return options;
         }
@@ -441,6 +476,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         /**
          * {@inheritDoc}
          */
+        @Override
         public final Builder setOptionConvention(final OptionConvention strategy) {
             this.optionConventionOption = Optional.of(strategy);
             return self();
@@ -450,6 +486,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         /**
          * {@inheritDoc}
          */
+        @Override
         public Optional<OptionConvention> getOptionConvention() {
             return optionConventionOption;
         }

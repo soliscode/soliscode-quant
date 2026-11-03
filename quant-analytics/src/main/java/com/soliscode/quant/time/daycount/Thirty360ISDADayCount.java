@@ -35,6 +35,12 @@ public final class Thirty360ISDADayCount implements DayCount {
     private static final int DAYS_IN_MONTH = 30;
 
     /**
+     * Creates a new {@code Thirty360ISDADayCount}.
+     */
+    public Thirty360ISDADayCount() {
+    }
+
+    /**
      * Returns the name of the day count convention.
      * @return The name "ISDA 30/360".
      */
@@ -115,7 +121,7 @@ public final class Thirty360ISDADayCount implements DayCount {
      * The number of days in a year will always be 360.
      * </p>
      */
-     @Override
+    @Override
     public double yearFraction(final LocalDate firstDate, final LocalDate secondDate) {
         return daysBetween(firstDate, secondDate) / (double) DAYS_IN_YEAR;
     }

@@ -1,8 +1,8 @@
 package com.soliscode.quant.time;
 
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.time.Period;
+
+import com.soliscode.quant.core.util.Preconditions;
 
 /**
  * An enumeration of the common frequencies. These can be used to describe any periodic event
@@ -41,12 +41,13 @@ public enum Frequency {
     private final double timesPerYear;
     private final double yearFraction;
 
-    Frequency(final String name, final Period period, final double timesPerYear, final double yearFraction) {
-        Preconditions.notNull(name, period);
-        this.name = name;
-        this.period = period;
-        this.timesPerYear = timesPerYear;
-        this.yearFraction = yearFraction;
+    Frequency(final String nameArg, final Period periodArg, final double timesPerYearArg,
+        final double yearFractionArg) {
+        Preconditions.notNull(nameArg, periodArg);
+        this.name = nameArg;
+        this.period = periodArg;
+        this.timesPerYear = timesPerYearArg;
+        this.yearFraction = yearFractionArg;
     }
 
     /**

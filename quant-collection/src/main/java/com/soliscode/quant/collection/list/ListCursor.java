@@ -16,10 +16,10 @@
 
 package com.soliscode.quant.collection.list;
 
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.util.Collections;
 import java.util.List;
+
+import com.soliscode.quant.core.util.Preconditions;
 
 /// Finds sublist based upon value ranges in an ordered list. This class is optimized for finding sequential sub-ranges
 /// while walking a list. It will begin the search for the sub-range starting in the location of the most recently
@@ -36,18 +36,18 @@ public class ListCursor<E extends Comparable<E>> {
     private List<E> subList;
 
     /// Creates a list cursor on a list with a starting index of 0 (zero).
-    /// @param list The underlying list.
-    public ListCursor(final List<E> list) {
-        this(list, 0);
-        Preconditions.notNull(list);
+    /// @param listArg The underlying list.
+    public ListCursor(final List<E> listArg) {
+        this(listArg, 0);
+        Preconditions.notNull(listArg);
     }
 
     /// Creates a list cursor on a list with a starting index.
-    /// @param list       The underlying list.
+    /// @param listArg       The underlying list.
     /// @param startIndex The starting index for the searches.
-    public ListCursor(final List<E> list, final int startIndex) {
-        Preconditions.notNull(list);
-        this.list = list;
+    public ListCursor(final List<E> listArg, final int startIndex) {
+        Preconditions.notNull(listArg);
+        this.list = listArg;
         this.fromIndex = startIndex;
         this.toIndex = startIndex;
         this.subList = Collections.emptyList();

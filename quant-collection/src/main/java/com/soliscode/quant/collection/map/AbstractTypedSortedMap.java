@@ -27,6 +27,10 @@ import java.util.SortedMap;
 public abstract class AbstractTypedSortedMap<K> extends AbstractTypedSequencedMap<K>
     implements TypedSortedMap<K> {
 
+    /// Creates an abstract typed sorted map; for use by subclasses.
+    public AbstractTypedSortedMap() {
+    }
+
     protected abstract SortedMap<TypedKey<K, ?>, Object> internalMap();
 
     @Override
@@ -45,17 +49,17 @@ public abstract class AbstractTypedSortedMap<K> extends AbstractTypedSequencedMa
     }
 
     @Override
-    public TypedSortedMap<K> subMap(TypedKey<K, ?> fromKey, TypedKey<K, ?> toKey) {
+    public TypedSortedMap<K> subMap(final TypedKey<K, ?> fromKey, final TypedKey<K, ?> toKey) {
         return new TypedSortedMapView<>(internalMap().subMap(fromKey, toKey));
     }
 
     @Override
-    public TypedSortedMap<K> headMap(TypedKey<K, ?> toKey) {
+    public TypedSortedMap<K> headMap(final TypedKey<K, ?> toKey) {
         return new TypedSortedMapView<>(internalMap().headMap(toKey));
     }
 
     @Override
-    public TypedSortedMap<K> tailMap(TypedKey<K, ?> fromKey) {
+    public TypedSortedMap<K> tailMap(final TypedKey<K, ?> fromKey) {
         return new TypedSortedMapView<>(internalMap().headMap(fromKey));
     }
 
@@ -63,8 +67,8 @@ public abstract class AbstractTypedSortedMap<K> extends AbstractTypedSequencedMa
 
         private final SortedMap<TypedKey<K, ?>, Object> map;
 
-        public TypedSortedMapView(SortedMap<TypedKey<K, ?>, Object> map) {
-            this.map = map;
+        public TypedSortedMapView(final SortedMap<TypedKey<K, ?>, Object> mapArg) {
+            this.map = mapArg;
         }
 
         @Override
@@ -73,17 +77,17 @@ public abstract class AbstractTypedSortedMap<K> extends AbstractTypedSequencedMa
         }
 
         @Override
-        public TypedSortedMap<K> subMap(TypedKey<K, ?> fromKey, TypedKey<K, ?> toKey) {
+        public TypedSortedMap<K> subMap(final TypedKey<K, ?> fromKey, final TypedKey<K, ?> toKey) {
             return new TypedSortedMapView<>(map.subMap(fromKey, toKey));
         }
 
         @Override
-        public TypedSortedMap<K> headMap(TypedKey<K, ?> toKey) {
+        public TypedSortedMap<K> headMap(final TypedKey<K, ?> toKey) {
             return new TypedSortedMapView<>(map.headMap(toKey));
         }
 
         @Override
-        public TypedSortedMap<K> tailMap(TypedKey<K, ?> fromKey) {
+        public TypedSortedMap<K> tailMap(final TypedKey<K, ?> fromKey) {
             return new TypedSortedMapView<>(map.tailMap(fromKey));
         }
     }

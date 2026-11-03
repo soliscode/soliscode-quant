@@ -1,11 +1,11 @@
 package com.soliscode.quant.collection.proxy;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.Collection;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+
+import org.jetbrains.annotations.NotNull;
 
 /// This class proxies an original Collection and passes all of the method calls through to the original object.
 /// It is used to provide default a implementations when creating a wrapper class for Collection objects, to avoid
@@ -21,7 +21,7 @@ public class CollectionProxy<E> extends IterableProxy<E> implements Collection<E
 
     /// Creates a proxy Collection that passes all methods called through to the original collection.
     /// @param original the original collection being proxied.
-    public CollectionProxy(@NotNull Collection<E> original) {
+    public CollectionProxy(final @NotNull Collection<E> original) {
         super(original);
         this.collection = original;
     }
@@ -48,7 +48,7 @@ public class CollectionProxy<E> extends IterableProxy<E> implements Collection<E
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean contains(Object o) {
+    public boolean contains(final Object o) {
         return collection.contains(o);
     }
 
@@ -62,63 +62,63 @@ public class CollectionProxy<E> extends IterableProxy<E> implements Collection<E
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public  <T> T @NotNull [] toArray(T @NotNull [] a) {
+    public  <T> T @NotNull [] toArray(final T @NotNull [] a) {
         return collection.toArray(a);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public <T> T[] toArray(IntFunction<T[]> generator) {
+    public <T> T[] toArray(final IntFunction<T[]> generator) {
         return collection.toArray(generator);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean add(E e) {
+    public boolean add(final E e) {
         return collection.add(e);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean remove(Object o) {
+    public boolean remove(final Object o) {
         return collection.remove(o);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean containsAll(@NotNull Collection<?> c) {
+    public boolean containsAll(final @NotNull Collection<?> c) {
         return collection.containsAll(c);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean addAll(@NotNull Collection<? extends E> c) {
+    public boolean addAll(final @NotNull Collection<? extends E> c) {
         return collection.addAll(c);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean removeAll(@NotNull Collection<?> c) {
+    public boolean removeAll(final @NotNull Collection<?> c) {
         return collection.removeAll(c);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean removeIf(Predicate<? super E> filter) {
+    public boolean removeIf(final Predicate<? super E> filter) {
         return collection.removeIf(filter);
     }
 
     /// {@inheritDoc}
     /// Call the operation on the original collection.
     @Override
-    public boolean retainAll(@NotNull Collection<?> c) {
+    public boolean retainAll(final @NotNull Collection<?> c) {
         return collection.containsAll(c);
     }
 

@@ -67,10 +67,10 @@ public class RateLatticeNode extends AbstractLatticeNode<Double, RateLatticeNode
 
     /**
      * Sets the weight for the node. This should only be called from the {@link RateLattice#initNodes} method.
-     * @param weight The weight to set for th node.
+     * @param weightArg The weight to set for th node.
      */
-    void setWeight(final double weight) {
-        this.weight = weight;
+    void setWeight(final double weightArg) {
+        this.weight = weightArg;
     }
 
     /**
@@ -86,10 +86,10 @@ public class RateLatticeNode extends AbstractLatticeNode<Double, RateLatticeNode
     /**
      * Sets the forward rate for this node.
      *
-     * @param forwardRate the forward rate to set
+     * @param forwardRateArg the forward rate to set
      */
-    void setForwardRate(final double forwardRate) {
-        this.forwardRate = forwardRate;
+    void setForwardRate(final double forwardRateArg) {
+        this.forwardRate = forwardRateArg;
     }
 
     /**
@@ -104,10 +104,10 @@ public class RateLatticeNode extends AbstractLatticeNode<Double, RateLatticeNode
     /**
      * Set the discount factor for the node.
      *
-     * @param discount the discount to set
+     * @param discountArg the discount to set
      */
-    void setDiscount(final double discount) {
-        this.discount = discount;
+    void setDiscount(final double discountArg) {
+        this.discount = discountArg;
     }
 
     /**
@@ -122,9 +122,9 @@ public class RateLatticeNode extends AbstractLatticeNode<Double, RateLatticeNode
     /**
      * Set the spot discount for the node.
      *
-     * @param spotDiscount the spot discount factor to set
+     * @param spotDiscountArg the spot discount factor to set
      */
-    void setSpotDiscount(final double spotDiscount) {
-        this.spotDiscount = spotDiscount;
+    void setSpotDiscount(final double spotDiscountArg) {
+        this.spotDiscount = spotDiscountArg;
     }
 }

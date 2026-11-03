@@ -1,9 +1,9 @@
 package com.soliscode.quant.test.contract.sequenced;
 
+import java.util.SequencedCollection;
+
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.collection.CollectionContract;
-
-import java.util.SequencedCollection;
 
 
 /// Test suite for classes that implement the [SequencedCollection] interface.

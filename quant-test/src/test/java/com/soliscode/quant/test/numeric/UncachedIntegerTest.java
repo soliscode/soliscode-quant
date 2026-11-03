@@ -1,14 +1,15 @@
 package com.soliscode.quant.test.numeric;
 
+import java.util.function.Supplier;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.contract.numeric.IntegerContract;
 import com.soliscode.quant.test.provider.IntegerNumberProvider;
 import com.soliscode.quant.test.util.UncachedInteger;
-
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;

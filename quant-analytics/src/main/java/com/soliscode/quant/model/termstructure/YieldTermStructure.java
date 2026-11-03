@@ -1,22 +1,25 @@
 package com.soliscode.quant.model.termstructure;
 
+import java.time.LocalDate;
+import java.util.Optional;
+
 import org.apache.commons.math3.exception.TooManyEvaluationsException;
 import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.calc.CurveBootstrapCalculations;
+import com.soliscode.quant.collection.series.DateSeries;
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.calc.CurveBootstrapCalculations;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.market.*;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.Market;
+import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.collection.series.DateSeries;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.Curve;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
-import java.util.Optional;
 
 /**
  * A term structure of yields for debt instruments. A yield term structure represents the rates
@@ -36,14 +39,14 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
      *
      * @param baseDate the base date for the term structure.
      * @param terms the terms for the term structure.
-     * @param basis the interest rate basis for the term structure.
+     * @param basisArg the interest rate basis for the term structure.
      * @throws NullPointerException if the {@code baseDate}, {@code terms}, or {@code basis} arguments are null.
      */
     protected YieldTermStructure(final LocalDate baseDate, final DateSeries<YieldTerm> terms,
-            final InterestRateBasis basis) {
+            final InterestRateBasis basisArg) {
         super(baseDate, terms);
-        Preconditions.notNull(basis);
-        this.basis = basis;
+        Preconditions.notNull(basisArg);
+        this.basis = basisArg;
     }
 
     /**
@@ -175,7 +178,8 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
          * @return An instance of the builder.
          */
         public Builder addTerm(final LocalDate maturityDate, final Quote quote) {
-            Bond.Builder<?, ?> builder = builderOption.orElseThrow(() -> new IncompleteBuilderException("Must have a bond builder to use this method."));
+            Bond.Builder<?, ?> builder = builderOption.orElseThrow(
+                    () -> new IncompleteBuilderException("Must have a bond builder to use this method."));
 
             Bond bond = builder.setMaturityDate(maturityDate).build();
             addTerm(maturityDate, new YieldTerm(bond, quote));

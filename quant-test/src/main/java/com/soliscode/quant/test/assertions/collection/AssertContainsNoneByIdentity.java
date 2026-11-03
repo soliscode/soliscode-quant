@@ -16,14 +16,15 @@
 
 package com.soliscode.quant.test.assertions.collection;
 
-import org.junit.platform.commons.util.StringUtils;
-import org.opentest4j.AssertionFailedError;
-import com.soliscode.quant.test.util.CollectionTestOps;
-import com.soliscode.quant.test.util.IterableTestOps;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.function.Supplier;
+
+import org.junit.platform.commons.util.StringUtils;
+import org.opentest4j.AssertionFailedError;
+
+import com.soliscode.quant.test.util.CollectionTestOps;
+import com.soliscode.quant.test.util.IterableTestOps;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
@@ -37,8 +38,8 @@ public final class AssertContainsNoneByIdentity extends IterableAssertion {
     private AssertContainsNoneByIdentity() {
     }
 
-    /// Test if an iterable contains no element from a set of elements. Two elements are only considered the same is they
-    /// have the same identity (*i.e* they are the same object).
+    /// Test if an iterable contains no element from a set of elements. Two elements are only considered the same is
+    /// they have the same identity (*i.e* they are the same object).
     ///
     /// @param excluded  The elements the iterable must not contain.
     /// @param actual    The iterable that should not contain the elements.
@@ -48,8 +49,8 @@ public final class AssertContainsNoneByIdentity extends IterableAssertion {
         checkContainsNoneByIdentity(excluded, actual, null);
     }
 
-    /// Test if an iterable contains no element from a set of elements. Two elements are only considered the same is they
-    /// have the same identity (*i.e* they are the same object).
+    /// Test if an iterable contains no element from a set of elements. Two elements are only considered the same is
+    /// they have the same identity (*i.e* they are the same object).
     ///
     /// @param excluded  The elements the iterable must not contain.
     /// @param actual    The iterable that should not contain the elements.
@@ -60,8 +61,8 @@ public final class AssertContainsNoneByIdentity extends IterableAssertion {
         checkContainsNoneByIdentity(excluded, actual, message);
     }
 
-    /// Test if an iterable contains no element from a set of elements. Two elements are only considered the same is they
-    /// have the same identity (*i.e* they are the same object).
+    /// Test if an iterable contains no element from a set of elements. Two elements are only considered the same is
+    /// they have the same identity (*i.e* they are the same object).
     ///
     /// @param excluded          The elements the iterable must not contain.
     /// @param actual            The iterable that should not contain the elements.
@@ -76,7 +77,7 @@ public final class AssertContainsNoneByIdentity extends IterableAssertion {
             final Object messageOrSupplier) {
         assertIterablesNotNull(excluded, actual, messageOrSupplier);
         Collection<Object> found = new ArrayList<>();
-        for (Object e : excluded) {
+        for (final Object e : excluded) {
             if (IterableTestOps.containsByIdentity(actual, e)) {
                 found.add(e);
             }

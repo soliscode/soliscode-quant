@@ -1,24 +1,66 @@
 package com.soliscode.quant.collection.view.reversed;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.array.ArrayOps;
-import com.soliscode.quant.collection.proxy.ListProxy;
-
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
+import java.util.ListIterator;
+import java.util.Objects;
+import java.util.Spliterator;
+import java.util.Spliterators;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.collection.array.ArrayOps;
+import com.soliscode.quant.collection.proxy.ListProxy;
+
+/// A view of an underlying list in reverse order. Changes to the view are written through to the underlying list.
+///
+/// @param <E> the class of the elements in the list.
 public class ReverseListView<E> extends ListProxy<E> {
 
-    public ReverseListView(@NotNull List<E> original) {
+    /// Constructs a reverse-ordered view of the specified list.
+    ///
+    /// @param original the list to view in reverse.
+    public ReverseListView(final @NotNull List<E> original) {
         super(original);
     }
 
+    /// Compares this view with an object for equality, as `List.equals` defines it: the object is a list with
+    /// the same elements in the same order as this view, that is, in the reverse order of the original list.
+    ///
+    /// @param o the object to compare with this view.
+    /// @return `true` if the object is a list equal to this view.
+    @Override
+    public boolean equals(final Object o) {
+        if (o == this) {
+            return true;
+        }
+        if (!(o instanceof List<?> other)) {
+            return false;
+        }
+        final Iterator<E> mine = iterator();
+        final Iterator<?> theirs = other.iterator();
+        while (mine.hasNext() && theirs.hasNext()) {
+            if (!Objects.equals(mine.next(), theirs.next())) {
+                return false;
+            }
+        }
+        return !mine.hasNext() && !theirs.hasNext();
+    }
+
+    /// Gets the hash code of this view, as `List.hashCode` defines it, over the elements in this view's order.
+    ///
+    /// @return the hash code.
+    @Override
     public int hashCode() {
         int hashCode = 1;
-        for (E e : this) {
+        for (final E e : this) {
             hashCode = 31 * hashCode + (e == null ? 0 : e.hashCode());
         }
         return hashCode;
@@ -48,8 +90,8 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public void forEach(Consumer<? super E> action) {
-        for (E e : this) {
+    public void forEach(final Consumer<? super E> action) {
+        for (final E e : this) {
             action.accept(e);
         }
     }
@@ -60,24 +102,24 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public <T> T @NotNull [] toArray(T @NotNull [] a) {
+    public <T> T @NotNull [] toArray(final T @NotNull [] a) {
         return ArrayOps.reverse(origin().toArray(a));
     }
 
     @Override
-    public <T> T[] toArray(IntFunction<T[]> generator) {
+    public <T> T[] toArray(final IntFunction<T[]> generator) {
         return ArrayOps.reverse(origin().toArray(generator));
     }
 
     @Override
-    public boolean add(E e) {
+    public boolean add(final E e) {
         origin().addFirst(e);
         return true;
     }
 
     @Override
     @SuppressWarnings("unchecked")
-    public boolean addAll(@NotNull Collection<? extends E> c) {
+    public boolean addAll(final @NotNull Collection<? extends E> c) {
         if (c.isEmpty()) {
             return false;
         } else {
@@ -88,7 +130,7 @@ public class ReverseListView<E> extends ListProxy<E> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public boolean addAll(int index, @NotNull Collection<? extends E> c) {
+    public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
         int size = origin().size();
         checkAddIndex(index, size);
         if (c.isEmpty()) {
@@ -100,40 +142,40 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public void sort(Comparator<? super E> c) {
+    public void sort(final Comparator<? super E> c) {
         origin().sort(c.reversed());
     }
 
     @Override
-    public E get(int index) {
+    public E get(final int index) {
         int size = origin().size();
         Objects.checkIndex(index, size);
         return origin().get(reverseIndex(index));
     }
 
     @Override
-    public E set(int index, E element) {
+    public E set(final int index, final E element) {
         int size = origin().size();
         Objects.checkIndex(index, size);
         return origin().set(reverseIndex(index), element);
     }
 
     @Override
-    public void add(int index, E element) {
+    public void add(final int index, final E element) {
         int size = origin().size();
         checkAddIndex(index, size);
         origin().add(size - index, element);
     }
 
     @Override
-    public E remove(int index) {
+    public E remove(final int index) {
         int size = origin().size();
         Objects.checkIndex(index, size);
         return origin().remove(reverseIndex(index));
     }
 
     @Override
-    public int indexOf(Object o) {
+    public int indexOf(final Object o) {
         int i = origin().lastIndexOf(o);
         if (i >= 0) {
             return reverseIndex(i);
@@ -142,7 +184,7 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public int lastIndexOf(Object o) {
+    public int lastIndexOf(final Object o) {
         int i = origin().indexOf(o);
         if (i >= 0) {
             return reverseIndex(i);
@@ -156,12 +198,12 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public @NotNull ListIterator<E> listIterator(int index) {
+    public @NotNull ListIterator<E> listIterator(final int index) {
         return new ReverseListIteratorView<>(origin(), index);
     }
 
     @Override
-    public @NotNull List<E> subList(int fromIndex, int toIndex) {
+    public @NotNull List<E> subList(final int fromIndex, final int toIndex) {
         int size = origin().size();
         Objects.checkFromToIndex(fromIndex, toIndex, size);
         return new ReverseListView<>(origin().subList(size - toIndex, size - fromIndex));
@@ -183,12 +225,12 @@ public class ReverseListView<E> extends ListProxy<E> {
     }
 
     @Override
-    public void addFirst(E e) {
+    public void addFirst(final E e) {
         origin().addLast(e);
     }
 
     @Override
-    public void addLast(E e) {
+    public void addLast(final E e) {
         origin().addFirst(e);
     }
 
@@ -217,13 +259,17 @@ public class ReverseListView<E> extends ListProxy<E> {
         return origin();
     }
 
-    static void checkAddIndex(int index, int size) {
+    static void checkAddIndex(final int index, final int size) {
         if (index < 0 || index > size) {
             throw new IndexOutOfBoundsException("Index: " + index + ", Size: " + size);
         }
     }
 
-    protected int reverseIndex(int i) {
+    /// Converts an index in this view to the index of the same element in the underlying list.
+    ///
+    /// @param i an index in this view.
+    /// @return the corresponding index in the underlying list.
+    protected int reverseIndex(final int i) {
         return size() - i - 1;
     }
 }

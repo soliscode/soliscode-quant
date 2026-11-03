@@ -52,7 +52,7 @@ public class DoubleAlgebraTest {
 
     // Subtraction Tests
 
-     @ParameterizedTest(name = "Test Double[{0}] - Double[{1}] = {2}")
+    @ParameterizedTest(name = "Test Double[{0}] - Double[{1}] = {2}")
     @CsvSource({
         "0.0, 0.0, 0.0",
         "1.0, 1.0, 0.0",
@@ -176,7 +176,7 @@ public class DoubleAlgebraTest {
         assertEquals(result, alg.reciprocal(divisor));
     }
 
-   // Power Tests
+    // Power Tests
 
     @ParameterizedTest(name = "Test Double[{0}] ^ Double[{1}] = {2}")
     @CsvSource({

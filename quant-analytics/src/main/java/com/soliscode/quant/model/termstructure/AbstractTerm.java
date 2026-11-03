@@ -21,14 +21,14 @@ public class AbstractTerm implements Term {
     /**
      * Fields constructor for a term class.
      *
-     * @param instrument The instrument for the term.
-     * @param quote      The quote for the instrument.
+     * @param instrumentArg The instrument for the term.
+     * @param quoteArg   The quote for the instrument.
      * @throws NullPointerException if the {@code instrument} or {@code quote} arguments are null.
      */
-    public AbstractTerm(final Bond instrument, final Quote quote) {
-        Preconditions.notNull(instrument, quote);
-        this.instrument = instrument;
-        this.quote = quote;
+    public AbstractTerm(final Bond instrumentArg, final Quote quoteArg) {
+        Preconditions.notNull(instrumentArg, quoteArg);
+        this.instrument = instrumentArg;
+        this.quote = quoteArg;
     }
 
     /**

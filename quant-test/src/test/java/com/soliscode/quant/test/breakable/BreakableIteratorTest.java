@@ -1,15 +1,30 @@
 package com.soliscode.quant.test.breakable;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.NoSuchElementException;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.util.*;
-import java.util.function.Consumer;
-
-import static org.junit.jupiter.api.Assertions.*;
 import static com.soliscode.quant.test.assertions.Assertions.assertThrowsDifferent;
-import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.*;
-import static com.soliscode.quant.test.breakable.BreakableIterator.*;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContains;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsSame;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertIsEmpty;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_FOR_EACH_REMAINING_DOES_NOT_CALL_ACTION;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_HAS_NEXT_ALWAYS_RETURNS_FALSE;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_HAS_NEXT_ALWAYS_RETURNS_TRUE;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_HAS_NEXT_RETURNS_OPPOSITE_VALUE;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_IS_ALWAYS_EMPTY;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_NEXT_ALWAYS_RETURNS_NULL;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_NEXT_THROWS_WRONG_EXCEPTION;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_REMOVE_DOES_NOT_REMOVE_ELEMENT;
+import static com.soliscode.quant.test.breakable.BreakableIterator.ITERATOR_SKIPS_FIRST_ELEMENT;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// Tests for the `BreakableIterator` class. These tests determine if the breaks supported by this class result in the
 /// behavior expected.
@@ -45,7 +60,7 @@ public class BreakableIteratorTest {
                 .build();
 
         List<Integer> emptyActual = new ArrayList<>();
-        for(Integer e : empty) {
+        for(final Integer e : empty) {
             emptyActual.add(e);
         }
         assertContainsSame(List.of(), emptyActual);
@@ -54,7 +69,7 @@ public class BreakableIteratorTest {
                 .addBreak(ITERATOR_SKIPS_FIRST_ELEMENT)
                 .build();
         List<Integer> nonEmptyActual = new ArrayList<>();
-        for(Integer e : nonEmpty) {
+        for(final Integer e : nonEmpty) {
             nonEmptyActual.add(e);
         }
         assertContainsSame(List.of(2,3), nonEmptyActual);
@@ -80,7 +95,8 @@ public class BreakableIteratorTest {
         assertTrue(iterator.hasNext());
     }
 
-    /// Test that the `ITERATOR_HAS_NEXT_ALWAYS_RETURNS_FALSE` break causes the `hasNext` method to always return `false`.
+    /// Test that the `ITERATOR_HAS_NEXT_ALWAYS_RETURNS_FALSE` break causes the `hasNext` method to always return
+    /// `false`.
     /// @see BreakableIterator#hasNext()
     @DisplayName("Test the `hasNext` method with the ITERATOR_HAS_NEXT_ALWAYS_RETURNS_FALSE break")
     @Test
@@ -158,7 +174,7 @@ public class BreakableIteratorTest {
 
     /// Test that the `ITERATOR_FOR_EACH_REMAINING_DOES_NOT_CALL_ACTION` break causes the `forEachRemaining` method to
     /// not call the action on any elements.
-    /// @see BreakableIterator#forEachRemaining(Consumer)
+    /// @see BreakableIterator#forEachRemaining(java.util.function.Consumer)
     @Test
     @DisplayName("Test the `forEachRemaining` method with the ITERATOR_FOR_EACH_REMAINING_DOES_NOT_CALL_ACTION break")
     public void testIteratorForEachRemainingWithDoesNotCallActionBreak() {

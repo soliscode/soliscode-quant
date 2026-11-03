@@ -21,8 +21,6 @@ import com.soliscode.quant.time.calendar.Calendars;
  */
 public class DefaultMarket extends AbstractMarket {
 
-    private static final String NAME = "Default";
-
     /**
      * The holiday calendar used for the default market. The value will be {@link Calendars#WEEKENDS_ONLY}.
      * @see Calendars
@@ -38,14 +36,16 @@ public class DefaultMarket extends AbstractMarket {
      * The discount curve key for the default market if none has been set. To set the default key, see
      * {@link Symbols#setDiscountCurveSymbol(Market, Symbol)}.
      */
-    public static final Symbol<ZeroRateCurve> DEFAULT_DISCOUNT_KEY = Symbols.defaultDiscountSymbol(NAME);
+    public static final Symbol<ZeroRateCurve> DEFAULT_DISCOUNT_KEY = Symbols.defaultDiscountSymbol(DefaultMarket.NAME);
 
     /**
      * The discount curve key for the default market if none has been set. To set the default key, see
      * {@link Symbols#setVolatilitySymbol(Market, Symbol)}.
      */
     public static final Symbol<FactorPath<Double>> DEFAULT_VOLATILITY_KEY =
-            Symbols.defaultVolatilitySymbol(NAME);
+            Symbols.defaultVolatilitySymbol(DefaultMarket.NAME);
+
+    private static final String NAME = "Default";
 
     /**
      * Default constructor for {@code DefaultMarket} class.

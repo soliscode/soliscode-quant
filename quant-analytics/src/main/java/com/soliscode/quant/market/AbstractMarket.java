@@ -1,10 +1,10 @@
 package com.soliscode.quant.market;
 
+import java.util.Objects;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-
-import java.util.Objects;
 
 /**
  * The base class for classes that implement the {@code Market} interface.
@@ -19,12 +19,12 @@ public abstract class AbstractMarket implements Market {
     /**
      * Constructor for {@code AbstractMarket} objects.
      *
-     * @param name of the market.
+     * @param nameArg of the market.
      * @throws NullPointerException if {@code name} is null.
      */
-    protected AbstractMarket(final String name) {
-        Preconditions.notNull(name);
-        this.name = name;
+    protected AbstractMarket(final String nameArg) {
+        Preconditions.notNull(nameArg);
+        this.name = nameArg;
     }
 
     /**

@@ -18,6 +18,7 @@ package com.soliscode.quant.test.contract.numeric;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.contract.support.IntegerSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

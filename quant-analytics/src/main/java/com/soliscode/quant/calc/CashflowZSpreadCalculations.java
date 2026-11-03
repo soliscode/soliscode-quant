@@ -1,8 +1,13 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
+
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.PrincipalPayment;
@@ -14,10 +19,6 @@ import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.EmbeddedOption;
-
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
 
 import static com.soliscode.quant.calc.CashflowCalculations.accruedInterest;
 
@@ -336,8 +337,10 @@ public final class CashflowZSpreadCalculations {
             final LocalDate tradeDate, final LocalDate settleDate, final double zSpread, final ZeroRateCurve zeroCurve,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario) {
 
-        PVAnalysis<Double> pva = CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate,
-                options, optionConvention, scenario, (currentDate, futureDate) -> zeroCurve.discountFactor(currentDate, futureDate, zSpread));
+        PVAnalysis<Double> pva = CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate,
+                settleDate,
+                options, optionConvention, scenario, (currentDate,
+                        futureDate) -> zeroCurve.discountFactor(currentDate, futureDate, zSpread));
         return pva;
     }
 

@@ -1,10 +1,12 @@
 package com.soliscode.quant.core.builder;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -16,8 +18,8 @@ public class BuilderTest {
     public static class Member {
         private final String name;
 
-        public Member(final String name) {
-            this.name = name;
+        public Member(final String nameArg) {
+            this.name = nameArg;
         }
 
         public String getName() {
@@ -58,9 +60,9 @@ public class BuilderTest {
         private final String title;
         private final List<Member> members;
 
-        public Organization(final String title, final List<Member> members) {
-            this.title = title;
-            this.members = members;
+        public Organization(final String titleArg, final List<Member> membersArg) {
+            this.title = titleArg;
+            this.members = membersArg;
         }
 
         public String getTitle() {

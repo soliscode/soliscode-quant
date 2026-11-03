@@ -1,6 +1,7 @@
 package com.soliscode.quant.model;
 
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.collection.map.TypedHashMap;
 import com.soliscode.quant.market.Symbol;
 
@@ -54,7 +55,7 @@ public interface Scenario {
      * @param factor the value of the factor.
      * @return the new scenario containing the single factor.
      */
-    static <F> Scenario of(Symbol<F> symbol, F factor) {
+    static <F> Scenario of(final Symbol<F> symbol, final F factor) {
         return new CustomScenario.Builder().addFactor(symbol, factor).build();
     }
 

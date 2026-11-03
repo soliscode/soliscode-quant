@@ -16,11 +16,11 @@
 
 package com.soliscode.quant.collection.array;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.lang.reflect.Array;
 import java.util.Iterator;
 import java.util.function.IntFunction;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Utility class for arrays. This contains methods not available in {@link java.util.Arrays}
 ///
@@ -31,32 +31,72 @@ public final class ArrayOps {
     private ArrayOps() {
     }
 
+    /// Returns a function that creates arrays of the given component type, of the size it is passed, as
+    /// [java.util.Collection#toArray(IntFunction)] takes.
+    ///
+    /// @param <T> the component type of the arrays
+    /// @param componentType the class of the component type
+    /// @return a function that creates an array of the given size
     @SuppressWarnings("unchecked")
-    public static <T> IntFunction<T[]> generator(Class<T> componentType) {
+    public static <T> IntFunction<T[]> generator(final Class<T> componentType) {
         return size -> (T[]) Array.newInstance(componentType, size);
     }
 
+    /// Returns a function that creates arrays with the same component type as the example array, of the size it is
+    /// passed, as [java.util.Collection#toArray(IntFunction)] takes.
+    ///
+    /// @param <T> the component type of the arrays
+    /// @param example an array whose component type the created arrays share
+    /// @return a function that creates an array of the given size
     @SuppressWarnings("unchecked")
-    public static <T> IntFunction<T[]> generator(T[] example) {
+    public static <T> IntFunction<T[]> generator(final T[] example) {
         return size -> (T[]) Array.newInstance(example.getClass().getComponentType(), size);
     }
 
-    public static <T> void fill(@NotNull T[] array, T value) {
+    /// Assigns the value to every element of the array.
+    ///
+    /// @param <T> the component type of the array
+    /// @param array the array to fill
+    /// @param value the value to assign
+    public static <T> void fill(final @NotNull T[] array, final T value) {
         fill(array, 0, array.length, value);
     }
 
-    public static <T> void fill(@NotNull T[] array, int start, int end, T value) {
+    /// Assigns the value to the elements of the array before index `end`.
+    ///
+    /// @param <T> the component type of the array
+    /// @param array the array to fill
+    /// @param start the index of the first element to fill (inclusive); the current implementation does not use it
+    ///        and fills from index 0
+    /// @param end the index of the last element to fill (exclusive)
+    /// @param value the value to assign
+    public static <T> void fill(final @NotNull T[] array, final int start, final int end, final T value) {
         for (int i=0; i < end; i++) {
             array[i] = value;
         }
     }
 
-    public static <T> int fill(@NotNull T[] array, Iterator<? extends T> source) {
+    /// Assigns the elements returned by the iterator to the array, in order, from index 0.
+    ///
+    /// @param <T> the component type of the array
+    /// @param array the array to fill
+    /// @param source the iterator that supplies the elements
+    /// @return the number of elements assigned
+    /// @throws ArrayIndexOutOfBoundsException if the iterator returns more elements than the array holds
+    public static <T> int fill(final @NotNull T[] array, final Iterator<? extends T> source) {
         return fill(array, 0, source);
     }
 
+    /// Assigns the elements returned by the iterator to the array, in order, from index `start`.
+    ///
+    /// @param <T> the component type of the array
+    /// @param array the array to fill
+    /// @param start the index of the first element to assign
+    /// @param source the iterator that supplies the elements
+    /// @return the index after the last element assigned
+    /// @throws ArrayIndexOutOfBoundsException if the iterator returns more elements than the array holds from `start`
     @SuppressWarnings("unchecked")
-    public static <T> int fill(@NotNull T[] array, int start, Iterator<? extends T> source) {
+    public static <T> int fill(final @NotNull T[] array, final int start, final Iterator<? extends T> source) {
         int i = start;
         while (source.hasNext()) {
             array[i] = source.next();
@@ -65,7 +105,12 @@ public final class ArrayOps {
         return i;
     }
 
-    public static <T> T[] reverse(T[] a) {
+    /// Reverses the order of the elements of the array, in place.
+    ///
+    /// @param <T> the component type of the array
+    /// @param a the array to reverse
+    /// @return the same array, reversed
+    public static <T> T[] reverse(final T[] a) {
         int limit = a.length / 2;
         for (int i = 0, j = a.length - 1; i < limit; i++, j--) {
             T t = a[i];

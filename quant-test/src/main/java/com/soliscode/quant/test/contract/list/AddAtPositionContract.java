@@ -1,8 +1,8 @@
 package com.soliscode.quant.test.contract.list;
 
-import com.soliscode.quant.test.contract.support.CollectionContractSupport;
-
 import java.util.List;
+
+import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
 /// Contract for testing the [add][List#add(int, java.lang.Object)] method in the [List] interface.
 ///

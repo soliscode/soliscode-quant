@@ -17,10 +17,10 @@
 package com.soliscode.quant.collection.map;
 
 
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.util.Comparator;
 import java.util.Objects;
+
+import com.soliscode.quant.core.util.Preconditions;
 
 /// Class used for the keys in a [TypedHashMap].
 ///
@@ -35,13 +35,13 @@ public class TypedKey<K, V> {
 
     /// The constructor for a `TypedKey`.
     ///
-    /// @param key         The name of the key.
-    /// @param valueClass  The class of the value returned by the key.
+    /// @param keyArg         The name of the key.
+    /// @param valueClassArg  The class of the value returned by the key.
     /// @throws NullPointerException if either the `name` or `valueClass` argument is null.
-    public TypedKey(final K key, final Class<V> valueClass) {
-        Preconditions.notNull(key, valueClass);
-        this.key = key;
-        this.valueClass = valueClass;
+    public TypedKey(final K keyArg, final Class<V> valueClassArg) {
+        Preconditions.notNull(keyArg, valueClassArg);
+        this.key = keyArg;
+        this.valueClass = valueClassArg;
     }
 
     /// Utility function for creating instances of `TypedKey`.
@@ -126,6 +126,11 @@ public class TypedKey<K, V> {
         return "[" + key + "," + valueClass.getSimpleName() + "]";
     }
 
+    /// Returns a comparator that orders typed keys by their keys, ignoring their value classes.
+    ///
+    /// @param <K>           the type of the key
+    /// @param keyComparator the comparator for the keys
+    /// @return a comparator that compares the keys of two typed keys with `keyComparator`
     public static <K> Comparator<TypedKey<K,?>> compareByKey(final Comparator<? super K> keyComparator) {
         return (o1, o2) -> keyComparator.compare(o1.getKey(), o2.getKey());
     }

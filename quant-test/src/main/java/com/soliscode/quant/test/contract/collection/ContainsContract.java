@@ -1,12 +1,13 @@
 package com.soliscode.quant.test.contract.collection;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 import com.soliscode.quant.test.util.CollectionTestOps;
 import com.soliscode.quant.test.util.MatchNothing;
-
-import java.util.Collection;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,7 +29,7 @@ public interface ContainsContract<E, C extends Collection<E>> extends Collection
     default void testContainsOnEmptyCollection() {
         Collection<E> collection = provider().emptyInstance();
         List<E> values = elementProvider().createUniqueInstances(DEFAULT_SIZE);
-        for (E e : values) {
+        for (final E e : values) {
             assertFalse(collection.contains(e));
         }
     }
@@ -44,11 +45,11 @@ public interface ContainsContract<E, C extends Collection<E>> extends Collection
         List<E> notContained = values.subList(middle, values.size());
         Collection<E> collection = provider().createInstance(contained);
 
-        for (E e : contained) {
+        for (final E e : contained) {
             assertTrue(collection.contains(e));
         }
 
-        for (E e : notContained) {
+        for (final E e : notContained) {
             assertFalse(collection.contains(e));
         }
     }
@@ -63,7 +64,7 @@ public interface ContainsContract<E, C extends Collection<E>> extends Collection
         List<E> elements = CollectionTestOps.listOf(values.get(0), null, values.get(1));
         Collection<E> collection = provider().createInstance(elements);
 
-        for (E e : values) {
+        for (final E e : values) {
             assertTrue(collection.contains(e));
         }
     }

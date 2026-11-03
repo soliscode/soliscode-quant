@@ -1,10 +1,16 @@
 package com.soliscode.quant.test.util;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.lang.reflect.TypeVariable;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.ListIterator;
+import java.util.Set;
 import java.util.stream.Collectors;
+
+import org.jetbrains.annotations.NotNull;
 
 
 /// This class consists exclusively of static methods that operate on or return collections.
@@ -135,13 +141,18 @@ public final class CollectionTestOps {
                 return collection.toString();
             }
 
-        @Override
-            public boolean equals(Object obj) {
+            @Override
+            public boolean equals(final Object obj) {
                 if (obj instanceof PreventNullsCollection<?> prevent) {
                     return collection.equals(prevent.collection);
                 } else {
                     return false;
                 }
+            }
+
+            @Override
+            public int hashCode() {
+                return collection.hashCode();
             }
         }
 
@@ -217,7 +228,7 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public boolean addAll(int index, Collection<? extends E> c) {
+            public boolean addAll(final int index, final Collection<? extends E> c) {
                 if (c.contains(null)) {
                     throw new NullPointerException();
                 }
@@ -245,12 +256,12 @@ public final class CollectionTestOps {
             }
 
         @Override
-            public E get(int index) {
+            public E get(final int index) {
                 return list.get(index);
             }
 
             @Override
-            public E set(int index, E element) {
+            public E set(final int index, final E element) {
                 if (element == null) {
                     throw new NullPointerException();
                 }
@@ -258,7 +269,7 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public void add(int index, E element) {
+            public void add(final int index, final E element) {
                 if (element == null) {
                     throw new NullPointerException();
                 }
@@ -266,17 +277,17 @@ public final class CollectionTestOps {
             }
 
             @Override
-            public E remove(int index) {
+            public E remove(final int index) {
                 return list.remove(index);
             }
 
             @Override
-            public int indexOf(Object o) {
+            public int indexOf(final Object o) {
                 return list.indexOf(o);
             }
 
             @Override
-            public int lastIndexOf(Object o) {
+            public int lastIndexOf(final Object o) {
                 return list.lastIndexOf(o);
             }
 
@@ -288,18 +299,18 @@ public final class CollectionTestOps {
 
             @Override
             @NotNull
-            public ListIterator<E> listIterator(int index) {
+            public ListIterator<E> listIterator(final int index) {
                 return list.listIterator(index);
             }
 
             @Override
             @NotNull
-            public List<E> subList(int fromIndex, int toIndex) {
+            public List<E> subList(final int fromIndex, final int toIndex) {
                 return list.subList(fromIndex, toIndex);
             }
 
             @Override
-            public boolean equals(Object obj) {
+            public boolean equals(final Object obj) {
                 if (obj == this) {
                     return true;
                 } else if (obj instanceof PreventNullsList<?> prevent) {
@@ -308,9 +319,20 @@ public final class CollectionTestOps {
                     return false;
                 }
             }
+
+            @Override
+            public int hashCode() {
+                return list.hashCode();
+            }
         }
 
-    public static <E> List<E> listOf(E e1, E e2, E e3)   {
+    /// Creates a mutable list of three elements.
+    /// @param e1 the first element.
+    /// @param e2 the second element.
+    /// @param e3 the third element.
+    /// @param <E> the element type.
+    /// @return a new list holding the elements in order.
+    public static <E> List<E> listOf(final E e1, final E e2, final E e3)   {
         List<E> l = new ArrayList<>();
         l.add(e1);
         l.add(e2);
@@ -323,13 +345,17 @@ public final class CollectionTestOps {
     /// @param parameter the index of the generic parameter to get the class for.
     /// @return the class object fo the generic parameter.
     @SuppressWarnings("unchecked")
-    public static Class<?> getGenericParameter(@NotNull Object o, int parameter) {
-        TypeVariable<Class<?>> var = (TypeVariable<Class<?>>) Arrays.stream(o.getClass().getTypeParameters()).toArray()[0];
+    public static Class<?> getGenericParameter(final @NotNull Object o, final int parameter) {
+        TypeVariable<Class<?>> var =
+                (TypeVariable<Class<?>>) Arrays.stream(o.getClass().getTypeParameters()).toArray()[0];
         return var.getGenericDeclaration();
     }
 
 
-    public static String toCSVString(Collection<?> collection) {
+    /// Creates a string of the elements of a collection, separated by commas and enclosed in square brackets.
+    /// @param collection the collection.
+    /// @return the string, for example `[1, 2, 3]`.
+    public static String toCSVString(final Collection<?> collection) {
         return "[" + collection.stream()
                 .map(Object::toString)
                 .collect(Collectors.joining(", ")) + "]";

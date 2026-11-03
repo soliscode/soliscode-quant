@@ -1,10 +1,13 @@
 package com.soliscode.quant.math.algebra;
 
-import org.apache.commons.lang3.mutable.MutableDouble;
-
 import java.util.Set;
-import java.util.function.*;
+import java.util.function.BiConsumer;
+import java.util.function.BinaryOperator;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collector;
+
+import org.apache.commons.lang3.mutable.MutableDouble;
 
 /**
  * Utility class for working with {@link Double} objects in a stream.
@@ -13,6 +16,8 @@ import java.util.stream.Collector;
  * @since 1.0.0
  */
 public final class DoubleCollectors {
+
+    private static final Collector<Double, ?, Double> SUM = new Sum();
 
     private DoubleCollectors() {
     }
@@ -25,12 +30,16 @@ public final class DoubleCollectors {
         return SUM;
     }
 
-    private static final Collector<Double, ?, Double> SUM = new Sum();
-
     /**
      * A {@link Collector} that computes the sum of a stream of {@code Double} objects.
      */
     public static class Sum implements Collector<Double, MutableDouble, Double> {
+
+        /**
+         * Creates a new {@code Sum}.
+         */
+        public Sum() {
+        }
 
         /**
          * {@inheritDoc}

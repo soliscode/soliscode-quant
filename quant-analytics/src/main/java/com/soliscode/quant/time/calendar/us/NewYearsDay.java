@@ -1,8 +1,10 @@
 package com.soliscode.quant.time.calendar.us;
 
-import com.soliscode.quant.time.calendar.Holiday;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.Month;
 
-import java.time.*;
+import com.soliscode.quant.time.calendar.Holiday;
 
 /**
  * New Year's Day is a federal holiday in the United States, celebrated on January 1st each year.  It marks the first
@@ -16,10 +18,16 @@ public final class NewYearsDay implements Holiday {
      /** Day of the month for New Year's Day holiday. */
      private static final int DAY_OF_MONTH = 1;
 
-     /**
-      * {@inheritDoc}
-      * This method will return the string "New Year's Day".
-      */
+    /**
+     * Creates a new {@code NewYearsDay}.
+     */
+    public NewYearsDay() {
+    }
+
+    /**
+     * {@inheritDoc}
+     * This method will return the string "New Year's Day".
+     */
     @Override
     public String getName() {
         return "New Year's Day";

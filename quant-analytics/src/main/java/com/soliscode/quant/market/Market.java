@@ -1,12 +1,12 @@
 package com.soliscode.quant.market;
 
+import java.time.LocalDate;
+
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.time.calendar.Calendar;
-
-import java.time.LocalDate;
 
 /**
  * Contains the conventions and default values for a financial market. The predefined {@code Market} instances can be
@@ -83,7 +83,7 @@ public interface Market {
      * @param tradeDate the date the instrument is traded.
      * @return the date the instrument settles.
      */
-    default LocalDate getSettleDate(LocalDate tradeDate) {
+    default LocalDate getSettleDate(final LocalDate tradeDate) {
         return tradeDate.plusDays(getDefaultSettleDelay());
     }
 
@@ -93,7 +93,7 @@ public interface Market {
      * @param settleDelay the number of days after the trade that settlement occurs.
      * @return the date the instrument settles.
      */
-    default LocalDate getSettleDate(LocalDate tradeDate, int settleDelay) {
+    default LocalDate getSettleDate(final LocalDate tradeDate, final int settleDelay) {
         return tradeDate.plusDays(settleDelay);
     }
 }

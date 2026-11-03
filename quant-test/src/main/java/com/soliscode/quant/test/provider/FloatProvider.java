@@ -24,6 +24,10 @@ import org.jetbrains.annotations.NotNull;
 /// @since 1.0.0
 public class FloatProvider implements DoubleNumberProvider<Float> {
 
+    /// Creates a provider of [Float] instances.
+    public FloatProvider() {
+    }
+
     /// Creates an instance of the [Float] class with a numeric value equal to the
     /// primitive float value.
     ///

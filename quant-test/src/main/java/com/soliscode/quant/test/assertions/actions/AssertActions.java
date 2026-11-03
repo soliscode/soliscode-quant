@@ -16,10 +16,10 @@
 
 package com.soliscode.quant.test.assertions.actions;
 
+import java.util.function.Supplier;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.function.Supplier;
 
 /// Utility class for creating assertion actions to provide to methods that are being tested. Three versions of each
 /// method are provided, with two versions allowing the provision of additional message text.

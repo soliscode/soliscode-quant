@@ -16,11 +16,11 @@
 
 package com.soliscode.quant.core.util;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Objects;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Utility class that provides methods to check method arguments for validity.
 ///
@@ -72,7 +72,7 @@ public final class Preconditions {
     /// @param values the double values to check.
     /// @throws IllegalArgumentException if the value is infinite or Na.
     public static void isValid(final double... values) {
-        for (double value: values) {
+        for (final double value: values) {
             if (Double.isNaN(value) || Double.isInfinite(value)) {
                 throw new IllegalArgumentException("Invalid parameter value: " + value);
             }

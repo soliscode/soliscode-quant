@@ -1,11 +1,14 @@
 package com.soliscode.quant.math.algebra;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.*;
+import java.util.function.BiConsumer;
+import java.util.function.BinaryOperator;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collector;
+
+import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 
 /**
  * Utility class for working with {@link DerivativeStructure} objects in a stream.
@@ -38,10 +41,10 @@ public final class DerivativeStructureCollectors {
         /**
          * Create an instance of `Sum` with an initial value of zero. The zero value must be passed in so that the
          * resulting sum has the desired structure.
-         * @param zero  the initial zero value.
+         * @param zeroArg  the initial zero value.
          */
-        public Sum(final DerivativeStructure zero) {
-            this.zero = zero;
+        public Sum(final DerivativeStructure zeroArg) {
+            this.zero = zeroArg;
         }
 
         /**

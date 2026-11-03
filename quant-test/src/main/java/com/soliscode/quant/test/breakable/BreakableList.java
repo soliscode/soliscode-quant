@@ -1,12 +1,19 @@
 package com.soliscode.quant.test.breakable;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.ListIterator;
+import java.util.Objects;
+import java.util.function.UnaryOperator;
+
 import org.intellij.lang.annotations.Flow;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.test.contract.CollectionMethods;
 
-import java.util.*;
-import java.util.function.UnaryOperator;
+import com.soliscode.quant.test.contract.CollectionMethods;
 
 /// A list that can be broken in well-defined ways in order to test collection utilities or testing
 /// classes.
@@ -26,70 +33,47 @@ import java.util.function.UnaryOperator;
 /// @since 1.0.0
 public class BreakableList<E> extends BreakableSequencedCollection<E> implements List<E> {
 
-    private final @NotNull List<E> list;
-
-    /// Creates an empty list that has no breaks.
-    public BreakableList() {
-        this(new ArrayList<>(), new HashSet<>(), 0);
-    }
-
-    /// Creates a breakable sequenced collection from an existing instance.
-    /// @param other the breakable collection to copy.
-    public BreakableList(final @NotNull BreakableList<E> other) {
-        this(other.list, new HashSet<>(), 0);
-    }
-
-    /// Creates a breakable iterable from an iterable.
-    /// @param collection the iterator to use for the elements.
-    public BreakableList(final @NotNull List<E> collection) {
-        this(collection, new HashSet<>(), 0);
-    }
-
-    /// Creates a `BreakableSequencedCollection` from en existing collection and specifying the breaks and collection
-    /// characteristics. Rather than calling this constructor directly, consider using the builder
-    /// [BreakableCollection.Builder].
-    /// @param c               the initial elements for the breakable collection.
-    /// @param breaks          the breaks for the collection.
-    /// @param characteristics the characteristics for the collection.
-    /// @throws NullPointerException if either the `c` or the `breaks` parameters are null.
-    public BreakableList(@NotNull List<E> c, @NotNull Collection<Break> breaks, int characteristics) {
-        super(c, breaks, characteristics);
-        this.list = Objects.requireNonNull(c);
-    }
-
     /// The [addAll][List#addAll(int, Collection)] method always return a result of `true`, even if the
     /// element is not added.
     /// @see BreakableList#addAll(int, Collection)
-    public static final Break ADD_ALL_AT_INDEX_ALWAYS_RETURNS_TRUE = new Break("addAll(int, Collection) always returns true");
+    public static final Break ADD_ALL_AT_INDEX_ALWAYS_RETURNS_TRUE =
+            new Break("addAll(int, Collection) always returns true");
 
     /// The [addAll][List#addAll(int, Collection)] method always return a result of `false`, even if the
     /// element is added.
     /// @see BreakableList#addAll(int, Collection)
-    public static final Break ADD_ALL_AT_INDEX_ALWAYS_RETURNS_FALSE = new Break("addAll(int, Collection) always returns false");
+    public static final Break ADD_ALL_AT_INDEX_ALWAYS_RETURNS_FALSE =
+            new Break("addAll(int, Collection) always returns false");
 
     /// The [addAll][List#addAll(int, Collection)] method always returns the opposite of the appropriate result.
     /// @see BreakableList#addAll(int, Collection)
-    public static final Break ADD_ALL_AT_INDEX_ALWAYS_RETURNS_OPPOSITE_VALUE = new Break("addAll(int, Collection) always returns opposite value");
+    public static final Break ADD_ALL_AT_INDEX_ALWAYS_RETURNS_OPPOSITE_VALUE =
+            new Break("addAll(int, Collection) always returns opposite value");
 
     /// The [addAll][List#addAll(int, Collection)] method adds to the end of the collection.
     /// @see BreakableList#addAll(int, Collection)
     public static final Break ADD_ALL_AT_INDEX_ADDS_TO_THE_END = new Break("addAll(int, Collection) adds to the end");
 
-    /// The [addAll][List#addAll(int, Collection)] method method throws the wrong exception when the index is out of bounds.
+    /// The [addAll][List#addAll(int, Collection)] method method throws the wrong exception when the index is out of
+    /// bounds.
     /// @see BreakableList#addAll(int, Collection)
-    public static final Break ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX = new Break("addAll(int, Collection) throws wrong exception on bad index");
+    public static final Break ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX =
+            new Break("addAll(int, Collection) throws wrong exception on bad index");
 
     /// The [addAll][List#addAll(int, Collection)] method method throws the wrong exception if it is not supported.
     /// @see BreakableList#addAll(int, Collection)
-    public static final Break ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED = new Break("addAll(int, Collection) throws wrong exception if not supported");
+    public static final Break ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED =
+            new Break("addAll(int, Collection) throws wrong exception if not supported");
 
     /// The [addAll][List#addAll(int, Collection)] method method throws the wrong exception if the argument is null.
     /// @see BreakableList#addAll(int, Collection)
-    public static final Break ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_WHEN_ARGUMENT_IS_NULL = new Break("addAll(int, Collection) throws wrong exception when argument is null");
+    public static final Break ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_WHEN_ARGUMENT_IS_NULL =
+            new Break("addAll(int, Collection) throws wrong exception when argument is null");
 
     /// The [addAll][List#addAll(int, Collection)] method will not add any elements to the collection
     /// @see BreakableList#addAll(int, Collection)
-    public static final Break ADD_ALL_AT_INDEX_DOES_NOT_ADD_ANY_ELEMENTS = new Break("addAll(int, Collection) does not add elements");
+    public static final Break ADD_ALL_AT_INDEX_DOES_NOT_ADD_ANY_ELEMENTS =
+            new Break("addAll(int, Collection) does not add elements");
 
     /// The [add][List#add(int, Object)] method will not add an element to the collection
     /// @see BreakableList#add(int, Object)
@@ -122,7 +106,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// The [get][List#get(int)] method returns the next element (*i.e.* at index + 1).
     /// @see BreakableList#get(int)
     public static final Break GET_RETURNS_THE_NEXT_ELEMENT = new Break("");
-    
+
     /// The [get][List#get(int)] method returns the previous element (*i.e.* at index - 1).
     /// @see BreakableList#get(int)
     public static final Break GET_RETURNS_THE_PREVIOUS_ELEMENT = new Break("");
@@ -159,53 +143,84 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @see BreakableList#remove(int)
     public static final Break REMOVE_AT_INDEX_ALWAYS_RETURNS_NULL = new Break("");
 
-    /// The [replaceAll][List#replaceAll()] method does not replace any elements
+    /// The [replaceAll][List#replaceAll(UnaryOperator)] method does not replace any elements
     /// @see BreakableList#replaceAll(UnaryOperator)
     public static final Break REPLACE_ALL_DOES_NOT_REPLACE_ELEMENTS = new Break("");
 
-    /// The [replaceAll][List#replaceAll()] method skips the first element.
+    /// The [replaceAll][List#replaceAll(UnaryOperator)] method skips the first element.
     /// @see BreakableList#replaceAll(UnaryOperator)
     public static final Break REPLACE_ALL_SKIPS_FIRST_ELEMENT = new Break("");
 
-    /// The [replaceAll][List#replaceAll()] method skips the last element
+    /// The [replaceAll][List#replaceAll(UnaryOperator)] method skips the last element
     /// @see BreakableList#replaceAll(UnaryOperator)
     public static final Break REPLACE_ALL_SKIPS_LAST_ELEMENT = new Break("");
 
-    /// The [set][List#set(int)] method does not change the element.
+    /// The [set][List#set(int, Object)] method does not change the element.
     /// @see BreakableList#set(int, Object)
     public static final Break SET_DOES_NOT_CHANGE_THE_ELEMENT = new Break("");
 
-    /// The [set][List#set(int)] method always returns `null`
+    /// The [set][List#set(int, Object)] method always returns `null`
     /// @see BreakableList#set(int, Object)
     public static final Break SET_ALWAYS_RETURNS_NULL = new Break("");
 
-    /// The [set][List#set(int)] method changes the next element (*i.e.* at index + 1).
+    /// The [set][List#set(int, Object)] method changes the next element (*i.e.* at index + 1).
     /// @see BreakableList#set(int, Object)
     public static final Break SET_CHANGES_THE_NEXT_ELEMENT = new Break("");
 
-    /// The [set][List#set(int)] method changes the previous element (*i.e.* at index - 1).
+    /// The [set][List#set(int, Object)] method changes the previous element (*i.e.* at index - 1).
     /// @see BreakableList#set(int, Object)
     public static final Break SET_CHANGES_THE_PREVIOUS_ELEMENT = new Break("");
 
-    /// The [set][List#set(int)] method returns `null` on a bad index instead of throwing en exception.
+    /// The [set][List#set(int, Object)] method returns `null` on a bad index instead of throwing en exception.
     /// @see BreakableList#set(int, Object)
     public static final Break SET_RETURNS_NULL_ON_BAD_INDEX = new Break("");
 
-    /// The [set][List#set(int)] method throws the wrong exception on a bad index.
+    /// The [set][List#set(int, Object)] method throws the wrong exception on a bad index.
     /// @see BreakableList#set(int, Object)
     public static final Break SET_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX = new Break("");
 
-    /// The [sort][List#sort()] method sorts the elements in the reverse order.
+    /// The [sort][List#sort(Comparator)] method sorts the elements in the reverse order.
     /// @see BreakableList#sort(Comparator)
     public static final Break SORT_REVERSES_THE_ORDER = new Break("");
-    
-    /// The [sort][List#sort()] method throws a `NullPointerException` if the argument is `null`.
+
+    /// The [sort][List#sort(Comparator)] method throws a `NullPointerException` if the argument is `null`.
     /// @see BreakableList#sort(Comparator)
     public static final Break SORT_THROWS_ON_NULL_ARGUMENT = new Break("");
 
-    /// The [sort][List#sort()] method does not sort the elements.
+    /// The [sort][List#sort(Comparator)] method does not sort the elements.
     /// @see BreakableList#sort(Comparator)
     public static final Break SORT_DOES_NOT_SORT_THE_ELEMENTS  = new Break("");
+
+    private final @NotNull List<E> list;
+
+    /// Creates an empty list that has no breaks.
+    public BreakableList() {
+        this(new ArrayList<>(), new HashSet<>(), 0);
+    }
+
+    /// Creates a breakable sequenced collection from an existing instance.
+    /// @param other the breakable collection to copy.
+    public BreakableList(final @NotNull BreakableList<E> other) {
+        this(other.list, new HashSet<>(), 0);
+    }
+
+    /// Creates a breakable iterable from an iterable.
+    /// @param collection the iterator to use for the elements.
+    public BreakableList(final @NotNull List<E> collection) {
+        this(collection, new HashSet<>(), 0);
+    }
+
+    /// Creates a `BreakableSequencedCollection` from en existing collection and specifying the breaks and collection
+    /// characteristics. Rather than calling this constructor directly, consider using the builder
+    /// [BreakableCollection.Builder].
+    /// @param c               the initial elements for the breakable collection.
+    /// @param breaks          the breaks for the collection.
+    /// @param characteristics the characteristics for the collection.
+    /// @throws NullPointerException if either the `c` or the `breaks` parameters are null.
+    public BreakableList(final @NotNull List<E> c, final @NotNull Collection<Break> breaks, final int characteristics) {
+        super(c, breaks, characteristics);
+        this.list = Objects.requireNonNull(c);
+    }
 
     @Override
     public List<E> reversed() {
@@ -217,14 +232,19 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     ///
     /// | Break                    | Description                                     |
     /// | ------------------------ | ----------------------------------------------- |
-    /// | ADD_ALL_AT_INDEX_DOES_NOT_ADD_ANY_ELEMENTS | The `addAll` method will not add any elements to the collection. |
+    /// | ADD_ALL_AT_INDEX_DOES_NOT_ADD_ANY_ELEMENTS | The `addAll` method will not add any elements to the
+    /// collection. |
     /// | ADD_ALL_AT_INDEX_ADDS_TO_THE_END |  The `addAll` method adds to the end of the collection. |
-    /// | ADD_ALL_AT_INDEX_ALWAYS_RETURNS_TRUE | The `addAll` method always return a result of `true`, even if the element is not added. |
+    /// | ADD_ALL_AT_INDEX_ALWAYS_RETURNS_TRUE | The `addAll` method always return a result of `true`, even if the
+    /// element is not added. |
     /// | ADD_ALL_AT_INDEX_ALWAYS_RETURNS_FALSE | The `addAll` method always returns `false` |
     /// | ADD_ALL_AT_INDEX_ALWAYS_RETURNS_OPPOSITE_VALUE | The `addAll` method always returns `true` |
-    /// | ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX | The `addAll` method throws the wrong exception when the index is out of bounds. |
-    /// | ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED | The `addAll` method throws the wrong exception if it is not supported. |
-    /// | ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_WHEN_ARGUMENT_IS_NULL | The `addAll` method throws the wrong exception when the argument is null. |
+    /// | ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX | The `addAll` method throws the wrong exception when the
+    /// index is out of bounds. |
+    /// | ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_IF_NOT_SUPPORTED | The `addAll` method throws the wrong exception if
+    /// it is not supported. |
+    /// | ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_WHEN_ARGUMENT_IS_NULL | The `addAll` method throws the wrong exception
+    /// when the argument is null. |
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
     /// ```java
@@ -246,7 +266,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @see List#addAll(int, Collection)
     @SuppressWarnings("ConstantValue")
     @Override
-    public boolean addAll(int index, @NotNull Collection<? extends E> c) {
+    public boolean addAll(final int index, final @NotNull Collection<? extends E> c) {
         if (supportsMethod(CollectionMethods.AddAll)) {
             if ((index < 0 || index >= list.size()) && hasBreak(ADD_ALL_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX)) {
                 throw new RuntimeException();
@@ -283,8 +303,8 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
         }
     }
 
-    // Implements the [replaceAll][List#replaceAll] method from the [List] interface. This method can be broken using the
-    // following collection breaks:
+    /// Implements the [replaceAll][List#replaceAll] method from the [List] interface. This method can be broken using
+    /// the following collection breaks:
     ///
     /// | Break                    | Description                                     |
     /// | ------------------------ | ----------------------------------------------- |
@@ -348,7 +368,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @throws UnsupportedOperationException if the `sort` operation is not supported by this list.
     /// @see List#sort(Comparator)
     @Override
-    public void sort(Comparator<? super E> c) {
+    public void sort(final Comparator<? super E> c) {
         if (supportsMethod(CollectionMethods.ReplaceAll)) {
             if (hasBreak(SORT_REVERSES_THE_ORDER)) {
                 list.sort(c.reversed());
@@ -375,7 +395,8 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// | GET_ALWAYS_RETURNS_THE_LAST_ELEMENT | The `get` methods always returns the last element. |
     /// | GET_RETURNS_THE_NEXT_ELEMENT | The `get` methods returns the next element (*i.e.* at index + 1). |
     /// | GET_RETURNS_THE_PREVIOUS_ELEMENT | The `get` methods returns the previous element (*i.e.* at index - 1). |
-    /// | GET_RETURNS_NULL_ON_BAD_INDEX | The `get` methods returns `null` on a bad index instead of throwing en exception. |
+    /// | GET_RETURNS_NULL_ON_BAD_INDEX | The `get` methods returns `null` on a bad index instead of throwing en
+    /// exception. |
     /// | GET_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX | The `get` methods throws the wrong exception on a bad index. |
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
@@ -385,10 +406,11 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     ///         .build();
     /// ```
     /// @param index index of the element to return.
-    /// @return the element at the specified position in this list, or possibly a different element if the list is broken.
+    /// @return the element at the specified position in this list, or possibly a different element if the list is
+    /// broken.
     /// @throws IndexOutOfBoundsException if the index is out of range `index < 0 || index >= size()}`
     @Override
-    public E get(int index) {
+    public E get(final int index) {
         if (supportsMethod(CollectionMethods.Get)) {
             if (hasBreak(GET_ALWAYS_RETURNS_NULL)) {
                 return null;
@@ -424,7 +446,8 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// | SET_ALWAYS_RETURNS_NULL | The `set` method always returns `null` |
     /// | SET_CHANGES_THE_NEXT_ELEMENT | The `set` methods changes the next element (*i.e.* at index + 1). |
     /// | SET_CHANGES_THE_PREVIOUS_ELEMENT | The `set` methods changes the previous element (*i.e.* at index - 1). |
-    /// | SET_RETURNS_NULL_ON_BAD_INDEX | The `set` methods returns `null` on a bad index instead of throwing en exception. |
+    /// | SET_RETURNS_NULL_ON_BAD_INDEX | The `set` methods returns `null` on a bad index instead of throwing en
+    /// exception. |
     /// | SET_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX | The `get` methods throws the wrong exception on a bad index. |
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
@@ -435,11 +458,13 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// ```
     /// @param index index of the element to return.
     /// @param element the element to add at the index.
-    /// @return the element at the specified position in this list, or possibly a different element if the list is broken.
+    /// @return the element at the specified position in this list, or possibly a different element if the list is
+    /// broken.
     /// @throws IndexOutOfBoundsException if the index is out of range `index < 0 || index >= size()}`
     @Override
-    @Contract(mutates="this") @Flow(sourceIsContainer = true)
-    public E set(int index, E element) {
+    @Contract(mutates="this")
+    @Flow(sourceIsContainer = true)
+    public E set(final int index, final E element) {
         if (supportsMethod(CollectionMethods.Set)) {
             if (index < 0 || index >= list.size()) {
                 if (hasBreak(SET_RETURNS_NULL_ON_BAD_INDEX)) {
@@ -470,15 +495,16 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
         }
     }
 
-    /// Implements the [add][List#add(int, Object)] method from the [List] interface. This method can be broken using the
-    /// following collection breaks:
+    /// Implements the [add][List#add(int, Object)] method from the [List] interface. This method can be broken using
+    /// the following collection breaks:
     ///
     /// | Break                    | Description                                     |
     /// | ------------------------ | ----------------------------------------------- |
     /// | ADD_AT_INDEX_DOES_NOT_ADD_THE_ELEMENT | The `add` method will not add an element to the collection |
     /// | ADD_AT_INDEX_ADDS_AT_NEXT_POSITION | The `add` method adds the element at the next position. |
     /// | ADD_AT_INDEX_ADDS_AT_PREVIOUS_POSITION | The `add` method adds the element at the previous position. |
-    /// | ADD_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX | The `add` method throws the wrong exception when the index is out of bounds. |
+    /// | ADD_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX | The `add` method throws the wrong exception when the index
+    /// is out of bounds. |
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
     /// ```java
@@ -491,16 +517,16 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @throws UnsupportedOperationException if the `add` operation is not supported by this list
     /// @throws ClassCastException if the class of the specified element prevents it from being added to this list
     /// @throws NullPointerException if the specified element is null and this list does not permit null elements
-    /// @throws IllegalArgumentException if some property of the specified element prevents it from being added to this list
+    /// @throws IllegalArgumentException if some property of the specified element prevents it from being added to this
+    /// list
     /// @throws IndexOutOfBoundsException if the index is out of range (`index < 0 || index > size()`)
     @Override
     @Contract(mutates="this")
-    public void add(int index, E element) {
+    public void add(final int index, final E element) {
         if (supportsMethod(CollectionMethods.Set)) {
             if ((index < 0 || index >= list.size()) && hasBreak(ADD_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX)) {
                 throw new IllegalArgumentException();
-            }
-            else if (hasBreak(ADD_AT_INDEX_ADDS_AT_NEXT_POSITION)) {
+            } else if (hasBreak(ADD_AT_INDEX_ADDS_AT_NEXT_POSITION)) {
                 list.add(index + 1, element);
             } else if (hasBreak(ADD_AT_INDEX_ADDS_AT_NEXT_POSITION)) {
                 list.add(index - 1, element);
@@ -519,9 +545,12 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// | ------------------------ | ----------------------------------------------- |
     /// | REMOVE_AT_INDEX_DOES_NOT_REMOVE_THE_ELEMENT | The `remove` method does not remove the element. |
     /// | REMOVE_AT_INDEX_REMOVES_THE_NEXT_ELEMENT | The `remove` method removes the element from the next position. |
-    /// | REMOVE_AT_INDEX_REMOVES_THE_PREVIOUS_ELEMENT | The `remove` method removes the element from the previous position. |
-    /// | REMOVE_AT_INDEX_RETURNS_NULL_ON_BAD_INDEX | The `remove` method returns `null` when the index is out of bounds. |
-    /// | REMOVE_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX | The `remove` method throws the wrong exception when the index is out of bounds. |
+    /// | REMOVE_AT_INDEX_REMOVES_THE_PREVIOUS_ELEMENT | The `remove` method removes the element from the previous
+    /// position. |
+    /// | REMOVE_AT_INDEX_RETURNS_NULL_ON_BAD_INDEX | The `remove` method returns `null` when the index is out of
+    /// bounds. |
+    /// | REMOVE_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX | The `remove` method throws the wrong exception when the
+    /// index is out of bounds. |
     /// | REMOVE_AT_INDEX_ALWAYS_RETURNS_NULL | The `remove` method always returns `null` |
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
@@ -535,7 +564,7 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @throws UnsupportedOperationException if the `remove` operation is not supported by this list
     /// @throws IndexOutOfBoundsException if the index is out of range (`@code index < 0 || index >= size()`)
     @Override
-    public E remove(int index) {
+    public E remove(final int index) {
         if (supportsMethod(CollectionMethods.RemoveAtIndex)) {
             if (index < 0 || index >= list.size()) {
                 if (hasBreak(REMOVE_AT_INDEX_RETURNS_NULL_ON_BAD_INDEX)) {
@@ -567,12 +596,12 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     }
 
     @Override
-    public int indexOf(Object o) {
+    public int indexOf(final Object o) {
         return list.indexOf(o);
     }
 
     @Override
-    public int lastIndexOf(Object o) {
+    public int lastIndexOf(final Object o) {
         return list.lastIndexOf(o);
     }
 
@@ -582,12 +611,12 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     }
 
     @Override
-    public @NotNull ListIterator<E> listIterator(int index) {
+    public @NotNull ListIterator<E> listIterator(final int index) {
         return list.listIterator(index);
     }
 
     @Override
-    public @NotNull List<E> subList(int fromIndex, int toIndex) {
+    public @NotNull List<E> subList(final int fromIndex, final int toIndex) {
         return list.subList(fromIndex, toIndex);
     }
 }

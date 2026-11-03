@@ -1,10 +1,11 @@
 package com.soliscode.quant.market.quote;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import com.soliscode.quant.market.Markets;
 
-import java.time.LocalDate;
+import com.soliscode.quant.market.Markets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

@@ -1,15 +1,20 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+
 import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.calc.ZSpreadAnalysis;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
-import com.soliscode.quant.market.quote.*;
+import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
+import com.soliscode.quant.market.quote.SpreadQuote;
+import com.soliscode.quant.market.quote.YieldQuote;
+import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-
-import java.time.LocalDate;
 
 /**
  * This is the interface for bonds that pay a fixed rate of interest. This does not mean that the accrual rate cannot
@@ -63,7 +68,7 @@ public interface FixedRateBond extends Bond {
      * @return The present value of the bond.
      * @throws MissingFactorException if the bond required other market factors for calculation.
      */
-    default double presentValueFromPrice(LocalDate tradeDate, double price) {
+    default double presentValueFromPrice(final LocalDate tradeDate, final double price) {
         final PriceQuote quote = Quote.ofPrice(price, tradeDate, getMarket());
         return presentValueFromPrice(quote, Scenario.empty());
     }
@@ -85,7 +90,7 @@ public interface FixedRateBond extends Bond {
      * @return The price of the bond.
      * @throws MissingFactorException if the bond required other market factors for calculation.
      */
-    default double presentValueFromYield(LocalDate tradeDate, double yield) {
+    default double presentValueFromYield(final LocalDate tradeDate, final double yield) {
         final YieldQuote quote = Quote.ofYield(yield, tradeDate, getMarket());
         return presentValueFromYield(quote, Scenario.empty());
     }
@@ -142,7 +147,7 @@ public interface FixedRateBond extends Bond {
         return priceFromQuote(quote, Scenario.empty());
     }
 
-     /**
+    /**
      * Calculate the price from the yield for a trade date. The yield is the rate of return used to calculate the
      * present value of all the cashflows. The price will be calculated from the present value based upon the accrued
      * interest (for coupon paying bonds) and the {@link PriceConvention} that will
@@ -273,7 +278,7 @@ public interface FixedRateBond extends Bond {
     }
 
     /**
-     * Calculate the yield from the pride for a trade date. The yield is the rate of return used to calculate the
+     * Calculate the yield from the price for a trade date. The yield is the rate of return used to calculate the
      * present value of all the cashflows. The yield will be calculated from the present value based upon the price
      * and accrued interest (for coupon paying bonds) and the {@link PriceConvention} that
      * will determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
@@ -297,8 +302,8 @@ public interface FixedRateBond extends Bond {
         return yieldFromPrice(quote, Scenario.empty());
     }
 
-   /**
-     * Calculate the yield from the pride for a trade date. The yield is the rate of return used to calculate the
+    /**
+     * Calculate the yield from the price for a trade date. The yield is the rate of return used to calculate the
      * present value of all the cashflows. The yield will be calculated from the present value based upon the price
      * and accrued interest (for coupon paying bonds) and the {@link PriceConvention} that
      * will determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
@@ -316,7 +321,7 @@ public interface FixedRateBond extends Bond {
      * @return The yield of the bond at the time of the trade.
      * @throws MissingFactorException if the bond required other market factors for calculation.
      */
-    default YieldAnalysis yieldFromPriceAnalysis(LocalDate tradeDate, double price) {
+    default YieldAnalysis yieldFromPriceAnalysis(final LocalDate tradeDate, final double price) {
         final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
         return yieldAnalysisFromPrice(quote, Scenario.empty());
     }
@@ -396,7 +401,7 @@ public interface FixedRateBond extends Bond {
      * @return The accrued interest paid by the purchaser to the seller on the settlement date.
      * @throws MissingFactorException if the bond required other market factors for calculation.
      */
-    default double accruedInterest(LocalDate settleDate) {
+    default double accruedInterest(final LocalDate settleDate) {
         return accruedInterest(settleDate, Scenario.empty());
     }
 }

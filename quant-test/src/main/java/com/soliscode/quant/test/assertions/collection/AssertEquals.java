@@ -16,10 +16,10 @@
 
 package com.soliscode.quant.test.assertions.collection;
 
-import org.opentest4j.AssertionFailedError;
-
 import java.util.Iterator;
 import java.util.function.Supplier;
+
+import org.opentest4j.AssertionFailedError;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
@@ -110,23 +110,23 @@ final class AssertEquals extends IterableAssertion {
     /// @param messageSupplier   The supplier to call top generate  message to supply if the assertion fails.
     /// @throws AssertionFailedError if the iterable does not contain all the elements or if either of the iterable
     ///                              arguments is `null`.
-   public static void assertEquals(final Iterable<?> expected, final Iterable<?> actual,
-                                   final Supplier<String> messageSupplier) {
-       checkEquals(expected, actual, messageSupplier);
-   }
+    public static void assertEquals(final Iterable<?> expected, final Iterable<?> actual,
+                                    final Supplier<String> messageSupplier) {
+        checkEquals(expected, actual, messageSupplier);
+    }
 
-   /// Test if an iterable contains all of an array of elements in the same order. The elements are considered the same
-   /// if the `equals` method returns true.
-   ///
-   /// @param expected  An array of the elements the iterable must contain.
-   /// @param actual    The iterable that should contain the elements.
-   /// @param messageSupplier   The supplier to call top generate  message to supply if the assertion fails.
-   /// @throws AssertionFailedError if the iterable does not contain all the elements or if either of the
-   ///                              arguments is null.
-   public static <E> void assertEquals(final E[] expected, final Iterable<?> actual,
-                                       final Supplier<String> messageSupplier) {
+    /// Test if an iterable contains all of an array of elements in the same order. The elements are considered the same
+    /// if the `equals` method returns true.
+    ///
+    /// @param expected  An array of the elements the iterable must contain.
+    /// @param actual    The iterable that should contain the elements.
+    /// @param messageSupplier   The supplier to call top generate  message to supply if the assertion fails.
+    /// @throws AssertionFailedError if the iterable does not contain all the elements or if either of the
+    ///                              arguments is null.
+    public static <E> void assertEquals(final E[] expected, final Iterable<?> actual,
+                                        final Supplier<String> messageSupplier) {
         checkEquals(asIterable(expected), actual, messageSupplier);
-   }
+    }
 
     /// Test if an array contains all of a set of elements in the same order. The elements are considered the same if
     /// the `equals` method returns true.
@@ -142,35 +142,35 @@ final class AssertEquals extends IterableAssertion {
     }
 
     private static void checkEquals(final Iterable<?> expected, final Iterable<?> actual,
-                                   final Object messageOrSupplier) {
-       assertIterablesNotNull(expected, actual, messageOrSupplier);
+                                    final Object messageOrSupplier) {
+        assertIterablesNotNull(expected, actual, messageOrSupplier);
 
-       if (expected == actual) {
-           return;
-       }
+        if (expected == actual) {
+            return;
+        }
 
-       Iterator<?> expectedIterator = expected.iterator();
-       Iterator<?> actualIterator = expected.iterator();
+        Iterator<?> expectedIterator = expected.iterator();
+        Iterator<?> actualIterator = expected.iterator();
 
-       while (expectedIterator.hasNext()) {
-           if (!actualIterator.hasNext()) {
-               throw buildException(expected, actual, messageOrSupplier);
-           }
-           if (!expectedIterator.next().equals(actualIterator.next())) {
-               throw buildException(expected, actual, messageOrSupplier);
-           }
-       }
-       if (actualIterator.hasNext()) {
-           throw buildException(expected, actual, messageOrSupplier);
-       }
-   }
+        while (expectedIterator.hasNext()) {
+            if (!actualIterator.hasNext()) {
+                throw buildException(expected, actual, messageOrSupplier);
+            }
+            if (!expectedIterator.next().equals(actualIterator.next())) {
+                throw buildException(expected, actual, messageOrSupplier);
+            }
+        }
+        if (actualIterator.hasNext()) {
+            throw buildException(expected, actual, messageOrSupplier);
+        }
+    }
 
     private static AssertionFailedError buildException(final Iterable<?> expected, final Iterable<?> actual,
-           final Object messageOrSupplier) {
-       return assertionFailure()
-               .message(messageOrSupplier)
-               .expected(expected)
-               .actual(actual)
-               .build();
+            final Object messageOrSupplier) {
+        return assertionFailure()
+                .message(messageOrSupplier)
+                .expected(expected)
+                .actual(actual)
+                .build();
     }
 }

@@ -1,9 +1,16 @@
 package com.soliscode.quant.test.util;
 
-import org.jetbrains.annotations.NotNull;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.function.Consumer;
+
+import org.jetbrains.annotations.NotNull;
 
 import static com.soliscode.quant.test.breakable.Breakables.ensureUnbroken;
 
@@ -40,7 +47,7 @@ public final class IterableTestOps {
             return ensureUnbroken(c).size();
         } else {
             int n = 0;
-            for (Object o : ensureUnbroken(i)) {
+            for (final Object o : ensureUnbroken(i)) {
                 n++;
             }
             return n;
@@ -59,7 +66,7 @@ public final class IterableTestOps {
         if (i instanceof Collection<?> c) {
             return ensureUnbroken(c).contains(o);
         } else {
-            for (Object e : ensureUnbroken(i)) {
+            for (final Object e : ensureUnbroken(i)) {
                 if (e.equals(o)) {
                     return true;
                 }
@@ -77,7 +84,7 @@ public final class IterableTestOps {
     /// @throws ClassCastException if the type of the specified element is incompatible with this collection
     /// @throws NullPointerException if the specified element is null and this iterable does not permit null elements
     public static boolean containsByIdentity(final Iterable<?> i, final Object o) {
-        for (Object e : ensureUnbroken(i)) {
+        for (final Object e : ensureUnbroken(i)) {
             if (e == o) {
                 return true;
             }
@@ -93,7 +100,7 @@ public final class IterableTestOps {
     }
 
 
-    // Compare the elements in two iterables for equality.
+    /// Compare the elements in two iterables for equality.
     /// @param iterable1 The first iterable to compare for equality.
     /// @param iterable2 The second iterable to compare for equality.
     /// @return `true` if the iterables contain elements that are equal at each position.
@@ -108,7 +115,7 @@ public final class IterableTestOps {
         return !(i1.hasNext() || i2.hasNext());
     }
 
-    private static class EmptyIterable<E> implements Iterable<E> {
+    private static final class EmptyIterable<E> implements Iterable<E> {
         @Override
         @NotNull
         public Iterator<E> iterator() {
@@ -163,7 +170,7 @@ public final class IterableTestOps {
     /// @return a copy of the original iterable.
     public static <E> @NotNull Iterable<E> copy(final @NotNull Iterable<E> iterable) {
         List<E> list = new ArrayList<>();
-        for (E e : iterable) {
+        for (final E e : iterable) {
             list.add(e);
         }
         return list;
@@ -174,7 +181,7 @@ public final class IterableTestOps {
     /// @param iterable the iterable to copy.
     /// @param n the number of elements to copy.
     /// @return a copy of the original iterable.
-    public static <E> Iterable<E> copyFirst(final Iterable<E> iterable, int n) {
+    public static <E> Iterable<E> copyFirst(final Iterable<E> iterable, final int n) {
         List<E> list = new ArrayList<>();
         int i = 0;
         Iterator<E> iter = ensureUnbroken(iterable).iterator();

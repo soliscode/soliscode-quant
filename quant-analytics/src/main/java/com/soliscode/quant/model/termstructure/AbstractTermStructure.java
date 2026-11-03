@@ -1,11 +1,11 @@
 package com.soliscode.quant.model.termstructure;
 
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.collection.series.DateSeries;
-
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+
+import com.soliscode.quant.collection.series.DateSeries;
+import com.soliscode.quant.core.util.Preconditions;
 
 /**
  * A base class for classes that implement the {@link TermStructure} interface that assists in
@@ -23,14 +23,14 @@ public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
     /**
      * Fields constructor for subclasses of {@code AbstractTermStructure}.
      *
-     * @param baseDate the base date for the term structure. The number of years to each term will be computed
+     * @param baseDateArg the base date for the term structure. The number of years to each term will be computed
      *                 from the base date.
-     * @param terms the instruments in the term structure.
+     * @param termsArg the instruments in the term structure.
      */
-    protected AbstractTermStructure(final LocalDate baseDate, final DateSeries<T> terms) {
-        Preconditions.notNull(baseDate, terms);
-        this.baseDate = baseDate;
-        this.terms = terms;
+    protected AbstractTermStructure(final LocalDate baseDateArg, final DateSeries<T> termsArg) {
+        Preconditions.notNull(baseDateArg, termsArg);
+        this.baseDate = baseDateArg;
+        this.terms = termsArg;
     }
 
     /**

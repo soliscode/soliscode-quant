@@ -1,19 +1,24 @@
 package com.soliscode.quant.calc;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import com.soliscode.quant.collection.series.ArraySeries;
-import com.soliscode.quant.collection.view.Views;
-import com.soliscode.quant.cashflows.*;
-import com.soliscode.quant.market.OptionConvention;
-import com.soliscode.quant.math.algebra.Algebra;
-import com.soliscode.quant.math.algebra.Algebras;
-import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.option.*;
-
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
+
+import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.PrincipalPayment;
+import com.soliscode.quant.collection.series.ArraySeries;
+import com.soliscode.quant.collection.view.Views;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.math.algebra.Algebra;
+import com.soliscode.quant.math.algebra.Algebras;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedOptionEval;
+import com.soliscode.quant.option.ExerciseStrategy;
 
 /// This utility class contains calculations used to determine the present value of an instrument based upon the
 /// cashflows. These methods are used by other utility classes in this package to implement other calculations that
@@ -22,13 +27,13 @@ import java.util.function.BiFunction;
 /// calculation abstract the discounting method by accepting a [java.util.function.BiFunction] that provides the
 /// discount factor. This function can calculate the discount factor using either the yield or a spread to a rate curve.
 /// Options are handled by discounting the cashflows back from the final redemption to each option date and evaluating
-/// the option exercise based upon the present value at that date. Options that are exercised are evaluated as a cashflow
-/// whose value replaces the present value of the previously discounted cashflows.
+/// the option exercise based upon the present value at that date. Options that are exercised are evaluated as a
+/// cashflow whose value replaces the present value of the previously discounted cashflows.
 ///
 /// @author evanbergstrom
 /// @since 1.0.0
 /// @see java.util.function.BiFunction
-final public class CashflowPresentValueCalculations {
+public final class CashflowPresentValueCalculations {
 
     private CashflowPresentValueCalculations() {
     }
@@ -45,13 +50,13 @@ final public class CashflowPresentValueCalculations {
 
         /// The field constructor for the analysis object.
         ///
-        /// @param presentValue    The present value.
-        /// @param redemptionDate  The redemption date used to calculate the present value.
-        /// @param averageLife     The average life for the cashflows.
-        PVAnalysis(final T presentValue, final LocalDate redemptionDate, final double averageLife) {
-            this.presentValue = presentValue;
-            this.redemptionDate = redemptionDate;
-            this.averageLife = averageLife;
+        /// @param presentValueArg The present value.
+        /// @param redemptionDateArg  The redemption date used to calculate the present value.
+        /// @param averageLifeArg  The average life for the cashflows.
+        PVAnalysis(final T presentValueArg, final LocalDate redemptionDateArg, final double averageLifeArg) {
+            this.presentValue = presentValueArg;
+            this.redemptionDate = redemptionDateArg;
+            this.averageLife = averageLifeArg;
         }
 
         /// Returns the present value.
@@ -68,6 +73,9 @@ final public class CashflowPresentValueCalculations {
             return redemptionDate;
         }
 
+        /// Returns the average life for the cashflows.
+        ///
+        /// @return The average life.
         public double getAverageLife() {
             return averageLife;
         }
@@ -100,6 +108,15 @@ final public class CashflowPresentValueCalculations {
                 optionConvention, scenario, discountFunction);
     }
 
+    /// Calculate the present value of the cashflows remaining after the settlement date, discounted to the settlement
+    /// date, without considering any embedded options.
+    ///
+    /// @param cashflows      the cashflows to value.
+    /// @param tradeDate      the date the bond is traded on.
+    /// @param settleDate     the settlement date to discount the cashflows to.
+    /// @param scenario       the market scenario to use to value uncertain cashflows.
+    /// @param discountFactor the discount function to value the cashflows to the settlement date.
+    /// @return An analysis of the present value.
     public static PVAnalysis<Double> presentValueToMaturity(final CashflowSchedule cashflows,
             final LocalDate tradeDate, final LocalDate settleDate, final Scenario scenario,
             final BiFunction<LocalDate, LocalDate, Double> discountFactor) {
@@ -154,7 +171,7 @@ final public class CashflowPresentValueCalculations {
             .orElse(settleDate);
 
         CashflowSchedule remainingCashflows = cashflows.remaining(settleDate, scenario);
-        for (Cashflow cf : remainingCashflows) {
+        for (final Cashflow cf : remainingCashflows) {
             double cfCashAmount = cf.getCashAmount(scenario, remainingNotional);
             N cfPresentValue = algebra.multiply(discountFactor.apply(settleDate, cf.getDate()), cfCashAmount);
             netPresentValue = algebra.add(netPresentValue, cfPresentValue);
@@ -192,7 +209,7 @@ final public class CashflowPresentValueCalculations {
         LocalDate redemptionDate = settleDate;
 
         // Aggregate the PV to each option date so we can evaluate the option exercise, in reverse date order.
-        for (EmbeddedOptionEval optionEval : Views.reverseList(optionEvals)) {
+        for (final EmbeddedOptionEval optionEval : Views.reverseList(optionEvals)) {
             final EmbeddedOption option = optionEval.getOption();
             final LocalDate optionDate = optionEval.getDate();
 
@@ -262,8 +279,8 @@ final public class CashflowPresentValueCalculations {
 
         // We're going to walk over the cashflows in reverse order, but we need to figure our the notional
         // amounts first, so we walk forward and compute them.
-        final ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(remainingCashflows,
-        settleDate, scenario);
+        final ArraySeries<LocalDate, Double> notionalPath =
+                CashflowCalculations.remainingNotionalPath(remainingCashflows, settleDate, scenario);
 
         N pv = zero;
         LocalDate pvDate = LocalDate.MAX;
@@ -273,7 +290,7 @@ final public class CashflowPresentValueCalculations {
 
         Optional<LocalDate> redemptionDate = Optional.empty();
 
-        for (EmbeddedOptionEval optionEval : Views.reverseList(optionEvals)) {
+        for (final EmbeddedOptionEval optionEval : Views.reverseList(optionEvals)) {
             final EmbeddedOption option = optionEval.getOption();
             final LocalDate optionDate = optionEval.getDate();
 

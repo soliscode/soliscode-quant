@@ -16,15 +16,15 @@
 
 package com.soliscode.quant.test.util;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.function.Supplier;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Class that implements the [Object] and [Comparable] interfaces, and that throws an exception when any method is
 /// called.
 ///
 /// @author evanbergstrom
-/// @see 1.0
+/// @since 1.0
 public class AlwaysThrows implements Comparable<AlwaysThrows> {
 
     private final Supplier<RuntimeException> exceptionSupplier;
@@ -35,9 +35,9 @@ public class AlwaysThrows implements Comparable<AlwaysThrows> {
     }
 
     /// Creates an instance that always throws an exception that is provided by the supplier parameter.
-    /// @param exceptionSupplier The supplied used to generate exceptions.
-    public AlwaysThrows(final Supplier<RuntimeException> exceptionSupplier) {
-        this.exceptionSupplier = exceptionSupplier;
+    /// @param exceptionSupplierArg The supplied used to generate exceptions.
+    public AlwaysThrows(final Supplier<RuntimeException> exceptionSupplierArg) {
+        this.exceptionSupplier = exceptionSupplierArg;
     }
 
     /// Always throws the supplied exception

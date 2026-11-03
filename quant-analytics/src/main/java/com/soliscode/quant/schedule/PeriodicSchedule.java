@@ -1,17 +1,17 @@
 package com.soliscode.quant.schedule;
 
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 import com.soliscode.quant.core.builder.Builder;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
-
-import java.time.LocalDate;
-import java.time.Period;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 import static com.soliscode.quant.time.Dates.isLastDayOfMonth;
 
@@ -36,26 +36,27 @@ public abstract class PeriodicSchedule implements Schedule {
     /**
      * Fields constructor for {@code PeriodicSchedule} objects.
      *
-     * @param effectiveDate    The effective (starting) date for the schedule.
-     * @param terminationDate  The termination date for the schedule. No periods will go past this date.
-     * @param period           The standard period length
-     * @param calendar         The holiday calendar associated with the schedule.
-     * @param dateAdjustment   The date adjustment methodology used for dates that fall on holidays.
-     * @param rollConvention   The end of month roll convention.
-     * @param firstRegularDate The first regular period end date. For scheduled with odd (long/short) first periods.
-     * @param lastRegularDate  The last regular period end date. For scheduled with odd (long/short) last periods.
+     * @param effectiveDateArg The effective (starting) date for the schedule.
+     * @param terminationDateArg  The termination date for the schedule. No periods will go past this date.
+     * @param periodArg        The standard period length
+     * @param calendarArg      The holiday calendar associated with the schedule.
+     * @param dateAdjustmentArg   The date adjustment methodology used for dates that fall on holidays.
+     * @param rollConventionArg   The end of month roll convention.
+     * @param firstRegularDateArg The first regular period end date. For scheduled with odd (long/short) first periods.
+     * @param lastRegularDateArg  The last regular period end date. For scheduled with odd (long/short) last periods.
      */
-    protected PeriodicSchedule(final LocalDate effectiveDate, final LocalDate terminationDate, final Period period,
-            final Calendar calendar, final DateAdjustment dateAdjustment, final RollConvention rollConvention,
-            final Optional<LocalDate> firstRegularDate, final Optional<LocalDate> lastRegularDate) {
-        this.effectiveDate = effectiveDate;
-        this.terminationDate = terminationDate;
-        this.period = period;
-        this.calendar = calendar;
-        this.dateAdjustment = dateAdjustment;
-        this.rollConvention = rollConvention;
-        this.firstRegularDate = firstRegularDate;
-        this.lastRegularDate = lastRegularDate;
+    protected PeriodicSchedule(final LocalDate effectiveDateArg, final LocalDate terminationDateArg,
+            final Period periodArg,
+            final Calendar calendarArg, final DateAdjustment dateAdjustmentArg, final RollConvention rollConventionArg,
+            final Optional<LocalDate> firstRegularDateArg, final Optional<LocalDate> lastRegularDateArg) {
+        this.effectiveDate = effectiveDateArg;
+        this.terminationDate = terminationDateArg;
+        this.period = periodArg;
+        this.calendar = calendarArg;
+        this.dateAdjustment = dateAdjustmentArg;
+        this.rollConvention = rollConventionArg;
+        this.firstRegularDate = firstRegularDateArg;
+        this.lastRegularDate = lastRegularDateArg;
         this.periods = generatePeriods();
         this.dates = periods.stream().map(SchedulePeriod::getEndDate).collect(Collectors.toList());
     }

@@ -1,7 +1,10 @@
 package com.soliscode.quant.rate;
 
 import org.junit.jupiter.api.extension.ParameterContext;
-import org.junit.jupiter.params.aggregator.*;
+import org.junit.jupiter.params.aggregator.ArgumentsAccessor;
+import org.junit.jupiter.params.aggregator.ArgumentsAggregationException;
+import org.junit.jupiter.params.aggregator.ArgumentsAggregator;
+
 import com.soliscode.quant.time.Frequency;
 
 /**

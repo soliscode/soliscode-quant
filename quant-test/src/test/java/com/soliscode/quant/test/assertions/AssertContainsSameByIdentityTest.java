@@ -2,13 +2,14 @@ package com.soliscode.quant.test.assertions;
 
 import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
+
 import com.soliscode.quant.test.assertions.collection.CollectionAssertions;
 import com.soliscode.quant.test.interfaces.IterableOnly;
 import com.soliscode.quant.test.interfaces.NumberOnly;
 import com.soliscode.quant.test.util.IterableTestOps;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsSameByIdentity;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class AssertContainsSameByIdentityTest {
 

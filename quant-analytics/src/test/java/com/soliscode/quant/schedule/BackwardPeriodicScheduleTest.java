@@ -1,12 +1,15 @@
 package com.soliscode.quant.schedule;
 
-import org.junit.jupiter.api.*;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendars;
-
-import java.time.LocalDate;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -34,16 +37,14 @@ class BackwardPeriodicScheduleTest {
 
             List<SchedulePeriod> periods = schedule.getPeriods();
 
-            // CHECK.STYLE.OFF: LineLength
             Object[][] expected = {
-             //   "Start",          "End"            "RefStart"         "RefEnd",         "Length"
+                //  "Start",          "End"            "RefStart"         "RefEnd",         "Length"
                 {date(2012, 3, 8), date(2012, 8, 1), date(2012, 2, 1), date(2012, 8, 1), PeriodLength.SHORT},
                 {date(2012, 8, 1), date(2013, 2, 1), date(2012, 8, 1), date(2013, 2, 1), PeriodLength.REGULAR},
                 {date(2013, 2, 1), date(2013, 8, 1), date(2013, 2, 1), date(2013, 8, 1), PeriodLength.REGULAR},
                 {date(2013, 8, 1), date(2014, 2, 1), date(2013, 8, 1), date(2014, 2, 1), PeriodLength.REGULAR},
                 {date(2014, 2, 1), date(2014, 8, 1), date(2014, 2, 1), date(2014, 8, 1), PeriodLength.REGULAR}
             };
-            // CHECK.STYLE.ON: LineLength
 
             for (int i = 0; i < 4; i++) {
                 assertEquals(expected[i][0], periods.get(i).getStartDate());

@@ -1,12 +1,15 @@
 package com.soliscode.quant.cashflows;
 
-import one.util.streamex.StreamEx;
-import com.soliscode.quant.calc.*;
-import com.soliscode.quant.model.Scenario;
-
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+
+import com.soliscode.quant.calc.CashflowPresentValueCalculations;
+import com.soliscode.quant.calc.CashflowYieldCalculations;
+import com.soliscode.quant.calc.CashflowZSpreadCalculations;
+import com.soliscode.quant.model.Scenario;
+
+import one.util.streamex.StreamEx;
 
 /**
  * An object that represents the cashflows payed by an instrument over time. The cashflows will result from
@@ -106,10 +109,10 @@ public interface CashflowSchedule extends List<Cashflow> {
      */
     List<PartialPrincipalPayment> getPartialPrincipalPayments();
 
-     /**
-      * Returns an empty cashflow schedule.
-      * @return and empty cashflow schedule.
-      */
+    /**
+     * Returns an empty cashflow schedule.
+     * @return and empty cashflow schedule.
+     */
     static CashflowSchedule empty() {
         return ListCashflowSchedule.EMPTY;
     }

@@ -24,24 +24,24 @@ public abstract class AbstractLatticeNode<F, N extends AbstractLatticeNode<F, N>
     /**
      * Fields constructor for a lattice node.
      *
-     * @param value         The value for the node.
-     * @param date          The date for the node.
-     * @param timeInYears   The time in years from the base date of the lattice to the node.
+     * @param valueArg      The value for the node.
+     * @param dateArg       The date for the node.
+     * @param timeInYearsArg   The time in years from the base date of the lattice to the node.
      * @param firstChild    The first child of the node.
      * @param secondChild   The second child of the node.
-     * @param id            The id for the node.
+     * @param idArg         The id for the node.
      */
-    protected AbstractLatticeNode(final F value, final LocalDate date, final double timeInYears,
-            final N firstChild, final N secondChild, final int id) {
-        this.value = value;
-        this.date = date;
-        this.timeInYears = timeInYears;
+    protected AbstractLatticeNode(final F valueArg, final LocalDate dateArg, final double timeInYearsArg,
+            final N firstChild, final N secondChild, final int idArg) {
+        this.value = valueArg;
+        this.date = dateArg;
+        this.timeInYears = timeInYearsArg;
         if (firstChild == null || secondChild == null) {
             this.children = Collections.emptyList();
         } else {
             this.children = List.of(firstChild, secondChild);
         }
-        this.id = id;
+        this.id = idArg;
     }
 
     /**

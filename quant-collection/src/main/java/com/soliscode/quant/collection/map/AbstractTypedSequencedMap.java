@@ -16,7 +16,10 @@
 
 package com.soliscode.quant.collection.map;
 
-import java.util.*;
+import java.util.Map;
+import java.util.SequencedCollection;
+import java.util.SequencedMap;
+import java.util.SequencedSet;
 
 /// Utility class for implementing the [TypedSequencedMap] interface.
 ///
@@ -24,6 +27,10 @@ import java.util.*;
 /// @author evanbergstrom
 /// @since 1.0
 public abstract class AbstractTypedSequencedMap<K> extends AbstractTypedMap<K> implements TypedSequencedMap<K> {
+
+    /// Creates an abstract typed sequenced map; for use by subclasses.
+    public AbstractTypedSequencedMap() {
+    }
 
     protected abstract SequencedMap<TypedKey<K, ?>, Object> internalMap();
 
@@ -44,12 +51,12 @@ public abstract class AbstractTypedSequencedMap<K> extends AbstractTypedMap<K> i
     }
 
     @SuppressWarnings("unchecked")
-    public <V> V putFirst(TypedKey<K, V> k, V v) {
+    public <V> V putFirst(final TypedKey<K, V> k, final V v) {
         return (V) internalMap().putFirst(k, v);
     }
 
     @SuppressWarnings("unchecked")
-    public <V> V putLast(TypedKey<K,V> k, V v) {
+    public <V> V putLast(final TypedKey<K,V> k, final V v) {
         return (V) internalMap().putLast(k, v);
     }
 
@@ -74,8 +81,8 @@ public abstract class AbstractTypedSequencedMap<K> extends AbstractTypedMap<K> i
 
         private final SequencedMap<TypedKey<K, ?>, Object> map;
 
-        public TypedSequencedMapView(SequencedMap<TypedKey<K, ?>, Object> map) {
-            this.map = map;
+        public TypedSequencedMapView(final SequencedMap<TypedKey<K, ?>, Object> mapArg) {
+            this.map = mapArg;
         }
 
         @Override

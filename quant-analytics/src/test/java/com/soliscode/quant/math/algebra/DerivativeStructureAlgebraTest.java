@@ -57,7 +57,7 @@ public class DerivativeStructureAlgebraTest {
 
     // Subtraction Tests
 
-     @ParameterizedTest(name = "Test Double[{0}] - Double[{1}] = {2}")
+    @ParameterizedTest(name = "Test Double[{0}] - Double[{1}] = {2}")
     @CsvSource({
         "0.0, 0.0, 0.0",
         "1.0, 1.0, 0.0",
@@ -169,13 +169,13 @@ public class DerivativeStructureAlgebraTest {
         assertEquals(sum, alg.divide(x, valueOf(y)).getValue());
     }
 
-   // Power Tests
+    // Power Tests
 
     @ParameterizedTest(name = "Test Double[{0}] ^ Double[{1}] = {2}")
     @CsvSource({
         "1.0, 0.0, 1.0",
         "2.0, 3.0, 8.0",
-        "2.0, -1.0, 0.5",
+        "2.0, -1.0, 0.5"
     })
     public void testPowObjectObject(final double x, final double y, final double power) {
         assertEquals(power, alg.pow(valueOf(x), valueOf(y)).getValue(), TOLERANCE);
@@ -196,7 +196,7 @@ public class DerivativeStructureAlgebraTest {
     @CsvSource({
         "1.0, 0.0, 1.0",
         "2.0, 3.0, 8.0",
-        "2.0, -1.0, 0.5",
+        "2.0, -1.0, 0.5"
     })
     public void testPowDoubleObject(final double x, final double y, final double power) {
         assertEquals(power, alg.pow(x, valueOf(y)).getValue(), TOLERANCE);

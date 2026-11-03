@@ -1,8 +1,10 @@
 package com.soliscode.quant.time.calendar.us;
 
-import com.soliscode.quant.time.calendar.Holiday;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.Month;
 
-import java.time.*;
+import com.soliscode.quant.time.calendar.Holiday;
 
 import static com.soliscode.quant.time.Dates.isWeekDay;
 
@@ -21,6 +23,12 @@ public final class Juneteenth implements Holiday {
 
     /** The year that the holiday started being observed. */
     private static final int START_YEAR = 2021;
+
+    /**
+     * Creates a new {@code Juneteenth}.
+     */
+    public Juneteenth() {
+    }
 
     /**
      * {@inheritDoc}

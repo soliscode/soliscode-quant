@@ -1,5 +1,12 @@
 package com.soliscode.quant.option.style;
 
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.builder.NestedAdder;
 import com.soliscode.quant.core.util.Preconditions;
@@ -7,10 +14,6 @@ import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
-
-import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * With European options, the holder can only exercise the option at the expiration date specified in the contract.
@@ -27,13 +30,13 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
 
     /**
      * Creates an instance of `EuropeanOptionStyle`.
-     * @param expirationDate The date that the option expires.
+     * @param expirationDateArg The date that the option expires.
      * @param noticeDays The number of days of notice before exercising the option.
      */
-    public EuropeanOptionStyle(final LocalDate expirationDate, final int noticeDays) {
+    public EuropeanOptionStyle(final LocalDate expirationDateArg, final int noticeDays) {
         super(noticeDays);
-        Preconditions.notNull(expirationDate);
-        this.expirationDate = expirationDate;
+        Preconditions.notNull(expirationDateArg);
+        this.expirationDate = expirationDateArg;
     }
 
     /**
@@ -145,6 +148,8 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
         }
 
         /**
+         * Sets the expiration date for the option.
+         *
          * @param expirationDate the expiration date for the option.
          * @return an instance of the builder.
          */

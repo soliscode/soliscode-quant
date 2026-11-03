@@ -16,7 +16,9 @@
 
 package com.soliscode.quant.test.util;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 
 /**
  * An integer class that does not use cached values. This class is used for testing methods that match
@@ -27,6 +29,9 @@ import java.util.*;
  */
 public class UncachedInteger extends Number implements Comparable<UncachedInteger> {
 
+    /**
+     * The value of this {@code UncachedInteger}.
+     */
     private final int value;
 
     /**
@@ -116,7 +121,7 @@ public class UncachedInteger extends Number implements Comparable<UncachedIntege
         }
     }
 
-     /**
+    /**
      * Returns a hash code for this {@code UncachedInteger}.
      *
      * @return  a hash code value for this object, equal to the primitive {@code int} value represented by this
@@ -159,7 +164,7 @@ public class UncachedInteger extends Number implements Comparable<UncachedIntege
      */
     public static List<UncachedInteger> listOf(final int... values) {
         List<UncachedInteger> result = new ArrayList<>(values.length);
-        for (int i : values) {
+        for (final int i : values) {
             result.add(new UncachedInteger(i));
         }
         return result;
@@ -172,7 +177,7 @@ public class UncachedInteger extends Number implements Comparable<UncachedIntege
      */
     public static Iterable<UncachedInteger> iterableOf(final int... values) {
         Collection<UncachedInteger> result = new ArrayList<>(values.length);
-        for (int i : values) {
+        for (final int i : values) {
             result.add(new UncachedInteger(i));
         }
         return new ArrayList<>(result);

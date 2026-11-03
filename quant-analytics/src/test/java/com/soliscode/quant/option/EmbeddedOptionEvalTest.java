@@ -1,5 +1,13 @@
 package com.soliscode.quant.option;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ParameterContext;
@@ -8,12 +16,11 @@ import org.junit.jupiter.params.aggregator.ArgumentsAccessor;
 import org.junit.jupiter.params.aggregator.ArgumentsAggregator;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import com.soliscode.quant.TestDataUtils;
-import com.soliscode.quant.option.style.*;
 
-import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Stream;
+import com.soliscode.quant.TestDataUtils;
+import com.soliscode.quant.option.style.AmericanOptionStyle;
+import com.soliscode.quant.option.style.EuropeanOptionStyle;
+import com.soliscode.quant.option.style.OptionStyle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -78,7 +85,7 @@ public class EmbeddedOptionEvalTest {
     @Test
     public void testHashCode() {
         final Set<Integer> codes = new HashSet<>();
-        for (EmbeddedOptionEval eval : getConstructedObjects()) {
+        for (final EmbeddedOptionEval eval : getConstructedObjects()) {
             int code = eval.hashCode();
             assertThat(codes).doesNotContain(code);
             codes.add(code);
@@ -88,8 +95,8 @@ public class EmbeddedOptionEvalTest {
     @Test
     public void testEquals() {
         List<EmbeddedOptionEval> evals = getConstructedObjects();
-        for (EmbeddedOptionEval eval : evals) {
-            for (EmbeddedOptionEval other : evals) {
+        for (final EmbeddedOptionEval eval : evals) {
+            for (final EmbeddedOptionEval other : evals) {
                 if (eval == other) {
                     assertThat(eval).isEqualTo(other);
                 } else {

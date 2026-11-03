@@ -16,9 +16,9 @@
 
 package com.soliscode.quant.core.builder;
 
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.util.function.Consumer;
+
+import com.soliscode.quant.core.util.Preconditions;
 
 
 /// Support for nested builders to pass built objects to the parent builder.
@@ -33,12 +33,12 @@ public class NestedAdder<P, C> {
     private final Consumer<C> adder;
 
     /// Fields constructor for {@code NestedAdder} objects.
-    /// @param parent The parent builder.
-    /// @param adder The consumer that is passed to the nested builder.
-    public NestedAdder(final P parent, final Consumer<C> adder) {
-        Preconditions.notNull(parent, adder);
-        this.parent = parent;
-        this.adder = adder;
+    /// @param parentArg The parent builder.
+    /// @param adderArg The consumer that is passed to the nested builder.
+    public NestedAdder(final P parentArg, final Consumer<C> adderArg) {
+        Preconditions.notNull(parentArg, adderArg);
+        this.parent = parentArg;
+        this.adder = adderArg;
     }
 
     /// Adds a new object to the parent builder via the consumer.
@@ -47,8 +47,8 @@ public class NestedAdder<P, C> {
         adder.accept(newObject);
     }
 
-     /// Gets the parent builder.
-     /// @return the parent builder.
+    /// Gets the parent builder.
+    /// @return the parent builder.
     public P getParent() {
         return parent;
     }

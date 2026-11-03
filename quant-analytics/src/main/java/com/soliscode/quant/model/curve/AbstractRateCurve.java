@@ -1,13 +1,13 @@
 package com.soliscode.quant.model.curve;
 
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Optional;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * The base class for classes that implement the {@link RateCurve} interface.
@@ -24,19 +24,19 @@ public class AbstractRateCurve implements RateCurve {
     /**
      * Fields constructor for {@code AbstractRateCurve} objects, to be called by subclass constructors.
      *
-     * @param rates     The curve that holds the underlying rate values.
-     * @param basis     The interest rate bases for the rates.
-     * @param baseDate  The base date for the curve, for computing time in years.
+     * @param ratesArg  The curve that holds the underlying rate values.
+     * @param basisArg  The interest rate bases for the rates.
+     * @param baseDateArg  The base date for the curve, for computing time in years.
      * @throws NullPointerException if any of the parameters are null.
      */
-    protected AbstractRateCurve(final Curve rates, final InterestRateBasis basis, final LocalDate baseDate) {
-        Objects.requireNonNull(rates);
-        Objects.requireNonNull(basis);
-        Objects.requireNonNull(baseDate);
+    protected AbstractRateCurve(final Curve ratesArg, final InterestRateBasis basisArg, final LocalDate baseDateArg) {
+        Objects.requireNonNull(ratesArg);
+        Objects.requireNonNull(basisArg);
+        Objects.requireNonNull(baseDateArg);
 
-        this.rates = rates;
-        this.basis = basis;
-        this.baseDate = baseDate;
+        this.rates = ratesArg;
+        this.basis = basisArg;
+        this.baseDate = baseDateArg;
     }
 
     /**
@@ -131,11 +131,11 @@ public class AbstractRateCurve implements RateCurve {
          *          ...
          * ```
          *
-         * @param curveBuilder the curve builder for the underlying curve representation.
+         * @param curveBuilderArg the curve builder for the underlying curve representation.
          */
-        protected Builder(final Curve.Builder curveBuilder) {
-            Preconditions.notNull(curveBuilder);
-            this.curveBuilder = curveBuilder;
+        protected Builder(final Curve.Builder curveBuilderArg) {
+            Preconditions.notNull(curveBuilderArg);
+            this.curveBuilder = curveBuilderArg;
         }
 
         /**

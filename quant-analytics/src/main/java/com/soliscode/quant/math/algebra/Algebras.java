@@ -10,9 +10,6 @@ import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
  */
 public final class Algebras {
 
-    private Algebras() {
-    }
-
     /**
      * Algebra for math operations on {@code Double} values.
      */
@@ -22,6 +19,9 @@ public final class Algebras {
      * Algebra for math operations on {@code DerivativeStructure} values.
      */
     public static final Algebra<DerivativeStructure> DERIVATIVE_STRUCTURE = new DerivativeStructureAlgebra();
+
+    private Algebras() {
+    }
 
     /**
      * Gets an appropriate algebra based upon an instance of the numeric type.

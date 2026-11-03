@@ -11,6 +11,12 @@ import com.soliscode.quant.time.Frequency;
 public class SimpleCompounding implements Compounding {
 
     /**
+     * Creates a new {@code SimpleCompounding}.
+     */
+    public SimpleCompounding() {
+    }
+
+    /**
      * {@inheritDoc}
      * The name that is returned will be "Simple".
      */

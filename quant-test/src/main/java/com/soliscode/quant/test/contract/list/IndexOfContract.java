@@ -1,12 +1,12 @@
 package com.soliscode.quant.test.contract.list;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.opentest4j.AssertionFailedError;
+
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 import com.soliscode.quant.test.util.MatchNothing;
-
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public interface IndexOfContract<E, L extends List<E>> extends CollectionContractSupport<E, L> {
 
     /// Tests that the [indexOf][List#indexOf] method works.
-    /// @throws AssertionFailedError if the test fails.
+    /// @throws org.opentest4j.AssertionFailedError if the test fails.
     @Test
     @DisplayName("Test that the indexOf method works")
     default void testIndexOf() {
@@ -32,7 +32,7 @@ public interface IndexOfContract<E, L extends List<E>> extends CollectionContrac
     }
 
     /// Tests that the [indexOf][List#indexOf] method works on an empty list.
-    /// @throws AssertionFailedError if the test fails.
+    /// @throws org.opentest4j.AssertionFailedError if the test fails.
     @Test
     @DisplayName("Test that the indexOf method works on an empty list")
     default void testIndexOfWithEmptyCollection() {
@@ -42,7 +42,7 @@ public interface IndexOfContract<E, L extends List<E>> extends CollectionContrac
     }
 
     /// Tests that the [indexOf][List#indexOf] method with an incompatible type.
-    /// @throws AssertionFailedError if the test fails.
+    /// @throws org.opentest4j.AssertionFailedError if the test fails.
     @Test
     @DisplayName("Test that the indexOf method works with an incompatible type")
     default void testIndexOfWithIncompatibleType() {
@@ -51,7 +51,7 @@ public interface IndexOfContract<E, L extends List<E>> extends CollectionContrac
     }
 
     /// Tests that the [indexOf][List#indexOf] method works with a null value.
-    /// @throws AssertionFailedError if the test fails.
+    /// @throws org.opentest4j.AssertionFailedError if the test fails.
     @Test
     @DisplayName("Test that the indexOf method works with a null value")
     default void testIndexOfWithNullValue() {

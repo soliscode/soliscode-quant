@@ -1,9 +1,18 @@
 package com.soliscode.quant.test.breakable;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.test.contract.CollectionMethods;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.SequencedCollection;
 
-import java.util.*;
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.test.contract.CollectionMethods;
 
 /// A sequenced collection that can be broken in well-defined ways in order to test collection utilities or testing
 /// classes.
@@ -14,7 +23,8 @@ import java.util.*;
 /// [BreakableCollection] classes. Any iterator or spliterator breaks that are added to this collection will be passes
 /// along to iterator or spliterator instances that are created.
 ///
-/// Any breaks that are not listed in the supported classes can be added to an instance of `BreakableSequencedCollection`,
+/// Any breaks that are not listed in the supported classes can be added to an instance of
+/// `BreakableSequencedCollection`,
 /// but will not have any impact on how it functions.
 ///
 /// Builder methods are provided to make declaring a broken sequenced collection easier, for example:
@@ -29,21 +39,19 @@ import java.util.*;
 /// @since 1.0.0
 public class BreakableSequencedCollection<E> extends BreakableCollection<E> implements SequencedCollection<E> {
 
-    private final @NotNull List<E> sequenced;
-
-    /// The [addFirst][Collection#addFirst] method does not add an element.
+    /// The [addFirst][SequencedCollection#addFirst] method does not add an element.
     /// @see BreakableSequencedCollection#addFirst(Object)
     public static final Break ADD_FIRST_DOES_NOT_ADD_ELEMENT = new Break("addFirst does not add element");
 
-    /// The [addFirst][Collection#addFirst] method adds the element to the end of the collection.
+    /// The [addFirst][SequencedCollection#addFirst] method adds the element to the end of the collection.
     /// @see BreakableSequencedCollection#addFirst(Object)
     public static final Break ADD_FIRST_ADDS_TO_END = new Break("addFirst adds to the end");
 
-    /// The [addLast][Collection#addLast] method does not add an element.
+    /// The [addLast][SequencedCollection#addLast] method does not add an element.
     /// @see BreakableSequencedCollection#addLast(Object)
     public static final Break ADD_LAST_DOES_NOT_ADD_ELEMENT = new Break("addLast does not add element");
 
-    /// The [addLast][Collection#addLast] method adds the element to the front of the collection.
+    /// The [addLast][SequencedCollection#addLast] method adds the element to the front of the collection.
     /// @see BreakableSequencedCollection#addLast(Object)
     public static final Break ADD_LAST_ADDS_TO_FRONT = new Break("addLast adds to the beginning");
 
@@ -95,13 +103,15 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @see BreakableSequencedCollection#removeLast()
     public static final Break REMOVE_LAST_ALWAYS_THROWS = new Break("removeLast always throws");
 
-    /// The [reversed][java.util.Collection#reversed] method does not reverse the collection.
+    /// The [reversed][SequencedCollection#reversed] method does not reverse the collection.
     /// @see BreakableSequencedCollection#reversed()
     public static final Break REVERSED_DOES_NOT_REVERSE_COLLECTION = new Break("reversed() does not reverse elements");
 
-    /// The [reversed][java.util.Collection#reversed] method modifies the collection.
+    /// The [reversed][SequencedCollection#reversed] method modifies the collection.
     /// @see BreakableSequencedCollection#reversed()
     public static final Break REVERSED_MODIFIES_THE_COLLECTION = new Break("reversed() modifies the collection");
+
+    private final @NotNull List<E> sequenced;
 
     /// Creates an empty sequenced collection that has no breaks.
     public BreakableSequencedCollection() {
@@ -127,7 +137,8 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @param breaks          the breaks for the collection.
     /// @param characteristics the characteristics for the collection.
     /// @throws NullPointerException if either the `c` or the `breaks` parameters are null.
-    public BreakableSequencedCollection(@NotNull List<E> c, @NotNull Collection<Break> breaks, int characteristics) {
+    public BreakableSequencedCollection(final @NotNull List<E> c, final @NotNull Collection<Break> breaks,
+                                        final int characteristics) {
         super(c, breaks, characteristics);
         this.sequenced = Objects.requireNonNull(c);
     }
@@ -176,7 +187,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @throws NullPointerException if the element is null and this collection does not permit null elements.
     /// @see SequencedCollection#addFirst
     @Override
-    public void addFirst(E e) {
+    public void addFirst(final E e) {
         if (supportsMethod(CollectionMethods.AddFirst)) {
             checkNewElement(e);
             if(hasBreak(ADD_FIRST_ADDS_TO_END)) {
@@ -204,7 +215,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @throws NullPointerException if the element is null and this collection does not permit null elements.
     /// @see SequencedCollection#addLast
     @Override
-    public void addLast(E e) {
+    public void addLast(final E e) {
         if (supportsMethod(CollectionMethods.AddLast)) {
             checkNewElement(e);
             if(hasBreak(ADD_LAST_ADDS_TO_FRONT)) {
@@ -255,7 +266,7 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// method can be broken using the following collection breaks:
     /// - [GET_LAST_RETURNS_NULL][BreakableSequencedCollection#GET_LAST_RETURNS_NULL]
     /// - [GET_LAST_ALWAYS_THROWS][BreakableSequencedCollection#GET_LAST_ALWAYS_THROWS]
-    /// - [GET_LAST_SKIPS_FIRST_ELEMENT][BreakableSequencedCollection#GET_LAST_SKIPS_FIRST_ELEMENT]
+    /// - [GET_LAST_SKIPS_LAST_ELEMENT][BreakableSequencedCollection#GET_LAST_SKIPS_LAST_ELEMENT]
     ///
     /// A collection that has any of these breaks can be constructed using the builder:
     /// ```java
@@ -280,8 +291,8 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
         }
     }
 
-    /// Implements the [removeFirst][SequencedCollection#removeFirst] method from the [SequencedCollection] interface. This
-    /// method can be broken using the following collection breaks:
+    /// Implements the [removeFirst][SequencedCollection#removeFirst] method from the [SequencedCollection] interface.
+    /// This method can be broken using the following collection breaks:
     /// - [REMOVE_FIRST_DOES_NOT_REMOVE_ELEMENT][BreakableSequencedCollection#REMOVE_FIRST_DOES_NOT_REMOVE_ELEMENT]
     /// - [REMOVE_FIRST_RETURNS_NULL][BreakableSequencedCollection#REMOVE_FIRST_RETURNS_NULL]
     /// - [REMOVE_FIRST_ALWAYS_THROWS][BreakableSequencedCollection#REMOVE_FIRST_ALWAYS_THROWS]
@@ -311,8 +322,8 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
         }
     }
 
-    /// Implements the [removeLast][SequencedCollection#removeLast] method from the [SequencedCollection] interface. This
-    /// method can be broken using the following collection breaks:
+    /// Implements the [removeLast][SequencedCollection#removeLast] method from the [SequencedCollection] interface.
+    /// This method can be broken using the following collection breaks:
     /// - [REMOVE_LAST_DOES_NOT_REMOVE_ELEMENT][BreakableSequencedCollection#REMOVE_LAST_DOES_NOT_REMOVE_ELEMENT]
     /// - [REMOVE_LAST_RETURNS_NULL][BreakableSequencedCollection#REMOVE_LAST_RETURNS_NULL]
     /// - [REMOVE_LAST_ALWAYS_THROWS][BreakableSequencedCollection#REMOVE_LAST_ALWAYS_THROWS]
@@ -351,13 +362,14 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
 
         /// Create a builder initialized with the default values.
         public Builder() {
-            super(this.list = new ArrayList<>());
+            this(new ArrayList<>());
         }
 
         /// Create a builder initialized with an element store.
         /// @param elements the element store to use.
         public Builder(final @NotNull List<E> elements) {
-            super(this.list = Objects.requireNonNull(elements));
+            super(Objects.requireNonNull(elements));
+            this.list = elements;
         }
 
         /// Create a builder initialized with the values copied from another builder.

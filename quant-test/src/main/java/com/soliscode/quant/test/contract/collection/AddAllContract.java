@@ -1,13 +1,19 @@
 package com.soliscode.quant.test.contract.collection;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
-import java.util.*;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.*;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsAll;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsSameByIdentity;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// This interface tests if a collection class has implemented the `addAll()` method correctly. This is a "mix-in"
 /// interface that is added to a test class.

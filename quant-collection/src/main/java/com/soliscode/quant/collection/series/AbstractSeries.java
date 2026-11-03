@@ -16,20 +16,23 @@
 
 package com.soliscode.quant.collection.series;
 
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.collection.list.AbstractSortedList;
 import com.soliscode.quant.collection.list.SortedList;
 import com.soliscode.quant.collection.view.Views;
-
-import java.util.*;
 
 
 /// This class provides a skeletal implementation of the [Series] interface to minimize the effort required to implement
 /// this interface backed by a "random access" sorted data store.
 ///
 /// The programmer should generally provide a void (no argument) and collection constructor, as per the recommendation
-/// in the {@link Collection} interface specification.
+/// in the {@link java.util.Collection} interface specification.
 ///
 /// @param <K> The type of the key
 /// @param <V> The type of the values
@@ -41,20 +44,30 @@ public abstract class AbstractSeries<K, V>
 
     private final @NotNull Comparator<? super K> keyComparator;
 
+    /// Creates a series whose points are ordered by the natural ordering of their keys, which must implement
+    /// [Comparable].
     protected AbstractSeries() {
-        super(pointComparator(this.keyComparator = (o1, o2) -> {
+        this(naturalKeyOrder());
+    }
+
+    /// Creates a series whose points are ordered by their keys, using the given comparator.
+    ///
+    /// @param keyComparatorArg the comparator that orders the keys
+    protected AbstractSeries(final @NotNull Comparator<? super K> keyComparatorArg) {
+        super(pointComparator(keyComparatorArg));
+        this.keyComparator = keyComparatorArg;
+    }
+
+    private static <K> @NotNull Comparator<K> naturalKeyOrder() {
+        return (o1, o2) -> {
             @SuppressWarnings("unchecked")
             Comparable<K> c1 = (Comparable<K>)o1;
             return c1.compareTo(o2);
-        }));
+        };
     }
 
-    protected AbstractSeries(@NotNull Comparator<? super K> keyComparator) {
-        super(pointComparator(keyComparator));
-        this.keyComparator = keyComparator;
-    }
-
-    private static <K> @NotNull Comparator<Series.Point<K,?>> pointComparator(@NotNull Comparator<? super K> keyComp) {
+    private static <K> @NotNull Comparator<Series.Point<K,?>> pointComparator(
+            final @NotNull Comparator<? super K> keyComp) {
         return (p1, p2) -> keyComp.compare(p1.getKey(), p2.getKey());
     }
 
@@ -72,7 +85,7 @@ public abstract class AbstractSeries<K, V>
      */
     @Contract(mutates = "this")
     @Override
-    public boolean add(@NotNull K key, V value) {
+    public boolean add(final @NotNull K key, final V value) {
         return add(new Point(key, value));
     }
 
@@ -102,12 +115,12 @@ public abstract class AbstractSeries<K, V>
         }
 
         /// Fields constructor.
-        /// @param key  The key for the point.
-        /// @param value The value for the point.
+        /// @param keyArg  The key for the point.
+        /// @param valueArg The value for the point.
         /// @throws NullPointerException if the `coordinate` or `value` arguments are null.
-        public Point(final K key, final V value) {
-            this.key = Objects.requireNonNull(key);
-            this.value = Objects.requireNonNull(value);
+        public Point(final K keyArg, final V valueArg) {
+            this.key = Objects.requireNonNull(keyArg);
+            this.value = Objects.requireNonNull(valueArg);
         }
 
         /// Copy constructor.
@@ -177,23 +190,33 @@ public abstract class AbstractSeries<K, V>
         }
     }
 
-    public Series.Point<K,V> newPoint(K key, V value) {
+    /// Creates a point with the given key and value, of the point type this series stores.
+    ///
+    /// @param key the key of the point
+    /// @param value the value of the point
+    /// @return a new point
+    public Series.Point<K,V> newPoint(final K key, final V value) {
         return new Point(key, value);
     }
 
-    protected Series.Point<K,V> asPoint(Series.Point<K,V> p) {
+    /// Returns the given point as the point type this series stores: the point itself if it is already of that type,
+    /// otherwise a new point with the same key and value.
+    ///
+    /// @param p the point to convert
+    /// @return a point of the type this series stores
+    protected Series.Point<K,V> asPoint(final Series.Point<K,V> p) {
         if (p instanceof Point pt) {
             return pt;
         }
         return new Point(p.getKey(), p.getValue());
     }
 
-    public @NotNull Series<K, V> subSeries(int fromIndex, int toIndex) {
+    public @NotNull Series<K, V> subSeries(final int fromIndex, final int toIndex) {
         return new SubSeriesView(this, fromIndex, toIndex);
     }
 
     private class SubSeriesView extends AbstractListSeries<K,V> {
-        public SubSeriesView(Series<K, V> base, int fromIndex, int toIndex) {
+        public SubSeriesView(final Series<K, V> base, final int fromIndex, final int toIndex) {
             super(base.subList(fromIndex, toIndex));
         }
     }

@@ -1,9 +1,9 @@
 package com.soliscode.quant.time.calendar.us;
 
-import com.soliscode.quant.time.calendar.Holiday;
-
 import java.time.LocalDate;
 import java.time.Month;
+
+import com.soliscode.quant.time.calendar.Holiday;
 
 /**
  * Veterans Day is a federal holiday in the United States observed annually on November 11, for honoring military
@@ -20,6 +20,12 @@ public final class VeteransDay implements Holiday {
 
     /** The year that the holiday started being observed. */
     private static final int START_YEAR = 1938;
+
+    /**
+     * Creates a new {@code VeteransDay}.
+     */
+    public VeteransDay() {
+    }
 
     /**
      * {@inheritDoc}

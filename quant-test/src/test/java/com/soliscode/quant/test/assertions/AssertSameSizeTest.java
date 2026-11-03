@@ -3,13 +3,14 @@ package com.soliscode.quant.test.assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
+
 import com.soliscode.quant.test.assertions.collection.CollectionAssertions;
 import com.soliscode.quant.test.interfaces.IterableOnly;
 import com.soliscode.quant.test.util.IterableTestOps;
 
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertSameSize;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertSameSize;
 
 @DisplayName("Tests for AssertIsSame class")
 public class AssertSameSizeTest {

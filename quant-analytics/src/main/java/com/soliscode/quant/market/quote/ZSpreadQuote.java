@@ -1,15 +1,18 @@
 package com.soliscode.quant.market.quote;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.instrument.Instrument;
-import com.soliscode.quant.market.*;
-import com.soliscode.quant.model.curve.ZeroRateCurve;
-
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.instrument.Instrument;
+import com.soliscode.quant.market.Market;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
 
 /**
  * Quote for an instrument on the market by spread to a benchmark rate.
@@ -25,36 +28,36 @@ public class ZSpreadQuote extends AbstractQuote {
     /**
      * Creates a spread quote for the specified price, benchmark rate and market.
      *
-     * @param zSpread             The z-spread that was quoted to the market.
-     * @param discountCurveSymbol The discount rate curve that the spread is applied to.
+     * @param zSpreadArg          The z-spread that was quoted to the market.
+     * @param discountCurveSymbolArg The discount rate curve that the spread is applied to.
      * @param tradeDate  The trade date for the quote.
      * @param market              The market the spread was quoted on.
      * @throws NullPointerException if the `benchmarkRateSymbol`, `date`, or `market` arguments are null.
      */
-    public ZSpreadQuote(final double zSpread, final Symbol<ZeroRateCurve> discountCurveSymbol,
+    public ZSpreadQuote(final double zSpreadArg, final Symbol<ZeroRateCurve> discountCurveSymbolArg,
             final LocalDate tradeDate, final Market market) {
-        this(zSpread, discountCurveSymbol, tradeDate, market.getSettleDate(tradeDate), market);
+        this(zSpreadArg, discountCurveSymbolArg, tradeDate, market.getSettleDate(tradeDate), market);
     }
 
     /**
      * Creates a spread quote for the specified price, benchmark rate and market.
      *
-     * @param zSpread             The z-spread that was quoted to the market.
-     * @param discountCurveSymbol The discount rate curve that the spread is applied to.
+     * @param zSpreadArg          The z-spread that was quoted to the market.
+     * @param discountCurveSymbolArg The discount rate curve that the spread is applied to.
      * @param tradeDate           The trade date for the quote.
      * @param settleDate          The settlement date for the quote.
      * @param market              The market the spread was quoted on.
      * @throws NullPointerException if the `benchmarkRateSymbol`, `date`, or `market` arguments are null.
      */
-    public ZSpreadQuote(final double zSpread, final Symbol<ZeroRateCurve> discountCurveSymbol,
+    public ZSpreadQuote(final double zSpreadArg, final Symbol<ZeroRateCurve> discountCurveSymbolArg,
             final LocalDate tradeDate, final LocalDate settleDate, final Market market) {
         super(tradeDate, settleDate, market);
-        Preconditions.notNull(discountCurveSymbol, tradeDate, settleDate,  market);
-        this.zSpread = zSpread;
-        this.discountCurveSymbol = discountCurveSymbol;
+        Preconditions.notNull(discountCurveSymbolArg, tradeDate, settleDate,  market);
+        this.zSpread = zSpreadArg;
+        this.discountCurveSymbol = discountCurveSymbolArg;
     }
 
-   /**
+    /**
      * Provides a hash code for this instance of ZSpreadQuote.
      * @return the hash code for the object.
      */
@@ -242,7 +245,8 @@ public class ZSpreadQuote extends AbstractQuote {
 
             final Market market = getMarketOption().orElse(Markets.defaultMarket());
 
-            Symbol<ZeroRateCurve> discountCurveSymbol = discountCurveSymbolOption.orElseGet(market::getDiscountCurveSymbol);
+            Symbol<ZeroRateCurve> discountCurveSymbol =
+                    discountCurveSymbolOption.orElseGet(market::getDiscountCurveSymbol);
 
             final LocalDate tradeDate = getTradeDateOption().orElseThrow(() ->
                 new IncompleteBuilderException("missing trade date")

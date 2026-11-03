@@ -1,12 +1,12 @@
 package com.soliscode.quant.schedule;
 
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.time.adjust.DateAdjustment;
-import com.soliscode.quant.time.calendar.Calendar;
-
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.time.adjust.DateAdjustment;
+import com.soliscode.quant.time.calendar.Calendar;
 
 /**
  * A non-periodic schedule with a single period that ends at the termination date.
@@ -24,20 +24,21 @@ public class AtTerminationSchedule implements Schedule {
 
     /**
      * Fields constructor for {@code AtTerminationSchedule} objects. To be called by subclasses.
-     * @param effectiveDate    The effective (starting) date for the schedule.
-     * @param terminationDate  The termination date for the schedule.
+     * @param effectiveDateArg The effective (starting) date for the schedule.
+     * @param terminationDateArg  The termination date for the schedule.
      * @param calendar         The holiday calendar associated with the schedule.
-     * @param dateAdjustment   The date adjustment methodology used for dates that fall on holidays.
+     * @param dateAdjustmentArg   The date adjustment methodology used for dates that fall on holidays.
      */
-    protected AtTerminationSchedule(final LocalDate effectiveDate, final LocalDate terminationDate,
-            final Calendar calendar, final DateAdjustment dateAdjustment) {
-        Preconditions.notNull(effectiveDate, terminationDate, calendar, dateAdjustment);
-        this.effectiveDate = effectiveDate;
-        this.terminationDate = terminationDate;
+    protected AtTerminationSchedule(final LocalDate effectiveDateArg, final LocalDate terminationDateArg,
+            final Calendar calendar, final DateAdjustment dateAdjustmentArg) {
+        Preconditions.notNull(effectiveDateArg, terminationDateArg, calendar, dateAdjustmentArg);
+        this.effectiveDate = effectiveDateArg;
+        this.terminationDate = terminationDateArg;
         this.holidayCalendar = calendar;
-        this.dateAdjustment = dateAdjustment;
-        this.periods = Collections.singletonList(new SchedulePeriod(effectiveDate, terminationDate, effectiveDate,
-                terminationDate, PeriodLength.NONPERIODIC));
+        this.dateAdjustment = dateAdjustmentArg;
+        this.periods = Collections.singletonList(new SchedulePeriod(effectiveDateArg, terminationDateArg,
+                effectiveDateArg,
+                terminationDateArg, PeriodLength.NONPERIODIC));
     }
 
     /**

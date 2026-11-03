@@ -1,15 +1,24 @@
 package com.soliscode.quant.cashflows;
 
-import one.util.streamex.StreamEx;
+import java.time.LocalDate;
+import java.util.AbstractList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.calc.CashflowCalculations;
+import com.soliscode.quant.calc.CashflowPresentValueCalculations;
+import com.soliscode.quant.calc.CashflowYieldCalculations;
+import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.collection.view.Views;
 import com.soliscode.quant.core.util.Initializer;
-import com.soliscode.quant.calc.*;
 import com.soliscode.quant.model.Scenario;
 
-import java.time.LocalDate;
-import java.util.*;
-import java.util.stream.Collectors;
+import one.util.streamex.StreamEx;
 
 /**
  * An object that represents the cashflows payed by an instrument over time. The cashflows will result from
@@ -35,21 +44,24 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
     private final List<Cashflow> cashflows;
     private final double originalNotional;
 
-    private final Initializer<Boolean> hasUncertainPayments = new Initializer<>(() -> stream().anyMatch(Cashflow::isUncertain));
+    private final Initializer<Boolean> hasUncertainPayments =
+            new Initializer<>(() -> stream().anyMatch(Cashflow::isUncertain));
 
-    private final Initializer<Boolean> hasInterestPayments = new Initializer<>(() -> stream().anyMatch(Cashflow::isInterest));
+    private final Initializer<Boolean> hasInterestPayments =
+            new Initializer<>(() -> stream().anyMatch(Cashflow::isInterest));
 
-    private final Initializer<Boolean> hasPartialPrincipalPayments = new Initializer<>(() -> stream().anyMatch(cf -> cf.isPrincipal() && !cf.isFinalRedemption()));
+    private final Initializer<Boolean> hasPartialPrincipalPayments =
+            new Initializer<>(() -> stream().anyMatch(cf -> cf.isPrincipal() && !cf.isFinalRedemption()));
 
     /**
      * The field constructor for CashflowSchedule. The cashflows will be used as is and must
      * be provided in increasing date order.
-     * @param cashflows         The list of cashflows.
-     * @param originalNotional  The original notional amount.
+     * @param cashflowsArg      The list of cashflows.
+     * @param originalNotionalArg  The original notional amount.
      */
-    public ListCashflowSchedule(final List<Cashflow> cashflows, final double originalNotional) {
-        this.cashflows = cashflows;
-        this.originalNotional = originalNotional;
+    public ListCashflowSchedule(final List<Cashflow> cashflowsArg, final double originalNotionalArg) {
+        this.cashflows = cashflowsArg;
+        this.originalNotional = originalNotionalArg;
     }
 
     /**
@@ -71,6 +83,7 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
     /**
      * {@inheritDoc}
      */
+    @Override
     public List<LocalDate> getCashflowDates() {
         return cashflows.stream().map(Cashflow::getDate).distinct().toList();
     }
@@ -171,10 +184,10 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
                 .findFirst();
      }
 
-     /**
-      * Returns the number of cashflows in the schedule.
-      * @return the number of cashflows in the schedule.
-      */
+    /**
+     * Returns the number of cashflows in the schedule.
+     * @return the number of cashflows in the schedule.
+     */
     @Override
     public int size() {
         return cashflows.size();

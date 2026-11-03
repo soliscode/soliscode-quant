@@ -2,7 +2,7 @@
 
 SolisCode Quant: Java libraries, built with Maven, for fixed-income analytics (`quant-analytics`), collections (`quant-collection`), small shared utilities (`quant-core`) and JUnit 6 contract testing (`quant-test`). It is a library, with no application or server. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
 
-The build's enforcer, coverage checks, version scheme and git hooks are built (#3); Checkstyle, Javadoc and ErrorProne/NullAway are being added (#4, #5). Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
+The build's enforcer, coverage checks, version scheme and git hooks are built (#3), and so are the Checkstyle and Javadoc gates (#4); ErrorProne/NullAway is being added (#5). Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
 
 ## Where things are
 
@@ -69,7 +69,7 @@ All commands run from the repository root. Detail and pitfalls are in [`build-an
 Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older.
 
 ```bash
-mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, compile (Checkstyle from #4, ErrorProne/NullAway from #5)
+mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, Checkstyle, compile, Javadoc (ErrorProne/NullAway from #5)
 scripts/verify.sh                                     # the full verify from clean (every test, the coverage checks), recorded for release.sh
 mvn -B verify                                         # the same build, unrecorded
 mvn -B -pl <module> -am install                       # one module and the modules it needs, with tests
@@ -77,7 +77,7 @@ mvn -B -pl <module> -Dtest='Class#method' test
 scripts/install-git-hooks.sh                          # once per clone: the pre-commit and pre-push hooks
 ```
 
-Every test passes (#2). A failure is the branch's to fix or report. `-Dmaven.test.failure.ignore=true` is for looking at every module's result only, never for a gate. Designed: `mvn -B -pl <module> checkstyle:check@validate` (#4), and Javadoc in the verify (#4).
+Every test passes (#2). A failure is the branch's to fix or report. `-Dmaven.test.failure.ignore=true` is for looking at every module's result only, never for a gate. Built (#4): Checkstyle alone with `mvn -B -pl <module> checkstyle:check@validate`, and Javadoc in the verify, which the install gate reaches too.
 
 The git hooks (`scripts/git-hooks/`) compile the modules a commit changes, and refuse a push to `main` of a commit that skipped them (`--no-verify`). They start Maven, so don't commit while a background build runs.
 
@@ -89,8 +89,8 @@ Checkstyle, Javadoc, ErrorProne, NullAway and the coverage checks are **gates, n
 
 | Gate | State |
 |------|-------|
-| Checkstyle (`config/checkstyle/checkstyle.xml`, main and test sources, at `validate`) | Designed, #4. A root `checkstyle.xml` at severity warning exists but never runs in the build (only in the `mvn site` report) |
-| Javadoc (`doclint` all, `failOnWarnings`) | Designed, #4 |
+| Checkstyle (`config/checkstyle/checkstyle.xml`, severity error, main and test sources, at `validate`) | Built, #4 |
+| Javadoc (`doclint` all, `failOnWarnings`, classic and Markdown `///` comments, main sources, at `verify`) | Built, #4 |
 | ErrorProne and NullAway, every module, JSpecify `@NullMarked` packages | Designed, #5 |
 | JaCoCo `check` per module (`jacoco.minimum.coverage`, line coverage, at `verify`), Maven enforcer (Java 25, Maven 3.9, dependency convergence, no duplicate classes, at `validate`) | Built, #3 |
 
@@ -144,7 +144,7 @@ The other three modules test with `quant-test`, at test scope only.
 
 ## Conventions
 
-- **Checkstyle** (Designed, #4; the rules are in `java-conventions.md`):
+- **Checkstyle** (Built, #4; the rules are in `java-conventions.md`):
   - `final` parameters;
   - lines of at most 120 characters;
   - no star imports;
@@ -156,7 +156,7 @@ The other three modules test with `quant-test`, at test scope only.
 
   There is no formatter configuration: match the surrounding code.
 - **Nullness:** JetBrains annotations today; JSpecify `@Nullable` in `@NullMarked` packages from #5.
-- **Javadoc:** every public type and method. Write it in the style of the file you are in: Markdown `///` or classic `/** */`.
+- **Javadoc:** every public and protected type, method and field (the Javadoc gate, #4). Write it in the style of the file you are in, Markdown `///` or classic `/** */`; a new file uses `///`.
 - **Licence:** Apache 2.0 (`quant-core/LICENSE.txt`; there is none at the root). 154 of the 598 Java source files carry its header; put it on new files.
 - **Mermaid:** no semicolons in diagrams (node text, edge labels, `Note over`); Mermaid reads `;` as a statement end.
 - **Commits:** stage explicitly (no `git add -A`, `git commit -a` or bare `git stash`), and end the message with the `Co-Authored-By:` trailer.

@@ -1,21 +1,39 @@
 package com.soliscode.quant.instrument;
 
-import com.soliscode.quant.calc.*;
-import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.market.*;
-import com.soliscode.quant.market.quote.*;
-import com.soliscode.quant.model.*;
-import com.soliscode.quant.model.curve.ZeroRateCurve;
-import com.soliscode.quant.model.lattice.RateLattice;
-import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.rate.*;
-import com.soliscode.quant.time.Frequency;
-import com.soliscode.quant.time.daycount.DayCount;
-import com.soliscode.quant.time.daycount.DayCounts;
-
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+
+import com.soliscode.quant.calc.BondAnalysis;
+import com.soliscode.quant.calc.OASAnalysis;
+import com.soliscode.quant.calc.YieldAnalysis;
+import com.soliscode.quant.calc.ZSpreadAnalysis;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.OptionConventions;
+import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.quote.OASQuote;
+import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
+import com.soliscode.quant.market.quote.SpreadQuote;
+import com.soliscode.quant.market.quote.YieldQuote;
+import com.soliscode.quant.market.quote.ZSpreadQuote;
+import com.soliscode.quant.model.FactorPath;
+import com.soliscode.quant.model.MissingFactorException;
+import com.soliscode.quant.model.RatePath;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.rate.Compounding;
+import com.soliscode.quant.rate.CompoundingMethod;
+import com.soliscode.quant.rate.InterestRateBases;
+import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.daycount.DayCount;
+import com.soliscode.quant.time.daycount.DayCounts;
 
 /**
  * This is the common interface for all bond instruments. A bond is a debt security that represents a loan made by an
@@ -750,7 +768,7 @@ public interface Bond  extends Instrument<BondMarket> {
          */
         B setYieldDayCount(DayCount dayCount);
 
-                /**
+        /**
          * Returns the yield day count if it has been set. If it has not been set it will
          * return {@code Optional.empty()}.
          *

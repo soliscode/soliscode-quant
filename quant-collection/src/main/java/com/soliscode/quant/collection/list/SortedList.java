@@ -16,11 +16,12 @@
 
 package com.soliscode.quant.collection.list;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.Sorted;
-import com.soliscode.quant.collection.view.Views;
+import java.util.Comparator;
+import java.util.List;
 
-import java.util.*;
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.collection.Sorted;
 
 /// A [List] that further provides a _total ordering_ on its elements. The map is ordered according to
 /// the [natural ordering][Comparable] of its keys, or by a [Comparator] typically provided at sorted map
@@ -65,7 +66,8 @@ import java.util.*;
 /// #API Spec
 /// All general-purpose sorted list implementation classes should provide two version of each constructor:
 ///     - A constructor which creates a list sorted according to the natural ordering of its keys.
-///     - A constructor which creates a list sorted according to the comparator provided as an argument of type `Comparator`.
+///     - A constructor which creates a list sorted according to the comparator provided as an argument of type
+///       `Comparator`.
 ///
 /// It is not possible to enforce this recommendation though as required constructors cannot be specified by
 /// interfaces.
@@ -115,8 +117,9 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     /// Classes that implement `SortedList` should provide implementations of the `contains` method
     /// that run in _logarithmic time_ (O(log n)).
     ///
-    /// @throws ClassCastException {@inheritDoc}
-    /// @throws NullPointerException {@inheritDoc}
+    /// @throws ClassCastException if the type of the specified element is incompatible with this list (optional)
+    /// @throws NullPointerException if the specified element is null and this list does not permit null elements
+    ///         (optional)
     boolean contains(Object o);
 
     // Methods from the List Interface
@@ -129,7 +132,7 @@ public interface SortedList<E> extends List<E>, Sorted<E> {
     /// @throws UnsupportedOperationException unless the comparator passed as an argument is the same as the
     ///         comparator used by the list.
     @Override
-    default void sort(Comparator<? super E> c) {
+    default void sort(final Comparator<? super E> c) {
         if (!c.equals(comparator())) {
             throw new UnsupportedOperationException();
         }

@@ -1,17 +1,24 @@
 package com.soliscode.quant.collection.view.reversed;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.list.SortedList;
-
 import java.util.Comparator;
 
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.collection.list.SortedList;
+
+/// A view of an underlying sorted list in reverse order.
+///
+/// @param <E> the class of the elements in the list.
 public class ReverseSortedListView<E> extends ReverseListView<E> implements SortedList<E> {
 
     final SortedList<E> sorted;
 
-    public ReverseSortedListView(SortedList<E> sorted) {
-        super(sorted);
-        this.sorted = sorted;
+    /// Constructs a reverse-ordered view of the specified sorted list.
+    ///
+    /// @param sortedArg the sorted list to view in reverse.
+    public ReverseSortedListView(final SortedList<E> sortedArg) {
+        super(sortedArg);
+        this.sorted = sortedArg;
     }
 
 
@@ -21,7 +28,7 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
     }
 
     @Override
-    public int search(E e) {
+    public int search(final E e) {
         int i = sorted.search(e);
         if (i >= 0) {
             return reverseIndex(i);
@@ -30,42 +37,42 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
      }
 
     @Override
-    public E lower(E e) {
+    public E lower(final E e) {
         return sorted.higher(e);
     }
 
     @Override
-    public int lowerIndex(E e) {
+    public int lowerIndex(final E e) {
         return sorted.higherIndex(e);
     }
 
     @Override
-    public E floor(E e) {
+    public E floor(final E e) {
         return sorted.ceiling(e);
     }
 
     @Override
-    public int floorIndex(E e) {
+    public int floorIndex(final E e) {
         return sorted.ceilingIndex(e);
     }
 
     @Override
-    public E ceiling(E e) {
+    public E ceiling(final E e) {
         return sorted.floor(e);
     }
 
     @Override
-    public int ceilingIndex(E e) {
+    public int ceilingIndex(final E e) {
         return sorted.floorIndex(e);
     }
 
     @Override
-    public E higher(E e) {
+    public E higher(final E e) {
         return sorted.lower(e);
     }
 
     @Override
-    public int higherIndex(E e) {
+    public int higherIndex(final E e) {
         return sorted.lowerIndex(e);
     }
 
@@ -75,12 +82,12 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
     }
 
     @Override
-    public @NotNull SortedList<E> subList(int fromIndex, int toIndex) {
+    public @NotNull SortedList<E> subList(final int fromIndex, final int toIndex) {
         return sorted.subList(reverseIndex(toIndex), reverseIndex(fromIndex));
     }
 
     @Override
-    public SortedList<E> subList(E from, boolean fromInclusive, E to, boolean toInclusive) {
+    public SortedList<E> subList(final E from, final boolean fromInclusive, final E to, final boolean toInclusive) {
         int fromIndex = Math.min(fromInclusive ? lowerIndex(from) : higherIndex(from), 0);
         int toIndex = toInclusive ? higherIndex(to) : lowerIndex(to);
         if (toIndex > fromIndex) {
@@ -91,29 +98,29 @@ public class ReverseSortedListView<E> extends ReverseListView<E> implements Sort
     }
 
     @Override
-    public SortedList<E> subList(E from, E to) {
+    public SortedList<E> subList(final E from, final E to) {
         return subList(from, true, to, false);
     }
 
     @Override
-    public SortedList<E> headList(E to, boolean inclusive) {
+    public SortedList<E> headList(final E to, final boolean inclusive) {
         int toIndex = inclusive ? higherIndex(to) : lowerIndex(to);
         return subList(0, toIndex);
     }
 
     @Override
-    public SortedList<E> headList(E to) {
+    public SortedList<E> headList(final E to) {
         return headList(to, false);
     }
 
     @Override
-    public SortedList<E> tailList(E from, boolean inclusive) {
+    public SortedList<E> tailList(final E from, final boolean inclusive) {
         int fromIndex = Math.min(inclusive ? lowerIndex(from) : higherIndex(from), 0);
         return subList(fromIndex, size());
     }
 
     @Override
-    public SortedList<E> tailList(E from) {
+    public SortedList<E> tailList(final E from) {
         return tailList(from, true);
     }
 }

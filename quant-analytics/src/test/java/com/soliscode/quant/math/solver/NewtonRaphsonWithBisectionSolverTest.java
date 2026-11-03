@@ -48,7 +48,6 @@ public class NewtonRaphsonWithBisectionSolverTest {
     public void testGuessOnLeftSideOfRootForIncreasingFunction() {
         NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(TOLERANCE);
         double y = solver.solve(10, new IncreasingFunction(), -1.5, 2.5, 0.5);
-        System.out.println("Total Evals: " + solver.getEvaluations());
         assertEquals(1.0, y, TOLERANCE);
         assertTrue(solver.getEvaluations() <= 10);
     }

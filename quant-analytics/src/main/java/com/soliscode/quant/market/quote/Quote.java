@@ -1,10 +1,12 @@
 package com.soliscode.quant.market.quote;
 
-import com.soliscode.quant.market.*;
+import java.time.LocalDate;
+
+import com.soliscode.quant.market.Market;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-
-import java.time.LocalDate;
 
 /**
  * Interface for a  market quote for an instrument.
@@ -152,7 +154,7 @@ public interface Quote {
      * @return A quote with the specified spread and benchmark.
      * @throws NullPointerException if the {@code benchmarkRateKey} argument is null.
      */
-     static Quote ofSpread(final double spread, final Symbol<RatePath> benchmarkRateSymbol) {
+    static Quote ofSpread(final double spread, final Symbol<RatePath> benchmarkRateSymbol) {
         return new SpreadQuote(spread, benchmarkRateSymbol, LocalDate.now(), Markets.DEFAULT_MARKET);
     }
 
@@ -166,7 +168,7 @@ public interface Quote {
      * @return A quote with the specified spread and date.
      * @throws NullPointerException if the {@code date} argument is null.
      */
-     static Quote ofSpread(final double spread, final Symbol<RatePath> benchmarkRateSymbol, final LocalDate tradeDate) {
+    static Quote ofSpread(final double spread, final Symbol<RatePath> benchmarkRateSymbol, final LocalDate tradeDate) {
         return new SpreadQuote(spread, benchmarkRateSymbol, tradeDate, Markets.DEFAULT_MARKET);
     }
 
@@ -194,7 +196,7 @@ public interface Quote {
      * @return A quote with the specified spread and benchmark.
      * @throws NullPointerException if the {@code discountCurveSymbol} argument is null.
      */
-     static ZSpreadQuote ofZSpread(final double spread, final Symbol<ZeroRateCurve> discountCurveSymbol) {
+    static ZSpreadQuote ofZSpread(final double spread, final Symbol<ZeroRateCurve> discountCurveSymbol) {
         return new ZSpreadQuote(spread, discountCurveSymbol, LocalDate.now(), Markets.DEFAULT_MARKET);
     }
 
@@ -208,7 +210,7 @@ public interface Quote {
      * @return A quote with the specified spread and date.
      * @throws NullPointerException if the {@code date} argument is null.
      */
-     static ZSpreadQuote ofZSpread(final double spread, final Symbol<ZeroRateCurve> discountCurveSymbol,
+    static ZSpreadQuote ofZSpread(final double spread, final Symbol<ZeroRateCurve> discountCurveSymbol,
             final LocalDate tradeDate) {
         return new ZSpreadQuote(spread, discountCurveSymbol, tradeDate, Markets.DEFAULT_MARKET);
     }
@@ -249,7 +251,7 @@ public interface Quote {
      * @return A quote with the specified oas and discount curve.
      * @throws NullPointerException if the {@code discountCurveSymbol} argument is null.
      */
-     static OASQuote ofOAS(final double oas) {
+    static OASQuote ofOAS(final double oas) {
         return ofOAS(oas, LocalDate.now(), Markets.DEFAULT_MARKET);
     }
 
@@ -262,7 +264,7 @@ public interface Quote {
      * @return A quote with the specified oas and discount curve.
      * @throws NullPointerException if the {@code discountCurveSymbol} argument is null.
      */
-     static OASQuote ofOAS(final double oas, final LocalDate tradeDate) {
+    static OASQuote ofOAS(final double oas, final LocalDate tradeDate) {
         return ofOAS(oas, tradeDate, Markets.DEFAULT_MARKET);
     }
 

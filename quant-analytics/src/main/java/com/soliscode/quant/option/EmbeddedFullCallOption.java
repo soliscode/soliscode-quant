@@ -1,14 +1,14 @@
 package com.soliscode.quant.option;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.builder.NestedAdder;
+import java.time.LocalDate;
+
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.core.builder.NestedAdder;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.style.OptionStyle;
-
-import java.time.LocalDate;
 
 /**
  * This class models a embedded call option that when exercised fully redeems the instrument. This is the most common
@@ -143,7 +143,8 @@ public class EmbeddedFullCallOption extends EmbeddedCallOption {
         public EmbeddedFullCallOption build() {
             P parent = getAdder().getParent();
 
-            OptionStyle exerciseStyle = getExerciseStyle().orElseThrow(() -> new IncompleteBuilderException("Must have an option style"));
+            OptionStyle exerciseStyle = getExerciseStyle()
+                    .orElseThrow(() -> new IncompleteBuilderException("Must have an option style"));
 
             double price = getPrice().orElseGet(() -> parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
 
@@ -156,6 +157,7 @@ public class EmbeddedFullCallOption extends EmbeddedCallOption {
         /**
          * {@inheritDoc}
          */
+        @Override
         public Builder<P> self() {
             return this;
         }

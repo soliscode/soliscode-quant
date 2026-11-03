@@ -2,6 +2,12 @@ package com.soliscode.quant.collection.array;
 
 import java.util.Objects;
 
+/// A mutable array of elements stored in fixed-length segments, indexed as one array.
+///
+/// It is unfinished: the segments are never allocated, so [#get] and [#set] fail on any index, and
+/// [#arrayCopy] is not supported.
+///
+/// @param <E> the type of the elements
 public class SegmentedArray<E> {
 
     private static final int DEFAULT_SEGMENT_TABLE_CAPACITY = 64;
@@ -10,34 +16,62 @@ public class SegmentedArray<E> {
     private int segmentLength;
     private int length;
 
-    public SegmentedArray(final int segmentLength, final int length) {
+    /// Creates an array with room for 64 segments of the given length; its length is 64 times the segment length.
+    ///
+    /// @param segmentLengthArg the number of elements in each segment
+    /// @param lengthArg the requested length; the current implementation does not use it
+    public SegmentedArray(final int segmentLengthArg, final int lengthArg) {
         this.segmentTable= new Object[DEFAULT_SEGMENT_TABLE_CAPACITY][];
-        this.segmentLength = segmentLength;
-        this.length = DEFAULT_SEGMENT_TABLE_CAPACITY * segmentLength;
+        this.segmentLength = segmentLengthArg;
+        this.length = DEFAULT_SEGMENT_TABLE_CAPACITY * segmentLengthArg;
     }
 
+    /// Returns the element at the index.
+    ///
+    /// @param index the index of the element
+    /// @return the element at the index
+    /// @throws IndexOutOfBoundsException if the index is negative or not less than [#length()]
     @SuppressWarnings("unchecked")
-    public E get(int index) {
+    public E get(final int index) {
         Objects.checkIndex(index, length);
         return (E) segmentTable[index / segmentLength][index % segmentLength];
     }
 
-    public E set(int index, E element) {
+    /// Replaces the element at the index.
+    ///
+    /// @param index the index of the element
+    /// @param element the element to store
+    /// @return the element previously at the index
+    /// @throws IndexOutOfBoundsException if the index is negative or not less than [#length()]
+    public E set(final int index, final E element) {
         Objects.checkIndex(index, length);
         E oldValue = get(index);
         segmentTable[index / segmentLength][index % segmentLength] = element;
         return oldValue;
     }
 
+    /// Returns the number of elements in this array.
+    ///
+    /// @return the length of this array
     public int length() {
         return length;
     }
 
+    /// Returns the number of elements in each segment.
+    ///
+    /// @return the segment length
     public int segmentLength() {
         return segmentLength;
     }
 
-    public static <E> SegmentedArray<E> arrayCopy(SegmentedArray<E> original, int newLength) {
+    /// Would copy the array into a new array of the given length; not supported yet.
+    ///
+    /// @param <E> the type of the elements
+    /// @param original the array to copy
+    /// @param newLength the length of the copy
+    /// @return never returns normally
+    /// @throws UnsupportedOperationException always
+    public static <E> SegmentedArray<E> arrayCopy(final SegmentedArray<E> original, final int newLength) {
         throw new UnsupportedOperationException();
     }
 }

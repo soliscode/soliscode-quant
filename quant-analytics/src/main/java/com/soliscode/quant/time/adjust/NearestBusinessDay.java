@@ -1,10 +1,10 @@
 package com.soliscode.quant.time.adjust;
 
-import com.soliscode.quant.time.calendar.Calendar;
-
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Objects;
+
+import com.soliscode.quant.time.calendar.Calendar;
 
 /**
  * This class will adjust the date for any payment that falls on a holiday to the nearest business date.

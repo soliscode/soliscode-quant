@@ -1,13 +1,16 @@
 package com.soliscode.quant.collection.view.locked;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.io.Serial;
 import java.io.Serializable;
-import java.util.*;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.Objects;
+import java.util.Spliterator;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Returns a locked view of the specified iterable the uses a reader/writer lock to control access to the elements.
 /// Query operations on the returned iterable "read through" to the specified iterable.
@@ -17,8 +20,9 @@ import java.util.function.Consumer;
 /// ```java
 ///     Iterable<E> locked = Views.lockedIterable(underlying);
 /// ```
-/// This class should be used instead of a synchronized iterable ([SynchronizedIterableView][com.soliscode.quant.collection.view.sync.SynchronizedIterableView])
-/// where multiple simultaneous reads should be permitted.
+/// This class should be used instead of a synchronized iterable
+/// ([SynchronizedIterableView][com.soliscode.quant.collection.view.sync.SynchronizedIterableView]) where multiple
+/// simultaneous reads should be permitted.
 ///
 /// @param <E> the class of the elements in the iterable.
 /// @author evanbergstrom
@@ -28,26 +32,29 @@ public class LockedIterableView<E> implements Iterable<E>, Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    private final Iterable<E> iterable;
+    /// The reader/writer lock that controls access to the elements.
     protected final ReadWriteLock lock;
+
+    /// The underlying iterable that this view locks.
+    private final Iterable<E> iterable;
 
     /// Constructs a reader/writer locked view of the specified iterable.
     ///
-    /// @param iterable the iterable that will be locked
+    /// @param iterableArg the iterable that will be locked
     /// @throws NullPointerException if the specified collection is null.
-    public LockedIterableView(final @NotNull Iterable<E> iterable) {
-        this.iterable = Objects.requireNonNull(iterable);
+    public LockedIterableView(final @NotNull Iterable<E> iterableArg) {
+        this.iterable = Objects.requireNonNull(iterableArg);
         this.lock = new ReentrantReadWriteLock();
     }
 
     /// Constructs a reader/writer locked view of the specified iterable using the provided lock.
     ///
-    /// @param iterable the iterable that will be locked
-    /// @param lock the lock to use to control access to the collection.
+    /// @param iterableArg the iterable that will be locked
+    /// @param lockArg the lock to use to control access to the collection.
     /// @throws NullPointerException if the specified iterable or lock is null
-    public LockedIterableView(final @NotNull Iterable<E> iterable, final @NotNull ReadWriteLock lock) {
-        this.iterable = Objects.requireNonNull(iterable);
-        this.lock = Objects.requireNonNull(lock);
+    public LockedIterableView(final @NotNull Iterable<E> iterableArg, final @NotNull ReadWriteLock lockArg) {
+        this.iterable = Objects.requireNonNull(iterableArg);
+        this.lock = Objects.requireNonNull(lockArg);
     }
 
     @Override
@@ -160,7 +167,7 @@ public class LockedIterableView<E> implements Iterable<E>, Serializable {
             }
 
             @Override
-            public boolean hasCharacteristics(int characteristics) {
+            public boolean hasCharacteristics(final int characteristics) {
                 return spliterator.hasCharacteristics(characteristics);
             }
 

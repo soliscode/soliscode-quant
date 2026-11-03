@@ -1,16 +1,24 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowCursor;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.collection.Compare;
 import com.soliscode.quant.collection.list.ListOps;
 import com.soliscode.quant.collection.list.MappedListCursor;
 import com.soliscode.quant.collection.series.ArraySeries;
 import com.soliscode.quant.collection.view.Views;
-import com.soliscode.quant.cashflows.*;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.ZeroAtValueFunction;
@@ -21,12 +29,12 @@ import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-import com.soliscode.quant.model.lattice.*;
-import com.soliscode.quant.option.*;
-
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
+import com.soliscode.quant.model.lattice.LatticeVisitor;
+import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.model.lattice.RateLatticeNode;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedOptionEval;
+import com.soliscode.quant.option.ExerciseStrategy;
 
 /// This class contains methods for performing OAS (option-adjusted spread) calculations given a set of cashflows.
 /// It contains methods for calculating OAS, price and present value depending on the starting parameter. The
@@ -383,7 +391,8 @@ public final class CashflowOASCalculations {
         } else {
             List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvalautionsForModel(options, tradeDate,
                 optionConvention, lattice.getLevelDates());
-            ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
+            ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows,
+                    settleDate,
                     scenario);
             return solveForOAS(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
                 @Override
@@ -463,8 +472,10 @@ public final class CashflowOASCalculations {
     @Contract(pure=true)
     private static Double presentValueFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
                                               final LocalDate settleDate, final Double oas, final RateLattice lattice,
-                                              final List<EmbeddedOptionEval> optionEvals, final OptionConvention optionConvention,
-                                              final ArraySeries<LocalDate, Double> notionalPath, final Scenario scenario) {
+                                              final List<EmbeddedOptionEval> optionEvals,
+                                                      final OptionConvention optionConvention,
+                                              final ArraySeries<LocalDate, Double> notionalPath,
+                                                      final Scenario scenario) {
 
         PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(tradeDate, cashflows,
                 optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
@@ -474,9 +485,12 @@ public final class CashflowOASCalculations {
 
     @Contract(pure=true)
     private static DerivativeStructure presentValueFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
-                                                           final LocalDate settleDate, final DerivativeStructure oas, final RateLattice lattice,
-                                                           final List<EmbeddedOptionEval> optionEvals, final OptionConvention optionConvention,
-                                                           final ArraySeries<LocalDate, Double> notionalPath, final Scenario scenario) {
+                                                           final LocalDate settleDate, final DerivativeStructure oas,
+                                                                   final RateLattice lattice,
+                                                           final List<EmbeddedOptionEval> optionEvals,
+                                                                   final OptionConvention optionConvention,
+                                                           final ArraySeries<LocalDate, Double> notionalPath,
+                                                                   final Scenario scenario) {
 
         PVRateLatticeVisitor<DerivativeStructure> visitor = new PVRateLatticeVisitor<>(tradeDate, cashflows,
                 optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
@@ -497,11 +511,11 @@ public final class CashflowOASCalculations {
             this.visited = false;
         }
 
-        NodeValues(final N pv, final double avgLife, final double maxLife, final Boolean visited) {
-            this.pv = pv;
-            this.avgLife = avgLife;
-            this.maxLife = maxLife;
-            this.visited = visited;
+        NodeValues(final N pvArg, final double avgLifeArg, final double maxLifeArg, final Boolean visitedArg) {
+            this.pv = pvArg;
+            this.avgLife = avgLifeArg;
+            this.maxLife = maxLifeArg;
+            this.visited = visitedArg;
         }
 
         public N getPv() {
@@ -537,21 +551,22 @@ public final class CashflowOASCalculations {
         private final LocalDate lastCashflowDate;
         private final CashflowCursor cashflowCursor;
 
-        PVRateLatticeVisitor(final LocalDate tradeDate, final CashflowSchedule cashflows,
-                final List<EmbeddedOptionEval> optionEvals, final OptionConvention optionConvention,
-                final RateLattice lattice, final N oas, final Scenario scenario,
-                final ArraySeries<LocalDate, Double> remainingNotional) {
-            this.alg = Algebras.of(oas);
-            this.cashflows = cashflows;
-            this.optionEvalCursor = MappedListCursor.fromEnd(optionEvals, EmbeddedOptionEval::getDate, Compare.naturalDateOrder());
-            this.optionConvention = optionConvention;
-            this.lattice = lattice;
-            this.oas = oas;
-            this.scenario = scenario;
-            this.remainingNotional = remainingNotional;
-            this.nodeValues = ListOps.generate(lattice.getNumberOfNodes(), () -> new NodeValues<>(alg.zero(oas)));
-            this.lastCashflowDate = cashflows.maxDate().get();
-            this.cashflowCursor = CashflowCursor.fromEnd(cashflows);
+        PVRateLatticeVisitor(final LocalDate tradeDate, final CashflowSchedule cashflowsArg,
+                final List<EmbeddedOptionEval> optionEvals, final OptionConvention optionConventionArg,
+                final RateLattice latticeArg, final N oasArg, final Scenario scenarioArg,
+                final ArraySeries<LocalDate, Double> remainingNotionalArg) {
+            this.alg = Algebras.of(oasArg);
+            this.cashflows = cashflowsArg;
+            this.optionEvalCursor = MappedListCursor.fromEnd(optionEvals, EmbeddedOptionEval::getDate,
+                    Compare.naturalDateOrder());
+            this.optionConvention = optionConventionArg;
+            this.lattice = latticeArg;
+            this.oas = oasArg;
+            this.scenario = scenarioArg;
+            this.remainingNotional = remainingNotionalArg;
+            this.nodeValues = ListOps.generate(latticeArg.getNumberOfNodes(), () -> new NodeValues<>(alg.zero(oasArg)));
+            this.lastCashflowDate = cashflowsArg.maxDate().get();
+            this.cashflowCursor = CashflowCursor.fromEnd(cashflowsArg);
         }
 
         @Override
@@ -574,7 +589,7 @@ public final class CashflowOASCalculations {
             //N df = lattice.getRateBasis().discountFactor(rate, node.getForwardTimeInYears());
 
             if (hasChildren) {
-                for (RateLatticeNode child : node.getChildren()) {
+                for (final RateLatticeNode child : node.getChildren()) {
                     NodeValues<N> childValues = nodeValues.get(child.getId());
                     pv = alg.add(pv, alg.divide(childValues.getPv(), node.getChildren().size()));
                     maxLife = Math.max(maxLife, childValues.getMaxLife());
@@ -583,7 +598,7 @@ public final class CashflowOASCalculations {
             }
 
             List<EmbeddedOptionEval> evalsForLevel = optionEvalCursor.subList(node.getDate(), node.getChildDate());
-            for (EmbeddedOptionEval optionEval : Views.reverseList(evalsForLevel)) {
+            for (final EmbeddedOptionEval optionEval : Views.reverseList(evalsForLevel)) {
                 final EmbeddedOption option = optionEval.getOption();
                 final LocalDate exerciseDate = optionEval.getDate();
                 final double originalNotional = cashflows.getOriginalNotional();
@@ -631,7 +646,7 @@ public final class CashflowOASCalculations {
 
         private N aggregateCashflows(final List<Cashflow> cfSubList, final N rate, final LocalDate pvDate) {
             N pv = alg.zero(rate);
-            for (Cashflow cf: cfSubList) {
+            for (final Cashflow cf: cfSubList) {
                     final LocalDate cfDate = cf.getDate();
                     final double cfNotional = remainingNotional.get(cfDate);
                     final double cfAmount = cf.getCashAmount(scenario, cfNotional);

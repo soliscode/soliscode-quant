@@ -1,16 +1,16 @@
 package com.soliscode.quant.option;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.builder.NestedAdder;
-import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.option.style.OptionStyle;
-
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.FullPrincipalPayment;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.core.builder.NestedAdder;
+import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.option.style.OptionStyle;
 
 /**
  * This class models a embedded put option that when exercised fully redeems the instrument.
@@ -37,14 +37,14 @@ public class EmbeddedPutOption extends EmbeddedOption {
      *          .done()
      * ```
      *
-     * @param price          The price paid by the issuer to the holder of the instrument.
+     * @param priceArg       The price paid by the issuer to the holder of the instrument.
      * @param exerciseStyle  The exercise style to use when determining exercise and any resulting payments.
      *                       exercised.
      * @param isDefeased     {@code true} the call is still exercisable, {@code false} if it has been defeased.
      */
-    public EmbeddedPutOption(final Double price, final OptionStyle exerciseStyle, final boolean isDefeased) {
+    public EmbeddedPutOption(final Double priceArg, final OptionStyle exerciseStyle, final boolean isDefeased) {
         super(exerciseStyle, isDefeased);
-        this.price = price;
+        this.price = priceArg;
     }
 
     /**
@@ -92,7 +92,9 @@ public class EmbeddedPutOption extends EmbeddedOption {
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the price paid by the issuer to the holder of the instrument when the option is exercised.
+     *
+     * @return The exercise price.
      */
     public Double getPrice() {
         return price;
@@ -205,7 +207,8 @@ public class EmbeddedPutOption extends EmbeddedOption {
             double price = priceOption.orElseGet(() -> parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
             boolean isDefeased = getIsDefeased().orElse(false);
 
-            OptionStyle exerciseStyle = getExerciseStyle().orElseThrow(() -> new IncompleteBuilderException("Must have an option style"));
+            OptionStyle exerciseStyle = getExerciseStyle()
+                    .orElseThrow(() -> new IncompleteBuilderException("Must have an option style"));
 
             EmbeddedPutOption newOption = new EmbeddedPutOption(price, exerciseStyle, isDefeased);
             return newOption;

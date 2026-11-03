@@ -1,6 +1,11 @@
 package com.soliscode.quant.market.quote;
 
-import org.junit.jupiter.api.*;
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
@@ -9,8 +14,6 @@ import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 
-import java.time.LocalDate;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -18,7 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DisplayName("Tests for ZSpreadQuote")
 public class ZSpreadQuoteTest {
     private final Symbol<ZeroRateCurve> discountCurveSymbol = Symbol.of("Discount Curve", ZeroRateCurve.class);
-    private final Symbol<ZeroRateCurve> otherDiscountCurveSymbol = Symbol.of("Other Discount Curve", ZeroRateCurve.class);
+    private final Symbol<ZeroRateCurve> otherDiscountCurveSymbol = Symbol.of("Other Discount Curve",
+            ZeroRateCurve.class);
     private final Symbol<FactorPath<Double>> volatilitySymbol = Symbol.ofGenericType("Volatility", FactorPath.class);
 
     @Test

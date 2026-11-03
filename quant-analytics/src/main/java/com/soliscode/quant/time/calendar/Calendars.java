@@ -8,9 +8,6 @@ import com.soliscode.quant.time.calendar.us.SifmaUSCalendar;
 /// @since 1.0.0
 public final class Calendars {
 
-    private Calendars() {
-    }
-
     /// The calendar of recommended holidays published by SIFMA that applies to the trading of U.S.
     /// dollar-denominated government securities, mortgage- and asset-backed securities, over-the-counter
     /// investment-grade and high-yield corporate bonds, municipal bonds and secondary money market trading
@@ -29,4 +26,7 @@ public final class Calendars {
 
     /// The calendar to use by default when the actual holiday calendar is not known.
     public static final Calendar DEFAULT = WEEKENDS_ONLY;
+
+    private Calendars() {
+    }
 }

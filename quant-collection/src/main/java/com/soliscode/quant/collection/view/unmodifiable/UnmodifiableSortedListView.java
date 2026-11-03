@@ -1,14 +1,23 @@
 package com.soliscode.quant.collection.view.unmodifiable;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.list.SortedList;
-
 import java.io.Serial;
 import java.io.Serializable;
-import java.util.*;
-import java.util.function.*;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
+import java.util.ListIterator;
+import java.util.Spliterator;
+import java.util.function.Consumer;
+import java.util.function.IntFunction;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
+
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.collection.list.SortedList;
 
 /// A view of a [SortedList] object that does not allow any modifications.
 ///
@@ -25,14 +34,15 @@ public class UnmodifiableSortedListView<E> implements SortedList<E>, Serializabl
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /// The underlying sorted list that this view presents.
     final @NotNull SortedList<E> sorted;
 
     /// Creates an instance of `UnmodifiableSortedList` tat provides a view on the specified sorted list that does not
     /// allow modification.
     ///
-    /// @param sorted The sorted list to create the view on.
-    public UnmodifiableSortedListView(final @NotNull SortedList<E> sorted) {
-        this.sorted = sorted;
+    /// @param sortedArg The sorted list to create the view on.
+    public UnmodifiableSortedListView(final @NotNull SortedList<E> sortedArg) {
+        this.sorted = sortedArg;
     }
 
     @Override
@@ -99,7 +109,7 @@ public class UnmodifiableSortedListView<E> implements SortedList<E>, Serializabl
 
     @Override
     @Contract(pure=true)
-    public <T> T @NotNull [] toArray(T @NotNull [] a) {
+    public <T> T @NotNull [] toArray(final T @NotNull [] a) {
         return sorted.toArray(a);
     }
 
@@ -220,15 +230,15 @@ public class UnmodifiableSortedListView<E> implements SortedList<E>, Serializabl
 
     @Override
     @Contract(pure=true)
-    public @NotNull ListIterator<E> listIterator(int index) {
+    public @NotNull ListIterator<E> listIterator(final int index) {
         return new UnmodifiableListIterator<>(sorted.listIterator(index));
     }
 
     private static class UnmodifiableListIterator<E> implements ListIterator<E> {
         private final ListIterator<E> iterator;
 
-        public UnmodifiableListIterator(ListIterator<E> iterator) {
-            this.iterator = iterator;
+        public UnmodifiableListIterator(final ListIterator<E> iteratorArg) {
+            this.iterator = iteratorArg;
         }
 
         @Override
@@ -275,19 +285,19 @@ public class UnmodifiableSortedListView<E> implements SortedList<E>, Serializabl
 
         @Override
         @Contract(pure=true)
-        public void forEachRemaining(Consumer<? super E> action) {
+        public void forEachRemaining(final Consumer<? super E> action) {
             ListIterator.super.forEachRemaining(action);
         }
 
         @Override
         @Contract("_->fail")
-        public void set(E e) {
+        public void set(final E e) {
             throw new UnsupportedOperationException();
         }
 
         @Override
         @Contract("_->fail")
-        public void add(E e) {
+        public void add(final E e) {
             throw new UnsupportedOperationException();
         }
     }
@@ -338,7 +348,7 @@ public class UnmodifiableSortedListView<E> implements SortedList<E>, Serializabl
     }
 
     @Override
-    public int higherIndex(E e) {
+    public int higherIndex(final E e) {
         return sorted.higherIndex(e);
     }
 
@@ -348,7 +358,7 @@ public class UnmodifiableSortedListView<E> implements SortedList<E>, Serializabl
     }
 
     @Override
-    public @NotNull SortedList<E> subList(int fromIndex, int toIndex) {
+    public @NotNull SortedList<E> subList(final int fromIndex, final int toIndex) {
         return new UnmodifiableSortedListView<>(sorted.subList(fromIndex, toIndex));
     }
 
@@ -368,12 +378,12 @@ public class UnmodifiableSortedListView<E> implements SortedList<E>, Serializabl
     }
 
     @Override
-    public void addFirst(E e) {
+    public void addFirst(final E e) {
         throw new UnsupportedOperationException();
     }
 
     @Override
-    public void addLast(E e) {
+    public void addLast(final E e) {
         throw new UnsupportedOperationException();
     }
 
@@ -403,32 +413,32 @@ public class UnmodifiableSortedListView<E> implements SortedList<E>, Serializabl
     }
 
     @Override
-    public SortedList<E> subList(E from, boolean fromInclusive, E to, boolean toInclusive) {
+    public SortedList<E> subList(final E from, final boolean fromInclusive, final E to, final boolean toInclusive) {
         return new UnmodifiableSortedListView<>(sorted.subList(from, fromInclusive, to, toInclusive));
     }
 
     @Override
-    public SortedList<E> subList(E from, E to) {
+    public SortedList<E> subList(final E from, final E to) {
         return new UnmodifiableSortedListView<>(sorted.subList(from, to));
     }
 
     @Override
-    public SortedList<E> headList(E to, boolean inclusive) {
+    public SortedList<E> headList(final E to, final boolean inclusive) {
         return new UnmodifiableSortedListView<>(sorted.headList(to, inclusive));
     }
 
     @Override
-    public SortedList<E> headList(E to) {
+    public SortedList<E> headList(final E to) {
         return new UnmodifiableSortedListView<>(sorted.headList(to));
     }
 
     @Override
-    public SortedList<E> tailList(E from, boolean inclusive) {
+    public SortedList<E> tailList(final E from, final boolean inclusive) {
         return new UnmodifiableSortedListView<>(sorted.tailList(from, inclusive));
     }
 
     @Override
-    public SortedList<E> tailList(E from) {
+    public SortedList<E> tailList(final E from) {
         return new UnmodifiableSortedListView<>(sorted.tailList(from));
     }
 }

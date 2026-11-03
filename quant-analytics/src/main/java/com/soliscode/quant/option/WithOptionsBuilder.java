@@ -1,12 +1,12 @@
 package com.soliscode.quant.option;
 
+import java.util.List;
+import java.util.Optional;
+
 import com.soliscode.quant.core.builder.NestedAdder;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.OptionConventions;
-
-import java.util.List;
-import java.util.Optional;
 
 /**
  * A mix-in lass to allow builder for bond classes to include support for embedded options.

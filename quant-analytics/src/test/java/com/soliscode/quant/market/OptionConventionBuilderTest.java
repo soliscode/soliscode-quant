@@ -1,11 +1,16 @@
 package com.soliscode.quant.market;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import com.soliscode.quant.option.*;
-import com.soliscode.quant.option.style.AmericanOptionStyle;
 
-import java.time.LocalDate;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedPartialCallOption;
+import com.soliscode.quant.option.EmbeddedPutOption;
+import com.soliscode.quant.option.ExerciseStrategy;
+import com.soliscode.quant.option.style.AmericanOptionStyle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

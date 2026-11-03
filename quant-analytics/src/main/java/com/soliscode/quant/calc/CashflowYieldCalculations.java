@@ -1,8 +1,12 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
+
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.OptionConvention;
@@ -13,9 +17,6 @@ import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.rate.InterestRateBasis;
-
-import java.time.LocalDate;
-import java.util.List;
 
 /**
  * This class contains methods for performing yield calculations given a set of cashflows. It contains methods
@@ -325,7 +326,8 @@ public final class CashflowYieldCalculations {
             final OptionConvention optionConvention, final Scenario scenario) {
 
         return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate, options,
-                optionConvention, scenario, (presentDate, futureDate) -> yieldBasis.discountFactor(yield, presentDate, futureDate));
+                optionConvention, scenario, (presentDate, futureDate) -> yieldBasis.discountFactor(yield, presentDate,
+                        futureDate));
     }
 
     private static PVAnalysis<DerivativeStructure> presentValueFromCashflows(
@@ -334,7 +336,8 @@ public final class CashflowYieldCalculations {
             final OptionConvention optionConvention, final Scenario scenario) {
 
         return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate, options,
-                optionConvention, scenario, yield.createConstant(0.0), (presentDate, futureDate) -> yieldBasis.discountFactor(yield, presentDate, futureDate));
+                optionConvention, scenario, yield.createConstant(0.0), (presentDate,
+                        futureDate) -> yieldBasis.discountFactor(yield, presentDate, futureDate));
     }
 
     static double solveForYield(final double presentValue, final SolverConfig solverConfig,

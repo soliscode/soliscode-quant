@@ -26,10 +26,10 @@ public class CustomScenario implements Scenario {
 
     /**
      * Constructs a scenario based upon a map of factors.
-     * @param factorMap the factor map to use to construct the scenario.
+     * @param factorMapArg the factor map to use to construct the scenario.
      */
-    public CustomScenario(final TypedHashMap<String> factorMap) {
-        this.factorMap = factorMap;
+    public CustomScenario(final TypedHashMap<String> factorMapArg) {
+        this.factorMap = factorMapArg;
     }
 
     /**
@@ -62,11 +62,11 @@ public class CustomScenario implements Scenario {
         private final Symbol<?> overriddenKey;
         private final Object overriddenValue;
 
-        OverrideFactorScenario(final Scenario baseScenario, final Symbol<?> overriddenKey,
-                final Object overriddenValue) {
-            this.baseScenario = baseScenario;
-            this.overriddenKey = overriddenKey;
-            this.overriddenValue = overriddenValue;
+        OverrideFactorScenario(final Scenario baseScenarioArg, final Symbol<?> overriddenKeyArg,
+                final Object overriddenValueArg) {
+            this.baseScenario = baseScenarioArg;
+            this.overriddenKey = overriddenKeyArg;
+            this.overriddenValue = overriddenValueArg;
         }
 
         @Override

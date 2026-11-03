@@ -1,40 +1,52 @@
 package com.soliscode.quant.time.adjust;
 
+import java.time.LocalDate;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
 import com.soliscode.quant.time.calendar.Calendars;
 
-import java.time.LocalDate;
-import java.util.stream.Stream;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static com.soliscode.quant.time.Dates.date;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Test for FollowingBusinessDay class")
 public final class FollowingBusinessDayTest {
 
     public static Stream<Arguments> testDataProvider() {
         return Stream.of(
-            // CHECKSTYLE.OFF: LineLength
-            //           Unadjusted Date     Adjusted Date          Mod. Adj. Date       Notes
-            Arguments.of(date(2023,  4,  7), date(2023,   4,  7), date(2023,   4,  7), "Non-Holiday Weekday"),
-            Arguments.of(date(2023,  4,  8), date(2023,   4, 10), date(2023,   4, 10), "Saturday, normal weekend"),
-            Arguments.of(date(2023,  4,  9), date(2023,   4, 10), date(2023,   4, 10), "Sunday, normal weekend"),
-            Arguments.of(date(2023,  2, 18), date(2023,   2, 21), date(2023,   2, 21), "Saturday, Before Monday Holiday"),
-            Arguments.of(date(2023,  2, 19), date(2023,   2, 21), date(2023,   2, 21), "Sunday, Before Monday Holiday"),
-            Arguments.of(date(2023,  2, 20), date(2023,   2, 21), date(2023,   2, 21), "Monday Holiday"),
-            Arguments.of(date(2023,  7,  4), date(2023,   7,  5), date(2023,   7,  5), "Mid-Week Holiday"),
-            Arguments.of(date(2020, 12, 25), date(2020,  12, 28), date(2020,  12, 28), "Friday Holiday"),
-            Arguments.of(date(2020, 12, 26), date(2020,  12, 28), date(2020,  12, 28), "Saturday, After Friday Holiday"),
-            Arguments.of(date(2020, 12, 27), date(2020,  12, 28), date(2020,  12, 28), "Sunday, After Friday Holiday"),
-            Arguments.of(date(2023,  4, 30), date(2023,   5,  1), date(2023,   4, 28), "Sunday, Last Day Of Month"),
-            Arguments.of(date(2022,  7, 30), date(2022,   8,  1), date(2022,   7, 29), "Saturday, Second-To-Last Day Of Month"),
-            Arguments.of(date(2023,  4,  1), date(2023,   4,  3), date(2023,   4,  3), "Saturday, First Day Of Month"),
-            Arguments.of(date(2023,  4,  2), date(2023,   4,  3), date(2023,   4,  3), "Sunday, Second Day Of Month")
-            // CHECKSTYLE.ON: LineLength
+            Arguments.of(date(2023,  4,  7), date(2023,   4,  7), date(2023,   4,  7),
+                         "Non-Holiday Weekday"),
+            Arguments.of(date(2023,  4,  8), date(2023,   4, 10), date(2023,   4, 10),
+                         "Saturday, normal weekend"),
+            Arguments.of(date(2023,  4,  9), date(2023,   4, 10), date(2023,   4, 10),
+                         "Sunday, normal weekend"),
+            Arguments.of(date(2023,  2, 18), date(2023,   2, 21), date(2023,   2, 21),
+                         "Saturday, Before Monday Holiday"),
+            Arguments.of(date(2023,  2, 19), date(2023,   2, 21), date(2023,   2, 21),
+                         "Sunday, Before Monday Holiday"),
+            Arguments.of(date(2023,  2, 20), date(2023,   2, 21), date(2023,   2, 21),
+                         "Monday Holiday"),
+            Arguments.of(date(2023,  7,  4), date(2023,   7,  5), date(2023,   7,  5),
+                         "Mid-Week Holiday"),
+            Arguments.of(date(2020, 12, 25), date(2020,  12, 28), date(2020,  12, 28),
+                         "Friday Holiday"),
+            Arguments.of(date(2020, 12, 26), date(2020,  12, 28), date(2020,  12, 28),
+                         "Saturday, After Friday Holiday"),
+            Arguments.of(date(2020, 12, 27), date(2020,  12, 28), date(2020,  12, 28),
+                         "Sunday, After Friday Holiday"),
+            Arguments.of(date(2023,  4, 30), date(2023,   5,  1), date(2023,   4, 28),
+                         "Sunday, Last Day Of Month"),
+            Arguments.of(date(2022,  7, 30), date(2022,   8,  1), date(2022,   7, 29),
+                         "Saturday, Second-To-Last Day Of Month"),
+            Arguments.of(date(2023,  4,  1), date(2023,   4,  3), date(2023,   4,  3),
+                         "Saturday, First Day Of Month"),
+            Arguments.of(date(2023,  4,  2), date(2023,   4,  3), date(2023,   4,  3),
+                         "Sunday, Second Day Of Month")
         );
     }
 

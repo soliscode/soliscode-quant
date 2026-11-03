@@ -1,23 +1,28 @@
 package com.soliscode.quant.option.style;
 
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.option.*;
-
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedOptionEval;
+
+import static com.soliscode.quant.TestDataUtils.d;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static com.soliscode.quant.TestDataUtils.d;
 
 @DisplayName("Tests for EuropeanOptionStyle")
 public class EuropeanOptionStyleTest {
@@ -51,7 +56,6 @@ public class EuropeanOptionStyleTest {
 
     public static Stream<Arguments> getExerciseDatesProvider() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
             //           Expiration Date Notice, Trade Date      Exercise Dates
             Arguments.of(d(2022, 9, 4),  0,      d(2022, 5, 4),  List.of(d(2022, 9, 4))),
             Arguments.of(d(2022, 9, 4),  0,      d(2022, 9, 4),  Collections.emptyList()),
@@ -60,7 +64,6 @@ public class EuropeanOptionStyleTest {
             Arguments.of(d(2022, 9, 10), 5,      d(2022, 9, 5),  List.of(d(2022, 9, 10))),
             Arguments.of(d(2022, 9, 10), 5,      d(2022, 9, 6),  Collections.emptyList()),
             Arguments.of(d(2022, 9, 10), 0,      d(2022, 9, 11), Collections.emptyList())
-            //CHECKSTYLE.ON: LineLength
         );
      }
 
@@ -75,16 +78,21 @@ public class EuropeanOptionStyleTest {
 
     public static Stream<Arguments> getEvaluationsForModelTestData() {
         return Stream.of(
-            //CHECKSTYLE.OFF: LineLength
-            //           Expiration Date  Notice, Trade Date       Model Dates                               EvalDates
-            Arguments.of(d(2022, 9, 10),  0,      d(2022, 9,  9),  List.of(d(2022, 10, 15), d(2025, 11, 4)), List.of(d(2022, 9, 10))),
-            Arguments.of(d(2022, 9, 10),  5,      d(2022, 9,  5),  List.of(d(2022, 10, 15), d(2025, 11, 4)), List.of(d(2022, 9, 10))),
-            Arguments.of(d(2022, 9, 10),  0,      d(2022, 9,  11), List.of(d(2022, 10, 15), d(2025, 11, 4)), Collections.emptyList()),
-            Arguments.of(d(2022, 9, 10),  5,      d(2022, 9,  6),  List.of(d(2022, 10, 15), d(2025, 11, 4)), Collections.emptyList())
+            //           Expiration Date  Notice, Trade Date       Model Dates
+            //           EvalDates
+            Arguments.of(d(2022, 9, 10),  0,      d(2022, 9,  9),  List.of(d(2022, 10, 15), d(2025, 11, 4)),
+                         List.of(d(2022, 9, 10))),
+            Arguments.of(d(2022, 9, 10),  5,      d(2022, 9,  5),  List.of(d(2022, 10, 15), d(2025, 11, 4)),
+                         List.of(d(2022, 9, 10))),
+            Arguments.of(d(2022, 9, 10),  0,      d(2022, 9,  11), List.of(d(2022, 10, 15), d(2025, 11, 4)),
+                         Collections.emptyList()),
+            Arguments.of(d(2022, 9, 10),  5,      d(2022, 9,  6),  List.of(d(2022, 10, 15), d(2025, 11, 4)),
+                         Collections.emptyList())
         );
     }
 
-    @ParameterizedTest(name = "expiry = {0}, notice = {1}, trade = {2}, range start = {3}, range end = {4}, evals = {5}")
+    @ParameterizedTest(name = "expiry = {0}, notice = {1}, trade = {2}, range start = {3}, range end = {4}, "
+            + "evals = {5}")
     @MethodSource("getEvaluationsForModelTestData")
     public void testGetEvaluationsForModel(final LocalDate expirationDate, final int noticeDays,
             final LocalDate tradeDate, final List<LocalDate> modelDates, final List<LocalDate> evalDates) {
@@ -92,7 +100,8 @@ public class EuropeanOptionStyleTest {
         EuropeanOptionStyle style = new EuropeanOptionStyle(expirationDate, noticeDays);
         EmbeddedOption option = new EmbeddedFullCallOption(100.0, style, false);
 
-        List<EmbeddedOptionEval> expectedEvals = evalDates.stream().map(d -> new EmbeddedOptionEval(d, option)).collect(Collectors.toList());
+        List<EmbeddedOptionEval> expectedEvals = evalDates.stream().map(d -> new EmbeddedOptionEval(d, option))
+                .collect(Collectors.toList());
         List<EmbeddedOptionEval> actualEvals = style.getEvaluationsForModel(option, tradeDate, modelDates);
         assertThat(actualEvals).containsExactlyElementsOf(expectedEvals);
     }

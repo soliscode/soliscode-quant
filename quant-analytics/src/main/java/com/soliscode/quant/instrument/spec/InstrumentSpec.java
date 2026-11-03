@@ -1,22 +1,47 @@
 package com.soliscode.quant.instrument.spec;
 
+import java.util.function.Supplier;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.market.Market;
 
-import java.util.function.Supplier;
-
+/// The base class for instrument specifications. A specification sets the default values in an instrument builder
+/// and builds the instrument from the builder.
+///
+/// @param <B> The type of the instrument builder.
+/// @param <M> The type of the market the instrument trades in.
+/// @param <I> The type of the instrument.
 public abstract class InstrumentSpec<B extends Instrument.Builder<B, M, I>, M extends Market, I extends Instrument<M>> {
 
-    static public Supplier<IncompleteBuilderException> missingField(final String fieldName) {
+    /// Creates a new `InstrumentSpec`.
+    public InstrumentSpec() {
+    }
+
+    /// Returns a supplier of the exception thrown when a required field has not been set in a builder.
+    ///
+    /// @param fieldName The name of the missing field, used in the exception message.
+    /// @return A supplier of an [IncompleteBuilderException] for the field.
+    public static Supplier<IncompleteBuilderException> missingField(final String fieldName) {
         return () -> new IncompleteBuilderException("Missing field " + fieldName);
     }
 
-    abstract public void setDefaults(B builder);
+    /// Sets the default values for this specification in the builder.
+    ///
+    /// @param builder The builder to set the default values in.
+    public abstract void setDefaults(B builder);
 
-    abstract public I build(B builder);
+    /// Builds the instrument from the values set in the builder.
+    ///
+    /// @param builder The builder holding the values for the instrument.
+    /// @return The instrument.
+    public abstract I build(B builder);
 
-    protected void setDefaultsFromMarket(Instrument.Builder<B, M, I> builder, final M market) {
+    /// Sets the market in the builder, and the market's default holiday calendar.
+    ///
+    /// @param builder The builder to set the values in.
+    /// @param market  The market to take the values from.
+    protected void setDefaultsFromMarket(final Instrument.Builder<B, M, I> builder, final M market) {
         builder.setMarket(market);
         builder.setHolidayCalendar(market.getDefaultCalendar());
     }

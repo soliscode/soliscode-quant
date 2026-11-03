@@ -1,11 +1,11 @@
 package com.soliscode.quant.rate;
 
+import java.time.LocalDate;
+import java.util.Objects;
+
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.Objects;
 
 /// This class holds the information required to calculate the future value of money based upon
 /// the accrual of interest.
@@ -33,16 +33,17 @@ public class InterestRateBasis {
     /**
      * Fields constructor for interest rate basis objects.
      *
-     * @param dayCount The day count method for the basis.
-     * @param frequency The compounding frequency for the basis.
-     * @param compounding The compounding method for the basis.
+     * @param dayCountArg The day count method for the basis.
+     * @param frequencyArg The compounding frequency for the basis.
+     * @param compoundingArg The compounding method for the basis.
      * @throws NullPointerException if any of the arguments are null.
      */
-    public InterestRateBasis(final DayCount dayCount, final Compounding compounding, final Frequency frequency) {
-        Preconditions.notNull(dayCount, compounding, frequency);
-        this.dayCount = dayCount;
-        this.compounding = compounding;
-        this.frequency = frequency;
+    public InterestRateBasis(final DayCount dayCountArg, final Compounding compoundingArg,
+        final Frequency frequencyArg) {
+        Preconditions.notNull(dayCountArg, compoundingArg, frequencyArg);
+        this.dayCount = dayCountArg;
+        this.compounding = compoundingArg;
+        this.frequency = frequencyArg;
     }
 
     /**

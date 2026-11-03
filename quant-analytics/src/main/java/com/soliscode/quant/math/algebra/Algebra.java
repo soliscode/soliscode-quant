@@ -128,7 +128,7 @@ public interface Algebra<N> {
      */
     N multiply(N x, N y);
 
-   /**
+    /**
      * Multiplies an instance of the numeric type and a primitive {@code double} and returns the result.
      * <p>
      * \( f(x,y) = x y \)
@@ -277,7 +277,7 @@ public interface Algebra<N> {
      */
     N pow(double x, N y);
 
-     /**
+    /**
      * Returns the result of the value of a numeric instance raised to th power of a double value.
      * <p>
      * \( f(x) = x^y \)

@@ -1,15 +1,19 @@
 package com.soliscode.quant.test.contract;
 
+import java.util.Arrays;
+import java.util.Collection;
+
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.TestFactory;
+
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.breakable.Break;
 import com.soliscode.quant.test.breakable.BreakableIterable;
 import com.soliscode.quant.test.contract.iterable.IterableContract;
 import com.soliscode.quant.test.contract.support.WithIntegerElement;
-
-import java.util.Arrays;
-import java.util.Collection;
 
 /// Tests for the IterableContract class.
 ///
@@ -39,7 +43,7 @@ public class IterableContractTest extends AbstractContractTest<Integer, Breakabl
 
     @SuppressWarnings("unchecked")
     @Override
-    protected @NotNull DynamicBrokenIterableContract createTest(Break b) {
+    protected @NotNull DynamicBrokenIterableContract createTest(final Break b) {
         return new DynamicBrokenIterableContract(b);
     }
 
@@ -64,7 +68,8 @@ public class IterableContractTest extends AbstractContractTest<Integer, Breakabl
                         BreakableIterable.FOR_EACH_DOES_NOT_CALL_ACTION,
                         DynamicBrokenIterableContract::testForEachWithNullAction),
 
-                failingTest("testForEachWithNullAction() fails with FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT break",
+                failingTest("testForEachWithNullAction() fails with"
+                        + " FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT break",
                         BreakableIterable.FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT,
                         DynamicBrokenIterableContract::testForEachWithNullAction)
 

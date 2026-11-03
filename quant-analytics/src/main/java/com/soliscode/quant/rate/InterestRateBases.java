@@ -3,7 +3,6 @@ package com.soliscode.quant.rate;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
-
 /// This class contains static values representing each of the most common interest rate bases for various markets.
 /// @see InterestRateBasis
 ///
@@ -11,9 +10,6 @@ import com.soliscode.quant.time.daycount.DayCounts;
 /// @since 1.0.0
 
 public final class InterestRateBases {
-
-    private InterestRateBases() {
-    }
 
     /// The default interest rate basis to use when none is specified.
     public static final InterestRateBasis DEFAULT = new InterestRateBasis(
@@ -28,4 +24,7 @@ public final class InterestRateBases {
     /// The interest rate basis for all U.S.Treasury bonds.
     public static final InterestRateBasis US_TREASURY_BOND = new InterestRateBasis(
         DayCounts.ACTUAL_ACTUAL_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
+
+    private InterestRateBases() {
+    }
 }

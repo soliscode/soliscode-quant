@@ -1,8 +1,8 @@
 package com.soliscode.quant.model;
 
-import com.soliscode.quant.core.util.Preconditions;
-
 import java.time.LocalDate;
+
+import com.soliscode.quant.core.util.Preconditions;
 
 /**
  * Factor path for factors with a constant value for all dates.
@@ -16,11 +16,11 @@ public class ConstantFactorPath<T> implements FactorPath<T> {
 
     /**
      * Construct a factor path with a constant value.
-     * @param factor The constant value of the factor.
+     * @param factorArg The constant value of the factor.
      */
-    public ConstantFactorPath(final T factor) {
-        Preconditions.notNull(factor);
-        this.factor = factor;
+    public ConstantFactorPath(final T factorArg) {
+        Preconditions.notNull(factorArg);
+        this.factor = factorArg;
     }
 
     /**

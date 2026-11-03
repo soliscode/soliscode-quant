@@ -1,13 +1,15 @@
 package com.soliscode.quant.cashflows;
 
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Optional;
+
 import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.FloatingRate;
 import com.soliscode.quant.schedule.SchedulePeriod;
-
-import java.time.LocalDate;
-import java.util.*;
 
 /**
  * The cashflow that results from the payment of a coupon based upon a floating coupon rate.

@@ -54,15 +54,17 @@ public enum ExerciseStrategy {
     */
     ALWAYS_FULL(ExercisePolicy.ALWAYS, PartialExercisePortion.FULL);
 
-    ExerciseStrategy(final ExercisePolicy policy, final PartialExercisePortion partialPortion) {
-        this.policy = policy;
-        this.partialPortion = partialPortion;
-    }
-
     private final ExercisePolicy policy;
     private final PartialExercisePortion partialPortion;
 
+    ExerciseStrategy(final ExercisePolicy policyArg, final PartialExercisePortion partialPortionArg) {
+        this.policy = policyArg;
+        this.partialPortion = partialPortionArg;
+    }
+
     /**
+     * Returns the exercise policy of this strategy.
+     *
      * @return the policy
      */
     public ExercisePolicy getPolicy() {
@@ -70,6 +72,8 @@ public enum ExerciseStrategy {
     }
 
     /**
+     * Returns the partial exercise portion of this strategy.
+     *
      * @return the partialPortion
      */
     public PartialExercisePortion getPartialPortion() {

@@ -16,7 +16,9 @@
 
 package com.soliscode.quant.collection.map;
 
-import java.util.*;
+import java.util.Comparator;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 
 /// A map class that safely holds and allows retrieval of objects of different types without casting. The value type
 /// is stored in the class used as a key. This key allows checking of the type on insertion to guarantee that the
@@ -37,7 +39,11 @@ public final class TypedTreeMap<K> extends AbstractTypedNavigableMap<K> {
         this.map = new TreeMap<>();
     }
 
-    public TypedTreeMap(Comparator<? super K> comparator) {
+    /// Creates an empty typed map, backed by a tree map, whose entries are ordered by applying the comparator to
+    /// the keys of the typed keys.
+    ///
+    /// @param comparator the comparator for the keys
+    public TypedTreeMap(final Comparator<? super K> comparator) {
         this.map = new TreeMap<>(TypedKey.compareByKey(comparator));
     }
 

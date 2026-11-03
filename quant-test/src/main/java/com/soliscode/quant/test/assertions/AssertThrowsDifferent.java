@@ -16,12 +16,12 @@
 
 package com.soliscode.quant.test.assertions;
 
-import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.function.Executable;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Supplier;
+
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.function.Executable;
 
 import static java.lang.String.format;
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 ///
 /// @author evanbergstrom
 /// @since 1.0
-public class AssertThrowsDifferent {
+public final class AssertThrowsDifferent {
 
     private AssertThrowsDifferent() {}
 
@@ -93,9 +93,8 @@ public class AssertThrowsDifferent {
                                              final @NotNull Executable executable, final Object messageOrSupplier) {
         try {
             executable.execute();
-        }
-        catch (Throwable actualException) {
-            for (Class<?> expectedType : prohibitedTypes) {
+        } catch (final Throwable actualException) {
+            for (final Class<?> expectedType : prohibitedTypes) {
                 if (expectedType.isInstance(actualException)) {
                     throw assertionFailure()
                             .message(messageOrSupplier)

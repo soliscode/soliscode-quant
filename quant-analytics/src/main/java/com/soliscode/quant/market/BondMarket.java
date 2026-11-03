@@ -1,6 +1,11 @@
 package com.soliscode.quant.market;
 
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
@@ -9,10 +14,6 @@ import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
-
-import java.time.LocalDate;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Contains the conventions and default values for a bond market. The predefined `BondMarket` instances can be
@@ -130,7 +131,7 @@ public interface BondMarket extends Market {
      * @param noticeDays the number of days of notice.
      * @return a new instance of Market.
      */
-    default BondMarket withCallNoticeDays(int noticeDays) {
+    default BondMarket withCallNoticeDays(final int noticeDays) {
         return new Builder(this).setDefaultCallNoticeDays(noticeDays).build();
     }
 
@@ -147,7 +148,7 @@ public interface BondMarket extends Market {
      */
     class Builder implements com.soliscode.quant.core.builder.Builder<Builder, BondMarket> {
 
-        private static final AtomicInteger anonymousMarketNumber = new AtomicInteger();
+        private static final AtomicInteger ANONYMOUS_MARKET_NUMBER = new AtomicInteger();
 
         private Optional<String> nameOption;
         private Optional<Calendar> defaultCalendarOption;
@@ -391,7 +392,7 @@ public interface BondMarket extends Market {
         }
 
         private static String getAnonymousMarketName() {
-            return "market-" + anonymousMarketNumber.getAndIncrement();
+            return "market-" + ANONYMOUS_MARKET_NUMBER.getAndIncrement();
         }
     }
 }

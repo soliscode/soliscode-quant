@@ -1,11 +1,11 @@
 package com.soliscode.quant.option;
 
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -14,7 +14,7 @@ public class PartialExercisePortionTest {
 
     private static Stream<Arguments> getArgsProvider()  {
         return Stream.of(
-                    //   Partial, Remaining, None,   Proportional,  Full
+            //           Partial, Remaining, None,   Proportional,  Full
             Arguments.of(0.0,     100.0,     0.0,    0.0,           100.0),
             Arguments.of(100.0,   100.0,     0.0,    100.0,         100.0),
             Arguments.of(10.0,    100.0,      0.0,   10.0,          100.0)

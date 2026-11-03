@@ -1,7 +1,10 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.quote.Quote;
@@ -12,8 +15,6 @@ import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
-
-import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

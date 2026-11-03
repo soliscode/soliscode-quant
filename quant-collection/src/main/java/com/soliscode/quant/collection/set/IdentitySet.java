@@ -16,18 +16,31 @@
 
 package com.soliscode.quant.collection.set;
 
+import java.util.AbstractSet;
+import java.util.Collection;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.Map;
+
 import org.jetbrains.annotations.NotNull;
 
-import java.util.*;
-
+/// A mutable set that compares its elements by identity (`==`) rather than by `equals`, backed by an
+/// [IdentityHashMap].
+///
+/// @param <E> the type of the elements
 public class IdentitySet<E> extends AbstractSet<E> {
 
     private final Map<E, ?> elements;
 
+    /// Creates an empty set.
     public IdentitySet() {
         this.elements = new IdentityHashMap<>();
     }
 
+    /// Creates a set containing the elements of the collection, compared by identity.
+    ///
+    /// @param c the elements to add
+    /// @throws NullPointerException if the collection is null
     public IdentitySet(final Collection<? extends E> c) {
         this.elements = new IdentityHashMap<>();
         c.forEach((e) -> elements.put(e, null));

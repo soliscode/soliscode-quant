@@ -76,7 +76,8 @@ public interface Builder<B, C> {
     ///
     /// @return a copy of the builder.
     /// @throws UnsupportedOperationException if this method is not supported.
-    @NotNull @Contract(pure=true)
+    @NotNull
+    @Contract(pure=true)
     default B copy() {
         throw new UnsupportedOperationException();
     }

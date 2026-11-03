@@ -1,9 +1,9 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.jetbrains.annotations.NotNull;
-
-import java.time.LocalDate;
 
 /// The base interface for the different types of bond analysis.
 ///

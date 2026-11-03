@@ -1,13 +1,13 @@
 package com.soliscode.quant.collection.proxy;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.SequencedCollection;
 
-/// This class proxies an original SequencedCollection and passes all of the method calls through to the original object.
-/// It is used to provide default a implementations when creating a wrapper class for SequencedCollection objects, to
-/// avoid code duplication. Classes that extend this class only need to implement methods where the behavior differs
-/// from the wrapped object.
+import org.jetbrains.annotations.NotNull;
+
+/// This class proxies an original SequencedCollection and passes all of the method calls through to the original
+/// object. It is used to provide default a implementations when creating a wrapper class for SequencedCollection
+/// objects, to avoid code duplication. Classes that extend this class only need to implement methods where the
+/// behavior differs from the wrapped object.
 ///
 /// @param <E> The type of the element in the sequenced collection.
 /// @author evanbergstrom
@@ -18,7 +18,7 @@ public class SequencedCollectionProxy<E> extends CollectionProxy<E> implements S
 
     /// Creates a proxy SequencedCollection that passes all methods called through to the original collection.
     /// @param original the original sequenced collection being proxied.
-    public SequencedCollectionProxy(@NotNull SequencedCollection<E> original) {
+    public SequencedCollectionProxy(final @NotNull SequencedCollection<E> original) {
         super(original);
         this.sequenced = original;
     }
@@ -40,7 +40,7 @@ public class SequencedCollectionProxy<E> extends CollectionProxy<E> implements S
      * {@inheritDoc}
      */
     @Override
-    public void addFirst(E e) {
+    public void addFirst(final E e) {
         sequenced.addFirst(e);
     }
 
@@ -48,7 +48,7 @@ public class SequencedCollectionProxy<E> extends CollectionProxy<E> implements S
      * {@inheritDoc}
      */
     @Override
-    public void addLast(E e) {
+    public void addLast(final E e) {
         sequenced.addLast(e);
     }
 

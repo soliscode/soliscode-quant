@@ -16,11 +16,13 @@
 
 package com.soliscode.quant.collection.list;
 
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Function;
+
 import com.soliscode.quant.collection.Compare;
 import com.soliscode.quant.core.util.Preconditions;
-
-import java.util.*;
-import java.util.function.Function;
 
 /// Finds sublist based upon value ranges in an ordered list. This class is optimized for finding sequential sub-ranges
 /// while walking a list. It will begin the search for the sub-range starting in the location of the most recently
@@ -42,25 +44,25 @@ public class MappedListCursor<E, T> {
     private List<E> subList;
 
     /// Creates a list cursor on a list with a starting index of 0 (zero).
-    /// @param mapper  The mapping function to use.
-    /// @param list    The underlying list.
-    /// @param compare The comparator that defines the order of the mapped values.
-    public MappedListCursor(final List<E> list, final Function<E, T> mapper, final Comparator<T> compare) {
-        this(list, 0, mapper, compare);
-        Preconditions.notNull(list, mapper);
+    /// @param mapperArg  The mapping function to use.
+    /// @param listArg    The underlying list.
+    /// @param compareArg The comparator that defines the order of the mapped values.
+    public MappedListCursor(final List<E> listArg, final Function<E, T> mapperArg, final Comparator<T> compareArg) {
+        this(listArg, 0, mapperArg, compareArg);
+        Preconditions.notNull(listArg, mapperArg);
     }
 
     /// Creates a list cursor on a list with a starting index.
-    /// @param list       The underlying list.
+    /// @param listArg       The underlying list.
     /// @param startIndex The starting index for the searches.
-    /// @param mapper     the mapping function to use.
-    /// @param compare The comparator that defines the order of the mapped values.
-    public MappedListCursor(final List<E> list, final int startIndex, final Function<E, T> mapper,
-            final Comparator<T> compare) {
-        Preconditions.notNull(list, mapper, compare);
-        this.list = list;
-        this.mapper = mapper;
-        this.compare = compare;
+    /// @param mapperArg     the mapping function to use.
+    /// @param compareArg The comparator that defines the order of the mapped values.
+    public MappedListCursor(final List<E> listArg, final int startIndex, final Function<E, T> mapperArg,
+            final Comparator<T> compareArg) {
+        Preconditions.notNull(listArg, mapperArg, compareArg);
+        this.list = listArg;
+        this.mapper = mapperArg;
+        this.compare = compareArg;
         this.fromIndex = startIndex;
         this.toIndex = startIndex;
         this.subList = Collections.emptyList();

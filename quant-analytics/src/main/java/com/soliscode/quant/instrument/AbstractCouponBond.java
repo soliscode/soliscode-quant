@@ -1,5 +1,8 @@
 package com.soliscode.quant.instrument;
 
+import java.time.LocalDate;
+import java.util.Optional;
+
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.rate.Compounding;
@@ -9,9 +12,6 @@ import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import java.time.LocalDate;
-import java.util.Optional;
 
 /**
  * The implementation base class for instruments that model coupon paying bonds. Subclasses of CouponBond
@@ -43,22 +43,22 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
      * @param offeringYield         Yield of the bond based upon it's offering price.
      * @param offeringPrice         Price at offering.
      * @param priceConvention       The convention used to quote the price of the bond.
-     * @param dateAdjustment        The date adjustment methodology used to move settlement to a business day.
-     * @param rollConvention        The convention used to determine coupon dates that occur at the end of the month.
-     * @param firstRegularDate      The first regular coupon date after an irregular first period.
-     * @param lastRegularDate       The last regular coupon date before an irregular last period.
+     * @param dateAdjustmentArg     The date adjustment methodology used to move settlement to a business day.
+     * @param rollConventionArg     The convention used to determine coupon dates that occur at the end of the month.
+     * @param firstRegularDateArg   The first regular coupon date after an irregular first period.
+     * @param lastRegularDateArg    The last regular coupon date before an irregular last period.
      */
     protected AbstractCouponBond(final BondMarket market, final LocalDate firstSettleDate, final LocalDate maturityDate,
                 final Calendar calendar, final InterestRateBasis yieldBasis, final double originalNotional,
-                final DateAdjustment dateAdjustment, final RollConvention rollConvention,
-                final Optional<LocalDate> firstRegularDate, final Optional<LocalDate> lastRegularDate,
+                final DateAdjustment dateAdjustmentArg, final RollConvention rollConventionArg,
+                final Optional<LocalDate> firstRegularDateArg, final Optional<LocalDate> lastRegularDateArg,
                 final double offeringYield, final double offeringPrice, final PriceConvention priceConvention) {
         super(market, firstSettleDate, maturityDate, calendar, yieldBasis, originalNotional,
                 offeringYield, offeringPrice, priceConvention);
-        this.dateAdjustment = dateAdjustment;
-        this.rollConvention = rollConvention;
-        this.firstRegularDate = firstRegularDate;
-        this.lastRegularDate = lastRegularDate;
+        this.dateAdjustment = dateAdjustmentArg;
+        this.rollConvention = rollConventionArg;
+        this.firstRegularDate = firstRegularDateArg;
+        this.lastRegularDate = lastRegularDateArg;
     }
 
     /**
@@ -178,7 +178,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
             return self();
         }
 
-                /**
+        /**
          * {@inheritDoc}
          */
         @Override
@@ -242,6 +242,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
         /**
          * {@inheritDoc}
          */
+        @Override
         public B setDateAdjustment(final DateAdjustment dateAdjustment) {
             this.dateAdjustmentOption = Optional.of(dateAdjustment);
             return self();
@@ -260,6 +261,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
         /**
          * {@inheritDoc}
          */
+        @Override
         public final B setRollConvention(final RollConvention rollConvention) {
             this.rollConventionOption = Optional.of(rollConvention);
             return self();
@@ -298,6 +300,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
         /**
          * {@inheritDoc}
          */
+        @Override
         public final B setLastRegularDate(final LocalDate lastRegularDate) {
             this.firstRegularDateOption = Optional.of(lastRegularDate);
             return self();

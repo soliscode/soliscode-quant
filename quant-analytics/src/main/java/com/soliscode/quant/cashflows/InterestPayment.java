@@ -1,8 +1,8 @@
 package com.soliscode.quant.cashflows;
 
-import com.soliscode.quant.model.Scenario;
-
 import java.time.LocalDate;
+
+import com.soliscode.quant.model.Scenario;
 
 /**
  * This is the interface for all interest payment cashflow classes.
@@ -30,7 +30,8 @@ public interface InterestPayment extends Cashflow {
      * For interest payments, this value will always be zero.
      * @return always returns zero.
      */
-    default double getNotionalAmount(Scenario scenario, double notional) {
+    @Override
+    default double getNotionalAmount(final Scenario scenario, final double notional) {
         return 0.0;
     }
 
@@ -54,7 +55,7 @@ public interface InterestPayment extends Cashflow {
      * {@inheritDoc}
      */
     @Override
-    default boolean isPending(LocalDate date, boolean inclusive) {
+    default boolean isPending(final LocalDate date, final boolean inclusive) {
         return !hasOccurred(date, !inclusive) && !isExCoupon(date);
     }
 
@@ -108,7 +109,7 @@ public interface InterestPayment extends Cashflow {
      * @param settleDate The settlement date.
      * @return {@code true} if the date is in the accrual period, {@code false} if it is not.
       */
-    default boolean isInPeriod(LocalDate settleDate) {
+    default boolean isInPeriod(final LocalDate settleDate) {
         return !settleDate.isBefore(getAccrualStartDate()) && settleDate.isBefore(getAccrualEndDate());
     }
 }

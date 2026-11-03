@@ -16,9 +16,9 @@
 
 package com.soliscode.quant.test.interfaces;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.util.Collection;
+
+import org.jetbrains.annotations.NotNull;
 
 /// Utility class that helps create interface-narrowing views on objects.
 ///

@@ -1,13 +1,12 @@
 package com.soliscode.quant.collection.view.sync;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.list.SortedList;
-
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Iterator;
 import java.util.Spliterator;
 import java.util.function.Consumer;
+
+import org.jetbrains.annotations.NotNull;
 
 /// A wrapper class for iterable objects that synchronizes all of the operations on the wrapped instance.
 /// @param <E> the element type
@@ -18,24 +17,26 @@ public class SynchronizedIterableView<E> implements Iterable<E>, Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /// The underlying iterable that this view synchronizes.
     private final Iterable<E> iterable;
+    /// The object that the operations are synchronized on.
     private final Object mutex;
 
     /// Creates a synchronization wrapper class for an iterable list. The operations will be synchronized on the
     /// iterable object being wrapped.
-    /// @param iterable the iterable to wrap.
-    public SynchronizedIterableView(final Iterable<E> iterable) {
-        this.iterable = iterable;
+    /// @param iterableArg the iterable to wrap.
+    public SynchronizedIterableView(final Iterable<E> iterableArg) {
+        this.iterable = iterableArg;
         this.mutex= this;
     }
 
     /// Creates a synchronization wrapper class for an iterable list. The operations will be synchronized on the
     /// mutex object specified.
-    /// @param iterable the iterable to wrap.
-    /// @param mutex the object to use to synchronize the iterable.
-    public SynchronizedIterableView(final Iterable<E> iterable, Object mutex) {
-        this.iterable = iterable;
-        this.mutex= mutex;
+    /// @param iterableArg the iterable to wrap.
+    /// @param mutexArg the object to use to synchronize the iterable.
+    public SynchronizedIterableView(final Iterable<E> iterableArg, final Object mutexArg) {
+        this.iterable = iterableArg;
+        this.mutex= mutexArg;
     }
 
     /// {@inheritDoc}
@@ -48,7 +49,7 @@ public class SynchronizedIterableView<E> implements Iterable<E>, Serializable {
     /// {@inheritDoc}
     /// @implSpec This method is synchronized on this object or an external mutex.
     @Override
-    public void forEach(Consumer<? super E> action) {
+    public void forEach(final Consumer<? super E> action) {
         synchronized (mutex) {
             iterable.forEach(action);
         }

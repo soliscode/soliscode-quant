@@ -1,22 +1,26 @@
 package com.soliscode.quant.time.calendar;
 
-import one.util.streamex.StreamEx;
+import java.time.LocalDate;
+import java.time.Period;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
 import com.soliscode.quant.time.TemporalUnitAmount;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.us.SifmaUSCalendar;
 
-import java.time.LocalDate;
-import java.time.Period;
-import java.time.temporal.ChronoUnit;
-import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import one.util.streamex.StreamEx;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,8 +29,8 @@ public abstract class AbstractCalendarTest {
     /** Calendar instance used in tests. */
     private Calendar calendar;
 
-    protected AbstractCalendarTest(final Calendar calendar) {
-        this.calendar = calendar;
+    protected AbstractCalendarTest(final Calendar calendarArg) {
+        this.calendar = calendarArg;
     }
 
     protected Calendar getCalendar() {
@@ -109,9 +113,9 @@ public abstract class AbstractCalendarTest {
         LocalDate date = LocalDate.of(2021, 2, 15);
         List<Arguments> arguments = new ArrayList<>();
         ChronoUnit[] units = new ChronoUnit[]{ChronoUnit.DAYS, ChronoUnit.MONTHS, ChronoUnit.YEARS};
-        for (ChronoUnit unit : units) {
+        for (final ChronoUnit unit : units) {
             for (int i = 0; i < 6; i++) {
-                for (DateAdjustment adjuster: DateAdjustments.values()) {
+                for (final DateAdjustment adjuster: DateAdjustments.values()) {
                     arguments.add(Arguments.of(unit, i, adjuster, date));
                 }
             }

@@ -1,11 +1,12 @@
 package com.soliscode.quant.model.curve.interpolate;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import com.soliscode.quant.model.curve.DiscreteCurve;
 
-import java.util.List;
+import com.soliscode.quant.model.curve.DiscreteCurve;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -46,7 +47,7 @@ public class LinearInterpolatorTest {
     @ParameterizedTest(name = "{index}: Throws on bad x value {2}")
     @CsvSource({
         "0, 1, 0.5",
-        "0, 1, 3.5",
+        "0, 1, 3.5"
     })
     public void testInterpolateThrowsOnBadXValue(final int low, final int high, final double x) {
         Interpolator interpolator = new LinearInterpolator(points);

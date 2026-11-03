@@ -1,14 +1,15 @@
 package com.soliscode.quant.market.quote;
 
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Optional;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;
-
-import java.time.LocalDate;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Quote for an instrument on a market by price.
@@ -32,13 +33,13 @@ public class PriceQuote extends AbstractQuote {
      *      .build();
      * ```
      *
-     * @param price  The price that was quoted to the market.
+     * @param priceArg  The price that was quoted to the market.
      * @param tradeDate  The trade date for the quote.
      * @param market The market the price was quoted on.
      * @throws NullPointerException if the {@code tradeDate} or {@code market} parameters are null.
      */
-    public PriceQuote(final double price, final LocalDate tradeDate, final Market market) {
-        this(price, tradeDate, market.getSettleDate(tradeDate), market);
+    public PriceQuote(final double priceArg, final LocalDate tradeDate, final Market market) {
+        this(priceArg, tradeDate, market.getSettleDate(tradeDate), market);
     }
 
     /**
@@ -54,15 +55,16 @@ public class PriceQuote extends AbstractQuote {
      *      .build();
      * ```
      *
-     * @param price  The price that was quoted to the market.
+     * @param priceArg  The price that was quoted to the market.
      * @param tradeDate  The trade date for the quote.
      * @param settleDate  The settlement date for the quote.
      * @param market The market the price was quoted on.
      * @throws NullPointerException if the {@code tradeDate}, {@code settleDate}, or {@code market} parameters are null.
      */
-    public PriceQuote(final double price, final LocalDate tradeDate, final LocalDate settleDate, final Market market) {
+    public PriceQuote(final double priceArg, final LocalDate tradeDate, final LocalDate settleDate,
+        final Market market) {
         super(tradeDate, settleDate, market);
-        this.price = price;
+        this.price = priceArg;
     }
 
     /**

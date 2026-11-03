@@ -16,13 +16,13 @@
 
 package com.soliscode.quant.test.assertions.actions;
 
+import java.util.Collection;
+import java.util.function.Supplier;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import com.soliscode.quant.test.util.IterableTestOps;
 
-import java.util.Collection;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
+import com.soliscode.quant.test.util.IterableTestOps;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
@@ -39,43 +39,44 @@ import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 /// collection.forEach(consumer);
 /// consumer.assertCheck();
 /// ```
-/// @param <T>
+/// @param <T> the type of the objects consumed.
 /// @author evanbergstrom
 /// @since 1.0
 /// @see AssertActions
-/// @see Consumer
+/// @see java.util.function.Consumer
 public class AssertConsumeExactly<T> implements AssertConsumer<T> {
 
     private final @NotNull Collection<T> expected;
     private final @Nullable Object messageOrSupplier;
 
     /// A consumer that checks that is consumes a specified set of objects.
-    /// @param expected the set of objects that should be consumed.
-    public AssertConsumeExactly(final @NotNull Iterable<T> expected) {
-        this.expected = IterableTestOps.asCollection(expected);
+    /// @param expectedArg the set of objects that should be consumed.
+    public AssertConsumeExactly(final @NotNull Iterable<T> expectedArg) {
+        this.expected = IterableTestOps.asCollection(expectedArg);
         this.messageOrSupplier = null;
     }
 
     /// A consumer that checks that is consumes a specified set of objects. This constructor allows specification of
     /// a string to be included in the exception of the assertion fails.
-    /// @param expected the set of objects that should be consumed.
+    /// @param expectedArg the set of objects that should be consumed.
     /// @param message the text to include in the exception.
-    public AssertConsumeExactly(final @NotNull Iterable<T> expected, final @Nullable String message) {
-        this.expected = IterableTestOps.asCollection(expected);
+    public AssertConsumeExactly(final @NotNull Iterable<T> expectedArg, final @Nullable String message) {
+        this.expected = IterableTestOps.asCollection(expectedArg);
         this.messageOrSupplier = message;
     }
 
     /// A consumer that checks that is consumes a specified set of objects. This constructor allows specification of
     /// a supplier of a message to be included in the exception.
-    /// @param expected the set of objects that should be consumed.
+    /// @param expectedArg the set of objects that should be consumed.
     /// @param messageSupplier the supplier of the text to include in the exception.
-    public AssertConsumeExactly(final @NotNull Iterable<T> expected, final @Nullable Supplier<String> messageSupplier) {
-        this.expected = IterableTestOps.asCollection(expected);
+    public AssertConsumeExactly(final @NotNull Iterable<T> expectedArg,
+                                final @Nullable Supplier<String> messageSupplier) {
+        this.expected = IterableTestOps.asCollection(expectedArg);
         this.messageOrSupplier = messageSupplier;
     }
 
     @Override
-    public void accept(T e) {
+    public void accept(final T e) {
         if (expected.contains(e)) {
             expected.remove(e);
         } else {

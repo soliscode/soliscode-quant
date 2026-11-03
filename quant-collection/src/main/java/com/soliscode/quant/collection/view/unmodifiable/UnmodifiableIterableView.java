@@ -16,11 +16,12 @@
 
 package com.soliscode.quant.collection.view.unmodifiable;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.collection.proxy.IterableProxy;
+import java.util.Iterator;
+import java.util.Objects;
 
-import java.util.*;
-import java.util.function.Consumer;
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.collection.proxy.IterableProxy;
 
 /// A view of an [Iterable] object that does not allow any modifications.The only modifying method for an iterable is
 /// `remove` method on the [Iterator]. This view returns a view on the iterator that prevents the `remove` method

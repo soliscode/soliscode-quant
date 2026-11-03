@@ -1,10 +1,12 @@
 package com.soliscode.quant.collection;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.time.LocalDate;
-import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

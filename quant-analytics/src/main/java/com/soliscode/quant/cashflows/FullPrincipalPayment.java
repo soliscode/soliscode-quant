@@ -1,12 +1,12 @@
 package com.soliscode.quant.cashflows;
 
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.market.Symbol;
-import com.soliscode.quant.model.Scenario;
-
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
+
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.model.Scenario;
 
 /**
  * Represent a full repayment of all outstanding principal for the instrument. The entire remaining principal
@@ -23,11 +23,11 @@ public class FullPrincipalPayment implements PrincipalPayment {
     /**
      * Fields constructor for the cashflow.
      *
-     * @param date the date of the cashflow.
+     * @param dateArg the date of the cashflow.
      */
-    public FullPrincipalPayment(final LocalDate date) {
-        Preconditions.notNull(date);
-        this.date = date;
+    public FullPrincipalPayment(final LocalDate dateArg) {
+        Preconditions.notNull(dateArg);
+        this.date = dateArg;
         this.priceMultiplier = 1.0;
     }
 
@@ -35,13 +35,13 @@ public class FullPrincipalPayment implements PrincipalPayment {
      * Constructor that computes the payment price for the principal payment. This constructor is used when
      * the price paid to redeem the principal is not equal to the outstanding notional amount.
      *
-     * @param date the date of the cashflow.
+     * @param dateArg the date of the cashflow.
      * @param price the price for the principal payment.
      * @param originalNotional the original notional for the instrument.
      */
-    public FullPrincipalPayment(final LocalDate date, final double price, final double originalNotional) {
-        Preconditions.notNull(date);
-        this.date = date;
+    public FullPrincipalPayment(final LocalDate dateArg, final double price, final double originalNotional) {
+        Preconditions.notNull(dateArg);
+        this.date = dateArg;
         this.priceMultiplier = price / originalNotional;
     }
 

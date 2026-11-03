@@ -1,10 +1,11 @@
 package com.soliscode.quant.test.contract.support;
 
+import java.util.ArrayList;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.test.provider.CollectionProvider;
 import com.soliscode.quant.test.provider.CollectionProviders;
-
-import java.util.ArrayList;
 
 /// Mixing for a collection contract class that implements a collection provider for instances of ArrayList.
 /// ```java

@@ -46,5 +46,13 @@ public enum PartialExercisePortion {
         }
     };
 
+    /**
+     * Returns the notional amount of the holder's position that is redeemed when a partial redemption option is
+     * exercised.
+     *
+     * @param partialNotionalAmount   The notional amount the option redeems.
+     * @param remainingNotionalAmount The notional amount outstanding before the option is exercised.
+     * @return The notional amount redeemed under this assumption.
+     */
     public abstract double exerciseAmount(double partialNotionalAmount, double remainingNotionalAmount);
 }

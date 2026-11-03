@@ -16,11 +16,12 @@
 
 package com.soliscode.quant.test.assertions.collection;
 
-import org.opentest4j.AssertionFailedError;
-import com.soliscode.quant.test.util.IterableTestOps;
-
 import java.util.List;
 import java.util.function.Supplier;
+
+import org.opentest4j.AssertionFailedError;
+
+import com.soliscode.quant.test.util.IterableTestOps;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 

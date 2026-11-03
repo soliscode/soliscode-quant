@@ -16,16 +16,23 @@
 
 package com.soliscode.quant.test.contract.iterable;
 
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.NoSuchElementException;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
+
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
-import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.jupiter.api.Assertions.*;
 import static com.soliscode.quant.test.util.IterableTestOps.contains;
 import static com.soliscode.quant.test.util.IterableTestOps.size;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// This interface tests if a iterable class has implemented the `iterator()` method
 /// correctly and that the iterator that is returned satisfies the [Iterator] contract.

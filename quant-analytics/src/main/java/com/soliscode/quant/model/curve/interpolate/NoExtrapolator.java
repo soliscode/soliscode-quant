@@ -10,6 +10,12 @@ package com.soliscode.quant.model.curve.interpolate;
 public class NoExtrapolator implements Extrapolator {
 
     /**
+     * Creates a new {@code NoExtrapolator}.
+     */
+    public NoExtrapolator() {
+    }
+
+    /**
      * Does not do any extrapolation and always throws a {@link UnsupportedOperationException}.
      *
      * @param x the x-coordinate of the point to be extrapolated.

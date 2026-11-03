@@ -16,9 +16,11 @@
 
 package com.soliscode.quant.test;
 
-import org.jetbrains.annotations.NotNull;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 
-import java.util.*;
+import org.jetbrains.annotations.NotNull;
 
 /// A utility class that provides an implementation for the [SupportedMethods] interface.
 /// @author evanbergstrom
@@ -28,10 +30,13 @@ public abstract class OptionalMethodSupport implements SupportedMethods {
     private static final MethodStatus DEFAULT_STATUS = new MethodStatus(true);
     private final @NotNull HashMap<OptionalMethod, MethodStatus> methodStatuses;
 
+    /// Creates an instance in which every optional method is supported.
     protected OptionalMethodSupport() {
         this.methodStatuses = new HashMap<>();
     }
 
+    /// Creates an instance with a copy of the method support of another.
+    /// @param other the instance to copy.
     protected OptionalMethodSupport(final @NotNull OptionalMethodSupport other) {
         this.methodStatuses = new HashMap<>(other.methodStatuses);
     }

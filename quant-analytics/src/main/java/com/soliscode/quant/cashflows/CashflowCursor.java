@@ -1,10 +1,10 @@
 package com.soliscode.quant.cashflows;
 
-import com.soliscode.quant.collection.Compare;
-import com.soliscode.quant.collection.list.MappedListCursor;
-
 import java.time.LocalDate;
 import java.util.List;
+
+import com.soliscode.quant.collection.Compare;
+import com.soliscode.quant.collection.list.MappedListCursor;
 
 /**
  * Finds sublist of cashflows based upon date ranges in a `CashflowSchedule`. This class is optimized for finding
@@ -19,8 +19,8 @@ public final class CashflowCursor {
 
     private final MappedListCursor<Cashflow, LocalDate> cursor;
 
-    private CashflowCursor(final MappedListCursor<Cashflow, LocalDate> cursor) {
-        this.cursor = cursor;
+    private CashflowCursor(final MappedListCursor<Cashflow, LocalDate> cursorArg) {
+        this.cursor = cursorArg;
     }
 
     /**

@@ -1,19 +1,19 @@
 package com.soliscode.quant.market;
 
+import java.util.concurrent.ConcurrentHashMap;
+
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Utility class for initializing market symbols.
  */
 public final class Symbols {
 
-    private static final ConcurrentHashMap<Market, Symbol<ZeroRateCurve>> discountCurveSymbols
+    private static final ConcurrentHashMap<Market, Symbol<ZeroRateCurve>> DISCOUNT_CURVE_SYMBOLS
             = new ConcurrentHashMap<>();
 
-    private static final ConcurrentHashMap<Market, Symbol<FactorPath<Double>>> volatilitySymbols
+    private static final ConcurrentHashMap<Market, Symbol<FactorPath<Double>>> VOLATILITY_SYMBOLS
             = new ConcurrentHashMap<>();
 
     private Symbols() {
@@ -27,7 +27,7 @@ public final class Symbols {
      * @throws UnsupportedOperationException if the discount curve symbol has already been set.
      */
     static void setDiscountCurveSymbol(final Market market, final Symbol<ZeroRateCurve> symbol) {
-        if (discountCurveSymbols.putIfAbsent(market, symbol) != null) {
+        if (DISCOUNT_CURVE_SYMBOLS.putIfAbsent(market, symbol) != null) {
             throw new UnsupportedOperationException("Discount curve key for market " + market
                     + " can only be set once.");
         }
@@ -40,7 +40,7 @@ public final class Symbols {
      * @param symbol the symbol to use for the discount curve.
      */
     static void setDiscountCurveSymbolIfAbsent(final Market market, final Symbol<ZeroRateCurve> symbol) {
-        discountCurveSymbols.putIfAbsent(market, symbol);
+        DISCOUNT_CURVE_SYMBOLS.putIfAbsent(market, symbol);
     }
 
     /**
@@ -51,7 +51,7 @@ public final class Symbols {
      * @throws UnsupportedOperationException if the volatility symbol has already been set.
      */
     static Symbol<ZeroRateCurve> getDiscountCurveSymbol(final Market market) {
-        return discountCurveSymbols.computeIfAbsent(market,
+        return DISCOUNT_CURVE_SYMBOLS.computeIfAbsent(market,
                 (m) -> defaultDiscountSymbol(m.getName()));
     }
 
@@ -63,7 +63,7 @@ public final class Symbols {
      *
      */
     static void setVolatilitySymbol(final Market market, final Symbol<FactorPath<Double>> symbol) {
-        if (volatilitySymbols.putIfAbsent(market, symbol) != null) {
+        if (VOLATILITY_SYMBOLS.putIfAbsent(market, symbol) != null) {
             throw new UnsupportedOperationException("Volatility key for market " + market
                     + " can only be set once.");
         }
@@ -76,7 +76,7 @@ public final class Symbols {
      * @param symbol the symbol to use for the volatility.
      */
     static void setVolatilitySymbolIfAbsent(final Market market, final Symbol<FactorPath<Double>> symbol) {
-        volatilitySymbols.putIfAbsent(market, symbol);
+        VOLATILITY_SYMBOLS.putIfAbsent(market, symbol);
     }
 
     /**
@@ -86,7 +86,7 @@ public final class Symbols {
      * @return the symbol for the discount curve.
      */
     static Symbol<FactorPath<Double>> getVolatilitySymbol(final Market market) {
-        return volatilitySymbols.computeIfAbsent(market,
+        return VOLATILITY_SYMBOLS.computeIfAbsent(market,
                 (m) -> Symbol.ofGenericType(market.getName() + " Vol", FactorPath.class));
     }
 
@@ -113,7 +113,7 @@ public final class Symbols {
      * Clears all the default keys for the markets. This method is only to be used for testing purposes.
      */
     static void clearDefaultSymbols() {
-        discountCurveSymbols.clear();
-        volatilitySymbols.clear();
+        DISCOUNT_CURVE_SYMBOLS.clear();
+        VOLATILITY_SYMBOLS.clear();
     }
 }

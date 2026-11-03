@@ -16,12 +16,15 @@
 
 package com.soliscode.quant.test.assertions.collection;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Set;
+import java.util.function.Supplier;
+
 import org.junit.platform.commons.util.StringUtils;
 import org.opentest4j.AssertionFailedError;
-import com.soliscode.quant.test.util.IterableTestOps;
 
-import java.util.*;
-import java.util.function.Supplier;
+import com.soliscode.quant.test.util.IterableTestOps;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
@@ -78,7 +81,7 @@ final class AssertContainsAllByIdentity extends IterableAssertion {
         assertIterablesNotNull(expected, actual, messageOrSupplier);
         Set<?> s = IterableTestOps.asSet(actual);
         Collection<Object> missing = new ArrayList<>();
-        for (Object e : expected) {
+        for (final Object e : expected) {
             if (!IterableTestOps.containsByIdentity(s, e)) {
                 missing.add(e);
             }

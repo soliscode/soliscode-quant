@@ -1,15 +1,18 @@
 package com.soliscode.quant.schedule;
 
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import org.jetbrains.annotations.NotNull;
+
 import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
-
-import java.time.LocalDate;
-import java.time.Period;
-import java.util.*;
 
 /**
  * Create a periodic schedule by working forwards from the effective date.

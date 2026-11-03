@@ -1,8 +1,8 @@
 package com.soliscode.quant.test.contract.list;
 
-import com.soliscode.quant.test.contract.support.CollectionContractSupport;
-
 import java.util.List;
+
+import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
 /// This interface tests if a list class has implemented the [subList][List#subList(int, int)] method
 /// correctly.

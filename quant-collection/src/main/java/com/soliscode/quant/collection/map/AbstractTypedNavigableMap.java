@@ -16,7 +16,9 @@
 
 package com.soliscode.quant.collection.map;
 
-import java.util.*;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.NavigableSet;
 
 /// Utility class to implement the [TypedNavigableMap] interface.
 ///
@@ -25,47 +27,50 @@ import java.util.*;
 /// @since 1.0
 public abstract class AbstractTypedNavigableMap<K> extends AbstractTypedSortedMap<K> implements TypedNavigableMap<K> {
 
+    /// Creates an abstract typed navigable map; for use by subclasses.
+    public AbstractTypedNavigableMap() {
+    }
 
     @Override
     protected abstract NavigableMap<TypedKey<K, ?>, Object> internalMap();
 
     @Override
-    public Map.Entry<TypedKey<K, ?>, Object> lowerEntry(TypedKey<K, ?> key) {
+    public Map.Entry<TypedKey<K, ?>, Object> lowerEntry(final TypedKey<K, ?> key) {
         return internalMap().lowerEntry(key);
     }
 
     @Override
-    public TypedKey<K, ?> lowerKey(TypedKey<K, ?> key) {
+    public TypedKey<K, ?> lowerKey(final TypedKey<K, ?> key) {
         return internalMap().lowerKey(key);
     }
 
     @Override
-    public Map.Entry<TypedKey<K, ?>, ?> floorEntry(TypedKey<K, ?> key) {
+    public Map.Entry<TypedKey<K, ?>, ?> floorEntry(final TypedKey<K, ?> key) {
         return internalMap().floorEntry(key);
     }
 
     @Override
-    public TypedKey<K, ?> floorKey(TypedKey<K, ?> key) {
+    public TypedKey<K, ?> floorKey(final TypedKey<K, ?> key) {
         return internalMap().floorKey(key);
     }
 
     @Override
-    public Map.Entry<TypedKey<K, ?>, ?> ceilingEntry(TypedKey<K, ?> key) {
+    public Map.Entry<TypedKey<K, ?>, ?> ceilingEntry(final TypedKey<K, ?> key) {
         return internalMap().ceilingEntry(key);
     }
 
     @Override
-    public TypedKey<K, ?> ceilingKey(TypedKey<K, ?> key) {
+    public TypedKey<K, ?> ceilingKey(final TypedKey<K, ?> key) {
         return internalMap().ceilingKey(key);
     }
 
     @Override
-    public Map.Entry<TypedKey<K, ?>, ?> higherEntry(TypedKey<K, ?> key) {
+    public Map.Entry<TypedKey<K, ?>, ?> higherEntry(final TypedKey<K, ?> key) {
         return internalMap().higherEntry(key);
     }
 
     @Override
-    public TypedKey<K, ?> higherKey(TypedKey<K, ?> key) {
+    public TypedKey<K, ?> higherKey(final TypedKey<K, ?> key) {
         return internalMap().higherKey(key);
     }
 
@@ -85,17 +90,18 @@ public abstract class AbstractTypedNavigableMap<K> extends AbstractTypedSortedMa
     }
 
     @Override
-    public TypedNavigableMap<K> subMap(TypedKey<K, ?> fromKey, boolean fromInclusive, TypedKey<K, ?> toKey, boolean toInclusive) {
+    public TypedNavigableMap<K> subMap(final TypedKey<K, ?> fromKey, final boolean fromInclusive,
+                                       final TypedKey<K, ?> toKey, final boolean toInclusive) {
         return new TypedNavigableMapView<>(internalMap().subMap(fromKey, fromInclusive, toKey, toInclusive));
     }
 
     @Override
-    public TypedNavigableMap<K> headMap(TypedKey<K, ?> toKey, boolean inclusive) {
+    public TypedNavigableMap<K> headMap(final TypedKey<K, ?> toKey, final boolean inclusive) {
         return new TypedNavigableMapView<>(internalMap().headMap(toKey, inclusive));
     }
 
     @Override
-    public TypedNavigableMap<K> tailMap(TypedKey<K, ?> fromKey, boolean inclusive) {
+    public TypedNavigableMap<K> tailMap(final TypedKey<K, ?> fromKey, final boolean inclusive) {
         return new TypedNavigableMapView<>(internalMap().headMap(fromKey, inclusive));
     }
 
@@ -103,8 +109,8 @@ public abstract class AbstractTypedNavigableMap<K> extends AbstractTypedSortedMa
 
         private final NavigableMap<TypedKey<K, ?>, Object> map;
 
-        public TypedNavigableMapView(NavigableMap<TypedKey<K, ?>, Object> map) {
-            this.map = map;
+        public TypedNavigableMapView(final NavigableMap<TypedKey<K, ?>, Object> mapArg) {
+            this.map = mapArg;
         }
 
         @Override
@@ -113,17 +119,18 @@ public abstract class AbstractTypedNavigableMap<K> extends AbstractTypedSortedMa
         }
 
         @Override
-        public TypedNavigableMap<K> subMap(TypedKey<K, ?> fromKey, boolean fromInclusive, TypedKey<K, ?> toKey, boolean toInclusive) {
+        public TypedNavigableMap<K> subMap(final TypedKey<K, ?> fromKey, final boolean fromInclusive,
+                                           final TypedKey<K, ?> toKey, final boolean toInclusive) {
             return new TypedNavigableMapView<>(map.subMap(fromKey, fromInclusive, toKey, toInclusive));
         }
 
         @Override
-        public TypedNavigableMap<K> headMap(TypedKey<K, ?> toKey, boolean inclusive) {
+        public TypedNavigableMap<K> headMap(final TypedKey<K, ?> toKey, final boolean inclusive) {
             return new TypedNavigableMapView<>(map.headMap(toKey, inclusive));
         }
 
         @Override
-        public TypedNavigableMap<K> tailMap(TypedKey<K, ?> fromKey, boolean inclusive) {
+        public TypedNavigableMap<K> tailMap(final TypedKey<K, ?> fromKey, final boolean inclusive) {
             return new TypedNavigableMapView<>(map.headMap(fromKey, inclusive));
         }
 

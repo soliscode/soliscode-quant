@@ -8,7 +8,7 @@ Related: [build-and-test.md](build-and-test.md) for how the gates run, [dependen
 
 - Java 25 (Built, #3), with no `--enable-preview`: no preview feature is used. A task that uses one turns it on in the root POM and says which.
 - Records, sealed types, pattern matching and text blocks may be used freely.
-- 4-space indentation, no tabs. Designed (#4): lines at most 120 characters, files at most 2000 lines, no trailing whitespace, a newline at the end of each file.
+- 4-space indentation, no tabs. Built (#4): lines at most 120 characters, files at most 2000 lines, no trailing whitespace, a newline at the end of each file.
 
 ## Packages
 
@@ -25,11 +25,11 @@ Built. Every package is under `com.soliscode.quant` (the table in [architecture.
 | Units in names | Suffix the unit where it is not obvious: `toleranceBps`, `days`, `yearFraction` |
 | Exceptions | `<Subject>Exception`, unchecked. The existing ones (`IncompleteBuilderException`, `InvalidBuilderException`, `MissingFactorException`) have no `serialVersionUID`; give new ones one |
 
-Designed (#4): Checkstyle `TypeName`, `MethodName`, `ParameterName`, `LocalVariableName`, `MemberName`, `ConstantName`.
+Built (#4): Checkstyle `TypeName`, `MethodName`, `ParameterName`, `LocalVariableName`, `MemberName`, `ConstantName`.
 
 ### Parameters that would hide a field
 
-Designed (#4): Checkstyle `HiddenField`, constructors and setters included. A constructor parameter that would have a field's name ends in `Arg`, and the check message uses the plain name:
+Built (#4): Checkstyle `HiddenField`, constructors and setters included. A constructor parameter that would have a field's name ends in `Arg`, and the check message uses the plain name:
 
 ```java
 public FixedRateBond(final LocalDate maturityArg, final double couponArg) {
@@ -42,10 +42,10 @@ An ordinary method parameter that would hide a field takes a different word inst
 
 ## `final`
 
-- Designed (#4): parameters of methods, constructors, `catch` clauses and for-each loops are `final` (Checkstyle `FinalParameters`). Abstract and interface method parameters, lambda parameters and try-with-resources variables are not.
+- Built (#4): parameters of methods, constructors, `catch` clauses and for-each loops are `final` (Checkstyle `FinalParameters`). Abstract and interface method parameters, lambda parameters and try-with-resources variables are not.
 - Habit: locals are `final` where they are not reassigned.
 - Fields are `private final` unless they must change.
-- Designed (#4): a class with only private constructors is `final` (`FinalClass`). A utility class is `final` with `private Foo() { }` (`HideUtilityClassConstructor`). Other classes are `final` unless they are designed for extension, and then their Javadoc says how.
+- Built (#4): a class with only private constructors is `final` (`FinalClass`). A utility class is `final` with `private Foo() { }` (`HideUtilityClassConstructor`). Other classes are `final` unless they are designed for extension, and then their Javadoc says how.
 - Visibility is as narrow as it can be: a type used by one package is package-private.
 
 ## Value types
@@ -73,16 +73,17 @@ An ordinary method parameter that would hide a field takes a different word inst
 
 ## Javadoc and comments
 
-- Every public type and method has a doc comment. Both styles are in the code: Markdown `///` comments (JEP 467) in 248 files, and classic `/** ... */` elsewhere. Write new comments in the style of the file you are in. #4 settles which style the Javadoc gate and new files use.
-- Designed (#4): `maven-javadoc-plugin` with `doclint` all and `failOnWarnings`, so a broken link, a missing `@param` or bad HTML fails the build.
+- Built (#4): every public and protected type, method, constructor and field has a doc comment, and so does each field of a `Serializable` class's serialized form. Both styles are in the code: Markdown `///` comments (JEP 467) and classic `/** ... */`. The user settled the style in #4: **a new file uses `///`**; a comment added to an existing file follows that file's style.
+- Built (#4): `maven-javadoc-plugin` at `verify` with `doclint` all and `failOnWarnings`, on main sources, reading both styles, so a broken link, a missing `@param` or bad HTML fails the build. The custom block tags are `@apiNote`, `@implSpec`, `@implNote` and `@complexity` (methods only); any other fails.
+- Checkstyle cannot read `///` comments, so it counts an import that only a `///` comment uses as unused. Write such a reference fully qualified (`@throws org.opentest4j.AssertionFailedError`) instead of importing it.
 - A convention's source is cited in the doc comment of the type that implements it.
 - Inline comments say why, not what.
-- Designed (#4): `TODO` is allowed; `FIXME:`, `HACK:` and `XXX:` fail Checkstyle (`TodoComment`). Empty blocks need a comment. An empty `catch` is allowed only if its variable is named `expected`, `ignore` or `ignored`.
+- Built (#4): `TODO` is allowed; `FIXME:`, `HACK:` and `XXX:` fail Checkstyle (`TodoComment`). Empty blocks need a comment. An empty `catch` is allowed only if its variable is named `expected`, `ignore` or `ignored`.
 - 154 of the 598 Java source files carry the Apache 2.0 licence header (the licence is `quant-core/LICENSE.txt`). Put it on new files.
 
 ## Imports
 
-Designed (#4): Checkstyle `ImportOrder`, with these groups, each separated by a blank line and sorted within the group:
+Built (#4): Checkstyle `ImportOrder`, with these groups, each separated by a blank line and sorted within the group:
 
 1. `java`
 2. `javax`
@@ -93,17 +94,24 @@ Designed (#4): Checkstyle `ImportOrder`, with these groups, each separated by a 
 7. anything else (`one.util.streamex`)
 8. static imports, last
 
-No wildcard imports (`AvoidStarImport`; 201 files have them today), and no unused or redundant imports. Static imports are for tests (JUnit and AssertJ assertions) and for `Math` functions.
+No wildcard imports (`AvoidStarImport`; #4 expanded the 201 files that had them), and no unused or redundant imports (`UnusedImports`, `RedundantImport`). Static imports are for tests (JUnit and AssertJ assertions) and for `Math` functions.
 
 ## Class layout
 
-Designed (#4): Checkstyle `DeclarationOrder` (static fields, instance fields, constructors, methods, each by descending visibility), constructors kept together, one top-level type per file. Braces on every `if`, `else`, `for`, `while` and `do` (`NeedBraces`); `} else {` on one line (`RightCurly`); `@Override` wherever it applies (`MissingOverride`); uppercase `L` on long literals (`UpperEll`); at most four exceptions in a `throws` clause. No `System.out` or `System.err` in main or test code.
+Built (#4): Checkstyle `DeclarationOrder` (static fields, instance fields, constructors, methods, each by descending visibility), constructors kept together, one top-level type per file. Braces on every `if`, `else`, `for`, `while` and `do` (`NeedBraces`); `} else {` on one line (`RightCurly`); `@Override` on every method whose comment is `{@inheritDoc}` (`MissingOverride`, which checks only those; elsewhere `@Override` is a habit); uppercase `L` on long literals (`UpperEll`); at most four exceptions in a `throws` clause. No `System.out` or `System.err` in main or test code.
+
+Built (#4), the other Checkstyle rules; `config/checkstyle/checkstyle.xml` is the full list:
+- Naming: `PackageName` (lowercase), `StaticVariableName` (camelCase), `ClassTypeParameterName`. `MethodName` applies to main sources only, so test methods may be named `should_x_when_y`.
+- Fields are private, protected or package-private, never public unless constant (`VisibilityModifier`). An exception class has no mutable field (`MutableException`). An interface declares methods, not only constants (`InterfaceIsType`). A sealed class lists its `permits` (`SealedShouldHavePermitsList`).
+- No assignment inside an expression, `super(this.x = y)` included (`InnerAssignment`); no `switch` fall-through (`FallThrough`) and `default` last (`DefaultComesLast`); no empty statement (`EmptyStatement`) or free-standing block (`AvoidNestedBlocks`); no double-brace initialisation; `equals` and `hashCode` together (`EqualsHashCode`), and no covariant `equals` (`CovariantEquals`).
+- Annotations: each on its own line, except one without arguments (`AnnotationLocation`); `@Test`, not `@Test()`, and no trailing comma in an annotation array (`AnnotationUseStyle`); `@Deprecated` with a `@deprecated` tag (`MissingDeprecated`). Modifiers in the JLS order (`ModifierOrder`).
+- Comments indented with the code (`CommentsIndentation`); `String[] args`, not `String args[]` (`ArrayTypeStyle`); Unicode escapes only for control and non-printable characters, or with a trailing comment (`AvoidEscapedUnicodeCharacters`); a `main` method only in a class named `*Main` or `*Application` (`UncommentedMain`).
 
 ## Tests
 
 - JUnit 6 (Jupiter), with AssertJ where it reads better. Built (#3): Surefire runs only `**/*Test.java`, and JUnit runs no abstract class. A test class ends in `Test`; an abstract base class of tests that ends in `Test` begins with `Abstract`; a helper that is not a test does not end in `Test` (`*Contract`, `*Support`, `*TestData`, `*Utils`).
 - A collection is tested with the contracts in `quant-test`: implement the contract interfaces for it rather than writing the same tests again.
-- No `Thread.sleep` in tests.
+- No `Thread.sleep` in tests (Built, #4: Checkstyle).
 - Parameterised tests (`@ParameterizedTest` with `@CsvSource` or `@MethodSource`) for tables of conventions and calculations, each row citing its source where the table does not.
 
 ## Errors and validation

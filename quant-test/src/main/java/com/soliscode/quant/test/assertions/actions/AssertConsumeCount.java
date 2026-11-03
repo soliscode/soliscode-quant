@@ -16,10 +16,9 @@
 
 package com.soliscode.quant.test.assertions.actions;
 
-import org.jetbrains.annotations.Nullable;
-
-import java.util.function.Consumer;
 import java.util.function.Supplier;
+
+import org.jetbrains.annotations.Nullable;
 
 import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 
@@ -35,11 +34,11 @@ import static org.junit.jupiter.api.AssertionFailureBuilder.assertionFailure;
 /// collection.forEach(consumer);
 /// consumer.assertCheck();
 /// ```
-/// @param <T>
+/// @param <T> the type of the objects consumed.
 /// @author evanbergstrom
 /// @since 1.0
 /// @see AssertActions
-/// @see Consumer
+/// @see java.util.function.Consumer
 public class AssertConsumeCount<T> implements AssertConsumer<T> {
 
     private final int expected;
@@ -47,34 +46,34 @@ public class AssertConsumeCount<T> implements AssertConsumer<T> {
     private final @Nullable Object messageOrSupplier;
 
     /// Create a consumer that expect to consume a specified number of objects.
-    /// @param expected the number of objects to expect.
-    public AssertConsumeCount(final int expected) {
-        this.expected = expected;
+    /// @param expectedArg the number of objects to expect.
+    public AssertConsumeCount(final int expectedArg) {
+        this.expected = expectedArg;
         this.messageOrSupplier = null;
     }
 
     /// Create a consumer that expect to consume a specified number of objects. This constructor allows specification of
     /// a string to be included in the exception of the assertion fails.
-    /// @param expected the number of objects to expect.
+    /// @param expectedArg the number of objects to expect.
     /// @param message the text to include in the exception.
-    public AssertConsumeCount(final int expected, final @Nullable String message) {
-        this.expected = expected;
+    public AssertConsumeCount(final int expectedArg, final @Nullable String message) {
+        this.expected = expectedArg;
         this.messageOrSupplier = message;
     }
 
     /// Create a consumer that expect to consume a specified number of objects. This constructor allows specification of
     /// a supplier of a message to be included in the exception.
-    /// @param expected the number of objects to expect.
+    /// @param expectedArg the number of objects to expect.
     /// @param messageSupplier the supplier of the text to include in the exception.
-    public AssertConsumeCount(final int expected, final @Nullable Supplier<String> messageSupplier) {
-        this.expected = expected;
+    public AssertConsumeCount(final int expectedArg, final @Nullable Supplier<String> messageSupplier) {
+        this.expected = expectedArg;
         this.messageOrSupplier = messageSupplier;
     }
 
     /// Increments the count of the number of times the consumer has been used.
     /// @param obj the object that is being consumed.
     @Override
-    public void accept(@Nullable T obj) {
+    public void accept(final @Nullable T obj) {
         actual++;
     }
 

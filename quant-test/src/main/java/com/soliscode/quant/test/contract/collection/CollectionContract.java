@@ -1,22 +1,22 @@
 package com.soliscode.quant.test.contract.collection;
 
+import java.util.Collection;
+
 import com.soliscode.quant.test.OptionalMethod;
 import com.soliscode.quant.test.contract.CollectionContractConfig;
 import com.soliscode.quant.test.contract.CollectionMethods;
 import com.soliscode.quant.test.contract.iterable.IterableContract;
-import com.soliscode.quant.test.contract.support.CollectionContractSupport;
-
-import java.util.Collection;
-import java.util.Iterator;
 
 /// Test suite for classes that implement the {@link Collection} interface. When implementing  this class, the only
-/// method that will need to be implemented is [CollectionContractSupport#provider()]. Also, the following methods
+/// method that will need to be implemented is
+/// [com.soliscode.quant.test.contract.support.CollectionContractSupport#provider()]. Also, the following methods
 /// will allow the tests to be configured based upon the desired behavior of the collection class being tested:
 ///
 /// - [permitNulls][CollectionContractConfig#permitNulls]: Specifies if the collection permits null value elements.
-/// - [permitDuplicates][CollectionContractConfig#permitDuplicates]: Specifies if the collection permits duplicate values.
-/// - [permitIncompatibleTypes][CollectionContractConfig#permitIncompatibleTypes]: Specifies if the collection allows the
-///       search for incompatible values.
+/// - [permitDuplicates][CollectionContractConfig#permitDuplicates]: Specifies if the collection permits duplicate
+/// values.
+/// - [permitIncompatibleTypes][CollectionContractConfig#permitIncompatibleTypes]: Specifies if the collection allows
+/// the search for incompatible values.
 ///
 /// For example, most of the collections from the JDK permit null values, permit duplicate values, and permit the
 /// search for incompatible types. To create a test class for ArrayList, the following constructor would be
@@ -72,7 +72,7 @@ public interface CollectionContract<E, C extends Collection<E>> extends Iterable
     /// - [Collection#removeAll(Collection)]
     /// - [Collection#removeIf(java.util.function.Predicate)]
     /// - [Collection#retainAll(Collection)]
-    /// - [Iterator#remove()]
+    /// - [java.util.Iterator#remove()]
     default void doesNotSupportModification() {
         doesNotSupportMethod(CollectionMethods.Add);
         doesNotSupportMethod(CollectionMethods.AddAll);

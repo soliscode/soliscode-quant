@@ -126,7 +126,7 @@ public class DoubleAlgebra implements Algebra<Double> {
         return x * y;
     }
 
-     /**
+    /**
      * Multiplies a primitive {@code double} and instance of {@code Double} and returns the result.
      * <p>
      * \( f(x,y) = x y \)

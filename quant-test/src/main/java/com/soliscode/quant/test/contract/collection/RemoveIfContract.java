@@ -1,15 +1,18 @@
 package com.soliscode.quant.test.contract.collection;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import com.soliscode.quant.test.contract.CollectionMethods;
-import com.soliscode.quant.test.contract.support.CollectionContractSupport;
-
 import java.util.Collection;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.soliscode.quant.test.contract.CollectionMethods;
+import com.soliscode.quant.test.contract.support.CollectionContractSupport;
+
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsNone;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// This interface tests if a collection class has implemented the `removeIf` method correctly.
 ///

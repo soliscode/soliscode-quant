@@ -1,10 +1,16 @@
 package com.soliscode.quant.test.breakable;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.assertions.actions.AssertActions;
 import com.soliscode.quant.test.contract.CollectionMethods;
@@ -13,16 +19,24 @@ import com.soliscode.quant.test.contract.support.WithIntegerElement;
 import com.soliscode.quant.test.provider.CollectionProvider;
 import com.soliscode.quant.test.provider.CollectionProviders;
 
-import java.util.*;
-import java.util.function.Consumer;
-
-import static java.util.Spliterator.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.soliscode.quant.test.assertions.Assertions.assertNotInstanceOf;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsSame;
-import static com.soliscode.quant.test.breakable.BreakableIterable.*;
+import static com.soliscode.quant.test.breakable.BreakableIterable.Builder;
+import static com.soliscode.quant.test.breakable.BreakableIterable.FOR_EACH_DOES_NOT_CALL_ACTION;
+import static com.soliscode.quant.test.breakable.BreakableIterable.FOR_EACH_SKIPS_FIRST_ELEMENT;
+import static com.soliscode.quant.test.breakable.BreakableIterable.FOR_EACH_SKIPS_LAST_ELEMENT;
+import static com.soliscode.quant.test.breakable.BreakableIterable.FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT;
 import static com.soliscode.quant.test.breakable.BreakableSpliterator.SPLITERATOR_IS_ALWAYS_EMPTY;
+import static java.util.Spliterator.CONCURRENT;
+import static java.util.Spliterator.DISTINCT;
+import static java.util.Spliterator.IMMUTABLE;
+import static java.util.Spliterator.NONNULL;
+import static java.util.Spliterator.ORDERED;
+import static java.util.Spliterator.SIZED;
+import static java.util.Spliterator.SORTED;
+import static java.util.Spliterator.SUBSIZED;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /// Tests for the `BreakableIterable` class. These tests determine if the breaks supported by this class result in the
 /// behavior expected.
@@ -63,7 +77,7 @@ public class BreakableIterableTest extends AbstractTest
     // Tests for Breaks
 
     /// Test that the `FOR_EACH_DOES_NOT_CALL_ACTION` break causes the iterable to never call the action.
-    /// @see BreakableIterable#forEach(Consumer)
+    /// @see BreakableIterable#forEach(java.util.function.Consumer)
     @Test
     @DisplayName("Test the `forEach` method with the FOR_EACH_DOES_NOT_CALL_ACTION break")
     public void testForEachWithDoesNotCallActionBreak() {
@@ -74,7 +88,7 @@ public class BreakableIterableTest extends AbstractTest
     }
 
     /// Test that the `FOR_EACH_SKIPS_FIRST_ELEMENT` break causes the `forEach` method to skip the first element.
-    /// @see BreakableIterable#forEach(Consumer)
+    /// @see BreakableIterable#forEach(java.util.function.Consumer)
     @Test
     @DisplayName("Test the `forEach` method with the FOR_EACH_SKIPS_FIRST_ELEMENT break")
     public void testForEachWithSkipsFirstElementBreak() {
@@ -88,7 +102,7 @@ public class BreakableIterableTest extends AbstractTest
     }
 
     /// Test that the `FOR_EACH_SKIPS_LAST_ELEMENT` break causes the `forEach` method to skip the last element.
-    /// @see BreakableIterable#forEach(Consumer)
+    /// @see BreakableIterable#forEach(java.util.function.Consumer)
     @Test
     @DisplayName("Test the `forEach` method with the FOR_EACH_SKIPS_LAST_ELEMENT break")
     public void testForEachWithSkipsLastElementBreak() {
@@ -103,7 +117,7 @@ public class BreakableIterableTest extends AbstractTest
 
     /// Test that the `FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT` break causes the `forEach` method to throw the
     /// wrong exception when the argument is `null`.
-    /// @see BreakableIterable#forEach(Consumer)
+    /// @see BreakableIterable#forEach(java.util.function.Consumer)
     @Test
     @DisplayName("Test the `forEach` method with the FOR_EACH_THROWS_WRONG_EXCEPTION_FOR_NULL_ARGUMENT break")
     public void testForEachWithThrowsWrongExceptionBreak() {
@@ -113,7 +127,7 @@ public class BreakableIterableTest extends AbstractTest
                     .build();
 
             iterable.forEach(null);
-        } catch (Exception e) {
+        } catch (final Exception e) {
             assertNotInstanceOf(NullPointerException.class, e);
         }
     }

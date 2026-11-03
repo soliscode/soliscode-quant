@@ -12,9 +12,6 @@ import java.util.List;
  */
 public final class DateAdjustments {
 
-    private DateAdjustments() {
-    }
-
     /**
      * Will always return the same date that is provided, even if the date is a business date based upon the
      * provided calendar.
@@ -62,6 +59,9 @@ public final class DateAdjustments {
 
     private static final List<DateAdjustment> VALUES = List.of(NONE, FOLLOWING, PRECEDING, NEAREST, MODIFIED_FOLLOWING,
         MODIFIED_PRECEDING);
+
+    private DateAdjustments() {
+    }
 
     /**
      * Gets all the date adjustment values.

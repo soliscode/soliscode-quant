@@ -1,16 +1,16 @@
 package com.soliscode.quant.option;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.builder.NestedAdder;
-import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.cashflows.PartialPrincipalPayment;
-import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.option.style.OptionStyle;
-
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.PartialPrincipalPayment;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.core.builder.NestedAdder;
+import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.option.style.OptionStyle;
 
 /**
  * This class models a embedded partial call option that when exercise partially redeems the instrument.
@@ -36,15 +36,16 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
      *          .done()
      * ```
      * @param price          The price paid by the issuer to the holder of the instrument.
-     * @param notionalAmount The notional amount of the bond that will be redeemed.
+     * @param notionalAmountArg The notional amount of the bond that will be redeemed.
      * @param exerciseStyle  The exercise style to use when determining exercise and any resulting payments.
      * @param isDefeased     {@code true} the call is still exercisable, {@code false} if it has been defeased.
      */
-    public EmbeddedPartialCallOption(final double price, final double notionalAmount, final OptionStyle exerciseStyle,
+    public EmbeddedPartialCallOption(final double price, final double notionalAmountArg,
+            final OptionStyle exerciseStyle,
             final boolean isDefeased) {
 
         super(price, exerciseStyle, isDefeased);
-        this.notionalAmount = notionalAmount;
+        this.notionalAmount = notionalAmountArg;
     }
 
     /**
@@ -145,7 +146,7 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
 
         private Optional<Double> amountOption = Optional.empty();
 
-         /**
+        /**
          * This constructor is used by the instrument builder class to provide an option builder.
          * @param adder The adder instance that will be used to add the option to the bond builder.
          */
@@ -185,7 +186,8 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
             double price = getPrice().orElseGet(() -> parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
             double amount = amountOption.orElse(parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
 
-            OptionStyle exerciseStyle = getExerciseStyle().orElseThrow(() -> new IncompleteBuilderException("Must have an option style"));
+            OptionStyle exerciseStyle = getExerciseStyle()
+                    .orElseThrow(() -> new IncompleteBuilderException("Must have an option style"));
 
             boolean isDefeased = getIsDefeased().orElse(false);
 

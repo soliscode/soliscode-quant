@@ -1,17 +1,23 @@
 package com.soliscode.quant.test.collection;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+
 import com.soliscode.quant.test.AbstractTest;
 import com.soliscode.quant.test.contract.DoesNotPermitIncompatibleTypes;
 import com.soliscode.quant.test.contract.DoesNotPermitNulls;
 import com.soliscode.quant.test.contract.list.ListContract;
-import com.soliscode.quant.test.contract.support.*;
-import com.soliscode.quant.test.provider.*;
+import com.soliscode.quant.test.contract.support.WithArrayList;
+import com.soliscode.quant.test.contract.support.WithIntegerElement;
+import com.soliscode.quant.test.provider.CollectionProvider;
+import com.soliscode.quant.test.provider.CollectionProviders;
+import com.soliscode.quant.test.provider.Providers;
 import com.soliscode.quant.test.util.CollectionTestOps;
-
-import java.util.*;
 
 @DisplayName("Test the TestList interface using an ArrayList")
 public class ArrayListTest extends AbstractTest

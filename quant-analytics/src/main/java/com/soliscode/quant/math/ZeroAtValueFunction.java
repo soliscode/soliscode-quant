@@ -3,6 +3,7 @@ package com.soliscode.quant.math;
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
+
 import com.soliscode.quant.core.util.Preconditions;
 
 /**
@@ -18,14 +19,14 @@ public class ZeroAtValueFunction implements UnivariateDifferentiableFunction {
     /**
      * Fields constructor for a {@code ZeroAtValueFunction}.
      *
-     * @param value the target value to return zero for.
-     * @param function the function to be converted.
+     * @param valueArg the target value to return zero for.
+     * @param functionArg the function to be converted.
      * @throws NullPointerException if the {@code function} argument is null.
      */
-    public ZeroAtValueFunction(final double value, final UnivariateDifferentiableFunction function) {
-        Preconditions.notNull(function);
-        this.value = value;
-        this.function = function;
+    public ZeroAtValueFunction(final double valueArg, final UnivariateDifferentiableFunction functionArg) {
+        Preconditions.notNull(functionArg);
+        this.value = valueArg;
+        this.function = functionArg;
     }
 
     /**

@@ -1,11 +1,18 @@
 package com.soliscode.quant.market;
 
-import org.jetbrains.annotations.NotNull;
-import com.soliscode.quant.core.util.Preconditions;
-import com.soliscode.quant.option.*;
-
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
+
+import org.jetbrains.annotations.NotNull;
+
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedPartialCallOption;
+import com.soliscode.quant.option.EmbeddedPutOption;
+import com.soliscode.quant.option.ExerciseStrategy;
 
 /**
  * Interface for classes that determine the market conventions and (i.e. exercise assumptions) for valuing embedded
@@ -44,7 +51,7 @@ public interface OptionConvention {
      * @param options the list of all embedded options for the instrument.
      * @return The options that should be considered.
      */
-    default List<EmbeddedOption> includedOptions(List<EmbeddedOption> options) {
+    default List<EmbeddedOption> includedOptions(final List<EmbeddedOption> options) {
         List<EmbeddedOption> remaining = options.stream()
                 .filter(opt -> includeOption(opt, options) && !opt.isDefeased())
                 .collect(Collectors.toList());
@@ -107,13 +114,13 @@ public interface OptionConvention {
          *      .build();
          * ```
          *
-         * @param defaultStrategy the default strategy to use.
+         * @param defaultStrategyArg the default strategy to use.
          * @return an instance of the builder.
          * @throws NullPointerException if the {@code defaultStrategy} argument is null.
          */
-        public final Builder setDefaultStrategy(final ExerciseStrategy defaultStrategy) {
-            Preconditions.notNull(defaultStrategy);
-            this.defaultStrategy = defaultStrategy;
+        public final Builder setDefaultStrategy(final ExerciseStrategy defaultStrategyArg) {
+            Preconditions.notNull(defaultStrategyArg);
+            this.defaultStrategy = defaultStrategyArg;
             return self();
         }
 

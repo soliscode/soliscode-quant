@@ -1,14 +1,22 @@
 package com.soliscode.quant.calc;
 
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Stream;
+
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.market.*;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.OptionConventions;
+import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.algebra.Algebras;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -17,11 +25,6 @@ import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
-
-import java.time.LocalDate;
-import java.util.Collections;
-import java.util.List;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -44,16 +47,18 @@ class CashflowYieldCalcsTest {
 
         public static Stream<Arguments> fixedCouponBondProvider() {
             return Stream.of(
-                //CHECKSTYLE.OFF: LineLength
-                //          (FirstSettleDate, Maturity,            Coupon, Notional, SettleDate,        PV,     Price,  Yield, Duration, Convexity, AccruedInterest)
-                Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2019, 11, 1), 100.00, 100.00,  0.05,  -275.40,    921.06,            0.00),
-                Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2022, 11, 1), 102.50, 102.50,  0.00,      0.0,      0.00,            0.00),
-                Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2022, 11, 2),   0.00,   0.00,  0.00,      0.0,      0.00,            0.00)
-                //CHECKSTYLE.ON: LineLength
+                //          (FirstSettleDate, Maturity,            Coupon, Notional, SettleDate,
+                //           PV,     Price,  Yield, Duration, Convexity, AccruedInterest)
+                Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2019, 11, 1),
+                             100.00, 100.00,  0.05,  -275.40,    921.06,            0.00),
+                Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2022, 11, 1),
+                             102.50, 102.50,  0.00,      0.0,      0.00,            0.00),
+                Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2022, 11, 2),
+                               0.00,   0.00,  0.00,      0.0,      0.00,            0.00)
             );
         }
 
-        @ParameterizedTest()
+        @ParameterizedTest
         @MethodSource("fixedCouponBondProvider")
         public void testPresentValueFromYield(final LocalDate firstSettleDate, final LocalDate maturity,
                 final double coupon, final double notional, final LocalDate settleDate, final double expectedPv,
@@ -78,7 +83,7 @@ class CashflowYieldCalcsTest {
             assertEquals(expectedPv, pv, TOLERANCE);
         }
 
-        @ParameterizedTest()
+        @ParameterizedTest
         @MethodSource("fixedCouponBondProvider")
         public void testPresentValueFromYieldWithDerivatives(final LocalDate firstSettleDate, final LocalDate maturity,
                 final double coupon, final double notional, final LocalDate settleDate, final double pv,
@@ -99,14 +104,14 @@ class CashflowYieldCalcsTest {
             CashflowSchedule cashflows = bond.getCashflows();
 
             DerivativeStructure yieldD = new DerivativeStructure(1, 2, 0, yield);
-            DerivativeStructure pvD = CashflowYieldCalculations.presentValueFromYield(cashflows, tradeDate, settleDate, yieldD,
-                    bond.getYieldBasis(), NO_OPTIONS, NO_STRATEGY, Scenario.empty());
+            DerivativeStructure pvD = CashflowYieldCalculations.presentValueFromYield(cashflows, tradeDate, settleDate,
+                    yieldD, bond.getYieldBasis(), NO_OPTIONS, NO_STRATEGY, Scenario.empty());
             assertEquals(pv, pvD.getValue(), TOLERANCE);
             assertEquals(duration, pvD.getPartialDerivative(1), TOLERANCE);
             assertEquals(convexity, pvD.getPartialDerivative(2), TOLERANCE);
         }
 
-        @ParameterizedTest()
+        @ParameterizedTest
         @MethodSource("fixedCouponBondProvider")
         public void testYieldFromPresentValue(final LocalDate firstSettleDate, final LocalDate maturity,
                 final double coupon, final double notional, final LocalDate settleDate, final double pv,
@@ -131,7 +136,7 @@ class CashflowYieldCalcsTest {
             assertEquals(yield, actualYield, TOLERANCE);
         }
 
-        @ParameterizedTest()
+        @ParameterizedTest
         @MethodSource("fixedCouponBondProvider")
         public void testPriceFromYield(final LocalDate firstSettleDate, final LocalDate maturity, final double coupon,
                 final double notional, final LocalDate settleDate, final double pv, final double price,
@@ -153,7 +158,7 @@ class CashflowYieldCalcsTest {
             assertEquals(price, actualPrice, TOLERANCE);
         }
 
-        @ParameterizedTest()
+        @ParameterizedTest
         @MethodSource("fixedCouponBondProvider")
         public void testPriceFromYieldAnalysis(final LocalDate firstSettleDate, final LocalDate maturity,
                 final double coupon, final double notional, final LocalDate settleDate, final double pv,
@@ -171,8 +176,8 @@ class CashflowYieldCalcsTest {
                     .build();
 
             CashflowSchedule cashflows = bond.getCashflows();
-            YieldAnalysis analysis = CashflowYieldCalculations.priceAnalysisFromYield(cashflows, tradeDate, settleDate, yield,
-                    bond.getYieldBasis(), NO_OPTIONS, NO_STRATEGY, CLEAN_PRICE, Scenario.empty());
+            YieldAnalysis analysis = CashflowYieldCalculations.priceAnalysisFromYield(cashflows, tradeDate, settleDate,
+                    yield, bond.getYieldBasis(), NO_OPTIONS, NO_STRATEGY, CLEAN_PRICE, Scenario.empty());
 
             assertEquals(pv, analysis.getPresentValue(), TOLERANCE);
             assertEquals(price, analysis.getPrice(), TOLERANCE);
@@ -183,7 +188,7 @@ class CashflowYieldCalcsTest {
             assertEquals(accrued, analysis.getAccruedInterest(), TOLERANCE);
         }
 
-        @ParameterizedTest()
+        @ParameterizedTest
         @MethodSource("fixedCouponBondProvider")
         public void testYieldFromPrice(final LocalDate firstSettleDate, final LocalDate maturity, final double coupon,
                 final double notional, final LocalDate settleDate, final double pv, final double price,
@@ -206,7 +211,7 @@ class CashflowYieldCalcsTest {
             assertEquals(yield, actualYield, TOLERANCE);
         }
 
-        @ParameterizedTest()
+        @ParameterizedTest
         @MethodSource("fixedCouponBondProvider")
         public void testYieldFromPriceAnalysis(final LocalDate firstSettleDate, final LocalDate maturity,
                 final double coupon, final double notional, final LocalDate settleDate, final double pv,
@@ -237,7 +242,7 @@ class CashflowYieldCalcsTest {
             assertEquals(accrued, analysis.getAccruedInterest(), TOLERANCE);
         }
 
-        @ParameterizedTest()
+        @ParameterizedTest
         @MethodSource("fixedCouponBondProvider")
         public void testYieldToMaturityMatchesYieldToWorstForNoncallableBonds(final LocalDate firstSettleDate,
                 final LocalDate maturity, final double coupon, final double notional, final LocalDate settleDate,

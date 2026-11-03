@@ -1,14 +1,14 @@
 package com.soliscode.quant.option.style;
 
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Optional;
+
 import com.soliscode.quant.core.builder.NestedAdder;
 import com.soliscode.quant.core.builder.NestedBuilder;
 import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.time.Dates;
-
-import java.time.LocalDate;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Implementation class for subclasses of the {@link OptionStyle} interface.
@@ -23,11 +23,11 @@ public abstract class AbstractOptionStyle implements OptionStyle {
     /**
      * Fields constructor for subclasses of `AbstractOptionStyle`.
      *
-     * @param noticeDays the number of days of notice required before the option can be exercised.
+     * @param noticeDaysArg the number of days of notice required before the option can be exercised.
      */
-    protected AbstractOptionStyle(final int noticeDays) {
-        Preconditions.notNegative(noticeDays);
-        this.noticeDays = noticeDays;
+    protected AbstractOptionStyle(final int noticeDaysArg) {
+        Preconditions.notNegative(noticeDaysArg);
+        this.noticeDays = noticeDaysArg;
     }
 
     /**
@@ -59,6 +59,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
     /**
      * {@inheritDoc}
      */
+    @Override
     public int getNoticeDays() {
         return noticeDays;
     }
@@ -66,6 +67,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
     /**
      * {@inheritDoc}
      */
+    @Override
     public LocalDate getEarliestExerciseDate(final LocalDate tradeDate) {
         return Dates.max(getInitialExerciseDate(), tradeDate.plusDays(noticeDays));
     }
@@ -73,6 +75,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
     /**
      * {@inheritDoc}
      */
+    @Override
     public LocalDate getLastNoticeDate() {
         return getExpirationDate().minusDays(noticeDays);
     }
