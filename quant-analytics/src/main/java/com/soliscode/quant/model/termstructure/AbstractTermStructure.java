@@ -1,0 +1,133 @@
+package com.soliscode.quant.model.termstructure;
+
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.collection.series.DateSeries;
+
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * A base class for classes that implement the {@link TermStructure} interface that assists in
+ * implementation.
+ *
+ * @param <T> The type of the term for the term structure.
+ * @author evanbergstrom
+ * @since 1.0.0
+ */
+public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
+
+    private final LocalDate baseDate;
+    private final DateSeries<T> terms;
+
+    /**
+     * Fields constructor for subclasses of {@code AbstractTermStructure}.
+     *
+     * @param baseDate the base date for the term structure. The number of years to each term will be computed
+     *                 from the base date.
+     * @param terms the instruments in the term structure.
+     */
+    protected AbstractTermStructure(final LocalDate baseDate, final DateSeries<T> terms) {
+        Preconditions.notNull(baseDate, terms);
+        this.baseDate = baseDate;
+        this.terms = terms;
+    }
+
+    /**
+     * Gets the base date for the term structure.
+     *
+     * @return the base date.
+     */
+    @Override
+    public LocalDate getBaseDate() {
+        return baseDate;
+    }
+
+    /**
+     * Gets the terms for the term structure.
+     *
+     * @return the terms for the term structure.
+     */
+    @Override
+    public DateSeries<T> getTerms() {
+       return terms;
+    }
+
+    /**
+     * A base class for builder of subclasses of {@code AbstractTermStructure}.
+     *
+     * @param <T> The type of term for the points in the term structure.
+     * @param <B> The concrete builder class that is a subclass of this one.
+     * @param <C> The concrete subclass of term structure to build.
+     */
+    public abstract static class Builder<T extends Term, B extends Builder<T, B, C>, C extends AbstractTermStructure<T>>
+            implements com.soliscode.quant.core.builder.Builder<B, C> {
+
+        private Optional<LocalDate> baseDateOption;
+        private final DateSeries<T> terms;
+
+        /**
+         * Default constructor.
+         */
+        protected Builder() {
+            this.baseDateOption = Optional.empty();
+            this.terms = new DateSeries<>();
+        }
+
+        /**
+         * Copy constructor.
+         * @param other an instance of the builder.
+         */
+        protected Builder(final Builder<T, B, C> other) {
+            this.baseDateOption = other.baseDateOption;
+            this.terms = new DateSeries<>(other.terms);
+        }
+
+        /**
+         * Sets the base date for the term structure.
+         *
+         * @param baseDate the base date for the term structure.
+         * @return An instance of the builder.
+         * @throws NullPointerException if {@code baseDate} is {@code null}
+         */
+        public B setBaseDate(final LocalDate baseDate) {
+            this.baseDateOption = Optional.of(baseDate);
+            return self();
+        }
+
+        /**
+         * Gets the base date for the term structure that was set into the builder if one exists.  If it has not
+         * been set it will return {@code Optional.empty()}.
+         *
+         * @return An {@code Optional} containing the base date if it has been set, {@code Optional.empty()} if
+         *         it has not.
+         */
+        protected Optional<LocalDate> getBaseDate() {
+            return baseDateOption;
+        }
+
+        /**
+         * Adds a term to the term structure. The term will be inserted into the term structure in date order.
+         *
+         * @param  date the date for the term.
+         * @param  term The term to add.
+         * @return An instance of the builder.
+         * @throws NullPointerException if the {@code date} or {@code term} parameters are null.
+         */
+        protected B addTerm(final LocalDate date, final T term) {
+            Objects.requireNonNull(date);
+            Objects.requireNonNull(term);
+            terms.add(date, term);
+            return self();
+        }
+
+        /**
+         * Gets the terms for the term structure.
+         *
+         * @return a {@link DateSeries} of the terms for the term structure.
+         */
+        protected DateSeries<T> getTerms() {
+            return terms;
+        }
+    }
+}

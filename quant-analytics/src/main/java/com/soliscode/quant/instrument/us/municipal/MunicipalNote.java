@@ -1,0 +1,147 @@
+package com.soliscode.quant.instrument.us.municipal;
+
+import org.jetbrains.annotations.NotNull;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.instrument.InterestAtMaturityBond;
+import com.soliscode.quant.market.*;
+import com.soliscode.quant.rate.*;
+import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.calendar.Calendar;
+import com.soliscode.quant.time.daycount.DayCount;
+
+import java.time.LocalDate;
+
+/**
+ * A short dated interest at maturity bond issues by a U.S. municipality.
+ *
+ * @author evanbergstrom
+ * @since 1.0.0
+ */
+public class MunicipalNote extends InterestAtMaturityBond {
+
+    /**
+     * Fields constructor for {@code MunicipalNote} objects. Instances of municipal not should be constructed
+     * using the builder {@code MunicipalNote.Builder} class.
+     *
+     * @param market                Market the bonds trades in.
+     * @param firstSettleDate       Date the bond can settle after issuance.
+     * @param maturityDate          Date the bond matures and the final principal payment is made.
+     * @param accrualRate           Interest accrual rate expressed as a decimal (e.g. 5% = 0.05).
+     * @param notional              Notional amount (face value) of the bond.
+     * @param calendar              Calendar used to define the business days for the market.
+     * @param yieldBasis            Basis used for computing the yield.
+     * @param offeringYield         Yield of the bond based upon it;s offering price.
+     * @param offeringPrice         Price at issuance.
+     * @param priceConvention       The convention used to quote the price of the bond.
+     */
+    protected MunicipalNote(final BondMarket market, final LocalDate firstSettleDate, final LocalDate maturityDate,
+            final FixedRate accrualRate, final double notional,
+            final Calendar calendar, final InterestRateBasis yieldBasis, final double offeringYield,
+            final double offeringPrice, final PriceConvention priceConvention) {
+        super(market, firstSettleDate, maturityDate, accrualRate, notional, calendar, yieldBasis,
+                offeringYield, offeringPrice, priceConvention);
+    }
+
+    /**
+     * Builder class for {@code MunicipalNote} objects.
+     */
+    public static class Builder extends InterestAtMaturityBond.AbstractBuilder<Builder, MunicipalNote> {
+
+        /**
+         * Default constructor for {@code MunicipalNote#Builder} objects.
+         */
+        Builder() {
+            super();
+            setMarket(Markets.US_MUNICIPAL_BOND_MARKET);
+        }
+
+        /**
+         * Copy constructor for {@code MunicipalNote#Builder} objects.
+         *
+         * @param other the builder to copy.
+         */
+        Builder(final Builder other) {
+            super(other);
+        }
+
+        /**
+         * Constructor to initialize a builder from an existing bond.
+         *
+         * @param bond the bond to initialize the builder with.
+         */
+        Builder(final MunicipalNote bond) {
+            super(bond);
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public final Builder self() {
+            return this;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public final @NotNull Builder copy() {
+            return new Builder(this);
+        }
+
+        /**
+         * {@inheritDoc}
+         * Reseting the market for a municipal note is not allowed. It must always be an instance of
+         * {@link Markets#US_MUNICIPAL_BOND_MARKET}.
+         *
+         * @throws UnsupportedOperationException if called.
+         */
+        @Override
+        public final Builder setMarket(final BondMarket market) {
+            if (!market.equals(Markets.US_MUNICIPAL_BOND_MARKET)) {
+                throw new UnsupportedOperationException("Cannot change the market for a municipal note to " + market);
+            }
+            return self();
+        }
+
+        /**
+         * Builds an instance of {@code MunicipalNote} based upon the fields set into the builder.
+         *
+         * @return a new municipal note.
+         */
+        @Override
+        public final @NotNull MunicipalNote build() {
+            BondMarket market = Markets.US_MUNICIPAL_BOND_MARKET;
+
+            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now());
+            LocalDate maturityDate = getMaturityDate().orElseThrow(() ->
+                    new IncompleteBuilderException("Missing maturity date"));
+
+            double originalNotional = getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL);
+
+            double annualRate = getAnnualRate().orElseThrow(() ->
+                    new IncompleteBuilderException("Missing annual coupon rate"));
+
+            Frequency frequency = getAccrualFrequency().orElse(market.getDefaultCouponRateBasis().getFrequency());
+            Compounding compounding = getCompounding().orElse(market.getDefaultCouponRateBasis().getCompounding());
+            DayCount dayCounter = getDayCount().orElse(market.getDefaultCouponRateBasis().getDayCount());
+            FixedRate accrualRate = new FixedRate(annualRate,
+                new InterestRateBasis(dayCounter, compounding, frequency));
+
+            Calendar calendar = getHolidayCalendar().orElse(market.getDefaultCalendar());
+
+            DayCount yieldDayCount = getDayCount().orElse(market.getDefaultYieldBasis().getDayCount());
+            Frequency yieldFrequency = getYieldFrequency().orElse(market.getDefaultYieldBasis().getFrequency());
+            Compounding yieldCompounding = getYieldCompounding().orElse(market.getDefaultYieldBasis().getCompounding());
+            InterestRateBasis yieldBasis = new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency);
+
+            double offeringYield = getOfferingYield().orElse(annualRate);
+            double offeringPrice = getOfferingPrice().orElse(originalNotional);
+
+            PriceConvention priceConvention = getPriceConvention().orElse(market.getDefaultPriceConvention());
+
+            return new MunicipalNote(market, firstSettleDate, maturityDate, accrualRate, originalNotional,
+                    calendar, yieldBasis, offeringYield, offeringPrice, priceConvention);
+        }
+    }
+}

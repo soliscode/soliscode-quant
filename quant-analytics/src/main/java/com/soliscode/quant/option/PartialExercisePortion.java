@@ -1,0 +1,50 @@
+package com.soliscode.quant.option;
+
+import com.soliscode.quant.core.util.Preconditions;
+
+/**
+ * The amount of an instrument redeemed by a partial redemption option. Some options only redeem a portion of the
+ * outstanding notional of an instrument (e.g. {@link EmbeddedPartialCallOption}). When these options are exercised,
+ * some of the outstanding bonds are redeemed, chosen based upon the method described in the bond contract (e.g. by
+ * random lots). It is not possible to determine if a bond holder will have their bonds redeemed when the option is
+ * exercised, so we need to figure out how to treat these events when computing the present value.
+ * <p>
+ * This is different from a partial principal payment, which is an amortization of the principal of the bond that will
+ * impact every bond holder.
+ */
+public enum PartialExercisePortion {
+
+    /** Partial redemption options are treated as if the holders bonds are not chosen for redemption. This is the
+     *  optimistic assumption about option exercise.
+    */
+    NONE {
+        @Override
+        public double exerciseAmount(final double partialNotionalAmount, final double remainingNotionalAmount) {
+            return 0.0;
+        }
+    },
+
+    /** Partial redemption options are treated as if a portion the holders bonds are chosen for redemption based upon
+     * the proportion of the overall outstanding amount of the issue that is redeemed. This is the expected value
+     * approach to valuing option exercise.
+    */
+    PROPORTIONAL {
+        @Override
+        public double exerciseAmount(final double partialNotionalAmount, final double remainingNotionalAmount) {
+            Preconditions.lessThanOrEqual(partialNotionalAmount, remainingNotionalAmount);
+            return partialNotionalAmount;
+        }
+    },
+
+    /** Partial redemption options are treated as if the holders bonds are always chosen for redemption. This is the
+     * pessimistic assumption about option exercise.
+    */
+    FULL {
+        @Override
+        public double exerciseAmount(final double partialNotionalAmount, final double remainingNotionalAmount) {
+            return remainingNotionalAmount;
+        }
+    };
+
+    public abstract double exerciseAmount(double partialNotionalAmount, double remainingNotionalAmount);
+}

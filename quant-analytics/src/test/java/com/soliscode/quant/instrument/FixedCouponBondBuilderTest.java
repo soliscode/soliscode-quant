@@ -1,0 +1,230 @@
+package com.soliscode.quant.instrument;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.style.AmericanOptionStyle;
+import com.soliscode.quant.option.style.OptionStyle;
+import com.soliscode.quant.rate.CompoundingMethod;
+import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.adjust.DateAdjustments;
+import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.daycount.DayCounts;
+
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@DisplayName("Test for FixedCouponBond.Builder")
+class FixedCouponBondBuilderTest {
+
+    @Test
+    @DisplayName(" that it works with a minimum number of attributes")
+    public void testMinimalBuild() {
+
+        LocalDate maturityDate = LocalDate.now().plusYears(5);
+
+        FixedCouponBond bond = FixedCouponBond.builder()
+            .setMaturityDate(maturityDate)
+            .setAnnualRate(0.05)
+            .build();
+
+        // Instrument Fields
+        assertEquals(Markets.DEFAULT_BOND_MARKET, bond.getMarket());
+        assertEquals(Calendars.WEEKENDS_ONLY, bond.getCalendar());
+
+        // Bond Fields
+        assertEquals(LocalDate.now(), bond.getFirstSettleDate());
+        assertEquals(maturityDate, bond.getMaturityDate());
+        assertEquals(Frequency.SEMIANNUAL, bond.getYieldBasis().getFrequency());
+        assertEquals(CompoundingMethod.PERIODIC, bond.getYieldBasis().getCompounding());
+        assertEquals(DayCounts.ACTUAL_ACTUAL_ISDA, bond.getYieldBasis().getDayCount());
+        assertEquals(100.0, bond.getOriginalNotional());
+        assertEquals(0.05, bond.getOfferingYield());
+        assertEquals(100.0, bond.getOfferingPrice());
+
+        // Coupon Bond Fields
+        assertEquals(DateAdjustments.NONE, bond.getDateAdjustment());
+        assertEquals(RollConventions.NONE, bond.getRollConvention());
+
+        // Fixed Coupon Bond Fields
+        assertEquals(0.05, bond.getCouponRate().getAnnualRate());
+        assertEquals(Frequency.SEMIANNUAL, bond.getCouponRate().getBasis().getFrequency());
+        assertEquals(CompoundingMethod.PERIODIC, bond.getCouponRate().getBasis().getCompounding());
+        assertEquals(DayCounts.ACTUAL_ACTUAL_ISDA, bond.getCouponRate().getBasis().getDayCount());
+    }
+
+    @Test
+    @DisplayName(" it fails with the correct exception when not complete")
+    public void testFailOnIncompleteBuild() {
+        assertThrows(IncompleteBuilderException.class, () -> {
+            FixedCouponBond.builder().build();
+        });
+
+        assertThrows(IncompleteBuilderException.class, () -> {
+            FixedCouponBond.builder()
+                .setMaturityDate(LocalDate.now().plusYears(5))
+                .build();
+        });
+
+        assertThrows(IncompleteBuilderException.class, () -> {
+            FixedCouponBond.builder()
+                .setAnnualRate(0.05)
+                .build();
+        });
+    }
+
+    @Test
+    @DisplayName(" it can set any field for the bond")
+    public void testSetAllFields() {
+
+        LocalDate firstSettleDate = LocalDate.of(2023, 3, 1);
+        LocalDate maturityDate = firstSettleDate.plusYears(5);
+
+        FixedCouponBond bond = FixedCouponBond.builder()
+                .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
+                .setHolidayCalendar(Calendars.SIFMA_US)
+                .setFirstSettleDate(firstSettleDate)
+                .setMaturityDate(maturityDate)
+                .setYieldDayCount(DayCounts.THIRTY_360_PSA)
+                .setYieldCompounding(CompoundingMethod.CONTINUOUS)
+                .setYieldFrequency(Frequency.DAILY)
+                .setOriginalNotional(50.0)
+                .setOfferingYield(0.04)
+                .setOfferingPrice(95)
+                .setDateAdjustment(DateAdjustments.FOLLOWING)
+                .setRollConvention(RollConventions.END_OF_MONTH)
+                .setAnnualRate(0.05)
+                .setCouponFrequency(Frequency.QUARTERLY)
+                .setCouponCompounding(CompoundingMethod.SIMPLE)
+                .setCouponDayCount(DayCounts.THIRTY_360_ISDA)
+                .build();
+
+        // Instrument Fields
+        assertEquals(Markets.US_MUNICIPAL_BOND_MARKET, bond.getMarket());
+        assertEquals(Calendars.SIFMA_US, bond.getCalendar());
+
+        // Bond Fields
+        assertEquals(firstSettleDate, bond.getFirstSettleDate());
+        assertEquals(maturityDate, bond.getMaturityDate());
+        assertEquals(Frequency.DAILY, bond.getYieldBasis().getFrequency());
+        assertEquals(CompoundingMethod.CONTINUOUS, bond.getYieldBasis().getCompounding());
+        assertEquals(DayCounts.THIRTY_360_PSA, bond.getYieldBasis().getDayCount());
+        assertEquals(50.0, bond.getOriginalNotional());
+        assertEquals(0.04, bond.getOfferingYield());
+        assertEquals(95.0, bond.getOfferingPrice());
+
+        // Coupon Bond Fields
+        assertEquals(DateAdjustments.FOLLOWING, bond.getDateAdjustment());
+        assertEquals(RollConventions.END_OF_MONTH, bond.getRollConvention());
+
+        // Fixed Coupon Bond Fields
+        assertEquals(0.05, bond.getCouponRate().getAnnualRate());
+        assertEquals(Frequency.QUARTERLY, bond.getCouponRate().getBasis().getFrequency());
+        assertEquals(CompoundingMethod.SIMPLE, bond.getCouponRate().getBasis().getCompounding());
+        assertEquals(DayCounts.THIRTY_360_ISDA, bond.getCouponRate().getBasis().getDayCount());
+    }
+
+    @Test
+    @DisplayName(" copy includes all the fields")
+    public void testCopy() {
+
+        LocalDate firstSettleDate = LocalDate.of(2023, 3, 1);
+        LocalDate maturityDate = firstSettleDate.plusYears(5);
+
+        FixedCouponBond.Builder original = FixedCouponBond.builder()
+                .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
+                .setHolidayCalendar(Calendars.SIFMA_US)
+                .setFirstSettleDate(firstSettleDate)
+                .setMaturityDate(maturityDate)
+                .setYieldDayCount(DayCounts.THIRTY_360_PSA)
+                .setYieldCompounding(CompoundingMethod.CONTINUOUS)
+                .setYieldFrequency(Frequency.DAILY)
+                .setOriginalNotional(50.0)
+                .setOfferingYield(0.04)
+                .setOfferingPrice(95)
+                .setDateAdjustment(DateAdjustments.FOLLOWING)
+                .setRollConvention(RollConventions.END_OF_MONTH)
+                .setAnnualRate(0.05)
+                .setCouponFrequency(Frequency.ANNUAL)
+                .setCouponCompounding(CompoundingMethod.SIMPLE)
+                .setCouponDayCount(DayCounts.THIRTY_360_ISDA);
+
+        FixedCouponBond bond = original.copy().build();
+
+        // Instrument Fields
+        assertEquals(Markets.US_MUNICIPAL_BOND_MARKET, bond.getMarket());
+       assertEquals(Calendars.SIFMA_US, bond.getCalendar());
+
+        // Bond Fields
+        assertEquals(firstSettleDate, bond.getFirstSettleDate());
+        assertEquals(maturityDate, bond.getMaturityDate());
+        assertEquals(Frequency.DAILY, bond.getYieldBasis().getFrequency());
+        assertEquals(CompoundingMethod.CONTINUOUS, bond.getYieldBasis().getCompounding());
+        assertEquals(DayCounts.THIRTY_360_PSA, bond.getYieldBasis().getDayCount());
+        assertEquals(50.0, bond.getOriginalNotional());
+        assertEquals(0.04, bond.getOfferingYield());
+        assertEquals(95.0, bond.getOfferingPrice());
+
+        // Coupon Bond Fields
+        assertEquals(DateAdjustments.FOLLOWING, bond.getDateAdjustment());
+        assertEquals(RollConventions.END_OF_MONTH, bond.getRollConvention());
+
+        // Fixed Coupon Bond Fields
+        assertEquals(0.05, bond.getCouponRate().getAnnualRate());
+        assertEquals(Frequency.ANNUAL, bond.getCouponRate().getBasis().getFrequency());
+        assertEquals(CompoundingMethod.SIMPLE, bond.getCouponRate().getBasis().getCompounding());
+        assertEquals(DayCounts.THIRTY_360_ISDA, bond.getCouponRate().getBasis().getDayCount());
+    }
+
+    @Test
+    @DisplayName(" can add full call options using minimal fields")
+    void testAddMinimalFullCallOption() {
+
+        FixedCouponBond bond = FixedCouponBond.builder()
+                .setMaturityDate(LocalDate.of(2055, 3, 1))
+                .setAnnualRate(0.05)
+                .addFullCallOption()
+                    .setAmericanOptionStyle()
+                        .setInitialExerciseDate(LocalDate.of(2035, 3, 1))
+                        .done()
+                    .done()
+                .build();
+
+        assertEquals(1, bond.getOptions().size());
+
+        EmbeddedOption option = bond.getOptions().get(0);
+        assertInstanceOf(EmbeddedFullCallOption.class, option);
+        assertEquals(LocalDate.of(2035, 3, 1), option.getInitialExerciseDate());
+        assertEquals(LocalDate.of(2055, 3, 1), option.getExpirationDate());
+        assertEquals(false, option.isDefeased());
+        assertEquals(0, option.getNoticeDays());
+
+        OptionStyle style = option.getExerciseStyle();
+        assertInstanceOf(AmericanOptionStyle.class, style);
+    }
+
+    @Test
+    @DisplayName(" can add full call options using minimal fields")
+    void testAddMaximalFullCallOption() {
+
+        FixedCouponBond bond = FixedCouponBond.builder()
+                .setMaturityDate(LocalDate.of(2055, 3, 1))
+                .setAnnualRate(0.05)
+                .addFullCallOption()
+                    .setPrice(100.0)
+                    .setAmericanOptionStyle()
+                        .setInitialExerciseDate(LocalDate.of(2035, 3, 1))
+                        .setExpirationDate(LocalDate.of(2045, 3, 1))
+                        .setNoticeDays(20)
+                        .done()
+                    .done()
+                .build();
+
+        assertEquals(1, bond.getOptions().size());
+    }
+}

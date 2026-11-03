@@ -1,0 +1,738 @@
+/*
+ * Copyright 2024 Evan Bergstrom
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.soliscode.quant.collection.view;
+
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+import com.soliscode.quant.collection.list.SortedList;
+import com.soliscode.quant.collection.view.filter.*;
+import com.soliscode.quant.collection.view.mapping.*;
+import com.soliscode.quant.collection.view.nulls.PreventNullsCollection;
+import com.soliscode.quant.collection.view.nulls.PreventNullsList;
+import com.soliscode.quant.collection.view.reversed.ReverseListView;
+import com.soliscode.quant.collection.view.reversed.ReverseSortedListView;
+import com.soliscode.quant.collection.view.sync.SynchronizedSortedListView;
+import com.soliscode.quant.collection.view.unmodifiable.UnmodifiableIterableView;
+import com.soliscode.quant.collection.view.unmodifiable.UnmodifiableSortedListView;
+import com.soliscode.quant.core.builder.Builder;
+import com.soliscode.quant.core.util.Predicates;
+
+import java.util.*;
+import java.util.function.*;
+import java.util.stream.Stream;
+
+/// Utility class to create views on collections.
+/// @author evanbergstrom
+/// @since 1.0
+public final class Views {
+
+    private Views() {}
+
+    // Views on Iterators
+
+    /// Constructs a filtered view of the specified iterator using the provided predicate.
+    ///
+    /// @param <E> the element type contained in the iterator.
+    /// @param iterator the iterator that will be filtered
+    /// @param filter the filter that the elements must satisfy.
+    /// @return a filtered view of the iterator.
+    /// @throws NullPointerException if the specified iterator or filter is null
+    /// @see FilteredIteratorView
+    public static <E> @NotNull Iterator<E> filteredIterator(final @NotNull Iterator<E> iterator,
+                                                            final @NotNull Predicate<? super E> filter) {
+        return new FilteredIteratorView<>(iterator,filter);
+    }
+
+    public static <E, R> Iterator<R> mappedIterator(final Iterator<E> iterator, Function<? super E, R> mapper) {
+        return new MappedIteratorView<>(iterator, mapper);
+    }
+
+    /// Constructs a filtered view of the specified spliterator using the provided predicate.
+    ///
+    /// @param <E> the element type contained in the spliterator.
+    /// @param iterator the spliterator that will be filtered
+    /// @param filter the filter that the elements must satisfy.
+    /// @return a filtered view of the spliterator.
+    /// @throws NullPointerException if the specified spliterator or filter is null
+    /// @see FilteredSpliteratorView
+    public static <E> @NotNull Spliterator<E> filteredSpliterator(final @NotNull Spliterator<E> iterator,
+                                                                  final @NotNull Predicate<? super E> filter) {
+        return new FilteredSpliteratorView<>(iterator,filter);
+    }
+
+    // Views on Iterables
+
+    /// A builder class for views on a collection. This builder facilitates the construction of one or more views on
+    /// a collection using a fluent interface in a similar way to the [Stream][java.util.stream.Stream] class.
+    ///
+    /// @param <E> the element type of the collection
+    /// @author evanbergstrom
+    /// @since 1.0
+    /// @see #builder(Iterable)
+    public static class IterableViewBuilder<E> implements Builder<IterableViewBuilder<E>, Iterable<E>> {
+
+        private Iterable<E> iterable;
+
+        /// Creates a view builder on an iterable.
+        /// @param iterable the iterable to create the builder on.
+        public IterableViewBuilder(final @NotNull Iterable<E> iterable) {
+            this.iterable = Objects.requireNonNull(iterable);
+        }
+
+        @Override
+        public IterableViewBuilder<E> self() {
+            return this;
+        }
+
+        @Override
+        public @NotNull Iterable<E> build() {
+            return iterable;
+        }
+
+        /// Create a filter view on the iterable.
+        /// @param filter the condition (predicate) to use for the filter.
+        /// @return the builder.
+        /// @see FilteredIterableView
+        public @NotNull IterableViewBuilder<E> filter(final @NotNull Predicate<? super E> filter) {
+            iterable = filteredIterable(iterable, filter);
+            return this;
+        }
+
+        /// Create a mapped view on the iterable.
+        /// @param <R> the type that is being mapped to.
+        /// @param mapper the method to use for the mapping.
+        /// @return the builder.
+        /// @see MappedIterableView
+        public <R> @NotNull IterableViewBuilder<R> map(final Function<? super E, R> mapper) {
+            Iterable<R> mapped = new MappedIterableView<>(iterable, mapper);
+            return new IterableViewBuilder<>(mapped);
+        }
+
+        /// Create an unmodifiable view on the iterable.
+        /// @return the builder.
+        public @NotNull IterableViewBuilder<E> unmodifiable() {
+            iterable = unmodifiableIterable(iterable);
+            return this;
+        }
+    }
+
+    /// Creates a view builder on an iterable.
+    /// @param <E> the type of the elements for the iterable.
+    /// @param i the iterable to create a view on.
+    /// @return a builder.
+    public static <E> @NotNull IterableViewBuilder<E> builder(final @NotNull Iterable<E> i) {
+        return new IterableViewBuilder<>(i);
+    }
+
+    /// Constructs a filtered view of the specified iterable using the provided predicate.
+    ///
+    /// @param <E> the element type contained in the iterable.
+    /// @param iterable the iterable that will be filtered
+    /// @param filter the filter that the collection elements must satisfy.
+    /// @return a filtered view of the iterable.
+    /// @throws NullPointerException if the specified collection or filter is `null`
+    /// @see FilteredIterableView
+    public static <E> @NotNull Iterable<E> filteredIterable(final @NotNull Iterable<E> iterable,
+                                                            final @NotNull Predicate<? super E> filter) {
+        return new FilteredIterableView<>(iterable, filter);
+    }
+
+    /// Returns an unmodifiable view of the specified iterable. Operations on the returned iterable "read through"
+    /// to the specified iterable, and attempts to modify the returned iterable, whether direct or via its iterator,
+    /// result in an {@link UnsupportedOperationException}. The operations that will result in an exception on
+    /// invocation are:
+    /// - `Iterator::remove`
+    ///
+    /// The returned iterable will be serializable if the specified iterable is serializable.
+    ///
+    /// @param  <E> the class of the objects in the collection
+    /// @param  i the iterable for which an unmodifiable view is to be returned.
+    /// @return an unmodifiable view of the specified iterable.
+    // @implNote This method may return its argument if the argument is already unmodifiable
+    public static <E> Iterable<E> unmodifiableIterable(final Iterable<E> i) {
+        if (i instanceof UnmodifiableIterableView<E> u) {
+            return u;
+        }
+        return new UnmodifiableIterableView<>(i);
+    }
+
+    // Views on Collections
+
+    /// A builder class for views on a collection. This builder facilitates the construction of one or more views on
+    /// a collection using a fluent interface in a similar way to the [Stream][java.util.stream.Stream] class.
+    ///
+    /// @param <E> the element type of the collection
+    /// @author evanbergstrom
+    /// @since 1.0
+    /// @see #builder(Collection)
+    public static class CollectionViewBuilder<E> implements Builder<CollectionViewBuilder<E>, Collection<E>> {
+
+        private @NotNull Collection<E> collection;
+
+        /// Constructs a view builder on the specified collection.
+        /// @param collection the collection to build the view on.
+        /// @throws NullPointerException if the specified collection is `null`.
+        CollectionViewBuilder(final @NotNull Collection<E> collection) {
+            this.collection = Objects.requireNonNull(collection);
+        }
+
+        /// {@inheritDoc}
+        @Override
+        public @NotNull CollectionViewBuilder<E> self() {
+            return this;
+        }
+
+        @Override
+        public @NotNull Collection<E> build() {
+            return collection;
+        }
+
+        /// Applies a filter to the underlying collection that filters the elements using the specified predicate. Any
+        /// element for which the predicate filter returns `true` will be included in the view.
+        ///
+        /// @param filter the filter that the collection elements must satisfy.
+         /// @return the builder
+         /// @throws NullPointerException if the filter is null.
+         /// @see FilteredCollectionView
+        public CollectionViewBuilder<E> filter(final Predicate<? super E> filter) {
+            collection = new FilteredCollectionView<>(collection, filter);
+            return self();
+        }
+
+        /// Create a mapped view on the collection.
+        /// @param <R> the type that is being mapped to.
+        /// @param mapper the method to use for the mapping.
+        /// @return the builder.
+        /// @see MappedCollectionView
+        public <R> CollectionViewBuilder<R> map(final Function<? super E, R> mapper) {
+            Collection<R> mapped = mappedCollection(collection, mapper);
+            return new CollectionViewBuilder<>(mapped);
+        }
+
+        /// Create an unmodifiable view on the collection.
+        /// @return the builder.
+        public CollectionViewBuilder<E> unmodifiable() {
+            collection = Collections.unmodifiableCollection(collection);
+            return self();
+        }
+
+        /// Create a synchronized (thread-safe) view of the collection.
+        /// @return the builder.
+        /// @see Collections#synchronizedCollection(Collection)
+        public CollectionViewBuilder<E> synchronize() {
+            collection = Collections.synchronizedCollection(collection);
+            return self();
+        }
+
+        /// Create a dynamically type-safe (thread-safe) view of the collection.
+        /// @param type The class to use to check the elements.
+        /// @return the builder.
+        /// @see Collections#checkedCollection(Collection,Class)
+        public CollectionViewBuilder<E> checked(Class<E> type) {
+            collection = Collections.checkedCollection(collection, type);
+            return self();
+        }
+    }
+
+    /// Constructs a view builder on the specified collection.
+    /// @param <E> the element type of the collection
+     /// @param c the collection to build the view on.
+     /// @return a filtered view of the collection.
+     /// @throws NullPointerException if the specified collection is `null`.
+    public static <E> @NotNull CollectionViewBuilder<E> builder(final @NotNull Collection<E> c) {
+        return new CollectionViewBuilder<>(c);
+    }
+
+    /// Constructs a filtered view of the specified collection using the provided predicate.
+    ///
+    /// @param <E> the element type contained in the collection.
+    /// @param collection the collection that will be filtered
+    /// @param filter the filter that the collection elements must satisfy.
+    /// @throws NullPointerException if the specified collection or filter is `null`
+    /// @return a filtered view of the collection.
+    /// @see FilteredCollectionView
+    public static <E> @NotNull Collection<E> filteredCollection(final @NotNull Collection<E> collection,
+                                                                final @NotNull Predicate<? super E> filter) {
+        // Prevent this method from applying the same filter multiple times.
+        if (collection instanceof FilteredCollectionView<E> filtered && filtered.getFilter().equals(filter)) {
+            return collection;
+        }
+        return new FilteredCollectionView<>(collection, filter);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <E> Collection<E> classFilteredCollection(final Collection<Object> c, final Class<E> classFilter) {
+        return new MappedCollectionView<>(filteredCollection(c, (e) -> classFilter.isAssignableFrom(e.getClass())), (o) -> (E)o);
+    }
+
+    /// Create a view on the collection that uses the specified function to map each element value. The returned
+    /// mapped collection is backed by the specified collection, so changes in the returned collection are reflected in
+    /// the specified collection, and vice versa. The returned view _will not_ support adding new elements.
+    ///
+    /// @param <E> The type of the elements to be mapped.
+    /// @param <R> GThe type to map the elements to.
+    /// @param collection The collection of elements to be mapped.
+    /// @param mapper The function to map the elements.
+    /// @return A view of the collection with mapped elements.
+    /// @throws NullPointerException if any of the arguments are null.
+    public static <E, R> Collection<R> mappedCollection(final Collection<E> collection,
+                                                        final Function<? super E, ? extends R> mapper) {
+        return new MappedCollectionView<>(collection, mapper);
+    }
+
+    /// Create a view on the collection that uses the specified mapper function to map each element value. The returned
+    /// mapped collection is backed by the specified collection, so changes in the returned collection are reflected in
+    /// the specified collection, and vice versa. The returned view _will_ support adding new elements using the
+    /// specified unmapper function.
+    ///
+    /// @param <E> The type of the elements to be mapped.
+    /// @param <R> GThe type to map the elements to.
+    /// @param collection The collection of elements to be mapped.
+    /// @param mapper The function to map the elements.
+    /// @param unmapper The function to reverse the elements mapping.
+    /// @return A view of the collection with mapped elements.
+    /// @throws NullPointerException if any of the arguments are null.
+    public static <E, R> Collection<R> mappedCollection(final Collection<E> collection,
+                                                        final Function<? super E, ? extends R> mapper,
+                                                        final Function<? super R, ? extends E> unmapper) {
+        return new MappedCollectionView<>(collection, mapper, unmapper);
+    }
+
+    /// Creates a collection backed by the provided collection that does not accept null values as elements.
+    ///
+    /// @param <E> The element type of the collection
+    /// @param c The collection.
+    /// @return A collection that does not accept null values.
+    public static <E> Collection<E> preventNullsCollection(final Collection<E> c) {
+        return new PreventNullsCollection<>(c);
+    }
+
+    /// Returns a view of the collection as an instance of [Set]. The returned set is backed by the specified
+    /// collection, so changes in the returned set are reflected in the collection, and vice versa.
+    /// @param <E> the element type
+    /// @param collection the collection to create the view on.
+    /// @return a set view of the collection.
+    public static <E> @NotNull Set<E> asSet(final Collection<E> collection) {
+        return new Set<E>() {
+
+            @Override
+            public int size() {
+                return collection.size();
+            }
+
+            @Override
+            public boolean isEmpty() {
+                return collection.isEmpty();
+            }
+
+            @Override
+            public boolean contains(Object o) {
+                return collection.contains(o);
+            }
+
+            @Override
+            public @NotNull Iterator<E> iterator() {
+                return collection.iterator();
+            }
+
+            @Override
+            public void forEach(Consumer<? super E> action) {
+                collection.forEach(action);
+            }
+
+            @Override
+            public Object @NotNull [] toArray() {
+                return collection.toArray();
+            }
+
+            @Override
+            public <T> T @NotNull [] toArray(T @NotNull [] a) {
+                return collection.toArray(a);
+            }
+
+            @Override
+            public <T> T[] toArray(IntFunction<T[]> generator) {
+                return collection.toArray(generator);
+            }
+
+            @Override
+            public boolean add(E e) {
+                return collection.add(e);
+            }
+
+            @Override
+            public boolean remove(Object o) {
+                return collection.remove(o);
+            }
+
+            @Override
+            public boolean containsAll(@NotNull Collection<?> c) {
+                return collection.containsAll(c);
+            }
+
+            @Override
+            public boolean addAll(@NotNull Collection<? extends E> c) {
+                return collection.addAll(c);
+            }
+
+            @Override
+            public boolean retainAll(@NotNull Collection<?> c) {
+                return collection.retainAll(c);
+            }
+
+            @Override
+            public boolean removeAll(@NotNull Collection<?> c) {
+                return collection.removeAll(c);
+            }
+
+            @Override
+            public boolean removeIf(Predicate<? super E> filter) {
+                return collection.removeIf(filter);
+            }
+
+            @Override
+            public void clear() {
+                collection.clear();
+            }
+
+            @Override
+            public Spliterator<E> spliterator() {
+                return collection.spliterator();
+            }
+
+            @Override
+            public Stream<E> stream() {
+                return collection.stream();
+            }
+
+            @Override
+            public Stream<E> parallelStream() {
+                return collection.parallelStream();
+            }
+        };
+    }
+
+    // Views on SequencedCollections
+
+    /// Constructs a filtered view of the specified sequenced collection using the provided predicate.
+    ///
+    /// @param <E> the element type contained in the set.
+    /// @param sequenced the sequenced collection that will be filtered
+    /// @param filter the filter that the set elements must satisfy.
+    /// @return a filtered view of the collection.
+    /// @throws NullPointerException if the specified collection or filter is null
+    public static <E> @NotNull Collection<E> filteredSequencedCollection(final @NotNull SequencedCollection<E> sequenced,
+                                                                         final @NotNull Predicate<? super E> filter) {
+        // Prevent this method from applying the same filter multiple times.
+        if (sequenced instanceof FilteredListView<E> filtered && filtered.getFilter().equals(filter)) {
+            return sequenced;
+        }
+        return new FilteredCollectionView<>(sequenced, filter);
+    }
+
+
+    // Views on Lists
+
+    /// A builder class for views on a list. This builder facilitates the construction of one or more views on
+    /// a list using a fluent interface in a similar way to the [Stream][java.util.stream.Stream] class.
+    ///
+    /// @param <E> the element type of the list
+    /// @author evanbergstrom
+    /// @since 1.0
+    /// @see #builder(List)
+    public static class ListViewBuilder<E> implements Builder<ListViewBuilder<E>, List<E>> {
+
+        private @NotNull List<E> list;
+
+        /// Constructs a view builder on the specified list.
+        /// @param list the list to build the view on.
+        /// @throws NullPointerException if the specified list is `null`.
+        ListViewBuilder(final @NotNull List<E> list) {
+            this.list = Objects.requireNonNull(list);
+        }
+
+        /// {@inheritDoc}
+        @Override
+        public @NotNull ListViewBuilder<E> self() {
+            return this;
+        }
+
+        @Override
+        public @NotNull List<E> build() {
+            return list;
+        }
+
+        /// Applies a filter to the underlying list that filters the elements using the specified predicate. Any
+        /// element for which the predicate filter returns `true` will be included in the view.
+        ///
+        /// @param filter the filter that the list elements must satisfy.
+        /// @return the builder
+        /// @throws NullPointerException if the filter is null.
+        /// @see FilteredListView
+        public ListViewBuilder<E> filter(final Predicate<? super E> filter) {
+            list = new FilteredListView<>(list, filter);
+            return self();
+        }
+
+        /// Create a mapped view on the list.
+        /// @param <R> the type that is being mapped to.
+        /// @param mapper the method to use for the mapping.
+        /// @return the builder.
+        /// @see MappedListView
+        public <R> ListViewBuilder<R> map(final Function<? super E, R> mapper) {
+            List<R> mapped = new MappedListView<>(list, mapper);
+            return new ListViewBuilder<>(mapped);
+        }
+
+        /// Create an unmodifiable view on the list.
+        /// @return the builder.
+        /// @see Collections#unmodifiableList(List)
+        public ListViewBuilder<E> unmodifiable() {
+            list = Collections.unmodifiableList(list);
+            return self();
+        }
+
+        /// Create a synchronized (thread-safe) view of the list.
+        /// @return the builder.
+        /// @see Collections#synchronizedList(List)
+        public ListViewBuilder<E> synchronize() {
+            list = Collections.synchronizedList(list);
+            return self();
+        }
+
+        /// Create a dynamically type-safe (thread-safe) view of the list.
+        /// @param type The class to use to check the elements.
+        /// @return the builder.
+        /// @see Collections#checkedList(List,Class)
+        public ListViewBuilder<E> checked(Class<E> type) {
+            list = Collections.checkedList(list, type);
+            return self();
+        }
+    }
+
+    /// Constructs a view builder on the specified list.
+    /// @param <E> the element type of the list
+    /// @param c the list to build the view on.
+    /// @return a filtered view of the list.
+    /// @throws NullPointerException if the specified list is `null`.
+    public static <E> @NotNull ListViewBuilder<E> builder(final @NotNull List<E> c) {
+        return new ListViewBuilder<>(c);
+    }
+
+    /// Constructs a filtered view of the specified list using the provided predicate.
+    ///
+    /// @param <E> the element type contained in the set.
+    /// @param list the list that will be filtered
+    /// @param filter the filter that the list elements must satisfy.
+    /// @return a filtered view of the collection.
+    /// @throws NullPointerException if the specified list or filter is null
+    public static <E> @NotNull Collection<E> filteredList(final @NotNull List<E> list,
+                                                          final @NotNull Predicate<? super E> filter) {
+        if (list instanceof FilteredListView<E> filtered && filtered.getFilter().equals(filter)) {
+            return list;
+        }
+        return new FilteredListView<>(list, filter);
+    }
+
+    public static <E,R> @NotNull List<R> mappedList(final @NotNull List<E> list,
+                                                    final Function<? super E, ? extends R> mapper) {
+        return new MappedListView<>(list, mapper);
+    }
+
+    public static <E> List<E> preventNullsList(final List<E> l) {
+        return new PreventNullsList<>(l);
+    }
+
+    public static <E> List<E> reverseList(final List<E> l) {
+        return new ReverseListView<>(l);
+    }
+
+    // Views on Sorted Lists
+
+    /// A builder class for views on a sorted list. This builder facilitates the construction of one or more views on
+    /// a sorted list using a fluent interface in a similar way to the [Stream][java.util.stream.Stream] class.
+    ///
+    /// @param <E> the element type of the sorted list
+    /// @author evanbergstrom
+    /// @since 1.0
+    /// @see #builder(SortedList)
+    /// @see SortedList
+    public static class SortedListViewBuilder<E> implements Builder<SortedListViewBuilder<E>, SortedList<E>> {
+
+        private @NotNull SortedList<E> sorted;
+
+        /// Constructs a view builder on the specified sorted list.
+        /// @param list the sorted list to build the view on.
+        /// @throws NullPointerException if the specified sorted list is `null`.
+        SortedListViewBuilder(final @NotNull SortedList<E> list) {
+            this.sorted = Objects.requireNonNull(list);
+        }
+        /// {@inheritDoc}
+        @Override
+        @Contract("->this")
+        public @NotNull SortedListViewBuilder<E> self() {
+            return this;
+        }
+
+        @Override
+        public @NotNull SortedList<E> build() {
+            return sorted;
+        }
+
+        /// Create a mapped view on the sorted list.
+        /// @param <R> the type that is being mapped to.
+        /// @param mapper the method to use for the mapping.
+        /// @return the builder.
+        /// @see MappedSortedListView
+        public <R> SortedListViewBuilder<R> map(final Function<? super E, R> mapper) {
+            SortedList<R> mapped = new MappedSortedListView<>(sorted, mapper);
+            return new SortedListViewBuilder<>(mapped);
+        }
+
+        /// Create a synchronized (thread-safe) view of the sorted list.
+        /// @return the builder.
+        @Contract("->this")
+        public SortedListViewBuilder<E> synchronize() {
+            sorted = new SynchronizedSortedListView<>(sorted);
+            return self();
+        }
+
+        /// Create a unmodifiable view of the sorted list.
+        /// @return the builder.
+        @Contract("->this")
+        public SortedListViewBuilder<E> unmodifiable() {
+            sorted = new UnmodifiableSortedListView<>(sorted);
+            return self();
+        }
+
+
+    }
+
+    /// Constructs a view builder on the specified sorted list.
+    /// @param <E> the element type of the sorted list
+    /// @param c the sorted list to build the view on.
+    /// @return a filtered view of the sorted list.
+    /// @throws NullPointerException if the specified sorted list is `null`.
+    public static <E> @NotNull SortedListViewBuilder<E> builder(final @NotNull SortedList<E> c) {
+        return new SortedListViewBuilder<>(c);
+    }
+
+    public static <E,R> @NotNull SortedList<R> mappedSortedList(final SortedList<E> list,
+                                                                final Function<? super E, ? extends R> mapper) {
+        return new MappedSortedListView<>(list, mapper);
+    }
+
+    public static <E> @NotNull SortedList<E> reverseSortedList(final SortedList<E> list) {
+        return new ReverseSortedListView<>(list);
+    }
+
+    /// Returns a synchronized (thread-safe) sorted list backed by the specified sorted list.
+    /// It is imperative that the user manually synchronize on the returned sorted list when traversing it via
+    /// Iterator], [Spliterator] or [Stream]:
+    /// ```java
+    ///  SortedList sorted = Views.synchronizedXSortedList(new SortedArrayList<Integer>());
+    ///      ...
+    ///  synchronized (sorted) {
+    ///      Iterator i = sorted.iterator(); // Must be in synchronized block
+    ///      while (i.hasNext())
+    ///          foo(i.next());
+    ///  }
+    /// ```
+    /// Failure to follow this advice may result in non-deterministic behavior.
+    ///
+    /// The returned sorted list will be serializable if the specified list is serializable.
+    ///
+    /// @param  <E> the class of the objects in the list
+    /// @param  sorted the sorted list to be "wrapped" in a synchronized sorted list.
+    /// @return a synchronized view of the specified sorted list.
+    @Contract(pure=true)
+    public static <E> @NotNull SortedList<E> synchronizedSortedList(final @NotNull SortedList<E> sorted) {
+        return new SynchronizedSortedListView<>(sorted);
+    }
+
+    /// Returns a synchronized (thread-safe) sorted list backed by the specified sorted list.
+    /// It is imperative that the user manually synchronize on the returned sorted list when traversing it via
+    /// Iterator], [Spliterator] or [Stream]:
+    /// ```java
+    ///  SortedList sorted = Views.synchronizedXSortedList(new SortedArrayList<Integer>());
+    ///      ...
+    ///  synchronized (sorted) {
+    ///      Iterator i = sorted.iterator(); // Must be in synchronized block
+    ///      while (i.hasNext())
+    ///          foo(i.next());
+    ///  }
+    /// ```
+    /// Failure to follow this advice may result in non-deterministic behavior.
+    ///
+    /// The returned sorted list will be serializable if the specified list is serializable.
+    ///
+    /// @param  <E> the class of the objects in the list
+    /// @param  sorted the sorted list to be "wrapped" in a synchronized sorted list.
+    /// @param  mutex the object to synchronize the operations on this list on.
+    /// @return a synchronized view of the specified sorted list.
+    @Contract(pure=true)
+    public static <E> @NotNull SortedList<E> synchronizedSortedList(final @NotNull SortedList<E> sorted,
+                                                                    final @NotNull Object mutex) {
+        return new SynchronizedSortedListView<>(sorted, mutex);
+    }
+
+    public static <E> @NotNull UnmodifiableSortedListView<E> unmodifiableSortedList(final @NotNull SortedList<E> sorted) {
+        return new UnmodifiableSortedListView<>(sorted);
+    }
+
+    // Views on Sets
+
+    /// Constructs a filtered view of the specified set using the provided predicate.
+    ///
+    /// @param <E> the element type contained in the set.
+    /// @param set the set that will be filtered
+    /// @param filter the filter that the set elements must satisfy.
+    /// @return a filtered view of the set.
+    /// @throws NullPointerException if the specified set or filter is null
+    public static <E> @NotNull Collection<E> filteredSet(final @NotNull Set<E> set,
+                                                         final @NotNull Predicate<? super E> filter) {
+        // Prevent this method from applying the same filter multiple times.
+        if (set instanceof FilteredSetView<E> filtered && filtered.getFilter().equals(filter)) {
+            return set;
+        }
+        return new FilteredCollectionView<>(set, filter);
+    }
+
+
+    // Views on Maps
+
+    public static <K,V> @NotNull Map<K,V> filteredMap(final @NotNull Map<K,V> map,
+                                                      final @NotNull Predicate<? super K> keyFilter,
+                                                      final @NotNull Predicate<? super V> valueFilter) {
+        // Prevent this method from applying the same filter multiple times.
+        if (map instanceof FilteredMapView<K,V> filtered &&
+                filtered.getKeyFilter().equals(keyFilter) &&
+                filtered.getValueFilter().equals(valueFilter)) {
+            return map;
+        }
+        return new FilteredMapView<>(map, keyFilter, valueFilter);
+    }
+
+    public static <K,V> Map<K,V> keyFilteredMap(final Map<K,V> map, final Predicate<? super K> keyFilter) {
+        return new FilteredMapView<>(map, keyFilter, Predicates.alwaysTrue());
+    }
+
+    public static <K,V> Map<K,V> valueFilteredMap(final Map<K,V> map, final Predicate<? super V> valueFilter) {
+        return new FilteredMapView<>(map, Predicates.alwaysTrue(), valueFilter);
+    }
+
+}

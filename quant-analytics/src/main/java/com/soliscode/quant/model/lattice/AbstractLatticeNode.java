@@ -1,0 +1,132 @@
+package com.soliscode.quant.model.lattice;
+
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Base class for classes that implement the {@link LatticeNode} interface.
+ *
+ * @author evanbergstrom
+ * @since 1.0.0
+ * @param <F> the type of the value stored in the node.
+ * @param <N> The node type.
+ */
+public abstract class AbstractLatticeNode<F, N extends AbstractLatticeNode<F, N>>
+        implements LatticeNode<F, N> {
+
+    private F value;
+    private final LocalDate date;
+    private final double timeInYears;
+    private final List<N> children;
+    private final int id;
+
+    /**
+     * Fields constructor for a lattice node.
+     *
+     * @param value         The value for the node.
+     * @param date          The date for the node.
+     * @param timeInYears   The time in years from the base date of the lattice to the node.
+     * @param firstChild    The first child of the node.
+     * @param secondChild   The second child of the node.
+     * @param id            The id for the node.
+     */
+    protected AbstractLatticeNode(final F value, final LocalDate date, final double timeInYears,
+            final N firstChild, final N secondChild, final int id) {
+        this.value = value;
+        this.date = date;
+        this.timeInYears = timeInYears;
+        if (firstChild == null || secondChild == null) {
+            this.children = Collections.emptyList();
+        } else {
+            this.children = List.of(firstChild, secondChild);
+        }
+        this.id = id;
+    }
+
+    /**
+     * Sets the value for the node. This method should only be called by the subclass during construction.
+     * After construction the node values should be immutable.
+     *
+     * @param newValue the value for the node.
+     */
+    protected void setValue(final F newValue) {
+        this.value = newValue;
+    }
+
+    /**
+     * Gets the value for the node.
+     *
+     * @return the value for the node.
+     */
+    @Override
+    public F getValue() {
+        return value;
+    }
+
+    /**
+     * Get the date for the node. This will be the same date as all the other nodes on this level of the lattice.
+     *
+     * @return the date for the node.
+     */
+    @Override
+    public LocalDate getDate() {
+        return date;
+    }
+
+    /**
+     * Gets the time in years from the base date of the lattice to the node. This will be the same time in years
+     * as all the other nodes on this level of the lattice.
+     *
+     * @return the time in years for the node.
+     */
+    @Override
+    public double getTimeInYears() {
+        return timeInYears;
+    }
+
+    /**
+     * {@inheritDoc}
+     * If there are no children, this will return 0.0
+     */
+    @Override
+    public double getForwardTimeInYears() {
+        double childrenTimeInYears = hasChildren() ? getChildren().getFirst().getTimeInYears() : getTimeInYears();
+        return childrenTimeInYears - timeInYears;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean hasChildren() {
+        return !children.isEmpty();
+    }
+
+    /**
+     * Gets the children of the node, if any. The first child will be in position 0 and the second child will be
+     * in position 1.
+     *
+     * @return a list of the children of the node.
+     */
+    @Override
+    public List<N> getChildren() {
+        return children;
+    }
+
+    /**
+     * Gets the date for this child nodes of this node. If there are no children, it returns the date for this node.
+     * @return the date for the child nodes.
+     */
+    public LocalDate getChildDate() {
+        return hasChildren() ? getChildren().getFirst().getDate() : getDate();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public int getId() {
+       return id;
+    }
+}

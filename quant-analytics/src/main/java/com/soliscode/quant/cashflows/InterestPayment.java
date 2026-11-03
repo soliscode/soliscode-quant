@@ -1,0 +1,114 @@
+package com.soliscode.quant.cashflows;
+
+import com.soliscode.quant.model.Scenario;
+
+import java.time.LocalDate;
+
+/**
+ * This is the interface for all interest payment cashflow classes.
+ *
+ * @author evanbergstrom
+ * @since 1.0.0
+ */
+public interface InterestPayment extends Cashflow {
+
+    /**
+     * Calculates the accrued interest on a settlement date in the payment period. There are more specific versions
+     * of this method that do not require a scenario in the {@link FixedInterestPayment} and
+     * {@link FloatingInterestPayment} interfaces.
+     *
+     * @param scenario    The market scenario to use.
+     * @param settleDate  The settlement date.
+     * @param notional    The accrued interest on the settlement date.
+     * @return The accrued interest on the settlement date.
+     * @see Scenario
+     */
+    double accruedInterest(Scenario scenario, LocalDate settleDate, double notional);
+
+    /**
+     * {@inheritDoc}
+     * For interest payments, this value will always be zero.
+     * @return always returns zero.
+     */
+    default double getNotionalAmount(Scenario scenario, double notional) {
+        return 0.0;
+    }
+
+    /**
+     * Determines if the coupon payment has an ex-coupon date that is before the coupon date.
+     *
+     * @return {@code true} if there is an ex-coupon date, {@code false} if there is not.
+     */
+    boolean hasExCouponDate();
+
+    /**
+     * Gets the ex-coupon date for the coupon payment. Whoever holds the bond on the ex-coupon date will get the coupon
+     * payment, even if the bond is traded before the payment date. If there is no ex-coupon date prior to the coupon
+     * date, the coupon date will be returned.
+     *
+     * @return the ex-coupon date.
+     */
+    LocalDate getExCouponDate();
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    default boolean isPending(LocalDate date, boolean inclusive) {
+        return !hasOccurred(date, !inclusive) && !isExCoupon(date);
+    }
+
+    /**
+     * Determines if the coupon payment is ex-coupon. If the coupon payment is ex-coupon, then the payment
+     * will be made to the holder of the bond prior to the settlement date.
+     *
+     * @param settleDate the settlement date for the trade.
+     * @return {@code true} if the coupon payment is ex-coupon, {@code false} if it is not.
+     */
+    default boolean isExCoupon(final LocalDate settleDate) {
+        if (hasExCouponDate()) {
+            return !getExCouponDate().isAfter(settleDate);
+        } else {
+            return false;
+        }
+    }
+
+    /**
+     * Indicates if this is a principal payment.
+     * @return {@code true} if this is a principal payment, {@code false} if it is not.
+     */
+    @Override
+    default boolean isPrincipal() {
+        return false;
+    }
+
+    /**
+     * Indicates if this is a interest payment.
+     * @return {@code true} if this is a interest payment, {@code false} if it is not.
+     */
+    @Override
+    default boolean isInterest() {
+        return true;
+    }
+
+    /**
+     * Gets the date on which the interest begins to accrue for this interest payment.
+     * @return The start date of the accrual period.
+     */
+    LocalDate getAccrualStartDate();
+
+    /**
+     * Gets the date on which the interest stops accruing for this interest payment.
+     * @return The end date of the accrual period.
+     */
+    LocalDate getAccrualEndDate();
+
+    /**
+     * Determines if a settlement date in in the accrual period for the interest payment.
+     * @param settleDate The settlement date.
+     * @return {@code true} if the date is in the accrual period, {@code false} if it is not.
+      */
+    default boolean isInPeriod(LocalDate settleDate) {
+        return !settleDate.isBefore(getAccrualStartDate()) && settleDate.isBefore(getAccrualEndDate());
+    }
+}

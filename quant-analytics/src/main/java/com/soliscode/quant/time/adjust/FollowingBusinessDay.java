@@ -1,0 +1,99 @@
+package com.soliscode.quant.time.adjust;
+
+import com.soliscode.quant.time.calendar.Calendar;
+
+import java.time.LocalDate;
+import java.util.Objects;
+
+/**
+ * This class will adjust the date for any payment that falls on a holiday to the next business date.
+ * This is the most commonly used {@link DateAdjustment} type.
+ *
+ * This class does not have any state and it designed to be used through a singletons
+ * instance provided in the {@link DateAdjustments} class.
+ * ```java
+ *     DateAdjustment adjust = DateAdjustments.FOLLOWING;
+ * ```
+ * @author evanbergstrom
+ * @since 1.0.0
+ * @see DateAdjustments
+ */
+public class FollowingBusinessDay implements DateAdjustment {
+
+    private final boolean sameMonth;
+
+    /**
+     * This class does not have any state and it designed to be used through a singleton
+     * instance provided in the {@link DateAdjustments} class. Consider using the constant
+     * {@link DateAdjustments#FOLLOWING} or {@link DateAdjustments#MODIFIED_FOLLOWING} rather
+     * than creating a new instance.
+     * @param sameMonth Flag indicating if the new date should be in the same month.
+     */
+    public FollowingBusinessDay(final boolean sameMonth) {
+        this.sameMonth = sameMonth;
+    }
+
+    /**
+     * Checks if the object is an instance of FollowingBusinessDay that is equal to this one.
+     * @param obj The object to compare
+     * @return {@code true} if the object is an instance if {@code FollowingBusinessDay}, {@code false} if it is not.
+     */
+    @Override
+    public boolean equals(final Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof FollowingBusinessDay other)) {
+            return false;
+        }
+        return sameMonth == other.sameMonth;
+    }
+
+    /**
+     * Provides a hash code for this instance of FollowingBusinessDay.
+     *
+     * @return the hash code for the object.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(getName(), sameMonth);
+    }
+
+    /**
+     * Gets the string representation of the {@code FollowingBusinessDay} object.
+     *
+     * @return the string representation if the object.
+     */
+    @Override
+    public String toString() {
+        return FollowingBusinessDay.class.getSimpleName() + "[sameMonth=" + sameMonth + "]";
+    }
+
+    /**
+     * {@inheritDoc}
+     * For the {@link FollowingBusinessDay} class the value returned by this method
+     * will be "Following" if the {@code sameMonth} attributer is set to {@code false} or "Modified Following"
+     * if it is set to {@code true}.
+     */
+    @Override
+    public String getName() {
+        return sameMonth ? "Modified Following" : "Following";
+    }
+
+    /**
+     * {@inheritDoc}
+     * For the {@link FollowingBusinessDay} class the value returned by this method will be the
+     * next business date base upon the holiday calendar provided. If the adjusted date would be in next
+     * month and the {@code sameMonth} attribute is set to true, then it will return the preceding business day
+     * instead.
+     */
+    @Override
+    public LocalDate adjust(final LocalDate date, final Calendar calendar) {
+        LocalDate adjusted = calendar.nextBusinessDateIfHoliday(date);
+        if (sameMonth && adjusted.getMonth() != date.getMonth()) {
+            return calendar.previousBusinessDate(adjusted);
+        } else {
+            return adjusted;
+        }
+    }
+}

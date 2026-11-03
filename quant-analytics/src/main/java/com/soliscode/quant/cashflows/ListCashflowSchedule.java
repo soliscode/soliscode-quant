@@ -1,0 +1,220 @@
+package com.soliscode.quant.cashflows;
+
+import one.util.streamex.StreamEx;
+import org.jetbrains.annotations.NotNull;
+import com.soliscode.quant.collection.view.Views;
+import com.soliscode.quant.core.util.Initializer;
+import com.soliscode.quant.calc.*;
+import com.soliscode.quant.model.Scenario;
+
+import java.time.LocalDate;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * An object that represents the cashflows payed by an instrument over time. The cashflows will result from
+ * both interest and principal payments until the final redemption. It does not include cashflows that result
+ * from the exercise of any options. For optional cashflows, see {@link com.soliscode.quant.option}.
+ * <p>
+ * Modeling the cashflow schedule of an instrument allows analyses to be written that will work on any instrument
+ * for which the cashflows are available. For examples of calculations on cashflows see:
+ * <ul>
+ *  <li> {@link CashflowPresentValueCalculations} </li>
+ *  <li> {@link CashflowYieldCalculations} </li>
+ *  <li> {@link CashflowZSpreadCalculations} </li>
+ * </ul>
+ *
+ * @author evanbergstrom
+ * @since 1.0.0
+ */
+public class ListCashflowSchedule extends AbstractList<Cashflow> implements CashflowSchedule {
+
+    /** A static instance of an empty cashflows schedule. Use {@link CashflowSchedule#empty()} instead.*/
+    static final CashflowSchedule EMPTY = new ListCashflowSchedule(Collections.emptyList(), 0.0);
+
+    private final List<Cashflow> cashflows;
+    private final double originalNotional;
+
+    private final Initializer<Boolean> hasUncertainPayments = new Initializer<>(() -> stream().anyMatch(Cashflow::isUncertain));
+
+    private final Initializer<Boolean> hasInterestPayments = new Initializer<>(() -> stream().anyMatch(Cashflow::isInterest));
+
+    private final Initializer<Boolean> hasPartialPrincipalPayments = new Initializer<>(() -> stream().anyMatch(cf -> cf.isPrincipal() && !cf.isFinalRedemption()));
+
+    /**
+     * The field constructor for CashflowSchedule. The cashflows will be used as is and must
+     * be provided in increasing date order.
+     * @param cashflows         The list of cashflows.
+     * @param originalNotional  The original notional amount.
+     */
+    public ListCashflowSchedule(final List<Cashflow> cashflows, final double originalNotional) {
+        this.cashflows = cashflows;
+        this.originalNotional = originalNotional;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public double getOriginalNotional() {
+        return originalNotional;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Optional<LocalDate> maxDate() {
+        return Optional.ofNullable(cashflows.getLast().getDate());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public List<LocalDate> getCashflowDates() {
+        return cashflows.stream().map(Cashflow::getDate).distinct().toList();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean hasInterestPayments() {
+        return hasInterestPayments.get();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean hasUncertainPayments() {
+        return hasUncertainPayments.get();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean hasPartialPrincipalPayments() {
+        return hasPartialPrincipalPayments.get();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public final StreamEx<Cashflow> stream() {
+        return StreamEx.of(cashflows);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public final CashflowSchedule remaining(final LocalDate settleDate, final Scenario scenario) {
+
+        for (int i = 0; i < cashflows.size(); i++) {
+            Cashflow cf = cashflows.get(i);
+            if (cf.isPending(settleDate, true)) {
+                double remainingNotional = CashflowCalculations.remainingNotional(this, settleDate, scenario);
+                List<Cashflow> remainingCashflows = cashflows.subList(i, cashflows.size());
+                return new ListCashflowSchedule(remainingCashflows, remainingNotional);
+            }
+        }
+        return CashflowSchedule.empty();
+    }
+
+    /**
+     * Provides the remaining cashflows after the settlement date and until a redemption date. A cashflow representing
+     * a payment of the full remaining principal on the redemption date will be included. This method is helpful for
+     * getting the cashflows the will occur until an optional redemption.
+     * @param settleDate        The settlement date.
+     * @param redemptionDate    The date of the full redemption.
+     * @param redemptionPrice   The price paid by the issuer to redeem the bond.
+     * @param redemptionAmount  The amount of the original notional redeemed.
+     * @return The remaining cashflows until a full redemption.
+     */
+    public final List<Cashflow> remainingToRedemption(final LocalDate settleDate, final LocalDate redemptionDate,
+            final double redemptionPrice, final double redemptionAmount) {
+
+        List<Cashflow> remainingCashflows = stream()
+                .filter(cf -> cf.isPending(settleDate) && !cf.getDate().isAfter(redemptionDate)
+                    && !cf.isFinalRedemption())
+                .append(new FullPrincipalPayment(redemptionDate, redemptionPrice, redemptionAmount))
+                .toList();
+
+        return remainingCashflows;
+    }
+
+    /**
+     * Get all the distinct dates in the cashflow schedule in increasing date order. Where multiple cashflows
+     * occur on the same date, the date will only be included once.
+     * @return all the dates in the cashflow schedule.
+     */
+    public final List<LocalDate> distinictDates() {
+        return cashflows.stream()
+                .map(Cashflow::getDate)
+                .distinct()
+                .collect(Collectors.toList());
+    }
+
+     /**
+      * Determines the final redemption for bonds with certain cashflows.
+      *
+      * @return An {@code Optional} containing the final redemption cashflow if one exists, or {@code Optional.empty()}
+      *         if ti does not.
+      */
+     public Optional<PrincipalPayment> finalRedemption() {
+        return Views.reverseList(this).stream()
+                .filter(cf -> cf instanceof PrincipalPayment)
+                .map(cf -> (PrincipalPayment) cf)
+                .findFirst();
+     }
+
+     /**
+      * Returns the number of cashflows in the schedule.
+      * @return the number of cashflows in the schedule.
+      */
+    @Override
+    public int size() {
+        return cashflows.size();
+    }
+
+    /**
+     * Cashflow schedules are unmodifiable, so this method is not supported.
+     * @return nothing, always throws an exception.
+     * @throws UnsupportedOperationException always.
+     */
+    @Override
+    public boolean addAll(@NotNull final Collection<? extends Cashflow> c) {
+        throw new UnsupportedOperationException("Cashflow schedule is unmodifiable");
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<InterestPayment> getInterestPayments() {
+        return stream().select(InterestPayment.class).toList();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<PartialPrincipalPayment> getPartialPrincipalPayments() {
+        return stream().select(PartialPrincipalPayment.class).toList();
+    }
+
+    /**
+     * Gets the cashflow at the specified position in the schedule.
+     * @param index the index of the cashflow to return.
+     * @return the cashflow at the specified position.
+     * @throws IndexOutOfBoundsException if the index is out of range
+     *         ({@code index < 0 || index >= size()})
+     */
+    @Override
+    public Cashflow get(final int index) {
+        return cashflows.get(index);
+    }
+}

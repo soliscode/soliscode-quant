@@ -1,0 +1,92 @@
+package com.soliscode.quant.model;
+
+import com.soliscode.quant.collection.map.TypedHashMap;
+import com.soliscode.quant.market.Symbol;
+
+/**
+ * Scenario class that allows the construction of a {@link Scenario} object by incrementally
+ * adding factor values.
+ *
+ * @author evanbergstrom
+ * @since 1.0.0
+ */
+public class CustomScenario implements Scenario {
+
+    /** An empty scenario. */
+    static final CustomScenario EMPTY = new CustomScenario(new TypedHashMap<>());
+
+    private final TypedHashMap<String> factorMap;
+
+    /**
+     * Default constructor for a {@code CustomScenario}.
+     */
+    public CustomScenario() {
+        this.factorMap = new TypedHashMap<>();
+    }
+
+    /**
+     * Constructs a scenario based upon a map of factors.
+     * @param factorMap the factor map to use to construct the scenario.
+     */
+    public CustomScenario(final TypedHashMap<String> factorMap) {
+        this.factorMap = factorMap;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean hasFactor(final Symbol<?> symbol) {
+        return factorMap.containsKey(symbol);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public <F> F getFactor(final Symbol<F> symbol) {
+        return factorMap.get(symbol);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public <F> Scenario overrideFactor(final Symbol<F> symbol, final F value) {
+        return new OverrideFactorScenario(this, symbol, value);
+    }
+
+    private static final class OverrideFactorScenario implements Scenario {
+
+        private final Scenario baseScenario;
+        private final Symbol<?> overriddenKey;
+        private final Object overriddenValue;
+
+        OverrideFactorScenario(final Scenario baseScenario, final Symbol<?> overriddenKey,
+                final Object overriddenValue) {
+            this.baseScenario = baseScenario;
+            this.overriddenKey = overriddenKey;
+            this.overriddenValue = overriddenValue;
+        }
+
+        @Override
+        public boolean hasFactor(final Symbol<?> symbol) {
+            return overriddenKey.equals(symbol) || baseScenario.hasFactor(symbol);
+        }
+
+        @SuppressWarnings("unchecked")
+        @Override
+        public <F> F getFactor(final Symbol<F> symbol) {
+            if (overriddenKey.equals(symbol)) {
+                return (F) overriddenValue; // If it has the same key, it must be the same type.
+            } else {
+                return baseScenario.getFactor(symbol);
+            }
+        }
+
+        @Override
+        public <F> Scenario overrideFactor(final Symbol<F> symbol, final F value) {
+            return new OverrideFactorScenario(this, symbol, value);
+        }
+    }
+}

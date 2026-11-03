@@ -1,0 +1,405 @@
+package com.soliscode.quant.option;
+
+import com.soliscode.quant.core.builder.NestedAdder;
+import com.soliscode.quant.core.builder.NestedBuilder;
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.market.OptionConventions;
+import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.option.style.AmericanOptionStyle;
+import com.soliscode.quant.option.style.BermudanOptionStyle;
+import com.soliscode.quant.option.style.EuropeanOptionStyle;
+import com.soliscode.quant.option.style.OptionStyle;
+
+import java.time.LocalDate;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * <p>
+ * The interface for all embedded options./p>
+ * <p>
+ * An embedded option is a feature that is included in a financial instrument or
+ * contract, allowing the holder or issuer of the instrument to take certain
+ * actions at specified times or under certain conditions. The option is said to
+ * be "embedded" because it is an integral part of the instrument or contract,
+ * rather than a separate entity that can be traded on its own.</p>
+ *
+ * <p>All instances of {@code EmbeddedOption} are immutable.</p>
+ *
+ * @author evanbergstrom
+ * @since 1.0.0
+  */
+public abstract class EmbeddedOption {
+
+    private final OptionStyle exerciseStyle;
+    private final boolean isDefeased;
+
+    /**
+     * The constructor that will be used by all the subclasses to initialize the instance.
+     *
+     * @param exerciseStyle The style of option exercise (see {@link OptionStyle}).
+     * @param isDefeased    If the option has been defeased (is not longer exercisable).
+     * @throws NullPointerException if the {@code startDate}, {@code endDate}, or {@code exerciseStyle} arguments
+     *                              are null.
+     */
+    public EmbeddedOption(final OptionStyle exerciseStyle, final boolean isDefeased) {
+        Preconditions.notNull(exerciseStyle);
+        this.exerciseStyle = exerciseStyle;
+        this.isDefeased = isDefeased;
+    }
+
+    /**
+     * The hash code for all subclasses of `EmbeddedOption` will be based on both the 'exercise style' and 'is defeased'
+     * fields.
+     *
+     * @return the hash code.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(exerciseStyle, isDefeased);
+    }
+
+    /**
+     * The equality comparison for all subclasses of `EmbeddedOption` will be based on both the 'exercise style' and
+     * 'is defeased' fields.
+     *
+     * @return `true` if the arguments are equal to each other and `false` otherwise.
+     */
+    @Override
+    public boolean equals(final Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof EmbeddedOption other)) {
+            return false;
+        }
+        return Objects.equals(exerciseStyle, other.exerciseStyle) && isDefeased == other.isDefeased;
+    }
+
+    /**
+     * Determines if the option has not yet expired. This is not the same as an options that is exercisable. The option
+     * may not yet be exercisable but still be one of the remaining options in the instrument.
+     *
+     * @param tradeDate The date on which to determine if the option is remaining.
+     * @return Returns {@code true} if the option is remaining and {@code false} if it is not.
+     */
+    public boolean isRemaining(final LocalDate tradeDate) {
+        return !tradeDate.isAfter(exerciseStyle.getLastNoticeDate()) && !isDefeased();
+    }
+
+    /**
+     * Gets the dates that the option can be exercised that should be considered when computing the present value of
+     * the option. For options that do not depend on market factors other than the discount rate, the first exercise
+     * date will be the optimum date if the option is in the money.
+     *
+     * @param tradeDate   The trade date.
+     * @return A list of exercise dates.
+     */
+    public List<LocalDate> getExerciseDates(final LocalDate tradeDate) {
+        return exerciseStyle.getExerciseDates(tradeDate);
+    }
+
+    /**
+     * Gets all the option evaluations for the option based upon the dates on which the present value is calculated
+     * in the valuation model.
+     *
+     * @param tradeDate   the date the bond is traded.
+     * @param modelDates  the dates the pv is evaluated by the model.
+     * @return a list of option evaluations for the option.
+     */
+    public List<EmbeddedOptionEval> getEvaluationsForModel(final LocalDate tradeDate,
+            final List<LocalDate> modelDates) {
+        return exerciseStyle.getEvaluationsForModel(this, tradeDate, modelDates);
+    }
+
+    /**
+     * Determines if exercise of the option results in a full redemption of all the outstanding notional amount.
+     *
+     * @return {@code true} if the option is a full redemption option, {@code false} if ti is not.
+     */
+    public abstract boolean isFullRedemption();
+
+
+    /**
+     * Determines if exercise of the option results in a partial redemption of the outstanding notional amount.
+     *
+     * @return {@code true} if the option is a partial redemption option, {@code false} if ti is not.
+     */
+    public final boolean isPartialRedemption() {
+        return !isFullRedemption();
+    }
+
+    /**
+     * Used to determine if the option can be exercised by the issuer of the security.
+     *
+     * @return Returns true if the option can be exercised by the issuer, false if it can be exercised by the holder.
+     */
+    public abstract boolean isIssuerOption();
+
+    /**
+     * Used to determine if the option can be exercised by the holder of the security.
+     *
+     * @return Returns true if the option can be exercised by the holder, false if it can be exercised by the issuer.
+     */
+    public abstract boolean isHolderOption();
+
+    /**
+     * This method is used to determine if the embedded option will be exercised based upon the current present value of
+     * instrument.
+     *
+     * @param presentValue     The present value of the bond at the time of option exercise.
+     * @param strategy         The strategy to use when evaluating the exercise of the option.
+     * @param originalNotional The original notional amount;
+     * @param currentNotional  The current notional amount on the date of exercise.
+     * @param scenario         The market scenario to use.
+     * @return {@code true} if the option will be exercised, {@code false} if ti will not.
+     */
+    public abstract boolean isExercised(double presentValue, ExerciseStrategy strategy, double originalNotional,
+            double currentNotional, Scenario scenario);
+
+    /**
+     * This method generates the cashflow that will be paid to the holder of the instrument if the option is exercised.
+     * This will most commonly be an instance of {@code PrincipalPayment}. In the case of a full call, it will be a
+     * principal payment for the full amount of the current notional.
+     *
+     * @param exerciseDate     The date that the option is exercised on.
+     * @param strategy         The strategy to use when evaluating the exercise of the option.
+     * @param originalNotional The original notional amount of the instrument.
+     * @param currentNotional  The current notional amount of the instrument.
+     * @param scenario         The market scenario to use.
+     * @return The cashflow paid to the holder of the instrument.
+     */
+    public abstract Cashflow getCashflowOnExercise(LocalDate exerciseDate, ExerciseStrategy strategy,
+            double originalNotional, double currentNotional, Scenario scenario);
+
+    /**
+     * Gets the first date that the option can be exercised.
+     *
+     * @return the start date of the option.
+     */
+    public LocalDate getInitialExerciseDate() {
+        return exerciseStyle.getInitialExerciseDate();
+    }
+
+    /**
+     * Gets the last date that the option can be exercised.
+     *
+     * @return the end date of the options.
+     */
+    public LocalDate getExpirationDate() {
+        return exerciseStyle.getExpirationDate();
+    }
+
+    /**
+     * Gets the exercise style for the option.
+     *
+     * @return the exercise style.
+     * @see OptionStyle
+     */
+    public OptionStyle getExerciseStyle() {
+        return exerciseStyle;
+    }
+
+    /**
+     * Gets the number of days of notice required before the option can be exercised.
+     *
+     * @return the number of notice days for the option.
+     */
+    public int getNoticeDays() {
+        return exerciseStyle.getNoticeDays();
+    }
+
+    /**
+     * Determines if the call has been defeased. Defeased calls can no longer be exercised.
+     *
+     * @return {@code true} if the call is defeased, {@code false} if it is not.
+     */
+    public boolean isDefeased() {
+        return isDefeased;
+    }
+
+    /**
+     * Gets a list of the factor keys that are required in a Scenario object used with this
+     * option. This includes the {@link EmbeddedOption#isExercised} and
+     * {@link EmbeddedOption#getCashflowOnExercise} methods for this option.
+     * @return A list of the factor keys.
+     */
+    public Collection<Symbol<?>> getScenarioFactorKeys() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * This is the base class for Builder classes for subclasses of {@code EmbeddedOption}. It handles
+     * copy semantics and setter methods for the fields of {@code EmbeddedOption}.
+     *
+     * @param <P> The Builder class for the bond this option will be added to.
+     * @param <B> The most derived builder class that instances will be created of.
+     * @param <C> The instrument class that is created by this builder.
+     * @see com.soliscode.quant.core.builder.Builder
+     */
+    public abstract static class Builder<P extends Bond.Builder<P, ?>,
+                                         B extends Builder<P, B, C>,
+                                         C extends EmbeddedOption>
+            extends NestedBuilder<P, B, C> {
+
+        /** The default original notional amount to use if it hasn't been set into the bond builder. */
+        protected static final double DEFAULT_ORIGINAL_NOTIONAL = 100.0;
+
+        private Optional<OptionStyle> exerciseStyleOption = Optional.empty();
+        private Optional<Boolean> isDefeasedOption = Optional.empty();
+
+         /**
+         * This constructor for the embedded option builder. This constructor must be called in all subclasses.
+         *
+         * @param adder The nested adder object that will add the {@code EmbeddedOption} object this builder
+         *              produces to the parent builder
+         */
+        protected Builder(final NestedAdder<P, C> adder) {
+            super(adder);
+        }
+
+        /**
+         * Sets the exercise style of the option into the builder.
+         *
+         * @param optionStyle The option style for the option.
+         * @return An instance of the builder.
+         * @see OptionStyle
+         */
+        public final B setExerciseStyle(final OptionStyle optionStyle) {
+            exerciseStyleOption = Optional.of(optionStyle);
+            return self();
+        }
+
+        /**
+         * Gets the exercise style for the option is it has been set into the builder.
+         *
+         * @return An {@code Optional} containing the exercise style of the option if it has been set, or
+         * {@code Optional.empty()} if it has not.
+         */
+        public Optional<OptionStyle> getExerciseStyle() {
+            return exerciseStyleOption;
+        }
+
+        /**
+         * Sets if the option has been defeased into the builder.
+         *
+         * @param isDefeased The state of the defeasement of the option.
+         * @return An instance of the builder.
+         */
+        public final B setIsDefeased(final boolean isDefeased) {
+            isDefeasedOption = Optional.of(isDefeased);
+            return self();
+        }
+
+        /**
+         * Gets the state of the defeasement of the option.
+         *
+         * @return An {@code Optional} containing the state of the defeasement of the option if it has been set, or
+         * {@code Optional.empty()} if it has not.
+         */
+        public Optional<Boolean> getIsDefeased() {
+            return isDefeasedOption;
+        }
+
+        /**
+         * Gets the market that has been set into the parent builder, if any.
+         *
+         * @return An `Optional` containing the market if it has been set, or `Optional.empty()` if it has not.
+         */
+        public Optional<BondMarket> getMarket() {
+            return getAdder().getParent().getMarket();
+        }
+
+        /**
+         * Gets the maturity date that has been set into the parent builder, if any.
+         *
+         * @return An `Optional` containing the maturity date if it has been set, or `Optional.empty()` if it has not.
+         */
+        public Optional<LocalDate> getMaturityDate() {
+            return getAdder().getParent().getMaturityDate();
+        }
+
+        /**
+         * Creates a nested builder for an `AmericanOptionStyle`.
+         * @return an instance of {@link AmericanOptionStyle.Builder}.
+         */
+        public final AmericanOptionStyle.Builder<B> setAmericanOptionStyle() {
+            NestedAdder<B, AmericanOptionStyle> adder = new NestedAdder<>(self(), this::setExerciseStyle);
+            return new AmericanOptionStyle.Builder<>(adder);
+        }
+
+        /**
+         * Creates a nested builder for an `EuropeanOptionStyle`.
+         * @return an instance of {@link EuropeanOptionStyle.Builder}.
+         */
+        public final EuropeanOptionStyle.Builder<B> setEuropeanOptionStyle() {
+            NestedAdder<B, EuropeanOptionStyle> adder = new NestedAdder<>(self(), this::setExerciseStyle);
+            return new EuropeanOptionStyle.Builder<>(adder);
+        }
+
+        /**
+         * Creates a nested builder for an `BermudanOptionStyle`.
+         * @return an instance of {@link BermudanOptionStyle.Builder}.
+         */
+        public final BermudanOptionStyle.Builder<B> setBermudanOptionStyle() {
+            NestedAdder<B, BermudanOptionStyle> adder = new NestedAdder<>(self(), this::setExerciseStyle);
+            return new BermudanOptionStyle.Builder<>(adder);
+        }
+    }
+
+    /**
+     * Get all the remaining evaluations for the options and returns them in order of increasing dates.
+     * @param options the options.
+     * @param tradeDate the date the bond is traded.
+     * @return all the options evaluations in sorted order.
+     */
+    public static List<EmbeddedOptionEval> remainingEvaluations(final List<EmbeddedOption> options,
+            final LocalDate tradeDate) {
+        return remainingEvaluations(options, tradeDate, OptionConventions.ALL_OPTIMAL);
+    }
+
+    /**
+     * Get all the remaining evaluations for the options based upon the option convention and returns them in order
+     * of increasing dates.
+     *
+     * @param options the options.
+     * @param tradeDate the date the bond is traded.
+     * @param convention the options convention to use.
+     * @return all the options evaluations in sorted order.
+     */
+    public static List<EmbeddedOptionEval> remainingEvaluations(final List<EmbeddedOption> options,
+            final LocalDate tradeDate, final OptionConvention convention) {
+        List<EmbeddedOptionEval> evals =options.stream()
+                .filter(opt -> opt.isRemaining(tradeDate) && convention.includeOption(opt, options))
+                .flatMap(opt -> opt.getExerciseDates(tradeDate).stream()
+                        .map(d -> new EmbeddedOptionEval(d, opt)))
+                .sorted()
+                .collect(Collectors.toList());
+        return evals;
+    }
+
+    /**
+     * Get all the remaining evaluations for the options based upon the option convention and the dates on which the
+     * present value is evaluated by the model. The evaluations are returned in order of increasing dates.
+     *
+     * @param options the options.
+     * @param tradeDate the date the bond is traded.
+     * @param convention the options convention to use.
+     * @param modelDates the dates the model will compute the present value for.
+     * @return all the options evaluations in sorted order.
+     */
+        public static List<EmbeddedOptionEval> remainingEvalautionsForModel(final List<EmbeddedOption> options,
+            final LocalDate tradeDate, final OptionConvention convention, final List<LocalDate> modelDates) {
+        final List<EmbeddedOptionEval> evals = options.stream()
+                .filter(opt -> opt.isRemaining(tradeDate) && convention.includeOption(opt, options))
+                .flatMap(opt -> opt.getEvaluationsForModel(tradeDate, modelDates).stream())
+                .sorted()
+                .collect(Collectors.toList());
+            return evals;
+    }
+}

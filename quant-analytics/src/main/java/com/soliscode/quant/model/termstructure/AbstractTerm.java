@@ -1,0 +1,49 @@
+package com.soliscode.quant.model.termstructure;
+
+import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.market.quote.Quote;
+
+/**
+ * Base class for terms in term structure classes. Terms are "point" on the term structure containing
+ * an instrument and a quote that indicates the value of that instrument. Each term represents a rate
+ * at the redemption date for the instrument. The rates for each instrument need to be calculated and
+ * normalized in order to produce a rate curve.
+ *
+ * @author evanbergstrom
+ * @since 1.0.0
+ */
+public class AbstractTerm implements Term {
+
+    private final Bond instrument;
+    private final Quote quote;
+
+    /**
+     * Fields constructor for a term class.
+     *
+     * @param instrument The instrument for the term.
+     * @param quote      The quote for the instrument.
+     * @throws NullPointerException if the {@code instrument} or {@code quote} arguments are null.
+     */
+    public AbstractTerm(final Bond instrument, final Quote quote) {
+        Preconditions.notNull(instrument, quote);
+        this.instrument = instrument;
+        this.quote = quote;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Bond getInstrument() {
+        return instrument;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Quote getQuote() {
+        return quote;
+    }
+}
