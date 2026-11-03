@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-SolisCode Quant: Java libraries, built with Maven, for fixed-income analytics (`quant-analytics`), collections (`quant-collection`), small shared utilities (`quant-core`) and JUnit 5 contract testing (`quant-test`). It is a library, with no application or server. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
+SolisCode Quant: Java libraries, built with Maven, for fixed-income analytics (`quant-analytics`), collections (`quant-collection`), small shared utilities (`quant-core`) and JUnit 6 contract testing (`quant-test`). It is a library, with no application or server. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
 
-The build's quality gates are being added (#3, #4, #5). Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
+The build's enforcer, coverage checks, version scheme and git hooks are built (#3); Checkstyle, Javadoc and ErrorProne/NullAway are being added (#4, #5). Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
 
 ## Where things are
 
@@ -66,23 +66,20 @@ Recommend clearing the context (`/clear`, or a new session) in one line of the c
 
 All commands run from the repository root. Detail and pitfalls are in [`build-and-test.md`](docs/design/reference/build-and-test.md); the `gates` skill says which to run. **Never run two Maven builds at once**: they share `target/` and `~/.m2`.
 
-Built today (JDK 23 from the Oracle vendor through Maven toolchains, with `--enable-preview`):
+Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older.
 
 ```bash
-mvn -B install                                     # compile, test, install every module
-mvn -B -pl <module> -am install                    # one module and the modules it needs, with tests
+mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, compile (Checkstyle from #4, ErrorProne/NullAway from #5)
+scripts/verify.sh                                     # the full verify from clean (every test, the coverage checks), recorded for release.sh
+mvn -B verify                                         # the same build, unrecorded
+mvn -B -pl <module> -am install                       # one module and the modules it needs, with tests
 mvn -B -pl <module> -Dtest='Class#method' test
+scripts/install-git-hooks.sh                          # once per clone: the pre-commit and pre-push hooks
 ```
 
-`mvn install` runs every test, and every test passes (#2). A failure is the branch's to fix or report. `-Dmaven.test.failure.ignore=true` is for looking at every module's result only, never for a gate.
+Every test passes (#2). A failure is the branch's to fix or report. `-Dmaven.test.failure.ignore=true` is for looking at every module's result only, never for a gate. Designed: `mvn -B -pl <module> checkstyle:check@validate` (#4), and Javadoc in the verify (#4).
 
-Designed (#3, #4, #5):
-
-```bash
-mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: compile, Checkstyle, ErrorProne/NullAway
-mvn -B verify                                         # everything: every test, the coverage checks, Javadoc
-mvn -B -pl <module> checkstyle:check@validate
-```
+The git hooks (`scripts/git-hooks/`) compile the modules a commit changes, and refuse a push to `main` of a commit that skipped them (`--no-verify`). They start Maven, so don't commit while a background build runs.
 
 Measure performance with `-Djacoco.skip=true`: the coverage agent slows the tests.
 
@@ -95,7 +92,7 @@ Checkstyle, Javadoc, ErrorProne, NullAway and the coverage checks are **gates, n
 | Checkstyle (`config/checkstyle/checkstyle.xml`, main and test sources, at `validate`) | Designed, #4. A root `checkstyle.xml` at severity warning exists but never runs in the build (only in the `mvn site` report) |
 | Javadoc (`doclint` all, `failOnWarnings`) | Designed, #4 |
 | ErrorProne and NullAway, every module, JSpecify `@NullMarked` packages | Designed, #5 |
-| JaCoCo `check` per module, Maven enforcer | Designed, #3 |
+| JaCoCo `check` per module (`jacoco.minimum.coverage`, line coverage, at `verify`), Maven enforcer (Java 25, Maven 3.9, dependency convergence, no duplicate classes, at `validate`) | Built, #3 |
 
 As each is built, the task that builds it marks it Built in every place that names its issue as Designed: `grep -rn '#<N>' CLAUDE.md AGENTS.md RELEASES.md docs .claude` lists them. Before calling Java work done, run every gate that is built and confirm zero new findings. ErrorProne findings print with an `errorprone.info` link and no `[WARNING]` prefix: count them with `grep -c 'errorprone.info' <log>`.
 
@@ -104,10 +101,11 @@ Never use the following without the user's approval in the current session (appr
 - `-Derrorprone.severity=WARN`
 - `-Dmaven.test.skip=true` (`-DskipTests` is fine)
 - `-Dmaven.test.failure.ignore=true` in a gate
+- `-Djacoco.haltOnFailure=false`
 - a `<SuppressionSingleFilter>` for one file
 - `@SuppressWarnings("NullAway"|"checkstyle:...")` on main code (on tests only where the rule truly doesn't apply)
 
-The root POM has no property to demote the checks; don't add one.
+The root POM has no property to demote the checks; don't add one. Its `jacoco.check.skip` skips the coverage check for the install gate, which runs no tests; the full verify never passes it.
 
 If a gate fires on code you didn't touch, pre-existing or not: stop and tell the user the gate, file and count, and offer:
 - (a) fix in line;
@@ -128,7 +126,7 @@ Four modules; the dependency graph and the packages are in `architecture.md`.
 |--------|------|------------|
 | `quant-core` | `Preconditions`, `Predicates`, `Initializer`; builders; mutable holders; `ObjectProxy` | nothing in the project |
 | `quant-collection` | Sorted array lists, series, identity sets, typed and bidirectional maps, multimaps, views | `quant-core` |
-| `quant-test` | JUnit 5 contracts for collections, iterables, lists, objects and numbers; breakable implementations; providers; assertions | nothing in the project (JUnit at compile scope) |
+| `quant-test` | JUnit 6 contracts for collections, iterables, lists, objects and numbers; breakable implementations; providers; assertions | nothing in the project (JUnit at compile scope) |
 | `quant-analytics` | Bonds and embedded options, cash flows, yields, curves, lattice and term-structure models, quotes, solvers, schedules, calendars, day counts | `quant-core`, `quant-collection` |
 
 The other three modules test with `quant-test`, at test scope only.
@@ -159,7 +157,7 @@ The other three modules test with `quant-test`, at test scope only.
   There is no formatter configuration: match the surrounding code.
 - **Nullness:** JetBrains annotations today; JSpecify `@Nullable` in `@NullMarked` packages from #5.
 - **Javadoc:** every public type and method. Write it in the style of the file you are in: Markdown `///` or classic `/** */`.
-- **Licence:** Apache 2.0 (`quant-core/LICENSE.txt`; there is none at the root). 153 of the 600 source files carry its header; put it on new files.
+- **Licence:** Apache 2.0 (`quant-core/LICENSE.txt`; there is none at the root). 154 of the 598 Java source files carry its header; put it on new files.
 - **Mermaid:** no semicolons in diagrams (node text, edge labels, `Note over`); Mermaid reads `;` as a statement end.
 - **Commits:** stage explicitly (no `git add -A`, `git commit -a` or bare `git stash`), and end the message with the `Co-Authored-By:` trailer.
 - **Public API changes** that a user of the libraries would see go under `## Unreleased` in `RELEASES.md`, in the task that makes them.

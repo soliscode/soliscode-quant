@@ -30,9 +30,9 @@ graph LR
 
 | Module | Depends on (compile) | Test scope | Outside libraries |
 |--------|----------------------|------------|-------------------|
-| `quant-test` | nothing in this project | | JUnit Jupiter and the JUnit Platform test kit (compile scope: it is a test library), JetBrains annotations |
-| `quant-core` | nothing in this project | `quant-test` | Apache Commons Lang, JetBrains annotations |
-| `quant-collection` | `quant-core` | `quant-test`, JUnit | JetBrains annotations |
+| `quant-test` | nothing in this project | | JUnit 6 (Jupiter API, params and engine, Platform commons) and OpenTest4J (compile scope: it is a test library), JetBrains annotations |
+| `quant-core` | nothing in this project | `quant-test`, JUnit, AssertJ | Apache Commons Lang, JetBrains annotations |
+| `quant-collection` | `quant-core` | `quant-test`, JUnit, AssertJ | JetBrains annotations |
 | `quant-analytics` | `quant-core`, `quant-collection` | `quant-test`, JUnit, AssertJ | Apache Commons Lang and Math, StreamEx, JetBrains annotations |
 
 The rules:
@@ -65,4 +65,4 @@ Built. The libraries start no threads. Immutable values (constitution section 6)
 
 ## 5. Build
 
-Partly built. The root POM holds the build. The gates and the version scheme are Designed (#3, #4, #5); [build-and-test.md](../reference/build-and-test.md) says what runs today and what is to come.
+Partly built. The root POM holds the build: every version, Java 25, the enforcer, the coverage checks and the `${revision}` version (#3). Checkstyle, Javadoc (#4), ErrorProne and NullAway (#5) are Designed; [build-and-test.md](../reference/build-and-test.md) says what runs today and what is to come.

@@ -6,7 +6,7 @@ Related: [build-and-test.md](build-and-test.md) for how the gates run, [dependen
 
 ## Language level
 
-- Java 23 with `--enable-preview` today. Java 25 is Designed (#3), with preview features only where one is used.
+- Java 25 (Built, #3), with no `--enable-preview`: no preview feature is used. A task that uses one turns it on in the root POM and says which.
 - Records, sealed types, pattern matching and text blocks may be used freely.
 - 4-space indentation, no tabs. Designed (#4): lines at most 120 characters, files at most 2000 lines, no trailing whitespace, a newline at the end of each file.
 
@@ -78,7 +78,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 - A convention's source is cited in the doc comment of the type that implements it.
 - Inline comments say why, not what.
 - Designed (#4): `TODO` is allowed; `FIXME:`, `HACK:` and `XXX:` fail Checkstyle (`TodoComment`). Empty blocks need a comment. An empty `catch` is allowed only if its variable is named `expected`, `ignore` or `ignored`.
-- 153 of the 600 source files carry the Apache 2.0 licence header (the licence is `quant-core/LICENSE.txt`). Put it on new files.
+- 154 of the 598 Java source files carry the Apache 2.0 licence header (the licence is `quant-core/LICENSE.txt`). Put it on new files.
 
 ## Imports
 
@@ -101,7 +101,7 @@ Designed (#4): Checkstyle `DeclarationOrder` (static fields, instance fields, co
 
 ## Tests
 
-- JUnit 5 (Jupiter), with AssertJ where it reads better. Test classes end in `Test`; a test helper that is not a test does not (`*Contract`, `*Support`, `*TestData`). #3 makes Surefire run only `*Test`.
+- JUnit 6 (Jupiter), with AssertJ where it reads better. Built (#3): Surefire runs only `**/*Test.java`, and JUnit runs no abstract class. A test class ends in `Test`; an abstract base class of tests that ends in `Test` begins with `Abstract`; a helper that is not a test does not end in `Test` (`*Contract`, `*Support`, `*TestData`, `*Utils`).
 - A collection is tested with the contracts in `quant-test`: implement the contract interfaces for it rather than writing the same tests again.
 - No `Thread.sleep` in tests.
 - Parameterised tests (`@ParameterizedTest` with `@CsvSource` or `@MethodSource`) for tables of conventions and calculations, each row citing its source where the table does not.

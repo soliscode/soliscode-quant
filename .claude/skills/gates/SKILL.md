@@ -1,12 +1,12 @@
 ---
 name: gates
-description: Run the build and quality gates for what the current branch changed — the install gate (compile, Checkstyle, ErrorProne/NullAway) with its ErrorProne count, the touched modules' tests, and the full verify (every test, coverage checks, Javadoc) — one Maven build at a time, and report green or the failures. Use before saying a task is done or before "commit and merge".
+description: Run the build and quality gates for what the current branch changed — the install gate (enforcer, compile; Checkstyle and ErrorProne/NullAway as they are built) with its ErrorProne count, the touched modules' tests, and the full verify through scripts/verify.sh (every test, the coverage checks, Javadoc once built) — one Maven build at a time, and report green or the failures. Use before saying a task is done or before "commit and merge".
 argument-hint: "[install | verify | <module>…]"
 ---
 
 # Run the gates
 
-Checkstyle, Javadoc, ErrorProne, NullAway and the JaCoCo coverage check are gates, not advisories: a finding is a failure, like a compile error. Never pass `-Dcheckstyle.skip`, `-Derrorprone.severity=WARN`, `-Dmaven.test.skip` or `-Dmaven.test.failure.ignore` (`-DskipTests` is fine for the install gate), and add no per-file suppression or main-code `@SuppressWarnings`, unless the user approves it in this session. If a gate fires on code the branch did not touch, stop and tell the user which gate, file and count, and offer: (a) fix in line, (b) file a clean-up task (recommended), (c) a narrow suppression paired with a filed task to remove it.
+Checkstyle, Javadoc, ErrorProne, NullAway and the JaCoCo coverage check are gates, not advisories: a finding is a failure, like a compile error. Never pass `-Dcheckstyle.skip`, `-Derrorprone.severity=WARN`, `-Dmaven.test.skip`, `-Dmaven.test.failure.ignore` or `-Djacoco.haltOnFailure=false` (`-DskipTests` is fine for the install gate), and add no per-file suppression or main-code `@SuppressWarnings`, unless the user approves it in this session. If a gate fires on code the branch did not touch, stop and tell the user which gate, file and count, and offer: (a) fix in line, (b) file a clean-up task (recommended), (c) a narrow suppression paired with a filed task to remove it.
 
 **Which gates exist today.** `CLAUDE.md`, "Static-analysis gates", marks each gate Built or Designed with the issue that builds it. Run what is built; for a gate still Designed, say in the report that it does not run yet. Don't treat a Designed gate's silence as a pass.
 
@@ -19,18 +19,22 @@ Checkstyle, Javadoc, ErrorProne, NullAway and the JaCoCo coverage check are gate
    |---|---|
    | Markdown, `.claude/**` only | Nothing from Maven; check links, and that the commands CLAUDE.md and build-and-test.md give still exist |
    | Java in one or a few modules | The install gate, then `mvn -pl <module> -am install` for each touched module (its tests and those of the modules it needs) |
-   | `quant-core` or `quant-test` (every module depends on them), a `pom.xml`, `config/**` | The install gate, then the full verify |
+   | `quant-core` or `quant-test` (every module depends on them), a `pom.xml`, `config/**`, `scripts/**` | The install gate, then the full verify |
 
 3. **Commands**:
 
    ```bash
-   # The install gate: compile everything, Checkstyle, ErrorProne/NullAway, tests compiled but not run
+   # The install gate: the enforcer, compile everything, tests compiled but not run
+   # (Checkstyle from #4, ErrorProne/NullAway from #5)
    mvn -B -Djacoco.check.skip=true -DskipTests install > <log> 2>&1; echo "exit $?"
-   grep -c 'errorprone.info' <log>    # ErrorProne findings print with this link and no [WARNING]: must be 0
+   grep -c 'errorprone.info' <log>    # ErrorProne findings print with this link and no [WARNING]: must be 0 (from #5)
 
-   # The full verify: every test, the coverage checks, Javadoc
-   mvn -B verify > <log> 2>&1; echo "exit $?"
-   grep -E 'Tests run:.*Fail|BUILD|ERROR' <log> | tail -20
+   # The full verify, from clean: every test, the coverage checks (Javadoc from #4).
+   # verify.sh writes its own log and, when green, the record release.sh needs.
+   scripts/verify.sh > <log> 2>&1; echo "exit $?"
+   tail -3 <log>; grep -E 'Tests run:.*Fail|BUILD|ERROR|Rule violated' "$(git rev-parse --git-common-dir)/soliscode/verify.log" | tail -20
    ```
+
+   Run the full verify last, once nothing else is to change: its record is keyed by the working copy's tree, so an edit after it leaves the merge without a record. A coverage check that fails (`Rule violated for bundle <module>: lines covered ratio is ...`) is a gate failure: add tests, never lower the module's `jacoco.minimum.coverage` without the user's word.
 
 4. **Report** each gate green or red with its first failing lines and the ErrorProne count. Re-run a failed test once on its own (`mvn -pl <module> -Dtest='Class#method' test`); if it then passes, report it as flaky with the failure, never as green.

@@ -16,7 +16,7 @@ import java.util.Collection;
 /// @author evanbergstrom
 /// @since 1.0
 @DisplayName("Tests for CollectionContract class")
-public class CollectionContractTest extends ContractTest<Integer, BreakableCollection<Integer>> {
+public class CollectionContractTest extends AbstractContractTest<Integer, BreakableCollection<Integer>> {
 
     /// Verifies that the tests all pass when testing a working Collection implementation.
     /// In this case, instances of `BreakableCollection` are used that have no breaks specified.

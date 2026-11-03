@@ -16,7 +16,6 @@
 
 package com.soliscode.quant.test.assertions.collection;
 
-import org.assertj.core.util.Lists;
 import org.junit.platform.commons.util.StringUtils;
 import org.opentest4j.AssertionFailedError;
 import com.soliscode.quant.test.util.CollectionTestOps;
@@ -89,7 +88,8 @@ public final class AssertContainsNoneByIdentity extends IterableAssertion {
 
     private static AssertionFailedError buildException(final Iterable<?> excluded, final Iterable<?> actual,
             final Collection<?> found, final Object messageOrSupplier) {
-        Collection<?> expected = Lists.newArrayList(actual);
+        Collection<Object> expected = new ArrayList<>();
+        actual.forEach(expected::add);
         Collection<?> removed = CollectionTestOps.removeAllByIdentity(expected, found);
 
         return assertionFailure()

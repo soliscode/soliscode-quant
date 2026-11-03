@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.soliscode</groupId>
         <artifactId>quant</artifactId>
-        <version>0.1-SNAPSHOT</version>
+        <version>${revision}</version>
     </parent>
 
     <artifactId>quant-core</artifactId>
@@ -16,9 +16,8 @@
     <description>A library of common idiom used by the other SolisCode libraries.</description>
 
     <properties>
-        <maven.compiler.source>23</maven.compiler.source>
-        <maven.compiler.target>23</maven.compiler.target>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- The line coverage this module's tests must keep (build-and-test.md, "Coverage") -->
+        <jacoco.minimum.coverage>0.60</jacoco.minimum.coverage>
 
         <javaDocStylesheetPath>${basedir}/../src/main/javadoc/stylesheet.css</javaDocStylesheetPath>
     </properties>
@@ -27,18 +26,31 @@
         <dependency>
             <groupId>com.soliscode</groupId>
             <artifactId>quant-test</artifactId>
-            <version>0.1-SNAPSHOT</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.jetbrains</groupId>
             <artifactId>annotations</artifactId>
-            <version>${jetbrains-annotations.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
-            <version>${commons-lang3.version}</version>
+        </dependency>
+        <!-- The engine Surefire runs the tests with -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

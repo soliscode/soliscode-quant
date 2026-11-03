@@ -19,7 +19,7 @@ Built. A set of Java libraries, built with Maven, in four modules:
 |--------|------|
 | `quant-core` | Small utilities every other module uses: argument checks (`Preconditions`), builders, mutable holders, object proxies |
 | `quant-collection` | Collections that complement `java.util`: sorted array lists, series keyed by date, identity sets, typed and bidirectional maps, multimaps, and views (filtered, mapped, reversed, synchronized, unmodifiable, null-refusing) |
-| `quant-test` | A JUnit 5 contract-testing library: reusable contracts for `Collection`, `List`, `Iterable`, `Object` and numeric types, implementations that fail on purpose ("breakable"), argument providers and assertions |
+| `quant-test` | A JUnit 6 contract-testing library: reusable contracts for `Collection`, `List`, `Iterable`, `Object` and numeric types, implementations that fail on purpose ("breakable"), argument providers and assertions |
 | `quant-analytics` | Fixed-income analytics: bonds (US municipals among them) with embedded calls and puts, cash flows, yields and spreads, rate curves with interpolation and extrapolation, lattice and term-structure models, quotes, solvers, schedules, business-day adjustment, holiday calendars and day counts |
 
 It is a library: there is no application, server or command line. It is not released yet. [RELEASES.md](../../../RELEASES.md) has the version scheme.
@@ -37,7 +37,9 @@ It is a library: there is no application, server or command line. It is not rele
 The four modules in section 2, as imported on 2026-11-03. Every test passes (#2): 5,140 tests on 2026-11-03.
 
 ### 4.2 Designed
-- The build's gates and the version scheme with local releases: #3, #4 and #5.
+- Checkstyle and Javadoc as gates (#4), ErrorProne and NullAway (#5).
+
+Built by #3: Java 25, the enforcer, the coverage checks, the version scheme with local releases (`scripts/release/release.sh`), and the git hooks.
 
 ### 4.3 Not goals
 - Pricing for instruments other than those modelled in `quant-analytics` today, until a task asks for it.
@@ -46,7 +48,7 @@ The four modules in section 2, as imported on 2026-11-03. Every test passes (#2)
 
 ## 5. Constraints
 
-- Java 25 (Designed, #3; the build targets Java 23 today) and Maven.
+- Java 25 and Maven 3.9 or later (Built, #3; the enforcer refuses older).
 - Dependencies come from Maven Central only. Nothing depends on a path outside this repository or on another local project.
 - A module may depend only on the modules [architecture.md](architecture.md) section 2 allows.
 
@@ -65,8 +67,8 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 - **Checkstyle**, on main and test sources: Designed (#4).
 - **Javadoc** with `doclint` all, failing on warnings: Designed (#4).
 - **ErrorProne and NullAway** in every module, with JSpecify nullness: Designed (#5).
-- **JaCoCo coverage checks**, one minimum per module: Designed (#3).
-- **Maven enforcer**: Designed (#3).
+- **JaCoCo coverage checks**, one minimum per module: Built (#3).
+- **Maven enforcer**: Built (#3).
 
 ## 8. Anti-patterns
 
@@ -83,5 +85,5 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 | Criterion | State |
 |-----------|-------|
 | Every test passes | Yes (#2) |
-| Every gate in section 7 runs and passes in every module | Not yet (#3, #4, #5) |
+| Every gate in section 7 runs and passes in every module | Partly: the coverage checks and the enforcer (#3); not yet Checkstyle, Javadoc (#4), ErrorProne and NullAway (#5) |
 | A first release, `0.1.1`, installed from a tag | Not yet |

@@ -16,7 +16,7 @@ import java.util.Collection;
 /// @author evanbergstrom
 /// @since 1.0
 @DisplayName("Tests for IterableContract class")
-public class IterableContractTest extends ContractTest<Integer, BreakableIterable<Integer>> {
+public class IterableContractTest extends AbstractContractTest<Integer, BreakableIterable<Integer>> {
 
     /// Verifies that the tests c all pass when testing a working Iterable implementation.
     /// In this case, instances of `BreakableIterable` are used that have no breaks specified.

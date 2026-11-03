@@ -119,8 +119,9 @@ public final class TestDataUtils {
             return arguments.map((args) -> {
                 Parameter param = method.getParameters()[0];
                 ParameterContext context = new SimpleParameterContext(param);
-                ArgumentsAccessor accessor = new DefaultArgumentsAccessor(context, 1, args.get());
-                return (T) aggregator.aggregateArguments(accessor, null);
+                ArgumentsAccessor accessor = DefaultArgumentsAccessor.create(1,
+                        TestDataUtils.class.getClassLoader(), args.get());
+                return (T) aggregator.aggregateArguments(accessor, context);
             }).collect(Collectors.toList());
         } catch (NoSuchMethodException e) {
             throw new RuntimeException("internal error", e);

@@ -10,6 +10,8 @@ Run this only on the user's explicit "commit and merge" for the task on the curr
 
 1. **Check.** `git rev-parse --abbrev-ref HEAD` gives `T-####-<slug>`; N is its number. Every acceptance box on the issue is ticked and the Outcome is there (`glab issue view N`); if not, stop and say what is missing. The gates for the change have passed on this tree. The branch has been reviewed (`codex-review`): the stand-in approved it, and Codex reviewed the approved version, or the issue says why Codex could not.
 2. **Commit on the branch.** Stage explicitly: never `git add -A`, `git commit -a` or a bare `git stash`. Never stage `.claude/settings.local.json`, `.mcp.json`, `.claude/scheduled_tasks.lock`, `.claude/worktrees/`, editor files (`.idea/`, `.settings/`, `.classpath`, `.project`, `.factorypath`), or anything under `target/`. Message: `T-####: <summary>`, a body saying what changed, and the `Co-Authored-By:` trailer the session gives.
+
+   **The git hooks** (`scripts/install-git-hooks.sh`; `git config core.hooksPath` says `scripts/git-hooks` once installed) run Maven on each commit, so no other build may be running. If they aren't installed, install them before the first commit. A hook that fails is a failure to fix, like a gate: never `--no-verify`. pre-push refuses to push to `main` any commit that skipped the pre-commit hook.
 3. **Squash-merge**, once each of #N's child tasks is closed or ready, with its boxes ticked and its Outcome (`gitlab-task`, "Finishing", lists them); add a `-m "Closes #M"` for each open child:
 
    ```bash

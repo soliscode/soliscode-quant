@@ -23,7 +23,7 @@
     <parent>
         <groupId>com.soliscode</groupId>
         <artifactId>quant</artifactId>
-        <version>0.1-SNAPSHOT</version>
+        <version>${revision}</version>
     </parent>
 
     <artifactId>quant-test</artifactId>
@@ -32,9 +32,8 @@
     <description>A library of test suites to test implementations of interfaces in the java library.</description>
 
     <properties>
-        <maven.compiler.source>23</maven.compiler.source>
-        <maven.compiler.target>23</maven.compiler.target>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- The line coverage this module's tests must keep (build-and-test.md, "Coverage") -->
+        <jacoco.minimum.coverage>0.70</jacoco.minimum.coverage>
 
         <javaDocStylesheetPath>${basedir}/../src/main/javadoc/stylesheet.css</javaDocStylesheetPath>
     </properties>
@@ -43,25 +42,27 @@
         <dependency>
             <groupId>org.jetbrains</groupId>
             <artifactId>annotations</artifactId>
-            <version>${jetbrains-annotations.version}</version>
         </dependency>
+        <!-- The JUnit API, parameterized tests and the engine, for this library and its users (compile scope: it is a test library) -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <version>${junit-jupiter.version}</version>
-            <scope>compile</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
-            <version>${junit-jupiter.version}</version>
-            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-params</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.platform</groupId>
-            <artifactId>junit-platform-testkit</artifactId>
-            <version>${junit-platform.version}</version>
-            <scope>compile</scope>
+            <artifactId>junit-platform-commons</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opentest4j</groupId>
+            <artifactId>opentest4j</artifactId>
         </dependency>
     </dependencies>
 
