@@ -81,12 +81,13 @@ public class BreakableSpliterator<E> extends AbstractBreakable implements Splite
 
     /// The `getExactSizeIfKnown` method always returns negative one (-1).
     /// @see BreakableSpliterator#getExactSizeIfKnown()
-    public static final Break SPLITERATOR_GET_EXACT_SIZE_IF_KNOWN_ALWAYS_RETURNS_NEGATIVE_ONE = new Break("");
+    public static final Break SPLITERATOR_GET_EXACT_SIZE_IF_KNOWN_ALWAYS_RETURNS_NEGATIVE_ONE =
+            new Break("spliterator getExactSizeIfKnown always returns -1");
 
     /// The `characteristics` method always returns zero (0).
     /// @see BreakableSpliterator#characteristics()
     public static final Break SPLITERATOR_CHARACTERISTICS_ALWAYS_RETURNS_ZERO =
-            new Break("spliterator getExactSizeIfKnown always returns -1");
+            new Break("spliterator characteristics always returns zero");
 
     /// The `hasCharacteristics` method always returns `true`.
     /// @see BreakableSpliterator#hasCharacteristics(int)

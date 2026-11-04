@@ -75,119 +75,130 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
 
     /// The [add][List#add(int, Object)] method will not add an element to the collection
     /// @see BreakableList#add(int, Object)
-    public static final Break ADD_AT_INDEX_DOES_NOT_ADD_THE_ELEMENT = new Break("");
+    public static final Break ADD_AT_INDEX_DOES_NOT_ADD_THE_ELEMENT = new Break("add(int, E) does not add the element");
 
     /// The [add][List#add(int, Object)] method adds the element at the next position.
     /// @see BreakableList#add(int, Object)
-    public static final Break ADD_AT_INDEX_ADDS_AT_NEXT_POSITION = new Break("");
+    public static final Break ADD_AT_INDEX_ADDS_AT_NEXT_POSITION = new Break("add(int, E) adds at the next position");
 
     /// The [add][List#add(int, Object)] method adds the element at the previous position.
     /// @see BreakableList#add(int, Object)
-    public static final Break ADD_AT_INDEX_ADDS_AT_PREVIOUS_POSITION = new Break("");
+    public static final Break ADD_AT_INDEX_ADDS_AT_PREVIOUS_POSITION =
+            new Break("add(int, E) adds at the previous position");
 
     /// The [add][List#add(int, Object)] method throws the wrong exception when the index is out of bounds.
     /// @see BreakableList#add(int, Object)
-    public static final Break ADD_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX = new Break("");
+    public static final Break ADD_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX =
+            new Break("add(int, E) throws wrong exception on bad index");
 
     /// The [get][List#get(int)] method always returns `null`
     /// @see BreakableList#get(int)
-    public static final Break GET_ALWAYS_RETURNS_NULL = new Break("");
+    public static final Break GET_ALWAYS_RETURNS_NULL = new Break("get(int) always returns null");
 
     /// The [get][List#get(int)] method always returns the first element.
     /// @see BreakableList#get(int)
-    public static final Break GET_ALWAYS_RETURNS_THE_FIRST_ELEMENT = new Break("");
+    public static final Break GET_ALWAYS_RETURNS_THE_FIRST_ELEMENT =
+            new Break("get(int) always returns the first element");
 
     /// The [get][List#get(int)] method always returns the last element.
     /// @see BreakableList#get(int)
-    public static final Break GET_ALWAYS_RETURNS_THE_LAST_ELEMENT = new Break("");
+    public static final Break GET_ALWAYS_RETURNS_THE_LAST_ELEMENT =
+            new Break("get(int) always returns the last element");
 
     /// The [get][List#get(int)] method returns the next element (*i.e.* at index + 1).
     /// @see BreakableList#get(int)
-    public static final Break GET_RETURNS_THE_NEXT_ELEMENT = new Break("");
+    public static final Break GET_RETURNS_THE_NEXT_ELEMENT = new Break("get(int) returns the next element");
 
     /// The [get][List#get(int)] method returns the previous element (*i.e.* at index - 1).
     /// @see BreakableList#get(int)
-    public static final Break GET_RETURNS_THE_PREVIOUS_ELEMENT = new Break("");
+    public static final Break GET_RETURNS_THE_PREVIOUS_ELEMENT = new Break("get(int) returns the previous element");
 
     /// The [get][List#get(int)] method returns `null` on a bad index instead of throwing en exception.
     /// @see BreakableList#get(int)
-    public static final Break GET_RETURNS_NULL_ON_BAD_INDEX = new Break("");
+    public static final Break GET_RETURNS_NULL_ON_BAD_INDEX = new Break("get(int) returns null on bad index");
 
     /// The [get][List#get(int)] method throws the wrong exception on a bad index.
     /// @see BreakableList#get(int)
-    public static final Break GET_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX = new Break("");
+    public static final Break GET_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX =
+            new Break("get(int) throws wrong exception on bad index");
 
     /// The [remove][List#remove(int)] method does not remove the element.
     /// @see BreakableList#remove(int)
-    public static final Break REMOVE_AT_INDEX_DOES_NOT_REMOVE_THE_ELEMENT = new Break("");
+    public static final Break REMOVE_AT_INDEX_DOES_NOT_REMOVE_THE_ELEMENT =
+            new Break("remove(int) does not remove the element");
 
     /// The [remove][List#remove(int)] method removes the next element.
     /// @see BreakableList#remove(int)
-    public static final Break REMOVE_AT_INDEX_REMOVES_THE_NEXT_ELEMENT = new Break("");
+    public static final Break REMOVE_AT_INDEX_REMOVES_THE_NEXT_ELEMENT =
+            new Break("remove(int) removes the next element");
 
     /// The [remove][List#remove(int)] method removes the previous element
     /// @see BreakableList#remove(int)
-    public static final Break REMOVE_AT_INDEX_REMOVES_THE_PREVIOUS_ELEMENT = new Break("");
+    public static final Break REMOVE_AT_INDEX_REMOVES_THE_PREVIOUS_ELEMENT =
+            new Break("remove(int) removes the previous element");
 
     /// The [remove][List#remove(int)] method returns `null` when the index is out of bounds.
     /// @see BreakableList#remove(int)
-    public static final Break REMOVE_AT_INDEX_RETURNS_NULL_ON_BAD_INDEX = new Break("");
+    public static final Break REMOVE_AT_INDEX_RETURNS_NULL_ON_BAD_INDEX =
+            new Break("remove(int) returns null on bad index");
 
     /// The [remove][List#remove(int)] method throws the wrong exception when the index is out of bounds.
     /// @see BreakableList#remove(int)
-    public static final Break REMOVE_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX = new Break("");
+    public static final Break REMOVE_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX =
+            new Break("remove(int) throws wrong exception on bad index");
 
     /// The [remove][List#remove(int)] method always returns `null`
     /// @see BreakableList#remove(int)
-    public static final Break REMOVE_AT_INDEX_ALWAYS_RETURNS_NULL = new Break("");
+    public static final Break REMOVE_AT_INDEX_ALWAYS_RETURNS_NULL = new Break("remove(int) always returns null");
 
     /// The [replaceAll][List#replaceAll(UnaryOperator)] method does not replace any elements
     /// @see BreakableList#replaceAll(UnaryOperator)
-    public static final Break REPLACE_ALL_DOES_NOT_REPLACE_ELEMENTS = new Break("");
+    public static final Break REPLACE_ALL_DOES_NOT_REPLACE_ELEMENTS = new Break("replaceAll does not replace elements");
 
     /// The [replaceAll][List#replaceAll(UnaryOperator)] method skips the first element.
     /// @see BreakableList#replaceAll(UnaryOperator)
-    public static final Break REPLACE_ALL_SKIPS_FIRST_ELEMENT = new Break("");
+    public static final Break REPLACE_ALL_SKIPS_FIRST_ELEMENT = new Break("replaceAll skips the first element");
 
     /// The [replaceAll][List#replaceAll(UnaryOperator)] method skips the last element
     /// @see BreakableList#replaceAll(UnaryOperator)
-    public static final Break REPLACE_ALL_SKIPS_LAST_ELEMENT = new Break("");
+    public static final Break REPLACE_ALL_SKIPS_LAST_ELEMENT = new Break("replaceAll skips the last element");
 
     /// The [set][List#set(int, Object)] method does not change the element.
     /// @see BreakableList#set(int, Object)
-    public static final Break SET_DOES_NOT_CHANGE_THE_ELEMENT = new Break("");
+    public static final Break SET_DOES_NOT_CHANGE_THE_ELEMENT = new Break("set(int, E) does not change the element");
 
     /// The [set][List#set(int, Object)] method always returns `null`
     /// @see BreakableList#set(int, Object)
-    public static final Break SET_ALWAYS_RETURNS_NULL = new Break("");
+    public static final Break SET_ALWAYS_RETURNS_NULL = new Break("set(int, E) always returns null");
 
     /// The [set][List#set(int, Object)] method changes the next element (*i.e.* at index + 1).
     /// @see BreakableList#set(int, Object)
-    public static final Break SET_CHANGES_THE_NEXT_ELEMENT = new Break("");
+    public static final Break SET_CHANGES_THE_NEXT_ELEMENT = new Break("set(int, E) changes the next element");
 
     /// The [set][List#set(int, Object)] method changes the previous element (*i.e.* at index - 1).
     /// @see BreakableList#set(int, Object)
-    public static final Break SET_CHANGES_THE_PREVIOUS_ELEMENT = new Break("");
+    public static final Break SET_CHANGES_THE_PREVIOUS_ELEMENT = new Break("set(int, E) changes the previous element");
 
     /// The [set][List#set(int, Object)] method returns `null` on a bad index instead of throwing en exception.
     /// @see BreakableList#set(int, Object)
-    public static final Break SET_RETURNS_NULL_ON_BAD_INDEX = new Break("");
+    public static final Break SET_RETURNS_NULL_ON_BAD_INDEX = new Break("set(int, E) returns null on bad index");
 
     /// The [set][List#set(int, Object)] method throws the wrong exception on a bad index.
     /// @see BreakableList#set(int, Object)
-    public static final Break SET_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX = new Break("");
+    public static final Break SET_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX =
+            new Break("set(int, E) throws wrong exception on bad index");
 
     /// The [sort][List#sort(Comparator)] method sorts the elements in the reverse order.
     /// @see BreakableList#sort(Comparator)
-    public static final Break SORT_REVERSES_THE_ORDER = new Break("");
+    public static final Break SORT_REVERSES_THE_ORDER = new Break("sort reverses the order");
 
     /// The [sort][List#sort(Comparator)] method throws a `NullPointerException` if the argument is `null`.
     /// @see BreakableList#sort(Comparator)
-    public static final Break SORT_THROWS_ON_NULL_ARGUMENT = new Break("");
+    public static final Break SORT_THROWS_ON_NULL_ARGUMENT = new Break("sort throws on null argument");
 
     /// The [sort][List#sort(Comparator)] method does not sort the elements.
     /// @see BreakableList#sort(Comparator)
-    public static final Break SORT_DOES_NOT_SORT_THE_ELEMENTS  = new Break("");
+    public static final Break SORT_DOES_NOT_SORT_THE_ELEMENTS = new Break("sort does not sort the elements");
 
     private final List<E> list;
 
@@ -518,12 +529,13 @@ public class BreakableList<E> extends BreakableSequencedCollection<E> implements
     /// @throws IndexOutOfBoundsException if the index is out of range (`index < 0 || index > size()`)
     @Override
     public void add(final int index, final E element) {
-        if (supportsMethod(CollectionMethods.Set)) {
-            if ((index < 0 || index >= list.size()) && hasBreak(ADD_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX)) {
+        if (supportsMethod(CollectionMethods.AddAtIndex)) {
+            // index == size() is valid for add(int, E): it appends.
+            if ((index < 0 || index > list.size()) && hasBreak(ADD_AT_INDEX_THROWS_WRONG_EXCEPTION_ON_BAD_INDEX)) {
                 throw new IllegalArgumentException();
             } else if (hasBreak(ADD_AT_INDEX_ADDS_AT_NEXT_POSITION)) {
                 list.add(index + 1, element);
-            } else if (hasBreak(ADD_AT_INDEX_ADDS_AT_NEXT_POSITION)) {
+            } else if (hasBreak(ADD_AT_INDEX_ADDS_AT_PREVIOUS_POSITION)) {
                 list.add(index - 1, element);
             } else if (!hasBreak(ADD_AT_INDEX_DOES_NOT_ADD_THE_ELEMENT)) {
                 list.add(index, element);

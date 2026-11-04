@@ -75,9 +75,9 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
     /// @see BreakableSequencedCollection#getLast()
     public static final Break GET_LAST_ALWAYS_THROWS = new Break("getLast always throws");
 
-    /// The `getLast` method returns the second element.
+    /// The `getLast` method returns the second-to-last element.
     /// @see BreakableSequencedCollection#getLast()
-    public static final Break GET_LAST_SKIPS_LAST_ELEMENT = new Break("");
+    public static final Break GET_LAST_SKIPS_LAST_ELEMENT = new Break("getLast returns second-to-last element");
 
     /// The [removeFirst][SequencedCollection#removeFirst()] method does not remove the first element.
     /// @see BreakableSequencedCollection#removeFirst()
