@@ -396,7 +396,6 @@ public class BreakableSequencedCollection<E> extends BreakableCollection<E> impl
             BreakableSequencedCollection<E> broken = new BreakableSequencedCollection<>(list, breaks, characteristics);
             broken.setPermitsNulls(permitsNulls);
             broken.setPermitsDuplicates(permitsDuplicates);
-            broken.setPermitsIncompatibleTypes(permitsIncompatibleTypes);
             unsupportedMethods.forEach(broken::doesNotSupportMethod);
             return broken;
         }

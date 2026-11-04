@@ -11,52 +11,55 @@ public final class AssertLessThan {
 
     private AssertLessThan() {}
 
-    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
-    /// @param first the value that `second` must be less than.
-    /// @param second the value being tested.
+    /// Asserts that `actual` is less than `limit`, as ordered by [Comparable#compareTo]. The reference value comes
+    /// first and the value tested second, as in the other assertions.
+    /// @param limit the value that `actual` must be less than.
+    /// @param actual the value being tested.
     /// @param <T> the type of the values.
-    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
-    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second) {
-        if (second.compareTo(first) >= 0) {
-            failLessThan(first, second, expectedLessThanMessage(first, second));
+    /// @throws org.opentest4j.AssertionFailedError if `actual` is not less than `limit`.
+    public static <T extends Comparable<T>> void assertLessThan(final T limit, final T actual) {
+        if (actual.compareTo(limit) >= 0) {
+            failLessThan(limit, actual, expectedLessThanMessage(limit, actual));
         }
     }
 
-    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
-    /// @param first the value that `second` must be less than.
-    /// @param second the value being tested.
+    /// Asserts that `actual` is less than `limit`, as ordered by [Comparable#compareTo]. The reference value comes
+    /// first and the value tested second, as in the other assertions.
+    /// @param limit the value that `actual` must be less than.
+    /// @param actual the value being tested.
     /// @param message the message to include in the exception if the assertion fails.
     /// @param <T> the type of the values.
-    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
-    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second, final String message) {
-        if (second.compareTo(first) >= 0) {
-            failLessThan(first, second, message);
+    /// @throws org.opentest4j.AssertionFailedError if `actual` is not less than `limit`.
+    public static <T extends Comparable<T>> void assertLessThan(final T limit, final T actual, final String message) {
+        if (actual.compareTo(limit) >= 0) {
+            failLessThan(limit, actual, message);
         }
     }
 
-    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
-    /// @param first the value that `second` must be less than.
-    /// @param second the value being tested.
+    /// Asserts that `actual` is less than `limit`, as ordered by [Comparable#compareTo]. The reference value comes
+    /// first and the value tested second, as in the other assertions.
+    /// @param limit the value that `actual` must be less than.
+    /// @param actual the value being tested.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertion fails.
     /// @param <T> the type of the values.
-    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
-    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second,
+    /// @throws org.opentest4j.AssertionFailedError if `actual` is not less than `limit`.
+    public static <T extends Comparable<T>> void assertLessThan(final T limit, final T actual,
                                                                 final Supplier<String> messageSupplier) {
-        if (second.compareTo(first) >= 0) {
-            failLessThan(first, second, messageSupplier);
+        if (actual.compareTo(limit) >= 0) {
+            failLessThan(limit, actual, messageSupplier);
         }
     }
 
-    private static String expectedLessThanMessage(final Object first, final Object second) {
-        return "Expected " + second + " to be less than " + first;
+    private static String expectedLessThanMessage(final Object limit, final Object actual) {
+        return "Expected " + actual + " to be less than " + limit;
     }
 
-    private static void failLessThan(final Object first, final Object second,
+    private static void failLessThan(final Object limit, final Object actual,
                                      final @Nullable Object messageOrSupplier) {
         assertionFailure()
                 .message(messageOrSupplier)
-                .expected(first)
-                .actual(second)
+                .expected(limit)
+                .actual(actual)
                 .buildAndThrow();
     }
 }

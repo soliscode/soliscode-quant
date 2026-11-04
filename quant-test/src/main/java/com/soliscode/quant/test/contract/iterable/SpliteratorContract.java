@@ -24,9 +24,9 @@ import java.util.Spliterator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import static com.soliscode.quant.test.assertions.Assertions.assertLessThan;
-import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsSameByIdentity;
-import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertEqualsByIdentity;
+import com.soliscode.quant.test.assertions.collection.CollectionAssertions;
+
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsSame;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertIsEmpty;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertSameSize;
 import static com.soliscode.quant.test.util.IterableTestOps.contains;
@@ -40,7 +40,6 @@ import static java.util.Spliterator.SORTED;
 import static java.util.Spliterator.SUBSIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,10 +125,16 @@ public interface SpliteratorContract<E, I extends Iterable<E>> extends IteratorC
         if (iterator.hasCharacteristics(Spliterator.SIZED) || iterator.hasCharacteristics(Spliterator.SUBSIZED)) {
             assertEquals(size(iterable), size);
         } else {
+            // Spliterator.trySplit: the estimated size before a split is greater than or equal to the estimated size
+            // of each part after it. An unknown size (Long.MAX_VALUE) may stay unknown.
             Spliterator<E> split = iterator.trySplit();
             if (split != null) {
-                long splitSize = iterator.estimateSize();
-                assertLessThan(size, splitSize);
+                long remainingSize = iterator.estimateSize();
+                long splitSize = split.estimateSize();
+                assertTrue(remainingSize <= size, () -> "Expected the remaining size " + remainingSize
+                        + " to be at most the size before the split " + size);
+                assertTrue(splitSize <= size, () -> "Expected the split-off size " + splitSize
+                        + " to be at most the size before the split " + size);
             }
         }
     }
@@ -155,12 +160,13 @@ public interface SpliteratorContract<E, I extends Iterable<E>> extends IteratorC
 
         List<E> elements = new ArrayList<>();
         iterator.forEachRemaining(elements::add);
-            assertSameSize(iterable, elements);
+        assertSameSize(iterable, elements);
 
+        // Spliterator: an ORDERED spliterator gives the elements in encounter order, and any other in no defined order.
         if (iterator.hasCharacteristics(Spliterator.ORDERED)) {
-            assertIterableEquals(iterable, elements);
+            CollectionAssertions.assertEquals(iterable, elements);
         } else {
-            assertEqualsByIdentity(iterable, elements);
+            assertContainsSame(iterable, elements);
         }
     }
 
@@ -189,10 +195,11 @@ public interface SpliteratorContract<E, I extends Iterable<E>> extends IteratorC
         }
         assertSameSize(iterable, elements);
 
+        // Spliterator: an ORDERED spliterator gives the elements in encounter order, and any other in no defined order.
         if (iterator.hasCharacteristics(Spliterator.ORDERED)) {
-            assertIterableEquals(iterable, elements);
+            CollectionAssertions.assertEquals(iterable, elements);
         } else {
-            assertEqualsByIdentity(iterable, elements);
+            assertContainsSame(iterable, elements);
         }
     }
 
@@ -217,19 +224,21 @@ public interface SpliteratorContract<E, I extends Iterable<E>> extends IteratorC
         Spliterator<E> split = iterator.trySplit();
         assertNotNull(split);
 
+        // Spliterator.trySplit: the split-off part of an ORDERED spliterator covers a strict prefix of the elements,
+        // so they are gathered from it first.
         List<E> elements = new ArrayList<>();
-        while (iterator.tryAdvance(elements::add)) {
+        while (split.tryAdvance(elements::add)) {
             assertTrue(contains(iterable, elements.getLast()));
         }
-        while (split.tryAdvance(elements::add)) {
+        while (iterator.tryAdvance(elements::add)) {
             assertTrue(contains(iterable, elements.getLast()));
         }
         assertSameSize(iterable, elements);
 
         if (iterator.hasCharacteristics(Spliterator.ORDERED)) {
-            assertContainsSameByIdentity(iterable, elements);
+            CollectionAssertions.assertEquals(iterable, elements);
         } else {
-            assertEqualsByIdentity(iterable, elements);
+            assertContainsSame(iterable, elements);
         }
     }
 }

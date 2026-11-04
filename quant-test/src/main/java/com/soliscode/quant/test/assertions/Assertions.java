@@ -136,9 +136,19 @@ public final class Assertions {
     /// @param actual The object being tested.
     /// @param <T> The type that is not expected.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
+    public static <T> void assertNotInstanceOf(final Class<T> expectedType, final Object actual,
+                                               final Supplier<String> messageSupplier) {
+        AssertNotInstanceOf.assertNotInstanceOf(expectedType, actual, messageSupplier);
+    }
+
+    /// Asserts that the object is an instance of a class.
+    /// @param expectedType The type that the object being tested is expected to be.
+    /// @param actual The object being tested.
+    /// @param <T> The type that is expected.
+    /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
     public static <T> void assertInstanceOf(final Class<T> expectedType, final Object actual,
                                           final Supplier<String> messageSupplier) {
-        AssertNotInstanceOf.assertNotInstanceOf(expectedType, actual, messageSupplier);
+        org.junit.jupiter.api.Assertions.assertInstanceOf(expectedType, actual, messageSupplier);
     }
 
     /// Asserts that an object is an instance of a class that implements interfaces only from a set of permitted
@@ -162,7 +172,7 @@ public final class Assertions {
     /// @param expected the classes or interfaces that the object can be an instance of.
     /// @param actual The object being tested.
     /// @param message the message to include in the exception if the assertions fails.
-    public static void assertInstanceOfOnly(final Class<?> expected, final Object actual,
+    public static void assertImplementsOnly(final Class<?> expected, final Object actual,
                                             final String message) {
         AssertImplementsOnly.assertImplementsOnly(List.of(expected), actual, message);
     }
@@ -172,8 +182,8 @@ public final class Assertions {
     /// @param expected the classes or interfaces that the object can be an instance of.
     /// @param actual The object being tested.
     /// @param message the message to include in the exception if the assertions fails.
-    public static void assertInstanceOfOnly(final Collection<Class<?>> expected, final Object actual,
-                                                final String message) {
+    public static void assertImplementsOnly(final Collection<Class<?>> expected, final Object actual,
+                                            final String message) {
         AssertImplementsOnly.assertImplementsOnly(expected, actual, message);
     }
 
@@ -182,7 +192,7 @@ public final class Assertions {
     /// @param expected the classes or interfaces that the object can be an instance of.
     /// @param actual The object being tested.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
-    public static void assertInstanceOfOnly(final Class<?> expected, final Object actual,
+    public static void assertImplementsOnly(final Class<?> expected, final Object actual,
                                             final Supplier<String> messageSupplier) {
         AssertImplementsOnly.assertImplementsOnly(List.of(expected), actual, messageSupplier);
     }
@@ -192,38 +202,41 @@ public final class Assertions {
     /// @param expected the classes or interfaces that the object can be an instance of.
     /// @param actual The object being tested.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertions fails.
-    public static void assertInstanceOfOnly(final Collection<Class<?>> expected, final Object actual,
+    public static void assertImplementsOnly(final Collection<Class<?>> expected, final Object actual,
                                             final Supplier<String> messageSupplier) {
         AssertImplementsOnly.assertImplementsOnly(expected, actual, messageSupplier);
     }
 
-    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
-    /// @param first the value that `second` must be less than.
-    /// @param second the value being tested.
+    /// Asserts that `actual` is less than `limit`, as ordered by [Comparable#compareTo]. The reference value comes
+    /// first and the value tested second, as in the other assertions.
+    /// @param limit the value that `actual` must be less than.
+    /// @param actual the value being tested.
     /// @param <T> the type of the values.
-    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
-    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second) {
-        AssertLessThan.assertLessThan(first, second);
+    /// @throws org.opentest4j.AssertionFailedError if `actual` is not less than `limit`.
+    public static <T extends Comparable<T>> void assertLessThan(final T limit, final T actual) {
+        AssertLessThan.assertLessThan(limit, actual);
     }
 
-    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
-    /// @param first the value that `second` must be less than.
-    /// @param second the value being tested.
+    /// Asserts that `actual` is less than `limit`, as ordered by [Comparable#compareTo]. The reference value comes
+    /// first and the value tested second, as in the other assertions.
+    /// @param limit the value that `actual` must be less than.
+    /// @param actual the value being tested.
     /// @param message the message to include in the exception if the assertion fails.
     /// @param <T> the type of the values.
-    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
-    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second, final String message) {
-        AssertLessThan.assertLessThan(first, second, message);
+    /// @throws org.opentest4j.AssertionFailedError if `actual` is not less than `limit`.
+    public static <T extends Comparable<T>> void assertLessThan(final T limit, final T actual, final String message) {
+        AssertLessThan.assertLessThan(limit, actual, message);
     }
 
-    /// Asserts that `second` is less than `first`, as ordered by [Comparable#compareTo].
-    /// @param first the value that `second` must be less than.
-    /// @param second the value being tested.
+    /// Asserts that `actual` is less than `limit`, as ordered by [Comparable#compareTo]. The reference value comes
+    /// first and the value tested second, as in the other assertions.
+    /// @param limit the value that `actual` must be less than.
+    /// @param actual the value being tested.
     /// @param messageSupplier the supplier of the message to include in the exception if the assertion fails.
     /// @param <T> the type of the values.
-    /// @throws org.opentest4j.AssertionFailedError if `second` is not less than `first`.
-    public static <T extends Comparable<T>> void assertLessThan(final T first, final T second,
+    /// @throws org.opentest4j.AssertionFailedError if `actual` is not less than `limit`.
+    public static <T extends Comparable<T>> void assertLessThan(final T limit, final T actual,
                                                                 final Supplier<String> messageSupplier) {
-        AssertLessThan.assertLessThan(first, second, messageSupplier);
+        AssertLessThan.assertLessThan(limit, actual, messageSupplier);
     }
 }

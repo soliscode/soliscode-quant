@@ -152,7 +152,7 @@ final class AssertEqualsByIdentity extends IterableAssertion {
         }
 
         Iterator<?> expectedIterator = expected.iterator();
-        Iterator<?> actualIterator = expected.iterator();
+        Iterator<?> actualIterator = actual.iterator();
 
         while (expectedIterator.hasNext()) {
             if (!actualIterator.hasNext()) {

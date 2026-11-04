@@ -33,7 +33,6 @@ import com.soliscode.quant.test.contract.support.CollectionProviderSupport;
 import com.soliscode.quant.test.provider.CollectionProvider;
 import com.soliscode.quant.test.provider.CollectionProviders;
 import com.soliscode.quant.test.provider.ObjectProvider;
-import com.soliscode.quant.test.util.CollectionTestOps;
 import com.soliscode.quant.test.util.IterableTestOps;
 
 /// A collection that can be broken in well-defined ways in order to test collection utilities or testing classes.
@@ -310,8 +309,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     private final Collection<E> collection;
     private boolean permitsNulls;
     private boolean permitsDuplicates;
-    private boolean permitsIncompatibleTypes;
-    private final Class<?> compatibleType;
 
     /// Creates an empty collection that has no breaks.
     public BreakableCollection() {
@@ -343,8 +340,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
         this.collection = Objects.requireNonNull(c);
         this.permitsNulls = true;
         this.permitsDuplicates = true;
-        this.permitsIncompatibleTypes = true;
-        this.compatibleType = CollectionTestOps.getGenericParameter(this, 0);
     }
 
     /// Indicates if the collection permits null values as elements.
@@ -371,19 +366,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     ///                          permitted and `false` if they are not.
     public void setPermitsDuplicates(final boolean permitsDuplicatesArg) {
         this.permitsDuplicates = permitsDuplicatesArg;
-    }
-
-    /// Indicates if the collection permits elements with incompatible types as arguments.
-    /// @return `true` if the collection permits elements with incompatible types, `false` if it does not.
-    public boolean permitsIncompatibleTypes() {
-        return permitsIncompatibleTypes;
-    }
-
-    /// Sets how the collection handles elements with incompatible types as arguments.
-    /// @param permitsIncompatibleTypesArg specifies if the collection permits elements with incompatible types as
-    ///                                 arguments, `true` if duplicate values are permitted and `false` if they are not.
-    public void setPermitsIncompatibleTypes(final boolean permitsIncompatibleTypesArg) {
-        this.permitsIncompatibleTypes = permitsIncompatibleTypesArg;
     }
 
     /// Implements the [size][Collection#size] method from the [Collection] interface. This method can be broken using
@@ -452,8 +434,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @return `true` if this collection contains the specified element or false if it does not, or some other value
     ///         if the collection is broken.
     /// @throws NullPointerException if the argument is `null` and collection does not support `null` values.
-    /// @throws ClassCastException if the argument is an incompatible type and the collection does not support
-    ///         incompatible types.
     /// @see Collection#contains(Object)
     @Override
     public boolean contains(final Object o) {
@@ -569,8 +549,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @throws NullPointerException if the argument is `null` and collection does not support `null` values.
     /// @throws IllegalArgumentException if the argument is already contained in the collections, and it does not
     /// support duplicate values.
-    /// @throws ClassCastException if the argument is an incompatible type and the collection does not support
-    ///         incompatible types.
     /// @throws UnsupportedOperationException if this collection does not support this method.
     @Override
     public boolean add(final E e) {
@@ -619,8 +597,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @return 'true' if the element is removed, 'false' if it isn't, or possibly a different value if the collection
     ///          has been broken.
     /// @throws NullPointerException if the argument is `null` and collection does not support `null` values.
-    /// @throws ClassCastException if the argument is an incompatible type and the collection does not support
-    ///         incompatible types.
     @Override
     public boolean remove(final Object o) {
         if (supportsMethod(CollectionMethods.Add)) {
@@ -658,8 +634,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// @return `true` if this collection contains the specified elements or false if it does not, or some other value
     ///         if the collection is broken.
     /// @throws NullPointerException if the argument contains a `null` and collection does not support `null` values.
-    /// @throws ClassCastException if the argument is contains an incompatible type and the collection does not support
-    ///         incompatible types.
     /// @see Collection#containsAll(Collection)
     @Override
     public boolean containsAll(final Collection<?> c) {
@@ -706,8 +680,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     ///          collection has been broken.
     /// @throws NullPointerException if the argument contains any `null` values and collection does not support `null`
     ///                              values.
-    /// @throws ClassCastException if the argument contains any elements an incompatible type and the collection does
-    ///                            not support incompatible types.
     /// @throws UnsupportedOperationException if this collection does not support this method.
     @Override
     public boolean addAll(final Collection<? extends E> c) {
@@ -766,8 +738,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     ///          collection has been broken.
     /// @throws NullPointerException if the argument contains any `null` values and collection does not support `null`
     /// values.
-    /// @throws ClassCastException if the argument contains any elements an incompatible type and the collection does
-    ///         not support incompatible types.
     /// @throws UnsupportedOperationException if this collection does not support this method.
     @Override
     public boolean removeAll(final Collection<?> c) {
@@ -896,8 +866,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     ///          collection has been broken.
     /// @throws NullPointerException if the argument contains any `null` values and collection does not support `null`
     /// values.
-    /// @throws ClassCastException if the argument contains any elements an incompatible type and the collection does
-    ///         not support incompatible types.
     /// @throws UnsupportedOperationException if this collection does not support this method.
     @Override
     public boolean retainAll(final Collection<?> c) {
@@ -968,18 +936,12 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     }
 
     /// Checks that the argument is valid for this collection. This will check that:
-    ///  - The argument is not null or the collection permits nulls
-    ///  - The argument is a compatible type or the collection permits incompatible types.
+    ///  - The argument is not null or the collection permits nulls.
     /// @param arg the argument to check.
     /// @throws NullPointerException if the argument is 'null' and the collection does not permit nulls.
-    /// @throws ClassCastException if the argument is not compatible and the collection does not permit incompatible
-    /// types.
     protected void checkArgument(final Object arg) {
         if (!permitsNulls && arg == null) {
             throw new NullPointerException();
-        }
-        if (!permitsIncompatibleTypes && compatibleType.isAssignableFrom(arg.getClass())) {
-            throw new ClassCastException("incompatible type: " + arg.getClass().getName());
         }
     }
 
@@ -987,8 +949,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
     /// or the collection permits duplicate values.
     /// @param e the element to check.
     /// @throws NullPointerException if the argument is 'null' and the collection does not permit nulls.
-    /// @throws ClassCastException if the argument is not compatible and the collection does not permit incompatible
-    /// types.
     /// @return `true` if the element can be added: the collection permits duplicates or does not contain it.
     protected boolean checkNewElement(final E e) {
         checkArgument(e);
@@ -1008,22 +968,19 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
         protected boolean permitsNulls;
         /// Whether the collection being built permits duplicate elements.
         protected boolean permitsDuplicates;
-        /// Whether the collection being built permits elements of incompatible types.
-        protected boolean permitsIncompatibleTypes;
 
         /// Default constructor to be called by default constructors for subclasses.
         protected AbstractBuilder() {
             this(new ArrayList<>());
         }
 
-        /// Creates a builder that adds elements to the collection provided. The collection being built permits `null`,
-        /// duplicate and incompatible elements.
+        /// Creates a builder that adds elements to the collection provided. The collection being built permits `null`
+        /// and duplicate elements.
         /// @param elements the collection that holds the elements of the collection being built.
         protected AbstractBuilder(final Collection<E> elements) {
             super(elements);
             this.permitsNulls = true;
             this.permitsDuplicates = true;
-            this.permitsIncompatibleTypes = true;
         }
 
         /// Copy constructor to be called by copy constructors for subclasses.
@@ -1033,7 +990,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
             super(other);
             this.permitsNulls = other.permitsNulls;
             this.permitsDuplicates = other.permitsDuplicates;
-            this.permitsIncompatibleTypes = other.permitsIncompatibleTypes;
         }
 
         /// Sets the builder to construct a collection that does not permit nulls. By default, the collection will
@@ -1049,14 +1005,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
         /// @return th builder.
         public B doesNotPermitDuplicates() {
             permitsDuplicates = false;
-            return self();
-        }
-
-        /// Sets the builder to construct a collection that does not permit incompatible types. By default, the
-        /// collection will support incompatible types.
-        /// @return th builder.
-        public B doesNotPermitIncompatibleTypes() {
-            permitsIncompatibleTypes = false;
             return self();
         }
 
@@ -1103,7 +1051,6 @@ public class BreakableCollection<E> extends BreakableIterable<E> implements Coll
             BreakableCollection<E> broken = new BreakableCollection<>(elements, breaks, characteristics);
             broken.setPermitsNulls(permitsNulls);
             broken.setPermitsDuplicates(permitsDuplicates);
-            broken.setPermitsIncompatibleTypes(permitsIncompatibleTypes);
             unsupportedMethods.forEach(broken::doesNotSupportMethod);
             return broken;
         }

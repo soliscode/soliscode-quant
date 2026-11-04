@@ -1,14 +1,16 @@
 package com.soliscode.quant.test.contract.collection;
 
 import java.util.Collection;
+import java.util.Spliterator;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.soliscode.quant.test.assertions.collection.CollectionAssertions;
 import com.soliscode.quant.test.contract.support.CollectionContractSupport;
 
-import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertEqualsByIdentity;
+import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertContainsSame;
 import static com.soliscode.quant.test.assertions.collection.CollectionAssertions.assertSameSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -39,7 +41,12 @@ public interface StreamContract<E, C extends Collection<E>> extends CollectionCo
         Collection<E> collection = provider().createInstanceWithUniqueElements();
         Collection<E> elements = collection.stream().toList();
         assertSameSize(collection, elements);
-        assertEqualsByIdentity(elements, collection);
+        // Spliterator: a stream of an ORDERED source keeps its encounter order, and any other has no defined order.
+        if (collection.spliterator().hasCharacteristics(Spliterator.ORDERED)) {
+            CollectionAssertions.assertEquals(collection, elements);
+        } else {
+            assertContainsSame(collection, elements);
+        }
     }
 
     /// Tests that the `parallelStream` method works for an empty collection.
@@ -58,6 +65,11 @@ public interface StreamContract<E, C extends Collection<E>> extends CollectionCo
         Collection<E> collection = provider().createInstanceWithUniqueElements();
         Collection<E> elements = collection.parallelStream().toList();
         assertSameSize(collection, elements);
-        assertEqualsByIdentity(elements, collection);
+        // Spliterator: a stream of an ORDERED source keeps its encounter order, and any other has no defined order.
+        if (collection.spliterator().hasCharacteristics(Spliterator.ORDERED)) {
+            CollectionAssertions.assertEquals(collection, elements);
+        } else {
+            assertContainsSame(collection, elements);
+        }
     }
 }

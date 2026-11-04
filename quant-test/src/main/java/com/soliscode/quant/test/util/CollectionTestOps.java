@@ -1,8 +1,6 @@
 package com.soliscode.quant.test.util;
 
-import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
@@ -330,18 +328,6 @@ public final class CollectionTestOps {
         l.add(e3);
         return l;
     }
-
-    /// Gets the class of the a generic parameter form an instance of the generic class.
-    /// @param o an instance of a generic class.
-    /// @param parameter the index of the generic parameter to get the class for.
-    /// @return the class object fo the generic parameter.
-    @SuppressWarnings("unchecked")
-    public static Class<?> getGenericParameter(final Object o, final int parameter) {
-        TypeVariable<Class<?>> var =
-                (TypeVariable<Class<?>>) Arrays.stream(o.getClass().getTypeParameters()).toArray()[0];
-        return var.getGenericDeclaration();
-    }
-
 
     /// Creates a string of the elements of a collection, separated by commas and enclosed in square brackets.
     /// @param collection the collection.
