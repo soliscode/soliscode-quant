@@ -62,6 +62,19 @@ public class NewtonRaphsonWithBisectionSolverTest {
         return new Function(x -> 1.0 - x * x, x -> x.pow(2).negate().add(1.0));
     }
 
+    /// Bisection over the whole range of doubles toward a root above `Double.MAX_VALUE / 2`: the midpoint of two
+    /// bounds that large must not overflow to infinity. An accuracy of 1e300 rules out Newton steps (the derivative
+    /// is 1), and the second bisection lands on the root, `0.25 · MAX + 0.5 · MAX`, exactly.
+    @Test
+    public void testBisectionMidpointDoesNotOverflowNearMaxValue() {
+        double root = 0.75 * Double.MAX_VALUE;
+        Function f = new Function(x -> x - root, x -> x.subtract(root));
+        NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(1e300);
+        double y = solver.solve(50, f, -Double.MAX_VALUE, Double.MAX_VALUE, 0.0);
+        assertEquals(root, y, 1e300);
+        assertTrue(f.points().stream().allMatch(Double::isFinite), () -> "evaluated " + f.points());
+    }
+
     @Test
     public void testDefaultConstructor() {
         NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver();

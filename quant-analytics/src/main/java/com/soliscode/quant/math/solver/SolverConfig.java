@@ -17,22 +17,27 @@ public class SolverConfig {
 
     /**
      * Creates a configuration with a specified accuracy but no limit on the number of evaluations or the value of the
-     * result.
+     * result: the bounds are {@code -Double.MAX_VALUE} and {@code Double.MAX_VALUE}, so a negative result is allowed.
+     * The solvers evaluate the function at both bounds, so it must not be NaN there; a function that is, such as a
+     * yield's discount factor {@code (1 + y)^-t}, needs explicit bounds.
      *
      * @param accuracyArg the required accuracy for the result.
      */
     public SolverConfig(final double accuracyArg) {
-        this(accuracyArg, Integer.MAX_VALUE, Double.MIN_VALUE, Double.MAX_VALUE);
+        this(accuracyArg, Integer.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE);
     }
 
     /**
-     * Creates a configuration with a specified accuracy and max evaluations, but no limit on the value of the result.
+     * Creates a configuration with a specified accuracy and max evaluations, but no limit on the value of the result:
+     * the bounds are {@code -Double.MAX_VALUE} and {@code Double.MAX_VALUE}, so a negative result is allowed. The
+     * solvers evaluate the function at both bounds, so it must not be NaN there; a function that is, such as a
+     * yield's discount factor {@code (1 + y)^-t}, needs explicit bounds.
      *
      * @param accuracyArg the required accuracy for the result.
      * @param maxEvalsArg the maximum number of evaluation to perform before failing to solve.
      */
     public SolverConfig(final double accuracyArg, final int maxEvalsArg) {
-        this(accuracyArg, maxEvalsArg, Double.MIN_VALUE, Double.MAX_VALUE);
+        this(accuracyArg, maxEvalsArg, -Double.MAX_VALUE, Double.MAX_VALUE);
     }
 
     /**

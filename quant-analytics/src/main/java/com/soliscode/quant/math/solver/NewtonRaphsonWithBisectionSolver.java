@@ -2,7 +2,6 @@ package com.soliscode.quant.math.solver;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.solvers.AbstractUnivariateDifferentiableSolver;
-import org.apache.commons.math3.analysis.solvers.UnivariateSolverUtils;
 import org.apache.commons.math3.exception.NoBracketingException;
 import org.apache.commons.math3.exception.NotFiniteNumberException;
 import org.apache.commons.math3.exception.NumberIsTooLargeException;
@@ -18,8 +17,9 @@ import org.apache.commons.math3.util.FastMath;
  * sign of the function there, so the bracket always holds a root and only shrinks. From each point the solver takes
  * a Newton step when the derivative's magnitude is at least the absolute accuracy and the step lands strictly
  * inside the bracket, and bisects the bracket otherwise. A start value outside the interval is replaced by its
- * midpoint. This is the method of {@code rtsafe} in W. H. Press et al., <i>Numerical Recipes</i>, 3rd ed., Cambridge
- * University Press, 2007, section 9.4.
+ * midpoint. The midpoint is computed as {@code 0.5 * a + 0.5 * b}, which does not overflow for any finite bounds,
+ * so the interval may span every finite double. This is the method of {@code rtsafe} in W. H. Press et al.,
+ * <i>Numerical Recipes</i>, 3rd ed., Cambridge University Press, 2007, section 9.4.
  *
  * <p>The solver returns:
  * <ul>
@@ -97,7 +97,7 @@ public class NewtonRaphsonWithBisectionSolver extends AbstractUnivariateDifferen
 
         double x0 = getStartValue();
         if (!(x0 > min && x0 < max)) {
-            x0 = UnivariateSolverUtils.midpoint(min, max);
+            x0 = midpoint(min, max);
         }
 
         while (true) {
@@ -122,13 +122,25 @@ public class NewtonRaphsonWithBisectionSolver extends AbstractUnivariateDifferen
                 }
                 x0 = newton;
             } else {
-                final double midpoint = UnivariateSolverUtils.midpoint(min, max);
+                final double midpoint = midpoint(min, max);
                 if (FastMath.abs(max - min) <= absoluteAccuracy) {
                     return midpoint;
                 }
                 x0 = midpoint;
             }
         }
+    }
+
+    /**
+     * Returns the midpoint of two finite values without overflow. {@code (a + b) / 2}, the commons-math midpoint,
+     * overflows to infinity when both are above {@code Double.MAX_VALUE / 2}.
+     *
+     * @param a one value
+     * @param b the other value
+     * @return their midpoint
+     */
+    private static double midpoint(final double a, final double b) {
+        return 0.5 * a + 0.5 * b;
     }
 
     /**
