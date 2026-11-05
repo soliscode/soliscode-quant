@@ -20,11 +20,11 @@ public class PrecedingBusinessDayTest {
 
     public static Stream<Arguments> testDataProvider() {
         return Stream.of(
-            Arguments.of(date(2023,  4,  7), date(2023,   4,  7), date(2023,   4,  7),
+            Arguments.of(date(2023,  4, 14), date(2023,   4, 14), date(2023,   4, 14),
                          "Non-Holiday Weekday"),
-            Arguments.of(date(2023,  4,  8), date(2023,   4,  7), date(2023,   4,  7),
+            Arguments.of(date(2023,  4, 15), date(2023,   4, 14), date(2023,   4, 14),
                          "Saturday, normal weekend"),
-            Arguments.of(date(2023,  4,  9), date(2023,   4,  7), date(2023,   4,  7),
+            Arguments.of(date(2023,  4, 16), date(2023,   4, 14), date(2023,   4, 14),
                          "Sunday, normal weekend"),
             Arguments.of(date(2023,  2, 18), date(2023,   2, 17), date(2023,   2, 17),
                          "Saturday, Before Monday Holiday"),

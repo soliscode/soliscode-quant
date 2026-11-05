@@ -19,12 +19,14 @@ public final class FollowingBusinessDayTest {
 
     public static Stream<Arguments> testDataProvider() {
         return Stream.of(
-            Arguments.of(date(2023,  4,  7), date(2023,   4,  7), date(2023,   4,  7),
+            Arguments.of(date(2023,  4, 14), date(2023,   4, 14), date(2023,   4, 14),
                          "Non-Holiday Weekday"),
-            Arguments.of(date(2023,  4,  8), date(2023,   4, 10), date(2023,   4, 10),
+            Arguments.of(date(2023,  4, 15), date(2023,   4, 17), date(2023,   4, 17),
                          "Saturday, normal weekend"),
-            Arguments.of(date(2023,  4,  9), date(2023,   4, 10), date(2023,   4, 10),
+            Arguments.of(date(2023,  4, 16), date(2023,   4, 17), date(2023,   4, 17),
                          "Sunday, normal weekend"),
+            Arguments.of(date(2023,  4,  7), date(2023,   4, 10), date(2023,   4, 10),
+                         "Good Friday, an early close that SIFMA says is not a settlement day"),
             Arguments.of(date(2023,  2, 18), date(2023,   2, 21), date(2023,   2, 21),
                          "Saturday, Before Monday Holiday"),
             Arguments.of(date(2023,  2, 19), date(2023,   2, 21), date(2023,   2, 21),

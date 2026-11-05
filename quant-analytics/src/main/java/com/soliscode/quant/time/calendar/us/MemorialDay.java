@@ -4,6 +4,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Month;
 
+import org.jspecify.annotations.Nullable;
+
 import com.soliscode.quant.time.calendar.Holiday;
 
 import static com.soliscode.quant.time.Dates.lastDayOfWeekInMonth;
@@ -13,10 +15,15 @@ import static com.soliscode.quant.time.Dates.lastDayOfWeekInMonth;
  * and mourning the U.S. military personnel who have died while serving in the United States armed forces. It is
  * observed on the last Monday of May. From 1868 to 1970, it was observed on May 30.
  *
+ * <p>Source: the Uniform Monday Holiday Act, Pub. L. 90-363 (82 Stat. 250, 1968), which moved it to the last
+ * Monday in May from January 1, 1971; now 5 U.S.C. &sect; 6103(a).</p>
  * @author evanbergstrom
  * @since 1.0.0
  */
-public class MemorialDay implements Holiday {
+public final class MemorialDay implements Holiday {
+
+    /** The first year of this rule, by the statute the class description cites. */
+    private static final int START_YEAR = 1971;
 
     /** The earliest day of the month that the holiday could fall on. */
     private static final int EARLIEST_DAY_OF_MONTH = 25;
@@ -42,7 +49,8 @@ public class MemorialDay implements Holiday {
      */
     @Override
     public boolean isHoliday(final LocalDate date) {
-        return date.getMonth() == Month.MAY
+        return existsInYear(date.getYear())
+            && date.getMonth() == Month.MAY
             && date.getDayOfMonth() >= EARLIEST_DAY_OF_MONTH
             && date.getDayOfWeek() == DayOfWeek.MONDAY;
     }
@@ -53,6 +61,37 @@ public class MemorialDay implements Holiday {
      */
     @Override
     public LocalDate dateForYear(final int year) {
+        if (!existsInYear(year)) {
+            throw new IllegalArgumentException(getName() + " is not a holiday in " + year);
+        }
         return lastDayOfWeekInMonth(year, Month.MAY, DayOfWeek.MONDAY);
+    }
+
+    /**
+     * {@inheritDoc}
+     * This rule exists from 1971.
+     */
+    @Override
+    public boolean existsInYear(final int year) {
+        return year >= START_YEAR;
+    }
+
+    /**
+     * The holiday is a rule with no state, so every instance is equal.
+     * @param obj the object to compare
+     * @return {@code true} if {@code obj} is a {@code MemorialDay}
+     */
+    @Override
+    public boolean equals(final @Nullable Object obj) {
+        return obj instanceof MemorialDay;
+    }
+
+    /**
+     * The hash code of the holiday's name, the same for every instance.
+     * @return the hash code
+     */
+    @Override
+    public int hashCode() {
+        return getName().hashCode();
     }
 }

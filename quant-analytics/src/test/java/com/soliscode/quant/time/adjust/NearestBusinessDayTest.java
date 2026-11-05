@@ -24,9 +24,9 @@ public class NearestBusinessDayTest {
     public static Stream<Arguments> testDataProvider() {
         return Stream.of(
             //           Unadjusted Date    Adjusted Date
-            Arguments.of(date(2023,  4,  7),  date(2023,  4,  7), "Non-Holiday Weekday"),
-            Arguments.of(date(2023,  4,  8),  date(2023,  4,  7), "Saturday, normal weekend"),
-            Arguments.of(date(2023,  4,  9),  date(2023,  4, 10), "Sunday, normal weekend"),
+            Arguments.of(date(2023,  4, 14),  date(2023,  4, 14), "Non-Holiday Weekday"),
+            Arguments.of(date(2023,  4, 15),  date(2023,  4, 14), "Saturday, normal weekend"),
+            Arguments.of(date(2023,  4, 16),  date(2023,  4, 17), "Sunday, normal weekend"),
             Arguments.of(date(2023,  2, 18),  date(2023,  2, 17), "Saturday, Before Monday Holiday"),
             Arguments.of(date(2023,  2, 19),  date(2023,  2, 21), "Sunday, Before Monday Holiday"),
             Arguments.of(date(2023,  2, 20),  date(2023,  2, 21), "Monday Holiday"),

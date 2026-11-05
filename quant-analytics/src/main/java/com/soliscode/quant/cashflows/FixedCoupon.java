@@ -49,10 +49,14 @@ public class FixedCoupon extends AbstractCoupon<FixedRate> implements FixedInter
      * <p>
      * Fixed interest payments do not depend on the market scenario, so the {@code Scenario} parameter will be
      * ignored.
+     * <p>
+     * The coupon is the annual rate times the period's day count fraction, with no compounding inside the period:
+     * ICMA Rule 251.1, "annual coupon rate x number of days accrued/number of days in year". A regular period of a
+     * semiannual bond pays half the annual rate; a long stub pays the rate times its longer fraction.
      */
     @Override
     public final double getCashAmount(final double notional) {
-        return notional * getAccrualRate().accrualFactor(getPeriodFraction());
+        return notional * getAccrualRate().getAnnualRate() * getPeriodFraction();
     }
 
     @Override

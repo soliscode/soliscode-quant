@@ -2,9 +2,6 @@ package com.soliscode.quant.time.daycount;
 
 import java.time.LocalDate;
 
-import static java.lang.Math.ceil;
-import static java.lang.Math.floor;
-
 /**
  * Interface for classes that implement day count convention.
  * <p>
@@ -56,7 +53,12 @@ public interface DayCount {
     /**
      * Calculates the day count fraction expressed as a decimal number of years for the calculation period
      * based upon the day count convention. This method is used when you are calculating the year fraction for
-     * a portion of a regular interest accrual period.
+     * a portion of a regular interest accrual period, or for an irregular period (a short or long stub).
+     * <p>
+     * Only the conventions that measure a period against its coupon period use the reference period:
+     * Actual/Actual (ICMA) and Actual/365L. The others give the same result as
+     * {@link #yearFraction(LocalDate, LocalDate)}. If {@code firstDate} is after {@code secondDate}, the result is
+     * negative.
      * @param firstDate The first calendar day of the Calculation Period.
      * @param secondDate The calendar day immediately following the last day included in the calculation period
      * @param refPeriodStart The first calendar day of the regular interest accrual period.
@@ -66,29 +68,41 @@ public interface DayCount {
     double yearFraction(LocalDate firstDate, LocalDate secondDate, LocalDate refPeriodStart, LocalDate refPeriodEnd);
 
     /**
-     * Calculate the number of years, months, and days represented by a year fraction. For some day count
-     * convention and time periods, there are multiple valid results, so this method may not be reflexive
-     * with the year fraction method.
-     * @param yearFraction  The year fraction to convert.
-     * @return An array of long of length 3 containing the year, month, and day count.
+     * Calculates the day count fraction as {@link #yearFraction(LocalDate, LocalDate, LocalDate, LocalDate)} does, for
+     * a coupon paid on {@code paymentDate}. A stub's reference period ends on a notional date, which may fall in
+     * another year than the payment; the conventions whose denominator depends on the year of the coupon payment
+     * (Actual/365L) take it from {@code paymentDate}. The others ignore it, which is what this default does.
+     *
+     * @param firstDate The first calendar day of the Calculation Period.
+     * @param secondDate The calendar day immediately following the last day included in the calculation period
+     * @param refPeriodStart The first calendar day of the regular interest accrual period.
+     * @param refPeriodEnd The calendar day after the last day of the regular interest accrual period.
+     * @param paymentDate The date the coupon is paid, the end of its accrual period.
+     * @return The length of the calculation period expressed as a decimal number of years.
      */
-    default long[] yearFractionToYearsMonthsAndDays(final double yearFraction) {
-        long years = (long) floor(yearFraction);
-        long months = (long) floor((yearFraction - years) * 12);
-        long days = (int) ceil((yearFraction - years - (months * (1.0 / 12.0))) * 365.0);
-        long[] ymd = {years, months, days};
-        return ymd;
+    default double yearFraction(final LocalDate firstDate, final LocalDate secondDate, final LocalDate refPeriodStart,
+            final LocalDate refPeriodEnd, final LocalDate paymentDate) {
+        return yearFraction(firstDate, secondDate, refPeriodStart, refPeriodEnd);
     }
 
     /**
-     * Finds the date that is the year fraction away from the starting date. For some day count conventions
-     * and time periods, there may be more than one valid date.
+     * Finds the date that is a year fraction away from a starting date, by this day count: the date {@code d} whose
+     * {@code yearFraction(date, d)} is nearest to {@code yearFraction}, and of those equally near, the one fewest
+     * days from {@code date}. A negative year fraction moves backward. Under conventions that count whole days, many
+     * year fractions fall between two dates, and under some (30/360 at the end of a month) several dates give the
+     * same fraction, so this method is not always the inverse of {@link #yearFraction(LocalDate, LocalDate)}.
+     * <p>
+     * The search doubles a step of days until it passes the target, bisects, and checks the days either side (three,
+     * and one more for each year of the span), so its evaluations of {@code yearFraction} are bounded by about
+     * 50 plus twice the span in years.
+     *
      * @param date         The date to start counting from.
      * @param yearFraction The year fraction to add to the date.
      * @return The date that is the year fraction away from the starting date.
+     * @throws IllegalArgumentException if {@code yearFraction} is not finite, or reaches past the range of
+     *      {@link LocalDate}.
      */
-    default LocalDate addYearFraction(final LocalDate date, final Double yearFraction) {
-        long[] ymd = yearFractionToYearsMonthsAndDays(yearFraction);
-        return date.plusYears(ymd[0]).plusMonths(ymd[1]).plusDays(ymd[2]);
+    default LocalDate addYearFraction(final LocalDate date, final double yearFraction) {
+        return DayCountSearch.addYearFraction(this, date, yearFraction);
     }
 }

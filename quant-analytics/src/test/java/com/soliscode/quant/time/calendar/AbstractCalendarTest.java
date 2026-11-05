@@ -18,13 +18,18 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.soliscode.quant.time.TemporalUnitAmount;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
-import com.soliscode.quant.time.calendar.us.SifmaUSCalendar;
 
 import one.util.streamex.StreamEx;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public abstract class AbstractCalendarTest {
+
+    /** The first year the year-by-year tests check. */
+    private static final int FIRST_YEAR = 1990;
+
+    /** The year after the last the year-by-year tests check. */
+    private static final int LAST_YEAR = 2080;
 
     /** Calendar instance used in tests. */
     private Calendar calendar;
@@ -46,11 +51,13 @@ public abstract class AbstractCalendarTest {
     @Test
     @DisplayName("Test isHoliday and isBusinessDay")
     public void testHolidaysInIndexRange() {
-        for (int y = SifmaUSCalendar.MIN_INDEX_YEAR - 10; y < SifmaUSCalendar.MAX_INDEX_YEAR + 10; y++) {
+        for (int y = FIRST_YEAR; y < LAST_YEAR; y++) {
             final int year = y;
-            Set<LocalDate> holidayDates = calendar.getHolidays().stream()
-                    .filter((h) -> h.existsInYear(year))
-                    .map((h) -> h.observedDateForYear(year))
+            Set<LocalDate> holidayDates = Stream.of(year - 1, year, year + 1)
+                    .flatMap((yy) -> calendar.getHolidays().stream()
+                        .filter((h) -> h.existsInYear(yy))
+                        .map((h) -> h.observedDateForYear(yy)))
+                    .filter((d) -> d.getYear() == year)
                     .collect(Collectors.toSet());
 
             LocalDate startOfYear = LocalDate.of(year, 1, 1);
@@ -70,7 +77,7 @@ public abstract class AbstractCalendarTest {
     @Test
     @DisplayName("Test adding business days")
     public void testPlusBusinessDays() {
-        for (int year = SifmaUSCalendar.MIN_INDEX_YEAR - 10; year < SifmaUSCalendar.MAX_INDEX_YEAR + 10; year++) {
+        for (int year = FIRST_YEAR; year < LAST_YEAR; year++) {
             LocalDate startOfYear = LocalDate.of(year, 1, 1);
             LocalDate endOfYear = LocalDate.of(year, 12, 31);
             for (LocalDate date = startOfYear; date.isBefore(endOfYear); date = date.plusDays(1)) {
@@ -91,7 +98,7 @@ public abstract class AbstractCalendarTest {
     @Test
     @DisplayName("Test subtracting business days")
     public void testMinusBusinessDays() {
-        for (int year = SifmaUSCalendar.MIN_INDEX_YEAR - 10; year < SifmaUSCalendar.MAX_INDEX_YEAR + 10; year++) {
+        for (int year = FIRST_YEAR; year < LAST_YEAR; year++) {
             LocalDate startOfYear = LocalDate.of(year, 1, 1);
             LocalDate endOfYear = LocalDate.of(year, 12, 31);
             for (LocalDate date = startOfYear; date.isBefore(endOfYear); date = date.plusDays(1)) {

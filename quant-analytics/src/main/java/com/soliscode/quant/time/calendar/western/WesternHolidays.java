@@ -5,7 +5,8 @@ import java.time.LocalDate;
 import com.soliscode.quant.time.calendar.Holiday;
 
 /**
- * Holidays commonly included in western calendars.
+ * Holidays commonly included in western calendars. Easter follows the Gregorian computus; the table of Easter Monday
+ * dates covers 1901 to 2199, and each holiday here exists only in those years.
  */
 public final class WesternHolidays {
 
@@ -23,7 +24,13 @@ public final class WesternHolidays {
 
         @Override
         public boolean isHoliday(final LocalDate date) {
-            return date.getDayOfYear() == (easterMondayDayOfYear(date.getYear()) - FRIDAY_TO_MONDAY_OFFSET);
+            return existsInYear(date.getYear())
+                && date.getDayOfYear() == (easterMondayDayOfYear(date.getYear()) - FRIDAY_TO_MONDAY_OFFSET);
+        }
+
+        @Override
+        public boolean existsInYear(final int year) {
+            return inTable(year);
         }
 
         @Override
@@ -44,7 +51,12 @@ public final class WesternHolidays {
 
         @Override
         public boolean isHoliday(final LocalDate date) {
-            return date.getDayOfYear() == easterMondayDayOfYear(date.getYear());
+            return existsInYear(date.getYear()) && date.getDayOfYear() == easterMondayDayOfYear(date.getYear());
+        }
+
+        @Override
+        public boolean existsInYear(final int year) {
+            return inTable(year);
         }
 
         @Override
@@ -91,7 +103,15 @@ public final class WesternHolidays {
     private WesternHolidays() {
     }
 
+    private static boolean inTable(final int year) {
+        return year >= START_YEAR && year - START_YEAR < EASTER_MONDAY_DAY_OF_YEAR_DATA.length;
+    }
+
     private static int easterMondayDayOfYear(final int year) {
+        if (!inTable(year)) {
+            throw new IllegalArgumentException("year " + year + " is outside the Easter table, " + START_YEAR
+                + " to " + (START_YEAR + EASTER_MONDAY_DAY_OF_YEAR_DATA.length - 1));
+        }
         return EASTER_MONDAY_DAY_OF_YEAR_DATA[year - START_YEAR];
     }
 }

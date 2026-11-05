@@ -4,6 +4,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Month;
 
+import org.jspecify.annotations.Nullable;
+
 import com.soliscode.quant.time.calendar.Holiday;
 
 import static com.soliscode.quant.time.Dates.isWeekDay;
@@ -12,17 +14,19 @@ import static com.soliscode.quant.time.Dates.isWeekDay;
  * Juneteenth is a federal holiday in the United States commemorating the emancipation of enslaved African
  * Americans celebrated on June 19th. It was first observed in 2021.
  *
+ * <p>Source: the Juneteenth National Independence Day Act, Pub. L. 117-17 (135 Stat. 287), enacted June 17, 2021;
+ * now 5 U.S.C. &sect; 6103(a).</p>
  * @author evanbergstrom
  * @see <a href="https://en.wikipedia.org/wiki/Juneteenth">Wikipedia: Juneteenth</a>
  * @since 1.0.0
  */
 public final class Juneteenth implements Holiday {
 
-    /** Day of the month for Independence Day holiday. */
-    private static final int DAY_OF_MONTH = 19;
-
-    /** The year that the holiday started being observed. */
+    /** The first year of this rule, by the statute the class description cites. */
     private static final int START_YEAR = 2021;
+
+    /** Day of the month of the holiday. */
+    private static final int DAY_OF_MONTH = 19;
 
     /**
      * Creates a new {@code Juneteenth}.
@@ -47,8 +51,7 @@ public final class Juneteenth implements Holiday {
     public boolean isHoliday(final LocalDate date) {
         return existsInYear(date.getYear())
             && date.getMonth() == Month.JUNE
-            && date.getDayOfMonth() == DAY_OF_MONTH
-            && date.getYear() >= START_YEAR;
+            && date.getDayOfMonth() == DAY_OF_MONTH;
     }
 
     /**
@@ -59,19 +62,11 @@ public final class Juneteenth implements Holiday {
      */
     @Override
     public boolean isObserved(final LocalDate date) {
-        return date.getMonth() == Month.JUNE
-            && date.getYear() >= START_YEAR
+        return existsInYear(date.getYear())
+            && date.getMonth() == Month.JUNE
             && ((date.getDayOfMonth() == DAY_OF_MONTH && isWeekDay(date))
                 || (date.getDayOfMonth() == (DAY_OF_MONTH - 1) && date.getDayOfWeek() == DayOfWeek.FRIDAY)
                 || (date.getDayOfMonth() == (DAY_OF_MONTH + 1) && date.getDayOfWeek() == DayOfWeek.MONDAY));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public boolean existsInYear(final int year) {
-        return year >= START_YEAR;
     }
 
     /**
@@ -80,8 +75,8 @@ public final class Juneteenth implements Holiday {
      */
     @Override
     public LocalDate dateForYear(final int year) {
-        if (year < START_YEAR) {
-            throw new IllegalArgumentException("Juneteenth was not observed in " + year);
+        if (!existsInYear(year)) {
+            throw new IllegalArgumentException(getName() + " is not a holiday in " + year);
         }
         return LocalDate.of(year, Month.JUNE, DAY_OF_MONTH);
     }
@@ -99,5 +94,33 @@ public final class Juneteenth implements Holiday {
             case SUNDAY -> date.plusDays(1);
             default -> date;
         };
+    }
+
+    /**
+     * {@inheritDoc}
+     * This rule exists from 2021.
+     */
+    @Override
+    public boolean existsInYear(final int year) {
+        return year >= START_YEAR;
+    }
+
+    /**
+     * The holiday is a rule with no state, so every instance is equal.
+     * @param obj the object to compare
+     * @return {@code true} if {@code obj} is a {@code Juneteenth}
+     */
+    @Override
+    public boolean equals(final @Nullable Object obj) {
+        return obj instanceof Juneteenth;
+    }
+
+    /**
+     * The hash code of the holiday's name, the same for every instance.
+     * @return the hash code
+     */
+    @Override
+    public int hashCode() {
+        return getName().hashCode();
     }
 }

@@ -13,7 +13,7 @@ import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
-import com.soliscode.quant.time.daycount.ActualActualDayCount;
+import com.soliscode.quant.time.daycount.ActualActualICMADayCount;
 
 /**
  * The market where U.S. government-issued bonds, specifically treasury bonds, are bought and sold. Treasury bonds
@@ -66,8 +66,8 @@ public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
     /**
      * {@inheritDoc}
      * <p>
-     * Yields in the U.S. Treasury market are most often quoted on a semi-annual basis using an actual/actual
-     * day count convention (see {@link ActualActualDayCount}).
+     * Yields in the U.S. Treasury market are most often quoted on a semi-annual basis using the Actual/Actual (ICMA)
+     * day count convention (see {@link ActualActualICMADayCount}).
      *
      * @return the yield basis {@link InterestRateBases#US_TREASURY_BOND}.
      */
@@ -79,8 +79,8 @@ public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
     /**
      * {@inheritDoc}
      * <p>
-     * Interest on U.S. Treasury bonds is most often calculated on a semi-annual basis using an actual/actual
-     * day count convention (see {@link ActualActualDayCount}).
+     * Interest on U.S. Treasury bonds is most often calculated on a semi-annual basis using the Actual/Actual (ICMA)
+     * day count convention (see {@link ActualActualICMADayCount}).
      *
      * @return the interest rate basis {@link InterestRateBases#US_TREASURY_BOND}.
      */

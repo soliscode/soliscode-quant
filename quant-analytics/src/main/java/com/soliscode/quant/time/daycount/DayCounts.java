@@ -1,11 +1,12 @@
 package com.soliscode.quant.time.daycount;
 
-import java.util.Arrays;
 import java.util.List;
+
+import com.soliscode.quant.time.calendar.Calendars;
 
 /**
  *  A set of day counter instances that implement the various day count conventions used for
- *  calculation of year fractions.
+ *  calculation of year fractions. Each class cites the definition it follows.
  */
 public final class DayCounts {
 
@@ -13,42 +14,73 @@ public final class DayCounts {
     public static final DayCount DEFAULT = new Thirty360ISDADayCount();
 
     /**
-     * An instance of ActualActualDayCount that implements the Actual/Actual day count convention defined by ISDA.
+     * Actual/Actual (ISDA), 2006 ISDA Definitions Section 4.16(b).
+     * @see ActualActualISDADayCount
      */
-    public static final ActualActualDayCount ACTUAL_ACTUAL_ISDA = new ActualActualDayCount();
+    public static final ActualActualISDADayCount ACTUAL_ACTUAL_ISDA = new ActualActualISDADayCount();
 
     /**
-     * An instance of Thirty360ISDADayCount that implements the 30/360 day count convention defined by ISDA.
+     * Actual/Actual (ICMA), 2006 ISDA Definitions Section 4.16(c) and ICMA Rule 251, the basis of US Treasury notes
+     * and bonds.
+     * @see ActualActualICMADayCount
+     */
+    public static final ActualActualICMADayCount ACTUAL_ACTUAL_ICMA = new ActualActualICMADayCount();
+
+    /**
+     * Actual/360, 2006 ISDA Definitions Section 4.16(e).
+     * @see Actual360DayCount
+     */
+    public static final Actual360DayCount ACTUAL_360 = new Actual360DayCount();
+
+    /**
+     * Actual/365 (Fixed), 2006 ISDA Definitions Section 4.16(d).
+     * @see Actual365FixedDayCount
+     */
+    public static final Actual365FixedDayCount ACTUAL_365_FIXED = new Actual365FixedDayCount();
+
+    /**
+     * Actual/365L, ICMA Rule 251.1(i).
+     * @see Actual365LDayCount
+     */
+    public static final Actual365LDayCount ACTUAL_365_L = new Actual365LDayCount();
+
+    /**
+     * 30/360 or Bond Basis, 2006 ISDA Definitions Section 4.16(f).
+     * @see Thirty360ISDADayCount
      */
     public static final Thirty360ISDADayCount THIRTY_360_ISDA = new Thirty360ISDADayCount();
 
     /**
-     * An instance of Thirty360ISDADayCount that implements the 30/360 day count convention defined by PSA.
+     * 30/360 as the Public Securities Association (PSA) defines it, for mortgage-backed securities.
+     * @see Thirty360PSADayCount
      */
     public static final Thirty360PSADayCount THIRTY_360_PSA = new Thirty360PSADayCount();
 
-    // todo: Implement other day-count conventions
-    // ACTUAL_360         (2006 ISDA definitions 4.16e and ICMA rule 251.1(i) part 1)
-    // ACTUAL_364         (?)
-    // ACTUAL_365_FIXED   (2006 ISDA definitions 4.16d) [Act/365F, AFI/365, "English"])
-    // ACTUAL_365_ACTUAL  (?) [Act/365A]
-    // ACTUAL_365_LONG    (2006 ISDA definitions 4.16i and ICMA rule 251.1(i) part 2)  [Act/365 Leap Year]
-    // ACTUAL_365.25      (?)
-    // NL_360             (?)
-    // NL_365             (?)
-    // ACTUAL_ACTUAL_ISDA (2006 ISDA definitions 4.16b)
-    // ACTUAL_ACTUAL_ICMA (2006 ISDA definitions 4.16c and ICMA rule 251.1(iii) and 251.3 as later clarified by ISDA)
-    // spellcheck-language "fr"
-    // ACTUAL_ACTUAL_AFB  (Association Française des Banques in September 1994 as 'Base Exact/Exact' in
-    //                     'Definitions Communes plusieurs Additifs Techniques') ['Base Exact/Exact' or 'EXA/EXA']
-    // spellcheck-language "en"
-    // ACTUAL_ACTUAL_YEAR (?)
-    // THIRTY_360 ISDA    (2006 ISDA definitions 4.16f)  ['30/360 U.S. Municipal' or '30/360 Bond Basis']
+    /**
+     * 30E/360 or Eurobond Basis, 2006 ISDA Definitions Section 4.16(g).
+     * @see Thirty360EDayCount
+     */
+    public static final Thirty360EDayCount THIRTY_E_360 = new Thirty360EDayCount();
+
+    /**
+     * 30E/360 (ISDA), 2006 ISDA Definitions Section 4.16(h), with no Termination Date; use
+     * {@link Thirty360EISDADayCount#withTerminationDate(java.time.LocalDate)} for a trade's.
+     * @see Thirty360EISDADayCount
+     */
+    public static final Thirty360EISDADayCount THIRTY_E_360_ISDA = new Thirty360EISDADayCount();
+
+    /**
+     * Business/252 over a calendar of weekends only; use {@link Bus252DayCount#withCalendar} for a market's
+     * holidays.
+     * @see Bus252DayCount
+     */
+    public static final Bus252DayCount BUS_252 = new Bus252DayCount(Calendars.WEEKENDS_ONLY);
 
     /**
      * A list of all the defined day counting conventions.
      */
-    public static final List<DayCount> VALUES = Arrays.asList(ACTUAL_ACTUAL_ISDA, THIRTY_360_ISDA);
+    public static final List<DayCount> VALUES = List.of(ACTUAL_ACTUAL_ISDA, ACTUAL_ACTUAL_ICMA, ACTUAL_360,
+        ACTUAL_365_FIXED, ACTUAL_365_L, THIRTY_360_ISDA, THIRTY_360_PSA, THIRTY_E_360, THIRTY_E_360_ISDA, BUS_252);
 
     private DayCounts() {
     }

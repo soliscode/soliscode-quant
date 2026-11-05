@@ -21,9 +21,11 @@ public final class InterestRateBases {
     public static final InterestRateBasis US_MUNI_BOND = new InterestRateBasis(
         DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
 
-    /// The interest rate basis for all U.S.Treasury bonds.
+    /// The interest rate basis for U.S. Treasury notes and bonds: Actual/Actual (ICMA), semiannual. Treasury coupons
+    /// accrue by actual days over the actual days of the coupon period (31 CFR Part 356, Appendix B), which is the
+    /// ICMA rule ([com.soliscode.quant.time.daycount.ActualActualICMADayCount]).
     public static final InterestRateBasis US_TREASURY_BOND = new InterestRateBasis(
-        DayCounts.ACTUAL_ACTUAL_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
+        DayCounts.ACTUAL_ACTUAL_ICMA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
 
     private InterestRateBases() {
     }

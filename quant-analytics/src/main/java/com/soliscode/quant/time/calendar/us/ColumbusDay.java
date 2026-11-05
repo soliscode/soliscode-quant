@@ -4,6 +4,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Month;
 
+import org.jspecify.annotations.Nullable;
+
 import com.soliscode.quant.time.calendar.Holiday;
 
 import static com.soliscode.quant.time.Dates.dayOfWeekInMonth;
@@ -14,17 +16,19 @@ import static com.soliscode.quant.time.Dates.isDayOfWeekInMonth;
  * It officially celebrates the anniversary of Christopher Columbus's arrival in the Americas. Columbus day
  * became an official U.S. federal holiday in 1971.
  *
+ * <p>Source: the Uniform Monday Holiday Act, Pub. L. 90-363 (82 Stat. 250, 1968), which made the second Monday in
+ * October a holiday from January 1, 1971; now 5 U.S.C. &sect; 6103(a).</p>
  * @author evanbergstrom
  * @see <a href="https://en.wikipedia.org/wiki/Columbus_Day">Wikipedia: Columbus Day</a>
  * @since 1.0.0
  */
 public final class ColumbusDay implements Holiday {
 
+    /** The first year of this rule, by the statute the class description cites. */
+    private static final int START_YEAR = 1971;
+
     /** Week of the month that the holiday occurs on. */
     private static final int WEEK_OF_MONTH = 2;
-
-    /** The year that the holiday started being observed. */
-    private static final int START_YEAR = 1971;
 
     /**
      * Creates an instance of the Columbus day holiday.
@@ -48,9 +52,9 @@ public final class ColumbusDay implements Holiday {
      */
     @Override
     public boolean isHoliday(final LocalDate date) {
-        return date.getMonth() == Month.OCTOBER
-            && isDayOfWeekInMonth(date, WEEK_OF_MONTH, DayOfWeek.MONDAY)
-            && date.getYear() >= START_YEAR;
+        return existsInYear(date.getYear())
+            && date.getMonth() == Month.OCTOBER
+            && isDayOfWeekInMonth(date, WEEK_OF_MONTH, DayOfWeek.MONDAY);
     }
 
     /**
@@ -63,9 +67,37 @@ public final class ColumbusDay implements Holiday {
      */
     @Override
     public LocalDate dateForYear(final int year) {
-        if (year < START_YEAR) {
-            throw new IllegalArgumentException("Columbus Day was not observed in " + year);
+        if (!existsInYear(year)) {
+            throw new IllegalArgumentException(getName() + " is not a holiday in " + year);
         }
         return dayOfWeekInMonth(year, Month.OCTOBER, WEEK_OF_MONTH, DayOfWeek.MONDAY);
+    }
+
+    /**
+     * {@inheritDoc}
+     * This rule exists from 1971.
+     */
+    @Override
+    public boolean existsInYear(final int year) {
+        return year >= START_YEAR;
+    }
+
+    /**
+     * The holiday is a rule with no state, so every instance is equal.
+     * @param obj the object to compare
+     * @return {@code true} if {@code obj} is a {@code ColumbusDay}
+     */
+    @Override
+    public boolean equals(final @Nullable Object obj) {
+        return obj instanceof ColumbusDay;
+    }
+
+    /**
+     * The hash code of the holiday's name, the same for every instance.
+     * @return the hash code
+     */
+    @Override
+    public int hashCode() {
+        return getName().hashCode();
     }
 }

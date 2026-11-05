@@ -13,8 +13,10 @@ import static com.soliscode.quant.time.Dates.date;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@DisplayName("Test for ActualActualDayCount")
-class ActualActualDayCountTest {
+/// Actual/Actual (ISDA), 2006 ISDA Definitions Section 4.16(b). The expected figures are the "ISDA" column of
+/// ISDA, *EMU and Market Conventions: Recent Developments* (1998), the Actual/Actual examples.
+@DisplayName("Test for ActualActualISDADayCount")
+class ActualActualISDADayCountTest {
 
     /** Tolerance used for year fraction comparisons. */
     private static final double TOLERANCE = 0.000001;
@@ -64,8 +66,13 @@ class ActualActualDayCountTest {
     @MethodSource("testDataProvider")
     public void testAddYearFraction(final LocalDate firstDate, final LocalDate secondDate,
             final int days, final double yearFraction) {
-        // TODO: Check if this method could be made more exact.
-        LocalDate actual = counter.addYearFraction(firstDate, yearFraction);
-        assertThat(Math.abs(counter.daysBetween(actual, secondDate))).isLessThanOrEqualTo(2);
+        assertThat(counter.addYearFraction(firstDate, yearFraction)).isEqualTo(secondDate);
+        assertThat(counter.addYearFraction(secondDate, -yearFraction)).isEqualTo(firstDate);
+    }
+
+    @Test
+    public void testName() {
+        assertThat(counter.name()).isEqualTo("Actual/Actual (ISDA)");
+        assertThat(counter).isEqualTo(new ActualActualISDADayCount()).isNotEqualTo(DayCounts.ACTUAL_ACTUAL_ICMA);
     }
 }

@@ -24,12 +24,16 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
     private final R accrualRate;
     private final LocalDate startDate;
     private final LocalDate endDate;
+    private final LocalDate refStartDate;
+    private final LocalDate refEndDate;
     private final Optional<LocalDate> exCouponDate;
     private final double periodFraction;
 
     /**
      * The fields constructor for the `AbstractCoupon` class. This version allows the use of a
      * {@link SchedulePeriod} instead of a start and end date for convenience when constructing periodic cashflows.
+     * The period's regular (reference) period is the one the coupon accrues against, so a short or long stub
+     * accrues as its day count defines (Actual/Actual (ICMA) measures it against the regular periods it covers).
      * This will be called from the constructors of the subclasses.
      *
      * @param accrualRateArg   The interest accrual rate for the coupon payment.
@@ -41,14 +45,16 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
         this.accrualRate = accrualRateArg;
         this.startDate = period.getStartDate();
         this.endDate = period.getEndDate();
+        this.refStartDate = period.getRefStartDate();
+        this.refEndDate = period.getRefEndDate();
         this.exCouponDate = exCouponDateArg;
-        this.periodFraction = period.periodFraction(accrualRateArg.getBasis().getDayCount())
-            * accrualRateArg.getBasis().getFrequency().getYearFraction();
+        this.periodFraction = accrualRateArg.getBasis().getDayCount()
+            .yearFraction(startDate, endDate, refStartDate, refEndDate, endDate);
     }
 
     /**
-     * The fields constructor for the {@code AbstractCoupon} class. This will be called from the constructors of the
-     * subclasses.
+     * The fields constructor for the {@code AbstractCoupon} class. The coupon period is its own regular (reference)
+     * period. This will be called from the constructors of the subclasses.
      *
      * @param accrualRateArg   The interest accrual rate for the coupon payment.
      * @param startDateArg  The date that the interest starts accruing.
@@ -60,8 +66,11 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
         this.accrualRate = accrualRateArg;
         this.startDate = startDateArg;
         this.endDate = endDateArg;
+        this.refStartDate = startDateArg;
+        this.refEndDate = endDateArg;
         this.exCouponDate = exCouponDateArg;
-        this.periodFraction = accrualRateArg.getBasis().getDayCount().yearFraction(startDateArg, endDateArg);
+        this.periodFraction = accrualRateArg.getBasis().getDayCount()
+            .yearFraction(startDateArg, endDateArg, startDateArg, endDateArg, endDateArg);
     }
 
     /**
@@ -130,18 +139,20 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
     }
 
     /**
-     * Calculates the fractional number of years between the accrual start date and the settlement date.
+     * Calculates the share of the coupon period's interest that has accrued by the settlement date: the year
+     * fraction from the accrual start date to the settlement date over the year fraction of the whole period, each
+     * by the coupon's day count and measured against its reference period. Under Actual/Actual (ICMA), a part of a
+     * regular period is its share by actual days, and a part of a long stub is measured against the regular periods
+     * it covers (ICMA Rule 251.3).
      *
      * @param settleDate The date the bond trade settles.
-     * @return The fractional number of years that the interest accrues until the settlement date.
+     * @return The share of the period's interest accrued by the settlement date, from 0 to 1.
      */
     protected double accruedPeriodFraction(final LocalDate settleDate) {
-        if (settleDate.isBefore(startDate) || settleDate.isAfter(endDate)) {
+        if (settleDate.isBefore(startDate) || settleDate.isAfter(endDate) || periodFraction == 0.0) {
             return 0.0;
         }
         DayCount dayCount = getAccrualRate().getBasis().getDayCount();
-        double accruedDays = dayCount.daysBetween(getAccrualStartDate(), settleDate);
-        double periodDays = dayCount.daysBetween(getAccrualStartDate(), getAccrualEndDate());
-        return accruedDays / periodDays;
+        return dayCount.yearFraction(startDate, settleDate, refStartDate, refEndDate, endDate) / periodFraction;
     }
 }

@@ -4,16 +4,23 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Month;
 
+import org.jspecify.annotations.Nullable;
+
 import com.soliscode.quant.time.calendar.Holiday;
 
 /**
  * New Year's Day is a federal holiday in the United States, celebrated on January 1st each year.  It marks the first
  * day of the Gregorian calendar, which is used in most countries around the world. If the holiday falls on a Sunday,
  * then is is observed on the following Monday (January 2nd).
+ * <p>Source: the Act of June 28, 1870 (16 Stat. 168), which made it a holiday for federal employees in the
+ * District of Columbia; now 5 U.S.C. &sect; 6103(a). The first New Year's Day after the Act is January 1, 1871.</p>
  * @author evanbergstrom
  * @since 1.0.0
  */
 public final class NewYearsDay implements Holiday {
+
+    /** The first year of this rule, by the statute the class description cites. */
+    private static final int START_YEAR = 1871;
 
      /** Day of the month for New Year's Day holiday. */
      private static final int DAY_OF_MONTH = 1;
@@ -40,7 +47,8 @@ public final class NewYearsDay implements Holiday {
      */
     @Override
     public boolean isHoliday(final LocalDate date) {
-        return date.getMonth() == Month.JANUARY && date.getDayOfMonth() == DAY_OF_MONTH;
+        return existsInYear(date.getYear())
+            && date.getMonth() == Month.JANUARY && date.getDayOfMonth() == DAY_OF_MONTH;
     }
 
     /**
@@ -50,7 +58,8 @@ public final class NewYearsDay implements Holiday {
      */
     @Override
     public boolean isObserved(final LocalDate date) {
-        return date.getMonth() == Month.JANUARY
+        return existsInYear(date.getYear())
+            && date.getMonth() == Month.JANUARY
             && ((date.getDayOfMonth() == DAY_OF_MONTH && date.getDayOfWeek() != DayOfWeek.SUNDAY)
             || (date.getDayOfMonth() == (DAY_OF_MONTH + 1) && date.getDayOfWeek() == DayOfWeek.MONDAY));
     }
@@ -61,6 +70,9 @@ public final class NewYearsDay implements Holiday {
      */
     @Override
     public LocalDate dateForYear(final int year) {
+        if (!existsInYear(year)) {
+            throw new IllegalArgumentException(getName() + " is not a holiday in " + year);
+        }
         return LocalDate.of(year, Month.JANUARY, DAY_OF_MONTH);
     }
 
@@ -71,11 +83,39 @@ public final class NewYearsDay implements Holiday {
      */
     @Override
     public LocalDate observedDateForYear(final int year) {
-        LocalDate date = LocalDate.of(year, Month.JANUARY, DAY_OF_MONTH);
+        LocalDate date = dateForYear(year);
         if (date.getDayOfWeek() == DayOfWeek.SUNDAY) {
             return  date.plusDays(1);
         } else {
             return date;
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     * This rule exists from 1871.
+     */
+    @Override
+    public boolean existsInYear(final int year) {
+        return year >= START_YEAR;
+    }
+
+    /**
+     * The holiday is a rule with no state, so every instance is equal.
+     * @param obj the object to compare
+     * @return {@code true} if {@code obj} is a {@code NewYearsDay}
+     */
+    @Override
+    public boolean equals(final @Nullable Object obj) {
+        return obj instanceof NewYearsDay;
+    }
+
+    /**
+     * The hash code of the holiday's name, the same for every instance.
+     * @return the hash code
+     */
+    @Override
+    public int hashCode() {
+        return getName().hashCode();
     }
 }
