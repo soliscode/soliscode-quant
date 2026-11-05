@@ -53,6 +53,33 @@ public interface InterestPayment extends Cashflow {
 
     /**
      * {@inheritDoc}
+     * For an interest payment, this is the end of its accrual period: a coupon that falls on a non-business day is
+     * paid later (31 CFR 356.30(a): "on the next business day", "without additional interest"), but it is owed for
+     * the period that ends on the scheduled date.
+     * @return The end of the accrual period.
+     */
+    @Override
+    default LocalDate getScheduledDate() {
+        return getAccrualEndDate();
+    }
+
+    /**
+     * {@inheritDoc}
+     * For an interest payment, this is judged by its scheduled date, the end of its accrual period, not the payment
+     * date: the holder when the period ends is owed the coupon, and the next period's interest accrues to the buyer
+     * from that date. So a coupon whose period ends on a Saturday, paid on the Monday, has occurred on the Sunday.
+     */
+    @Override
+    default boolean hasOccurred(final LocalDate date, final boolean inclusive) {
+        final LocalDate scheduled = getScheduledDate();
+        return date.isAfter(scheduled) || (date.isEqual(scheduled) && inclusive);
+    }
+
+    /**
+     * {@inheritDoc}
+     * For an interest payment, this is judged by its scheduled date, as {@link #hasOccurred(LocalDate, boolean)} is,
+     * so a coupon whose period ends on a Saturday, paid on the Monday, is no longer pending for a trade that settles
+     * on the Monday. A coupon that is ex-coupon at the date is not pending either.
      */
     @Override
     default boolean isPending(final LocalDate date, final boolean inclusive) {

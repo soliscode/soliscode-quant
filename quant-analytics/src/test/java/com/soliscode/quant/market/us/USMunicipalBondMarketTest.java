@@ -68,7 +68,7 @@ public class USMunicipalBondMarketTest {
 
     @Test
     public void testGetDefaultRollConvention() {
-        assertThat(market.getDefaultRollConvention()).isEqualTo(RollConventions.NONE);
+        assertThat(market.getDefaultRollConvention()).isEqualTo(RollConventions.DEFAULT);
     }
 
     @Test

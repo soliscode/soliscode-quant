@@ -52,7 +52,7 @@ class FixedCouponBondBuilderTest {
 
         // Coupon Bond Fields
         assertEquals(DateAdjustments.NONE, bond.getDateAdjustment());
-        assertEquals(RollConventions.NONE, bond.getRollConvention());
+        assertEquals(RollConventions.DEFAULT, bond.getRollConvention());
 
         // Fixed Coupon Bond Fields
         assertEquals(0.05, bond.getCouponRate().getAnnualRate());

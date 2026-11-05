@@ -1,5 +1,6 @@
 package com.soliscode.quant.market;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -46,6 +47,33 @@ public class CustomBondMarket extends AbstractBondMarket {
     }
 
     /**
+     * Fields constructor for {@code CustomBondMarket} objects with a payment calendar of their own. Consider using the
+     * builder {@link BondMarket.Builder} instead of calling this constructor.
+     *
+     * @param name the name of the market;
+     * @param defaultCalendar the default holiday calendar used by the market.
+     * @param defaultPaymentCalendar the holiday calendar whose business days payments are made on.
+     * @param defaultSettleDelay the number of days between trade and settlement.
+     * @param defaultYieldBasis the conventional basis used to compute the yield.
+     * @param defaultCouponRateBasis the basis used to compute interest payments.
+     * @param defaultCallNoticeDays the number of days a holder must be notified before a call is exercised.
+     * @param dateAdjustment the adjustment used when payments fall on holidays.
+     * @param defaultRollConvention the convention used when payments fall on the end of the month.
+     * @param defaultOptionConvention the convention used when considering embedded options during calculations.
+     * @param defaultPriceConvention the convention used when quoting the price.
+     * @throws NullPointerException if {@code defaultPaymentCalendar} is {@code null}.
+     */
+    public CustomBondMarket(final String name, final Calendar defaultCalendar, final Calendar defaultPaymentCalendar,
+            final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
+            final InterestRateBasis defaultCouponRateBasis, final int defaultCallNoticeDays,
+            final DateAdjustment dateAdjustment, final RollConvention defaultRollConvention,
+            final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention) {
+        super(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay, defaultYieldBasis,
+                defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
+                defaultOptionConvention, defaultPriceConvention);
+    }
+
+    /**
      * Creates a builder for {@code CustomBondMarket} objects.
      * @return An instance of the builder.
      */
@@ -85,6 +113,7 @@ public class CustomBondMarket extends AbstractBondMarket {
 
         private Optional<String> nameOption;
         private Optional<Calendar> defaultCalendarOption;
+        private Optional<Calendar> defaultPaymentCalendarOption;
         private Optional<Integer> defaultSettleDelayOption;
         private Optional<InterestRateBasis> defaultYieldBasisOption;
         private Optional<InterestRateBasis> defaultCouponRateBasisOption;
@@ -100,6 +129,7 @@ public class CustomBondMarket extends AbstractBondMarket {
         public Builder() {
             nameOption = Optional.empty();
             defaultCalendarOption = Optional.empty();
+            defaultPaymentCalendarOption = Optional.empty();
             defaultSettleDelayOption = Optional.empty();
             defaultYieldBasisOption = Optional.empty();
             defaultCouponRateBasisOption = Optional.empty();
@@ -118,6 +148,7 @@ public class CustomBondMarket extends AbstractBondMarket {
         public Builder(final Builder other) {
             nameOption = other.nameOption;
             defaultCalendarOption = other.defaultCalendarOption;
+            defaultPaymentCalendarOption = other.defaultPaymentCalendarOption;
             defaultSettleDelayOption = other.defaultSettleDelayOption;
             defaultYieldBasisOption = other.defaultYieldBasisOption;
             defaultCouponRateBasisOption = other.defaultCouponRateBasisOption;
@@ -136,6 +167,7 @@ public class CustomBondMarket extends AbstractBondMarket {
         public Builder(final BondMarket market) {
             nameOption = Optional.of(market.getName());
             defaultCalendarOption = Optional.of(market.getDefaultCalendar());
+            defaultPaymentCalendarOption = BondMarket.Builder.ownPaymentCalendar(market);
             defaultSettleDelayOption = Optional.of(market.getDefaultSettleDelay());
             defaultYieldBasisOption = Optional.of(market.getDefaultYieldBasis());
             defaultCouponRateBasisOption = Optional.of(market.getDefaultCouponRateBasis());
@@ -181,9 +213,24 @@ public class CustomBondMarket extends AbstractBondMarket {
                     .orElse(OptionConventions.DEFAULT);
             PriceConvention defaultPriceConvention = defaultPriceConventionOption.orElse(PriceConvention.CLEAN_PRICE);
 
-            return new CustomBondMarket(name, defaultCalendar, defaultSettleDelay, defaultYieldBasis,
-                    defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
-                    defaultOptionConvention, defaultPriceConvention);
+            Calendar defaultPaymentCalendar = defaultPaymentCalendarOption.orElse(defaultCalendar);
+
+            return new CustomBondMarket(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay,
+                    defaultYieldBasis, defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment,
+                    defaultRollConvention, defaultOptionConvention, defaultPriceConvention);
+        }
+
+        /**
+         * Sets the calendar whose business days the market's payments are made on into the builder. If it is not
+         * set, payments are made on the business days of the market's default calendar.
+         * @param defaultPaymentCalendar the payment calendar.
+         * @return an instance of the builder.
+         * @throws NullPointerException if {@code defaultPaymentCalendar} is {@code null}.
+         */
+        public Builder setDefaultPaymentCalendar(final Calendar defaultPaymentCalendar) {
+            this.defaultPaymentCalendarOption = Optional.of(
+                Objects.requireNonNull(defaultPaymentCalendar, "defaultPaymentCalendar"));
+            return self();
         }
 
         /**

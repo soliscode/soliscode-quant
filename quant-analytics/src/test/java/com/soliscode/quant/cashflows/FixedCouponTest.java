@@ -1,6 +1,7 @@
 package com.soliscode.quant.cashflows;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Test for FixedCoupon")
@@ -110,5 +112,61 @@ public class FixedCouponTest {
         assertEquals(100.0 * 0.05 * period, coupon.getCashAmount(100.0), 1e-12);
         assertEquals(100.0 * 0.05 * 61.0 / (184 * 2), coupon.accruedInterest(LocalDate.of(2002, 10, 15), 100.0),
             1e-12);
+    }
+
+    /// The 5-year Treasury note V-2030's first coupon (CUSIP 91282CMQ1): it accrues from 28 February to 31 August
+    /// 2025, a Sunday, and is paid on Tuesday 2 September, after Labor Day, "without additional interest" (31 CFR
+    /// 356.30(a)).
+    private static FixedCoupon couponPaidAfterItsPeriod() {
+        return new FixedCoupon(new FixedRate(0.05, InterestRateBases.US_TREASURY_BOND),
+            new SchedulePeriod(LocalDate.of(2025, 2, 28), LocalDate.of(2025, 8, 31), LocalDate.of(2025, 2, 28),
+                LocalDate.of(2025, 9, 2), LocalDate.of(2025, 2, 28), LocalDate.of(2025, 8, 31),
+                PeriodLength.REGULAR));
+    }
+
+    @Test
+    @DisplayName("a coupon accrues over the unadjusted dates and is paid on the adjusted end date")
+    public void testAdjustedPaymentDate() {
+        final FixedCoupon coupon = couponPaidAfterItsPeriod();
+
+        assertEquals(LocalDate.of(2025, 9, 2), coupon.getDate());
+        assertEquals(LocalDate.of(2025, 2, 28), coupon.getAccrualStartDate());
+        assertEquals(LocalDate.of(2025, 8, 31), coupon.getAccrualEndDate());
+        assertEquals(LocalDate.of(2025, 8, 31), coupon.getScheduledDate());
+        // A regular period pays half the annual rate, however late it is paid.
+        assertEquals(2.5, coupon.getCashAmount(100.0), 1e-12);
+    }
+
+    @Test
+    @DisplayName("a coupon paid after its period ends is owed to the holder when the period ends")
+    public void testPendingByScheduledDate() {
+        final FixedCoupon coupon = couponPaidAfterItsPeriod();
+
+        assertTrue(coupon.isPending(LocalDate.of(2025, 8, 29)));
+        assertTrue(coupon.isPending(LocalDate.of(2025, 8, 31)));
+        assertFalse(coupon.isPending(LocalDate.of(2025, 8, 31), false));
+        // Settling on the payment date, the buyer does not get the coupon: its period ended two days before.
+        assertFalse(coupon.isPending(LocalDate.of(2025, 9, 2)));
+        assertFalse(coupon.isPending(LocalDate.of(2025, 9, 1)));
+        // Pending and occurred are judged by the same date, so on each day the coupon is one or the other.
+        assertTrue(coupon.hasOccurred(LocalDate.of(2025, 9, 1)));
+        assertFalse(coupon.hasOccurred(LocalDate.of(2025, 8, 31)));
+        assertTrue(coupon.hasOccurred(LocalDate.of(2025, 8, 31), true));
+    }
+
+    @Test
+    @DisplayName("a coupon paid after a redemption date it is scheduled for is kept to that redemption")
+    public void testRemainingToRedemption() {
+        final FixedCoupon coupon = couponPaidAfterItsPeriod();
+        final ListCashflowSchedule cashflows = new ListCashflowSchedule(
+            List.of(coupon, new FullPrincipalPayment(LocalDate.of(2026, 2, 28))), 100.0);
+
+        // A call on the coupon date, 31 August 2025, keeps the coupon scheduled that day, though it is paid later.
+        final List<Cashflow> remaining = cashflows.remainingToRedemption(LocalDate.of(2025, 3, 3),
+            LocalDate.of(2025, 8, 31), 100.0, 100.0);
+        assertEquals(2, remaining.size());
+        assertSame(coupon, remaining.get(0));
+        assertTrue(remaining.get(1).isFinalRedemption());
+        assertEquals(LocalDate.of(2025, 8, 31), remaining.get(1).getDate());
     }
 }

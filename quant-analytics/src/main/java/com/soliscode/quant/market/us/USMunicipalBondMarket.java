@@ -119,11 +119,12 @@ public class USMunicipalBondMarket extends AbstractMarket implements BondMarket 
 
     /**
      * {@inheritDoc}
-     * @return the roll convention {@link RollConventions#NONE}.
+     * The end-of-month rule changes only a schedule whose maturity (or last regular date) is a month end.
+     * @return the roll convention {@link RollConventions#DEFAULT}, end of month.
      */
     @Override
     public final RollConvention getDefaultRollConvention() {
-        return RollConventions.NONE;
+        return RollConventions.DEFAULT;
     }
 
     /**

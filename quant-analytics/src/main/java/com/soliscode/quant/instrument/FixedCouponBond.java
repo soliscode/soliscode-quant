@@ -28,7 +28,7 @@ import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.WithOptionsBuilder;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
-import com.soliscode.quant.schedule.BackwardPeriodicSchedule;
+import com.soliscode.quant.schedule.PeriodicSchedule;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.schedule.Schedule;
 import com.soliscode.quant.time.adjust.DateAdjustment;
@@ -66,7 +66,7 @@ import one.util.streamex.StreamEx;
 /// | YieldBasis                | No       | From Market (Semiannual, Actual/Actual)      |
 /// | Price Convention          | No       | From Market (Clean Price)                    |
 /// | Date Adjustment           | No       | From Market (No Adjustment)                  |
-/// | Roll Convention           | No       | From Market (No Roll)                        |
+/// | Roll Convention           | No       | From Market (End of Month)                   |
 /// | Option Convention         | No       | From Market (All Optimal)                    |
 /// | First Settle Date         | No       | `LocalDate.now()`                            |
 /// | Original Notional         | No       | 100.0                                        |
@@ -114,7 +114,10 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      * @param market                Market the bonds trades in.
      * @param firstSettleDate       Date the bond can settle after issuance.
      * @param maturityDate          Date the bond matures and the final principal payment is made.
-     * @param calendar              Calendar used to define the business days for the market.
+     * @param calendar              Calendar used to define the business days for the market. Coupons and principal
+     *                              are paid on its business days, or on those of the market's payment calendar
+     *                              ({@link BondMarket#getDefaultPaymentCalendar()}) if it is the market's default
+     *                              calendar.
      * @param yieldBasis            Basis used for computing the yield.
      * @param originalNotional      The original notional amount for the bond.
      * @param offeringYield         Yield of the bond based upon it's offering price.
@@ -145,13 +148,25 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         this.options = optionsArg;
         this.optionConvention = optionConventionArg;
 
-        Schedule schedule = new BackwardPeriodicSchedule(firstSettleDate, maturityDate,
-                couponRateArg.getBasis().getFrequency().getPeriod(), calendar, dateAdjustment, rollConvention,
-                firstRegularDate, lastRegularDate);
+        // The coupons accrue between unadjusted dates and are paid on business days, and so is the principal
+        // (31 CFR 356.30(a)). A bond on its market's calendar pays by the market's payment calendar.
+        Calendar paymentCalendar = calendar.equals(market.getDefaultCalendar())
+                ? market.getDefaultPaymentCalendar() : calendar;
+        Schedule schedule = PeriodicSchedule.builder()
+                .setEffectiveDate(firstSettleDate)
+                .setTerminationDate(maturityDate)
+                .setPeriod(couponRateArg.getBasis().getFrequency())
+                .setCalendar(paymentCalendar)
+                .setDateAdjustment(dateAdjustment)
+                .setRollConvention(rollConvention)
+                .setFirstRegularDate(firstRegularDate)
+                .setLastRegularDate(lastRegularDate)
+                .build();
+        LocalDate principalDate = schedule.getPeriods().getLast().getAdjustedEndDate();
 
         List<Cashflow> unmodifiableCashflows = StreamEx.of(schedule.getPeriods())
                 .map(period -> (Cashflow) new FixedCoupon(couponRateArg, period))
-                .append(new FullPrincipalPayment(maturityDate))
+                .append(new FullPrincipalPayment(principalDate))
                 .collect(Collectors.toList());
 
         this.cashflows = CashflowSchedule.of(unmodifiableCashflows, originalNotional);    }

@@ -1,6 +1,7 @@
 package com.soliscode.quant.market;
 
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -80,6 +81,17 @@ public interface BondMarket extends Market {
     DateAdjustment getDefaultDateAdjustment();
 
     /**
+     * Gets the holiday calendar whose business days the market's coupon and principal payments are made on. A
+     * payment date that is not a business day of this calendar is moved by the market's date adjustment. It is the
+     * market's default calendar unless the market says otherwise.
+     *
+     * @return the calendar for payment dates.
+     */
+    default Calendar getDefaultPaymentCalendar() {
+        return getDefaultCalendar();
+    }
+
+    /**
      * Gets the default roll convention to use for moving payments that occur at the end of the month.
      * Possible values can be found in {@link RollConvention RollConvention}.
      *
@@ -150,6 +162,7 @@ public interface BondMarket extends Market {
 
         private Optional<String> nameOption;
         private Optional<Calendar> defaultCalendarOption;
+        private Optional<Calendar> defaultPaymentCalendarOption;
         private Optional<Integer> defaultSettlementDateOffsetOption;
         private Optional<InterestRateBasis> defaultYieldBasisOption;
         private Optional<InterestRateBasis> defaultCouponRateBasisOption;
@@ -165,6 +178,7 @@ public interface BondMarket extends Market {
         public Builder() {
             this.nameOption = Optional.empty();
             this.defaultCalendarOption = Optional.empty();
+            this.defaultPaymentCalendarOption = Optional.empty();
             this.defaultSettlementDateOffsetOption = Optional.empty();
             this.defaultYieldBasisOption = Optional.empty();
             this.defaultCouponRateBasisOption = Optional.empty();
@@ -183,6 +197,7 @@ public interface BondMarket extends Market {
         public Builder(final Builder other) {
             this.nameOption = other.nameOption;
             this.defaultCalendarOption = other.defaultCalendarOption;
+            this.defaultPaymentCalendarOption = other.defaultPaymentCalendarOption;
             this.defaultSettlementDateOffsetOption = other.defaultSettlementDateOffsetOption;
 
             this.defaultYieldBasisOption = other.defaultYieldBasisOption;
@@ -201,6 +216,7 @@ public interface BondMarket extends Market {
         public Builder(final BondMarket market) {
             this.nameOption = Optional.of(market.getName());
             this.defaultCalendarOption = Optional.of(market.getDefaultCalendar());
+            this.defaultPaymentCalendarOption = ownPaymentCalendar(market);
             this.defaultSettlementDateOffsetOption = Optional.of(market.getDefaultSettleDelay());
             this.defaultYieldBasisOption = Optional.of(market.getDefaultYieldBasis());
             this.defaultCouponRateBasisOption = Optional.of(market.getDefaultCouponRateBasis());
@@ -209,6 +225,32 @@ public interface BondMarket extends Market {
             this.defaultRollConventionOption = Optional.of(market.getDefaultRollConvention());
             this.defaultPriceConventionOption = Optional.of(market.getDefaultPriceConvention());
             this.defaultOptionConventionOption = Optional.of(market.getDefaultOptionConvention());
+        }
+
+        /**
+         * The payment calendar of a market, if it has one of its own: a market whose payments follow its default
+         * calendar gives none, so that a builder copied from it pays on the calendar it is later given.
+         *
+         * @param market the market.
+         * @return the market's payment calendar, if it differs from its default calendar.
+         */
+        static Optional<Calendar> ownPaymentCalendar(final BondMarket market) {
+            final Calendar payment = market.getDefaultPaymentCalendar();
+            return payment.equals(market.getDefaultCalendar()) ? Optional.empty() : Optional.of(payment);
+        }
+
+        /**
+         * Sets the calendar whose business days the market's payments are made on into the builder. If it is not
+         * set, payments are made on the business days of the market's default calendar.
+         *
+         * @param defaultPaymentCalendar the payment calendar.
+         * @return An instance of the builder.
+         * @throws NullPointerException if {@code defaultPaymentCalendar} is {@code null}.
+         */
+        public Builder setDefaultPaymentCalendar(final Calendar defaultPaymentCalendar) {
+            defaultPaymentCalendarOption = Optional.of(
+                Objects.requireNonNull(defaultPaymentCalendar, "defaultPaymentCalendar"));
+            return self();
         }
 
         /**
@@ -366,12 +408,14 @@ public interface BondMarket extends Market {
 
             int callNoticeDays  = defaultCallNoticeDaysOption.orElse(0);
             DateAdjustment dateAdjustment = defaultDateAdjustmentOption.orElse(DateAdjustments.NONE);
-            RollConvention rollConvention = defaultRollConventionOption.orElse(RollConventions.END_OF_MONTH);
+            RollConvention rollConvention = defaultRollConventionOption.orElse(RollConventions.DEFAULT);
             PriceConvention priceConvention = defaultPriceConventionOption.orElse(PriceConvention.CLEAN_PRICE);
             OptionConvention optionConvention = defaultOptionConventionOption.orElse(OptionConventions.FIRST_CALL);
 
-            return new CustomBondMarket(name, calendar, settlementDateOffset, yieldBasis, couponBasis, callNoticeDays,
-                    dateAdjustment, rollConvention, optionConvention, priceConvention);
+            Calendar paymentCalendar = defaultPaymentCalendarOption.orElse(calendar);
+
+            return new CustomBondMarket(name, calendar, paymentCalendar, settlementDateOffset, yieldBasis, couponBasis,
+                    callNoticeDays, dateAdjustment, rollConvention, optionConvention, priceConvention);
         }
 
         /**

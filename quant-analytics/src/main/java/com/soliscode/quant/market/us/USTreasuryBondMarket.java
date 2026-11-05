@@ -52,6 +52,22 @@ public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
     /**
      * {@inheritDoc}
      * <p>
+     * Treasury pays interest and principal on the days the Federal Reserve is open: "If any principal or interest
+     * payment date is a Saturday, Sunday, or other day on which the Federal Reserve System is not open for business,
+     * we will make the payment (without additional interest) on the next business day" (31 CFR 356.30(a)). The
+     * Federal Reserve is open on days the SIFMA calendar closes, such as Good Friday, so payments are adjusted by its
+     * calendar and settlement by SIFMA's.
+     *
+     * @return the calendar {@link Calendars#US_FEDERAL_RESERVE}.
+     */
+    @Override
+    public Calendar getDefaultPaymentCalendar() {
+        return Calendars.US_FEDERAL_RESERVE;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
      * The settlement convention for the U.S. Treasury market is known as T+1, which stands for "trade date plus one
      * business day." Under this convention, the settlement of U.S. Treasury trades occurs one business day after the
      * trade date.
@@ -118,11 +134,13 @@ public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
 
     /**
      * {@inheritDoc}
-     * @return the roll convention {@link RollConventions#NONE}.
+     * Treasury notes and bonds that mature at a month end pay interest on the "last calendar day" of the month
+     * (Treasury offering announcements, for example the 5-year note V-2030, CUSIP 91282CMQ1, February 20, 2025).
+     * @return the roll convention {@link RollConventions#DEFAULT}, end of month.
      */
     @Override
     public RollConvention getDefaultRollConvention() {
-        return RollConventions.NONE;
+        return RollConventions.DEFAULT;
     }
 
     /**

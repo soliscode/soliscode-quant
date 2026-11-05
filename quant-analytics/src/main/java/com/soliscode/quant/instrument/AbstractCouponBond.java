@@ -303,7 +303,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
          */
         @Override
         public final B setLastRegularDate(final LocalDate lastRegularDate) {
-            this.firstRegularDateOption = Optional.of(lastRegularDate);
+            this.lastRegularDateOption = Optional.of(lastRegularDate);
             return self();
         }
 

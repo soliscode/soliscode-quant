@@ -205,7 +205,7 @@ public final class CashflowYieldToWorstCalculations {
         }
 
         return cashflows.stream()
-                .filter(cf -> cf.isPending(settleDate) && !cf.getDate().isAfter(redemptionDate)
+                .filter(cf -> cf.isPending(settleDate) && !cf.getScheduledDate().isAfter(redemptionDate)
                         && !cf.isFinalRedemption())
                 .append(new FullPrincipalPayment(redemptionDate, redemptionPrice, cashflows.getOriginalNotional()))
                 .map(cf -> {
@@ -225,7 +225,7 @@ public final class CashflowYieldToWorstCalculations {
         }
 
         return cashflows.stream()
-                .filter(cf -> cf.isPending(settleDate) && !cf.getDate().isAfter(redemptionDate)
+                .filter(cf -> cf.isPending(settleDate) && !cf.getScheduledDate().isAfter(redemptionDate)
                         && !cf.isFinalRedemption())
                 .append(new FullPrincipalPayment(redemptionDate, redemptionPrice, cashflows.getOriginalNotional()))
                 .map(cf -> {

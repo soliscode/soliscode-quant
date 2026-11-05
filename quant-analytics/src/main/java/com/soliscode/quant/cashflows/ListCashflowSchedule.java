@@ -149,7 +149,7 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
             final double redemptionPrice, final double redemptionAmount) {
 
         List<Cashflow> remainingCashflows = stream()
-                .filter(cf -> cf.isPending(settleDate) && !cf.getDate().isAfter(redemptionDate)
+                .filter(cf -> cf.isPending(settleDate) && !cf.getScheduledDate().isAfter(redemptionDate)
                     && !cf.isFinalRedemption())
                 .append(new FullPrincipalPayment(redemptionDate, redemptionPrice, redemptionAmount))
                 .toList();

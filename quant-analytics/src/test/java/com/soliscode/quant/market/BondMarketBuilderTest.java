@@ -24,7 +24,7 @@ public class BondMarketBuilderTest {
         assertEquals(InterestRateBases.DEFAULT, market.getDefaultCouponRateBasis());
         assertEquals(0, market.getDefaultCallNoticeDays());
         assertEquals(DateAdjustments.NONE, market.getDefaultDateAdjustment());
-        assertEquals(RollConventions.END_OF_MONTH, market.getDefaultRollConvention());
+        assertEquals(RollConventions.DEFAULT, market.getDefaultRollConvention());
         assertEquals(PriceConvention.CLEAN_PRICE, market.getDefaultPriceConvention());
         assertEquals(OptionConventions.FIRST_CALL, market.getDefaultOptionConvention());
     }

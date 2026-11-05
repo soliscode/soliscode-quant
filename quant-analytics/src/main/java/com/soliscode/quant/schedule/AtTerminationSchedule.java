@@ -3,8 +3,8 @@ package com.soliscode.quant.schedule;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
-import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 
@@ -23,22 +23,29 @@ public class AtTerminationSchedule implements Schedule {
     private final List<SchedulePeriod> periods;
 
     /**
-     * Fields constructor for {@code AtTerminationSchedule} objects. To be called by subclasses.
+     * Fields constructor for {@code AtTerminationSchedule} objects. To be called by subclasses. The period's payment
+     * date is the termination date adjusted to a business day.
      * @param effectiveDateArg The effective (starting) date for the schedule.
      * @param terminationDateArg  The termination date for the schedule.
      * @param calendar         The holiday calendar associated with the schedule.
      * @param dateAdjustmentArg   The date adjustment methodology used for dates that fall on holidays.
+     * @throws NullPointerException if any argument is {@code null}.
+     * @throws IllegalArgumentException if the termination date is not after the effective date.
      */
     protected AtTerminationSchedule(final LocalDate effectiveDateArg, final LocalDate terminationDateArg,
             final Calendar calendar, final DateAdjustment dateAdjustmentArg) {
-        Preconditions.notNull(effectiveDateArg, terminationDateArg, calendar, dateAdjustmentArg);
-        this.effectiveDate = effectiveDateArg;
-        this.terminationDate = terminationDateArg;
-        this.holidayCalendar = calendar;
-        this.dateAdjustment = dateAdjustmentArg;
+        this.effectiveDate = Objects.requireNonNull(effectiveDateArg, "effectiveDate");
+        this.terminationDate = Objects.requireNonNull(terminationDateArg, "terminationDate");
+        this.holidayCalendar = Objects.requireNonNull(calendar, "calendar");
+        this.dateAdjustment = Objects.requireNonNull(dateAdjustmentArg, "dateAdjustment");
+        if (!terminationDateArg.isAfter(effectiveDateArg)) {
+            throw new IllegalArgumentException("terminationDate " + terminationDateArg
+                + " must be after effectiveDate " + effectiveDateArg);
+        }
         this.periods = Collections.singletonList(new SchedulePeriod(effectiveDateArg, terminationDateArg,
-                effectiveDateArg,
-                terminationDateArg, PeriodLength.NONPERIODIC));
+                dateAdjustmentArg.adjust(effectiveDateArg, calendar),
+                dateAdjustmentArg.adjust(terminationDateArg, calendar),
+                effectiveDateArg, terminationDateArg, PeriodLength.NONPERIODIC));
     }
 
     /**

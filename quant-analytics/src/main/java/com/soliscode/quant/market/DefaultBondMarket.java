@@ -89,11 +89,11 @@ public class DefaultBondMarket extends DefaultMarket implements BondMarket {
     /**
      * Gets the default end of month roll convention for the default market.
      *
-     * @return the end of month roll convention {@link RollConventions#NONE}.
+     * @return the roll convention {@link RollConventions#DEFAULT}, end of month.
      */
     @Override
     public RollConvention getDefaultRollConvention() {
-        return RollConventions.NONE;
+        return RollConventions.DEFAULT;
     }
 
     /**

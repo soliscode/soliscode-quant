@@ -22,6 +22,18 @@ public interface Cashflow extends Comparable<Cashflow> {
     LocalDate getDate();
 
     /**
+     * Returns the date the cashflow is scheduled for, before any business-day adjustment moves its payment. Whether a
+     * cashflow is still owed at a settlement date, and whether it falls by a redemption date, is judged by this date,
+     * so a payment moved past the end of its period still belongs to that period. It is the payment date,
+     * {@link #getDate()}, unless a subtype says otherwise: an interest payment's is the end of its accrual period.
+     *
+     * @return The date the cashflow is scheduled for.
+     */
+    default LocalDate getScheduledDate() {
+        return getDate();
+    }
+
+    /**
      * Gets the amount of the cashflow for a market scenario. There are more specific versions of this method that do
      * not require a scenario in the {@link FixedInterestPayment}, {@link FloatingInterestPayment} and
      * {@link PartialPrincipalPayment} interfaces.

@@ -24,6 +24,7 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
     private final R accrualRate;
     private final LocalDate startDate;
     private final LocalDate endDate;
+    private final LocalDate paymentDate;
     private final LocalDate refStartDate;
     private final LocalDate refEndDate;
     private final Optional<LocalDate> exCouponDate;
@@ -34,6 +35,7 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
      * {@link SchedulePeriod} instead of a start and end date for convenience when constructing periodic cashflows.
      * The period's regular (reference) period is the one the coupon accrues against, so a short or long stub
      * accrues as its day count defines (Actual/Actual (ICMA) measures it against the regular periods it covers).
+     * Interest accrues between the period's unadjusted dates, and the coupon is paid on its adjusted end date.
      * This will be called from the constructors of the subclasses.
      *
      * @param accrualRateArg   The interest accrual rate for the coupon payment.
@@ -45,6 +47,7 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
         this.accrualRate = accrualRateArg;
         this.startDate = period.getStartDate();
         this.endDate = period.getEndDate();
+        this.paymentDate = period.getAdjustedEndDate();
         this.refStartDate = period.getRefStartDate();
         this.refEndDate = period.getRefEndDate();
         this.exCouponDate = exCouponDateArg;
@@ -54,7 +57,7 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
 
     /**
      * The fields constructor for the {@code AbstractCoupon} class. The coupon period is its own regular (reference)
-     * period. This will be called from the constructors of the subclasses.
+     * period, and it is paid on its end date. This will be called from the constructors of the subclasses.
      *
      * @param accrualRateArg   The interest accrual rate for the coupon payment.
      * @param startDateArg  The date that the interest starts accruing.
@@ -66,6 +69,7 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
         this.accrualRate = accrualRateArg;
         this.startDate = startDateArg;
         this.endDate = endDateArg;
+        this.paymentDate = endDateArg;
         this.refStartDate = startDateArg;
         this.refEndDate = endDateArg;
         this.exCouponDate = exCouponDateArg;
@@ -74,13 +78,13 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
     }
 
     /**
-     * Gets the date that the coupon will be paid. This is the end of the interest accrual period.
+     * Gets the date that the coupon will be paid: the end of the interest accrual period, adjusted to a business day.
      *
      * @return The date of the coupon payment.
      */
     @Override
     public final LocalDate getDate() {
-        return endDate;
+        return paymentDate;
     }
 
     /**
