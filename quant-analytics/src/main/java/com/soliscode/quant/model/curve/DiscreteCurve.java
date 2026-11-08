@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.model.curve.interpolate.ExtrapolationMethod;
 import com.soliscode.quant.model.curve.interpolate.ExtrapolationMethods;
 import com.soliscode.quant.model.curve.interpolate.Extrapolator;

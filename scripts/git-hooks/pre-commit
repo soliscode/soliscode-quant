@@ -14,8 +14,8 @@
 # limitations under the License.
 
 # Compiles (main and test sources) the modules with staged changes, with those they need and those
-# that need them, and so runs whatever is bound to validate (Checkstyle, from #4). On success it
-# records the staged tree, which pre-push looks for (docs/design/reference/build-and-test.md, "Git hooks").
+# that need them, and so runs whatever is bound to validate and compile (the enforcer, the licence gate,
+# Checkstyle, ErrorProne and NullAway). On success it records the staged tree, which pre-push looks for (docs/design/reference/build-and-test.md, "Git hooks").
 
 set -euo pipefail
 
@@ -26,7 +26,7 @@ source "$root/scripts/lib/records.sh"
 records="$(records_dir)/pre-commit"
 mkdir -p "$records"
 
-modules=(quant-test quant-core quant-collection quant-analytics)
+modules=(quant-analytics)
 all=false
 selected=()
 
@@ -40,7 +40,7 @@ fi
 
 # Maven builds the working copy, but the record is for the staged tree: refuse a commit that leaves
 # a build file unstaged or untracked, since the build would vouch for something the commit lacks.
-status=$(git -c core.quotePath=off status --porcelain --untracked-files=all -- pom.xml config .mvn quant-*)
+status=$(git -c core.quotePath=off status --porcelain --untracked-files=all -- pom.xml .mvn quant-*)
 dirty=$(printf '%s\n' "$status" | grep -vE '^([MADRCT] |$)' || true)
 if [[ -n "$dirty" ]]; then
     echo "pre-commit: these build files are not staged as they are in the working copy:" >&2
@@ -52,7 +52,7 @@ fi
 while IFS= read -r -d '' file; do
     [[ -n "$file" ]] || continue
     case "$file" in
-        pom.xml|config/*|.mvn/*) all=true ;;
+        pom.xml|.mvn/*) all=true ;;
         */*)
             module=${file%%/*}
             for m in "${modules[@]}"; do

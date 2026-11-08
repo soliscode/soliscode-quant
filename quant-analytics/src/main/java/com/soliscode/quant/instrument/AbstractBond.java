@@ -3,6 +3,7 @@ package com.soliscode.quant.instrument;
 import java.time.LocalDate;
 import java.util.Optional;
 
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.BondAnalysis;
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowCalculations;
@@ -11,7 +12,6 @@ import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.calc.OASAnalysis;
 import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.calc.ZSpreadAnalysis;
-import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.instrument.spec.BondSpec;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
@@ -652,7 +652,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      *
      * @param <B> The most derived builder class that instances will be created of.
      * @param <I> The instrument class that is created by this builder.
-     * @see com.soliscode.quant.core.builder.Builder
+     * @see com.soliscode.common.core.builder.Builder
      */
     public abstract static class Builder<B extends Bond.Builder<B, I>, I extends Bond>
             extends AbstractInstrument.Builder<B, BondMarket, I> implements Bond.Builder<B, I> {

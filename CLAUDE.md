@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-SolisCode Quant: Java libraries, built with Maven, for fixed-income analytics (`quant-analytics`), collections (`quant-collection`), small shared utilities (`quant-core`) and JUnit 6 contract testing (`quant-test`). It is a library, with no application or server. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
+SolisCode Quant: a Java library, built with Maven, for fixed-income analytics (`quant-analytics`). It is a library, with no application or server. It builds on the other SolisCode libraries, each a project of its own and released into `~/.m2`: soliscode-common (`common-core`, `common-collection`), soliscode-test (JUnit 6 contracts, for the tests) and soliscode-parent (the shared parent POM, which holds the build and its gates). Until #40 this project held them as its modules `quant-core`, `quant-collection` and `quant-test`. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
 
-The build's enforcer, coverage checks, version scheme and git hooks are built (#3), and so are the Checkstyle and Javadoc gates (#4) and ErrorProne and NullAway (#5). Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
+The build's enforcer, coverage checks, version scheme and git hooks are built (#3), and so are the Checkstyle and Javadoc gates (#4) and ErrorProne and NullAway (#5); since #40 the gates are soliscode-parent's, with its licence gate. Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
 
 ## Where things are
 
@@ -13,8 +13,9 @@ The build's enforcer, coverage checks, version scheme and git hooks are built (#
 | [`docs/design/reference/`](docs/design/reference/) | `java-conventions.md` (public API, naming, `final`, numbers, nullness, Javadoc, imports, tests), `build-and-test.md` (commands, the gates, benchmarks, releases, what the build lacks), `dependency-management.md` |
 | [`docs/design/features/`](docs/design/features/) | One folder per feature, `NNN-<name>/` with `requirements.md` and `design.md`. Five are planned, F-001 to F-005, each designed by its task (#34–#38); no folder exists yet. The README lists them and gives the format and the `quant::F-NNN` labels. **Read the feature's folder before designing or implementing it.** |
 | [`RELEASES.md`](RELEASES.md) | The version scheme, and each release's entry; `## Unreleased` collects what tasks change for users |
-| `quant-*/` | The four modules |
-| `src/main/javadoc/`, `src/site/` | The Javadoc stylesheet and the Maven site |
+| `quant-analytics/` | The one module |
+| `src/site/` | The Maven site |
+| `LICENSE.txt` | The Apache 2.0 licence |
 
 When the docs and the code disagree, the code says what exists; fix the doc in the task that finds it, or say why not.
 
@@ -66,18 +67,18 @@ Recommend clearing the context (`/clear`, or a new session) in one line of the c
 
 All commands run from the repository root. Detail and pitfalls are in [`build-and-test.md`](docs/design/reference/build-and-test.md); the `gates` skill says which to run. **Never run two Maven builds at once**: they share `target/` and `~/.m2`.
 
-Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older.
+Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older. Built (#40): the build needs `com.soliscode:soliscode-parent:0.1.4` (with `soliscode-build-tools`), `common-core` and `common-collection` 0.1.2 and `soliscode-test` 0.1.1 in `~/.m2`, each installed by a release of its own project, with the parent POMs they name (`build-and-test.md`, "Prerequisites").
 
 ```bash
-mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, Checkstyle, compile, Javadoc, ErrorProne and NullAway
+mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, licences, Checkstyle, compile, Javadoc, ErrorProne and NullAway
 scripts/verify.sh                                     # the full verify from clean (every test, the coverage checks), recorded for release.sh
 mvn -B verify                                         # the same build, unrecorded
-mvn -B -pl <module> -am install                       # one module and the modules it needs, with tests
-mvn -B -pl <module> -Dtest='Class#method' test
+mvn -B install                                        # build, test and install quant-analytics
+mvn -B -pl quant-analytics -Dtest='Class#method' test
 scripts/install-git-hooks.sh                          # once per clone: the pre-commit and pre-push hooks
 ```
 
-Every test passes (#2). A failure is the branch's to fix or report. `-Dmaven.test.failure.ignore=true` is for looking at every module's result only, never for a gate. Built (#4): Checkstyle alone with `mvn -B -pl <module> checkstyle:check@validate`, and Javadoc in the verify, which the install gate reaches too.
+Every test passes (#2). A failure is the branch's to fix or report. `-Dmaven.test.failure.ignore=true` is for looking at every module's result only, never for a gate. Built (#4): Checkstyle alone with `mvn -B -pl quant-analytics checkstyle:check@soliscode-checkstyle`, and Javadoc in the verify, which the install gate reaches too.
 
 The git hooks (`scripts/git-hooks/`) compile the modules a commit changes, and refuse a push to `main` of a commit that skipped them (`--no-verify`). They start Maven, so don't commit while a background build runs.
 
@@ -85,28 +86,32 @@ Measure performance with `-Djacoco.skip=true`: the coverage agent slows the test
 
 ## Static-analysis gates
 
-Checkstyle, Javadoc, ErrorProne, NullAway and the coverage checks are **gates, not advisories**: a finding fails the task like a compile error, and "the tests pass" is no substitute.
+Checkstyle, Javadoc, ErrorProne, NullAway, the licence gate and the coverage checks are **gates, not advisories**: a finding fails the task like a compile error, and "the tests pass" is no substitute. Since #40 every gate is soliscode-parent's, inherited: this project configures none of them (`build-and-test.md`, "Gates"), and a change to one is a task in soliscode-parent.
 
 | Gate | State |
 |------|-------|
-| Checkstyle (`config/checkstyle/checkstyle.xml`, severity error, main and test sources, at `validate`) | Built, #4 |
-| Javadoc (`doclint` all, `failOnWarnings`, classic and Markdown `///` comments, main sources, at `verify`) | Built, #4 |
-| ErrorProne and NullAway (`error-prone` profile, each module's `.errorprone`, main sources, at `compile`; NullAway at ERROR, ErrorProne's warnings fatal through `failOnWarning`; `InvalidBlockTag` off by the user's decision), JSpecify `@NullMarked` packages | Built, #5 |
-| JaCoCo `check` per module (`jacoco.minimum.coverage`, line coverage, at `verify`), Maven enforcer (Java 25, Maven 3.9, dependency convergence, no duplicate classes, at `validate`) | Built, #3 |
+| Checkstyle (soliscode-build-tools' `soliscode/checkstyle.xml`, severity error, main and test sources, at `validate`; test methods plain camelCase, soliscode/soliscode-parent#2) | Built, #4; the parent's since #40 |
+| Javadoc (`doclint` all, `failOnWarnings`, classic and Markdown `///` comments, main sources, at `verify`) | Built, #4; the parent's since #40 |
+| ErrorProne and NullAway (the parent's `error-prone` profile, each module's `.errorprone`, main sources, at `compile`; NullAway at ERROR, ErrorProne's warnings fatal through `failOnWarning`; `InvalidBlockTag` off by the user's decision), JSpecify `@NullMarked` packages | Built, #5; the parent's since #40 |
+| JaCoCo `check` per module (`jacoco.minimum.coverage`, line coverage, at `verify`), Maven enforcer (Java 25, Maven 3.9, dependency convergence, no duplicate classes, at `validate`) | Built, #3; the parent's since #40 |
+| Licences (every dependency names an OSI-approved licence, at `validate`) | Built, soliscode/soliscode-parent#3; here #40 |
 
 As each is built, the task that builds it marks it Built in every place that names its issue as Designed: `grep -rn '#<N>' CLAUDE.md AGENTS.md RELEASES.md docs .claude` lists them. Before calling Java work done, run every gate that is built and confirm zero new findings. ErrorProne findings print with an `errorprone.info` link and no `[WARNING]` prefix: count them with `grep -c 'errorprone.info' <log>`.
 
 Never use the following without the user's approval in the current session (approval on another task doesn't carry over):
-- `-Dcheckstyle.skip=true`
-- `-P '!error-prone'`, or an ErrorProne option that turns a check off or demotes it (`-XepAllErrorsAsWarnings`, `-Xep:<Check>:WARN|OFF`)
-- `-Dmaven.test.skip=true` (`-DskipTests` is fine)
+- `-Dcheckstyle.skip=true`, `-Dmaven.javadoc.skip=true`, `-Denforcer.skip=true`
+- deactivating a gate's profile: `-P '!checkstyle-main'`, `'!checkstyle-test'`, `'!error-prone'`, `'!coverage'`, `'!license-main'` or `'!license-test'` (the gate guard cannot catch these)
+- an ErrorProne option that turns a check off or demotes it (`-XepAllErrorsAsWarnings`, `-Xep:<Check>:WARN|OFF`)
+- `-Dmaven.test.skip=true`; `-DskipTests` or `-Djacoco.skip=true` in a full verify (`-DskipTests` is fine for the install gate)
+- `-DforkCount=0`, a command-line `-DargLine`, `-Denforcer.rules`, `-Denforcer.skipRules` or `-Drules`
+- in a POM here: a gate plugin's version, dependency or setting, a property that narrows a gate, an execution with a gate's id, any configuration of the guard's own executions (`soliscode-guard*`), a plugin that writes under `target/license/`, a `<build><directory>` outside `target/`, or a `system`-scope dependency
 - `-Dmaven.test.failure.ignore=true` in a gate
 - `-Djacoco.haltOnFailure=false`
 - a `<SuppressionSingleFilter>` for one file
 - `@SuppressWarnings("NullAway"|"checkstyle:...")` on main code (on tests only where the rule truly doesn't apply)
 - an ErrorProne `@SuppressWarnings` on main code, except as `java-conventions.md` ("Nullness") allows: on code that is correct on purpose, one method, one check, with its reason
 
-The root POM has no property to demote the checks; don't add one. Its `jacoco.check.skip` skips the coverage check for the install gate, which runs no tests; the full verify never passes it.
+No POM here has a property to demote the checks; don't add one (the parent's gate guard refuses a POM that changes a gate). The parent's `jacoco.check.skip` skips the coverage check for the install gate, which runs no tests; the full verify never passes it.
 
 If a gate fires on code you didn't touch, pre-existing or not: stop and tell the user the gate, file and count, and offer:
 - (a) fix in line;
@@ -121,31 +126,28 @@ The `LSP` tool, if a Java language server is installed, is reliable for one file
 
 ## Modules
 
-Four modules; the dependency graph and the packages are in `architecture.md`.
+One module, under the root POM `com.soliscode:soliscode-quant` (parent `com.soliscode:soliscode-parent`); the dependency graph and the packages are in `architecture.md`.
 
 | Module | What | Depends on |
 |--------|------|------------|
-| `quant-core` | `Preconditions`, `Predicates`, `Initializer`; builders; mutable holders; `ObjectProxy` | nothing in the project |
-| `quant-collection` | Sorted array lists, series, identity sets, typed and bidirectional maps, multimaps, views | `quant-core` |
-| `quant-test` | JUnit 6 contracts for collections, iterables, lists, objects and numbers; breakable implementations; providers; assertions | nothing in the project (JUnit at compile scope) |
-| `quant-analytics` | Bonds and embedded options, cash flows, yields, curves, lattice and term-structure models, quotes, solvers, schedules, calendars, day counts | `quant-core`, `quant-collection` |
+| `quant-analytics` | Bonds and embedded options, cash flows, yields, curves, lattice and term-structure models, quotes, solvers, schedules, calendars, day counts | `com.soliscode:common-core` and `common-collection` (soliscode-common; packages `com.soliscode.common.*`); `com.soliscode:soliscode-test` at test scope |
 
-The other three modules test with `quant-test`, at test scope only.
+A task for `common-core`, `common-collection` or soliscode-test is filed in [soliscode/soliscode-common](https://gitlab.com/soliscode/soliscode-common/-/issues) or [soliscode/soliscode-test](https://gitlab.com/soliscode/soliscode-test/-/issues), on the user's ask, and reaches this project through a release there and a version change here.
 
 ## Design constraints
 
-- **A module depends only on what `architecture.md` section 2 allows.** `quant-core` and `quant-test` depend on no other module. No main source set depends on `quant-test`.
-- **Nothing depends on a path or project outside this repository.** Dependencies come from Maven Central.
+- **A module depends only on what `architecture.md` section 2 allows.** No main source set depends on soliscode-test.
+- **Nothing depends on a path or project outside this repository** but the released SolisCode libraries: `com.soliscode` artifacts of soliscode-parent, soliscode-common and soliscode-test, at a released version in `~/.m2`, never a snapshot. Third-party dependencies come from Maven Central.
 - **A financial convention cites its source** (an ISDA definition, a SIFMA recommendation, a statute), in the Javadoc of the type that implements it or in its test.
 - **Expected figures in tests come from an independent source**, never from the code under test. A comparison of doubles states its tolerance.
 - **Iterative methods are bounded** and define what happens when they don't converge.
 - **Values are immutable**: instruments, curves, quotes, schedules and results. A mutable type says so. The process-wide registries in `market.Symbols` are the known exception (`architecture.md` section 1).
 - **Invalid arguments are refused** with an exception naming the argument, never answered wrongly. `Preconditions` does not name the argument yet, so give such a check an explicit message.
-- **Collections keep the `java.util` contract** they implement, shown by `quant-test`'s contracts.
+- **Collections keep the `java.util` contract** they implement, shown by soliscode-test's contracts.
 
 ## Conventions
 
-- **Checkstyle** (Built, #4; the rules are in `java-conventions.md`):
+- **Checkstyle** (Built, #4, the parent's rules since #40; they are in `java-conventions.md`):
   - `final` parameters;
   - lines of at most 120 characters;
   - no star imports;
@@ -153,12 +155,13 @@ The other three modules test with `quant-test`, at test scope only.
   - declaration order;
   - no hidden fields (constructor parameters that would hide one end in `Arg`);
   - no `System.out`/`System.err`;
-  - no `Thread.sleep` in tests.
+  - no `Thread.sleep` in tests;
+  - test methods in plain camelCase, the sentence in `@DisplayName`.
 
   There is no formatter configuration: match the surrounding code.
 - **Nullness:** JSpecify (Built, #5). Every main package is `@NullMarked`; mark what may be null `@Nullable` (`org.jspecify.annotations.Nullable`, a type annotation: `Map.@Nullable Entry`, `String @Nullable []`). There is no `@NotNull`; the rules are in `java-conventions.md`, "Nullness".
 - **Javadoc:** every public and protected type, method and field (the Javadoc gate, #4). Write it in the style of the file you are in, Markdown `///` or classic `/** */`; a new file uses `///`.
-- **Licence:** Apache 2.0 (`quant-core/LICENSE.txt`; there is none at the root). 154 of the 598 Java source files carry its header; put it on new files.
+- **Licence:** Apache 2.0 (`LICENSE.txt`). 36 of the 341 Java source files carry its header; put it on new files.
 - **Mermaid:** no semicolons in diagrams (node text, edge labels, `Note over`); Mermaid reads `;` as a statement end.
 - **Commits:** stage explicitly (no `git add -A`, `git commit -a` or bare `git stash`), and end the message with the `Co-Authored-By:` trailer.
 - **Public API changes** that a user of the libraries would see go under `## Unreleased` in `RELEASES.md`, in the task that makes them.

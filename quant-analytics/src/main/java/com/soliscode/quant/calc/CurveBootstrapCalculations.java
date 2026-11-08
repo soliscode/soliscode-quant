@@ -6,7 +6,7 @@ import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
 
-import com.soliscode.quant.collection.series.Series;
+import com.soliscode.common.collection.series.Series;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.market.quote.Quote;

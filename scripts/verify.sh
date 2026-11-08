@@ -44,11 +44,23 @@ if ! mvn -B clean verify > "$log" 2>&1; then
     die "the build failed; nothing recorded. Log: $log"
 fi
 
+# The modules of the reactor, from the root POM's <modules>. Only their outputs count: a clone that built
+# an older tree can hold the target/ of a module that is gone (quant-core, quant-collection and quant-test
+# until #40), which git ignores and mvn clean no longer visits.
+modules=$(python3 -I - "$root/pom.xml" <<'EOF'
+import sys, xml.etree.ElementTree as ET
+ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+print(" ".join(m.text.strip() for m in ET.parse(sys.argv[1]).getroot().findall("m:modules/m:module", ns)))
+EOF
+)
+read -r -a modules <<< "$modules"
+[[ ${#modules[@]} -gt 0 ]] || die "the root POM lists no modules"
+
 # The test totals, from every module's Surefire XML.
-totals=$(python3 -I - "$root" <<'EOF'
+totals=$(python3 -I - "$root" "${modules[@]}" <<'EOF'
 import glob, sys, xml.etree.ElementTree as ET
 t = f = e = s = 0
-for p in glob.glob(sys.argv[1] + "/quant-*/target/surefire-reports/TEST-*.xml"):
+for p in [x for m in sys.argv[2:] for x in glob.glob(f"{sys.argv[1]}/{m}/target/surefire-reports/TEST-*.xml")]:
     r = ET.parse(p).getroot()
     t += int(r.get("tests", 0)); f += int(r.get("failures", 0))
     e += int(r.get("errors", 0)); s += int(r.get("skipped", 0))
@@ -60,7 +72,10 @@ read -r tests failures errors skipped <<< "$totals"
 [[ "$failures" -eq 0 && "$errors" -eq 0 ]] || die "the reports show $failures failures and $errors errors; nothing recorded"
 
 # Every module with main code met its coverage check; none was skipped (no jacoco.exec, a skip flag).
-expected=$(ls -d quant-*/src/main/java 2> /dev/null | wc -l | tr -d ' ')
+expected=0
+for m in "${modules[@]}"; do
+    if [[ -d "$m/src/main/java" ]]; then expected=$((expected + 1)); fi
+done
 met=$(grep -c 'All coverage checks have been met.' "$log" || true)
 [[ "$met" -eq "$expected" ]] || die "$met of $expected modules met a coverage check; nothing recorded"
 if grep -q 'Skipping JaCoCo execution' "$log"; then
@@ -68,9 +83,14 @@ if grep -q 'Skipping JaCoCo execution' "$log"; then
 fi
 
 # No class in two of the modules' jars. The enforcer's banDuplicateClasses sees only a module's
-# dependencies, so it never compares quant-analytics's own classes with the others'.
-dups=$(for jar in quant-*/target/quant-*.jar; do unzip -Z1 "$jar" | grep '\.class$' | grep -v 'module-info' || true; done \
-    | sort | uniq -d)
+# dependencies, so it never compares a module's own classes with those of a module that does not depend on it.
+# quant-analytics is the only module today; the check keeps its meaning when quant-benchmarks (#31) joins it.
+dups=$(for m in "${modules[@]}"; do
+        for jar in "$m"/target/"$m"-*.jar; do
+            [[ -e "$jar" ]] || continue
+            unzip -Z1 "$jar" | grep '\.class$' | grep -v 'module-info' || true
+        done
+    done | sort | uniq -d)
 [[ -z "$dups" ]] || die "classes in more than one module: $dups; nothing recorded"
 
 after=$(working_tree)

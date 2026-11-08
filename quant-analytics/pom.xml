@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.soliscode</groupId>
-        <artifactId>quant</artifactId>
+        <artifactId>soliscode-quant</artifactId>
         <version>${revision}</version>
     </parent>
 
@@ -17,22 +17,20 @@
     <properties>
         <!-- The line coverage this module's tests must keep (build-and-test.md, "Coverage") -->
         <jacoco.minimum.coverage>0.60</jacoco.minimum.coverage>
-
-        <javaDocStylesheetPath>${basedir}/../src/main/javadoc/stylesheet.css</javaDocStylesheetPath>
     </properties>
 
     <dependencies>
         <dependency>
             <groupId>com.soliscode</groupId>
-            <artifactId>quant-collection</artifactId>
+            <artifactId>common-collection</artifactId>
         </dependency>
         <dependency>
             <groupId>com.soliscode</groupId>
-            <artifactId>quant-core</artifactId>
+            <artifactId>common-core</artifactId>
         </dependency>
         <dependency>
             <groupId>com.soliscode</groupId>
-            <artifactId>quant-test</artifactId>
+            <artifactId>soliscode-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -82,17 +80,6 @@
                 <configuration>
                     <aggregate>false</aggregate>
                 </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.jacoco</groupId>
-                <artifactId>jacoco-maven-plugin</artifactId>
-                <reportSets>
-                    <reportSet>
-                        <reports>
-                            <report>report</report>
-                        </reports>
-                    </reportSet>
-                </reportSets>
             </plugin>
         </plugins>
     </reporting>

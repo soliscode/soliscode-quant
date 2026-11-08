@@ -1,6 +1,6 @@
 package com.soliscode.quant.option;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 
 /**
  * The amount of an instrument redeemed by a partial redemption option. Some options only redeem a portion of the

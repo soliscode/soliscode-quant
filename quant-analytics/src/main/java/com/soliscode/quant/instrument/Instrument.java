@@ -81,7 +81,7 @@ public interface Instrument<M extends Market> {
      * @param <I>  The instrument class.
      */
     interface Builder<B extends Builder<B, M, I>, M extends Market, I extends Instrument<M>>
-            extends com.soliscode.quant.core.builder.Builder<B, I> {
+            extends com.soliscode.common.core.builder.Builder<B, I> {
 
         /**
          * Sets the market the instrument trades on. The market will be used to determine default values for

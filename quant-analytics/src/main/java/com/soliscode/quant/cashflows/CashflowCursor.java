@@ -3,8 +3,8 @@ package com.soliscode.quant.cashflows;
 import java.time.LocalDate;
 import java.util.List;
 
-import com.soliscode.quant.collection.Compare;
-import com.soliscode.quant.collection.list.MappedListCursor;
+import com.soliscode.common.collection.Compare;
+import com.soliscode.common.collection.list.MappedListCursor;
 
 /**
  * Finds sublist of cashflows based upon date ranges in a `CashflowSchedule`. This class is optimized for finding

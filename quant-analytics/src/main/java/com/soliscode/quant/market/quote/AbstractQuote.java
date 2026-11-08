@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.market.Market;
 
 /**
@@ -97,7 +97,7 @@ public abstract class AbstractQuote implements Quote {
      * @since 1.0.0
      */
     protected abstract static class Builder<B extends Builder<B, Q>, Q extends Quote>
-            implements com.soliscode.quant.core.builder.Builder<B, Q> {
+            implements com.soliscode.common.core.builder.Builder<B, Q> {
 
         private Optional<LocalDate> tradeDateOption;
         private Optional<LocalDate> settleDateOption;

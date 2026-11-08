@@ -2,7 +2,7 @@ package com.soliscode.quant.model.termstructure;
 
 import java.time.LocalDate;
 
-import com.soliscode.quant.collection.series.DateSeries;
+import com.soliscode.common.collection.series.DateSeries;
 
 /**
  * Interface for term structure classes. A term structure represents the relationship between the interest rates or

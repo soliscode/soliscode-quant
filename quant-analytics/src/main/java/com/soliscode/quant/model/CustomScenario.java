@@ -2,7 +2,7 @@ package com.soliscode.quant.model;
 
 import org.jspecify.annotations.Nullable;
 
-import com.soliscode.quant.collection.map.TypedHashMap;
+import com.soliscode.common.collection.map.TypedHashMap;
 import com.soliscode.quant.market.Symbol;
 
 /**

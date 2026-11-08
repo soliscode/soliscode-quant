@@ -2,7 +2,7 @@ package com.soliscode.quant.rate;
 
 import java.util.Objects;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 
 /// Base class for classes that represent interest or accrual rates. They will include the information
 /// necessary for determining the rate, as well as the interest rate basis for computing the interest

@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;

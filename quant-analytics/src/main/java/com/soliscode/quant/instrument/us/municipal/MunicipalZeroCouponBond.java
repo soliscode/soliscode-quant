@@ -5,7 +5,7 @@ import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.ZeroCouponBond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Markets;

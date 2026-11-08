@@ -2,8 +2,8 @@ package com.soliscode.quant.model;
 
 import java.time.LocalDate;
 
-import com.soliscode.quant.collection.series.ArraySeries;
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.collection.series.ArraySeries;
+import com.soliscode.common.core.util.Preconditions;
 
 /**
  * A time series of values for a factor sampled at discrete time points. This class does not do any interpolation of

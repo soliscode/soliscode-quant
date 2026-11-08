@@ -17,10 +17,10 @@ import org.junit.jupiter.params.aggregator.ArgumentsAggregator;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.TestDataUtils;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.style.AmericanOptionStyle;

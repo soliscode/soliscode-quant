@@ -5,8 +5,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import com.soliscode.quant.collection.array.ArrayOps;
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.collection.array.ArrayOps;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.time.daycount.DayCount;
 
 /**

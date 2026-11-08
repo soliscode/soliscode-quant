@@ -6,10 +6,10 @@ import java.util.Optional;
 
 import org.apache.commons.math3.exception.TooManyEvaluationsException;
 
+import com.soliscode.common.collection.series.DateSeries;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.CurveBootstrapCalculations;
-import com.soliscode.quant.collection.series.DateSeries;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.BondMarket;

@@ -1,6 +1,6 @@
 package com.soliscode.quant.math.solver;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 
 /**
  * Configuration for a numerical solver.

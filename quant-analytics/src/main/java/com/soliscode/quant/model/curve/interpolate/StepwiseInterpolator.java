@@ -2,7 +2,7 @@ package com.soliscode.quant.model.curve.interpolate;
 
 import java.util.List;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.model.curve.CurvePoint;
 
 /**

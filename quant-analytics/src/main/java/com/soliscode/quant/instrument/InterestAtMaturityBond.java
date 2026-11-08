@@ -6,13 +6,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.calc.InterestAtMaturityBondYieldCalculations;
 import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.OptionConvention;

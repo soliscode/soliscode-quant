@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.time.Dates;
 import com.soliscode.quant.time.Frequency;

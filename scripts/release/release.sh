@@ -85,8 +85,8 @@ changes = open(changes_path, encoding="utf-8").read().strip()
 entry = (
     f"## {version} — {date}\n\n"
     f"Commit `{commit}`. Full verify: Tests run: {tests}, Failures: 0, Errors: 0.\n\n"
-    f"Install coordinates: `com.soliscode:<module>:{version}`, for `quant-core`, `quant-collection`, "
-    f"`quant-test` and `quant-analytics`.\n\n"
+    f"Install coordinates: `com.soliscode:quant-analytics:{version}`, with its parent POM "
+    f"`com.soliscode:soliscode-quant:{version}`.\n\n"
     f"### Changes\n{changes}\n\n"
 )
 text = text.replace("No release has been made yet.\n\n", "", 1)

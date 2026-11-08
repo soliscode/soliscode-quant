@@ -2,12 +2,12 @@ package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
 
+import com.soliscode.common.collection.series.ArraySeries;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedInterestPayment;
 import com.soliscode.quant.cashflows.FloatingInterestPayment;
 import com.soliscode.quant.cashflows.InterestPayment;
-import com.soliscode.quant.collection.series.ArraySeries;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
 

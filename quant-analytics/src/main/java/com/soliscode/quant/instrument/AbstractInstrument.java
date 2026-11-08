@@ -2,7 +2,7 @@ package com.soliscode.quant.instrument;
 
 import java.util.Optional;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.instrument.spec.InstrumentSpec;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.time.calendar.Calendar;
@@ -66,7 +66,7 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
      * @param <B> The most derived builder class that instances will be created of.
      * @param <M> The type of market the instrument trades on.
      * @param <I> The instrument class that is created by this builder.
-     * @see com.soliscode.quant.core.builder.Builder
+     * @see com.soliscode.common.core.builder.Builder
      */
     public abstract static class Builder<B extends Instrument.Builder<B, M, I>, M extends Market,
             I extends Instrument<M>> implements Instrument.Builder<B, M, I> {

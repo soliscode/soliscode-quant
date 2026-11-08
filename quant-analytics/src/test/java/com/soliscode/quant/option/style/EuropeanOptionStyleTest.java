@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.option.EmbeddedFullCallOption;

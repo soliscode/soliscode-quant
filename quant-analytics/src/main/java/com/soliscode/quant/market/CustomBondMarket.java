@@ -104,7 +104,7 @@ public class CustomBondMarket extends AbstractBondMarket {
      * Builder for {@code CustomBondMarket} objects. This builder should be used when a bond market
      * is required that is not already defined in the class {@link Markets}.
      */
-    public static class Builder implements com.soliscode.quant.core.builder.Builder<Builder, CustomBondMarket> {
+    public static class Builder implements com.soliscode.common.core.builder.Builder<Builder, CustomBondMarket> {
 
         private static final int DEFAULT_SETTLE_DELAY = 1;
         private static final int DEFAULT_CALL_NOTICE_DAYS = 0;

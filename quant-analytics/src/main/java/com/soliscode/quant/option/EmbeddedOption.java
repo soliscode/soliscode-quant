@@ -8,10 +8,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.soliscode.common.core.builder.NestedAdder;
+import com.soliscode.common.core.builder.NestedBuilder;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.core.builder.NestedAdder;
-import com.soliscode.quant.core.builder.NestedBuilder;
-import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.OptionConvention;
@@ -243,7 +243,7 @@ public abstract class EmbeddedOption {
      * @param <P> The Builder class for the bond this option will be added to.
      * @param <B> The most derived builder class that instances will be created of.
      * @param <C> The instrument class that is created by this builder.
-     * @see com.soliscode.quant.core.builder.Builder
+     * @see com.soliscode.common.core.builder.Builder
      */
     public abstract static class Builder<P extends Bond.Builder<P, ?>,
                                          B extends Builder<P, B, C>,

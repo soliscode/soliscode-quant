@@ -2,7 +2,7 @@ package com.soliscode.quant.model;
 
 import java.time.LocalDate;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 
 /**
  * Factor path for factors with a constant value for all dates.

@@ -4,8 +4,8 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.soliscode.quant.collection.series.DateSeries;
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.collection.series.DateSeries;
+import com.soliscode.common.core.util.Preconditions;
 
 /**
  * A base class for classes that implement the {@link TermStructure} interface that assists in
@@ -61,7 +61,7 @@ public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
      * @param <C> The concrete subclass of term structure to build.
      */
     public abstract static class Builder<T extends Term, B extends Builder<T, B, C>, C extends AbstractTermStructure<T>>
-            implements com.soliscode.quant.core.builder.Builder<B, C> {
+            implements com.soliscode.common.core.builder.Builder<B, C> {
 
         private Optional<LocalDate> baseDateOption;
         private final DateSeries<T> terms;

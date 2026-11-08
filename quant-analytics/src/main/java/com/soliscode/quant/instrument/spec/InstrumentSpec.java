@@ -2,7 +2,7 @@ package com.soliscode.quant.instrument.spec;
 
 import java.util.function.Supplier;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.market.Market;
 

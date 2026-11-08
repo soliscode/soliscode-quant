@@ -3,7 +3,7 @@ package com.soliscode.quant.option;
 import java.time.LocalDate;
 import java.util.Objects;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 
 /**
  * Represents an evaluation of an option on a particular date. The date of the option evaluation is

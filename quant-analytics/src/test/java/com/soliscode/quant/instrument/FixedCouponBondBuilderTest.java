@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;

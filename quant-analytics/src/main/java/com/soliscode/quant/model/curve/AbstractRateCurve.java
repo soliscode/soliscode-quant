@@ -4,8 +4,8 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.daycount.DayCount;
 
@@ -103,7 +103,7 @@ public class AbstractRateCurve implements RateCurve {
      * @param <C> The curve type.
      */
     public abstract static class Builder<B extends Builder<B, C>, C extends RateCurve>
-            implements com.soliscode.quant.core.builder.Builder<B, C> {
+            implements com.soliscode.common.core.builder.Builder<B, C> {
 
         private final Curve.Builder curveBuilder;
         private Optional<InterestRateBasis> basisOption = Optional.empty();

@@ -20,7 +20,7 @@ All work is tracked as issues, and child tasks under them, in [`soliscode/solisc
 
 **Labels:**
 - `workflow::planned`, `workflow::in-progress`, `workflow::blocked`: the status. These come from the `soliscode` group.
-- `module::quant-core`, `module::quant-collection`, `module::quant-test`, `module::quant-analytics`: the modules a task touches. `area::build` for the build and its gates, `area::ai-dev` for the agent instructions, skills and reviewers. These are the project's own.
+- `module::quant-analytics`: the module a task touches. A task for `common-core`, `common-collection` or `soliscode-test` belongs in soliscode/soliscode-common or soliscode/soliscode-test, not here. `area::build` for the build and its gates, `area::ai-dev` for the agent instructions, skills and reviewers. These are the project's own.
 - `fix` (a bug) and `quality` are group labels this project may use.
 - `quant::F-NNN`: the feature a task designs or builds, one label per feature under `docs/design/features/` (the user's decision, #23). These are the project's own: `quant::F-001` (pricing engine), `quant::F-002` (instruments built from parts), `quant::F-003` (curves and the zero-OAS fit), `quant::F-004` (option models), `quant::F-005` (portfolio analytics). A new feature's label is made in the project, never the group (`docs/design/features/README.md`, "Labels"). The group's `feature::F-###` labels belong to other projects and mean something else there; never use them here.
 - The label picker shows every group label. Never put one on an issue here unless it is listed above, and never delete or rename a group label: that changes it for every project in the group.

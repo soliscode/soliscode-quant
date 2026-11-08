@@ -1,6 +1,6 @@
 package com.soliscode.quant.market;
 
-import com.soliscode.quant.collection.map.TypedKey;
+import com.soliscode.common.collection.map.TypedKey;
 import com.soliscode.quant.model.Scenario;
 
 /**

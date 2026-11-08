@@ -2,7 +2,7 @@ package com.soliscode.quant.model;
 
 import java.time.LocalDate;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
 

@@ -1,6 +1,6 @@
 package com.soliscode.quant.model.termstructure;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.quote.Quote;
 

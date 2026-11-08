@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.jspecify.annotations.Nullable;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 

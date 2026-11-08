@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
@@ -14,7 +15,6 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.core.util.Preconditions;
 import com.soliscode.quant.instrument.spec.BondSpecs;
 import com.soliscode.quant.instrument.spec.DefaultFixedCouponBondSpec;
 import com.soliscode.quant.instrument.spec.FixedCouponBondSpec;

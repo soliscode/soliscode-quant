@@ -2,17 +2,19 @@
 
 The conventions the code follows, and the rules the gates will enforce. Each section says whether the rule is **Built** (a gate enforces it today), **Designed** (a gate will, with the issue that adds it), or a **habit** of the code with no gate.
 
+Since #40 the gates are soliscode-parent's, and its Checkstyle rules are soliscode-build-tools' `soliscode/checkstyle.xml`, shared by every SolisCode library: they are #4's rules, moved from this project's `config/checkstyle/checkstyle.xml` with one rule added ("Class layout"). A rule marked Built (#4) or (#5) below is enforced by the parent's gate today.
+
 Related: [build-and-test.md](build-and-test.md) for how the gates run, [dependency-management.md](dependency-management.md) for versions.
 
 ## Language level
 
-- Java 25 (Built, #3), with no `--enable-preview`: no preview feature is used. A task that uses one turns it on in the root POM and says which.
+- Java 25 (Built, #3; the parent's `maven.compiler.release` since #40), with no `--enable-preview`: no preview feature is used. A task that uses one turns it on in the root POM and says which, and the parent's gate guard may need a change in soliscode-parent first.
 - Records, sealed types, pattern matching and text blocks may be used freely.
 - 4-space indentation, no tabs. Built (#4): lines at most 120 characters, files at most 2000 lines, no trailing whitespace, a newline at the end of each file.
 
 ## Packages
 
-Built. Every package is under `com.soliscode.quant` (the table in [architecture.md](../system/architecture.md) section 3). Package names are lowercase. Most packages have a `package-info.java` that says what it holds (64 today); a new package gets one.
+Built. Every package is under `com.soliscode.quant` (the table in [architecture.md](../system/architecture.md) section 3). Package names are lowercase. Most packages have a `package-info.java` that says what it holds (30 in `quant-analytics`'s main sources today); a new package gets one. The packages of soliscode-common and soliscode-test, which this project uses, are `com.soliscode.common.*` and `com.soliscode.test.*`.
 
 ## Public API
 
@@ -28,7 +30,7 @@ Built. Every package is under `com.soliscode.quant` (the table in [architecture.
 | Constants | `UPPER_SNAKE_CASE` |
 | Accessors | The code uses JavaBean getters: main code has more than 300 public `getX()` methods. New code follows the class and package it is in. A change of accessor style across public API (to record-style `x()`, say) stays the user's decision, before 0.1.1 too; a feature design that proposes one asks the user. Don't rename public API outside a task that asks for it ("Public API") |
 | Units in names | Suffix the unit where it is not obvious: `toleranceBps`, `days`, `yearFraction` |
-| Exceptions | `<Subject>Exception`, unchecked. The existing ones (`IncompleteBuilderException`, `InvalidBuilderException`, `MissingFactorException`) have no `serialVersionUID`; give new ones one |
+| Exceptions | `<Subject>Exception`, unchecked. `quant-analytics` has two, `MissingFactorException` and `market.quote.QuoteTypeNotSupported` (whose name breaks this rule), neither with a `serialVersionUID`; give new ones one. The builders' `IncompleteBuilderException` is `common-core`'s |
 
 Built (#4): Checkstyle `TypeName`, `MethodName`, `ParameterName`, `LocalVariableName`, `MemberName`, `ConstantName`.
 
@@ -55,10 +57,10 @@ An ordinary method parameter that would hide a field takes a different word inst
 
 ## Value types
 
-- Values (instruments, quotes, curves, schedules, results) are final classes with final fields, most of them made by builders. No value type is a record: main code has one public record, `quant-test`'s `Break`, and four private helper records. A record suits a new small value.
+- Values (instruments, quotes, curves, schedules, results) are final classes with final fields, most of them made by builders. No value type is a record: main code has no public record, and six private helper records. A record suits a new small value.
 - The rule, not yet checked across the existing code: collections and arrays given to a constructor are copied, and getters return unmodifiable views or copies.
 - Built (#5): no arrays in records (ErrorProne `ArrayRecordComponent`).
-- Builders (`core.builder`) build the larger values. A builder refuses an incomplete value with `IncompleteBuilderException`.
+- Builders build the larger values, on `common-core`'s `com.soliscode.common.core.builder` (`Builder`, `NestedBuilder`, `NestedAdder`). A builder refuses an incomplete value with `IncompleteBuilderException`.
 
 ## Numbers
 
@@ -70,7 +72,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 ## Nullness
 
 - Until #5 the code used JetBrains annotations: `@NotNull` (922 uses), `@Nullable` (26) and `@Contract` (171), which nothing checked.
-- Built (#5): JSpecify (`org.jspecify:jspecify` 1.0.1, compile scope in every module, so that users' tools see the annotations). Its version is `jspecify.version` in the root `dependencyManagement`, which also lifts the 1.0.0 that JUnit 6.1.3 brings, so dependency convergence holds. Every main package is `@NullMarked` in its `package-info.java`, so everything is non-null unless it is `@Nullable` (`org.jspecify.annotations.Nullable`); four packages get their first `package-info.java` for it (`collection.array`, `collection.view.adapter`, `core.proxy`, `test.assertions.collection`). Test packages are not marked: NullAway does not check them. `@NotNull` goes: non-null is the default. NullAway checks main sources in every module, at ERROR, with `AnnotatedPackages=com.soliscode.quant`; test sources and generated code are not checked (build-and-test.md, "ErrorProne in a module"). The JetBrains annotations go from main and test sources, `@Contract` with them (NullAway reads only a contract's `null` clauses, and none of the code's 171 has one), and so do the dependency, its managed entry and `jetbrains-annotations.version`.
+- Built (#5): JSpecify (`org.jspecify:jspecify` 1.0.1, compile scope in every module, so that users' tools see the annotations). Its version is `jspecify.version` in the parent's `dependencyManagement` (the root POM's until #40), which also lifts the 1.0.0 that JUnit 6.1.3 brings, so dependency convergence holds. Every main package is `@NullMarked` in its `package-info.java`, so everything is non-null unless it is `@Nullable` (`org.jspecify.annotations.Nullable`). Test packages are not marked: NullAway does not check them. `@NotNull` goes: non-null is the default. NullAway checks main sources in every module with an `.errorprone` file, at ERROR, with `AnnotatedPackages=com.soliscode,org.soliscode` (the parent's; `com.soliscode.quant` until #40), so it also reads soliscode-common's `@NullMarked` packages as annotated; test sources and generated code are not checked (build-and-test.md, "ErrorProne in a module"). The JetBrains annotations go from main and test sources, `@Contract` with them (NullAway reads only a contract's `null` clauses, and none of the code's 171 has one), and so do the dependency, its managed entry and `jetbrains-annotations.version`.
 - Built (#5): where NullAway shows that a public method can be given or can return null:
   - a null that gives a defined result today stays accepted, and the parameter or return becomes `@Nullable`;
   - a null that today throws later (a `NullPointerException` deep inside) or gives a wrong answer is refused at the start with `Objects.requireNonNull(xArg, "x")`, and the new refusal gets a test;
@@ -79,7 +81,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 - Arguments that must not be null are checked with `Objects.requireNonNull(xArg, "x")`. `Preconditions` checks values, but its messages don't name the argument ("value: -1 cannot be negative"), so a check that must name it uses an explicit message until `Preconditions` takes a name.
 - A "not found" result is `@Nullable` or `Optional`; follow the API around it.
 - Built (#5): no `@SuppressWarnings("NullAway")` in main code.
-- Built (#5): an ErrorProne suppression only on code that is correct on purpose (the user's decision on #5), on the one method, naming the one check, with a one-line reason: `@SuppressWarnings("ReferenceEquality") // comparing by identity is what this method is for`. Main code has them for identity comparisons (`ReferenceEquality`), wrappers that pass `equals` to what they wrap (`UndefinedEquals`), and `quant-test`'s providers of concrete JDK classes (`NonApiType`, `JdkObsolete`). A suppression to quiet a finding that points at a fault is not allowed: fix the fault.
+- Built (#5): an ErrorProne suppression only on code that is correct on purpose (the user's decision on #5), on the one method, naming the one check, with a one-line reason: `@SuppressWarnings("ReferenceEquality") // comparing by identity is what this method is for`. `quant-analytics`'s main code has none today; those #5 added were in the modules that moved to soliscode-common and soliscode-test (#40). A suppression to quiet a finding that points at a fault is not allowed: fix the fault.
 
 ## Javadoc and comments
 
@@ -89,7 +91,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 - A convention's source is cited in the doc comment of the type that implements it.
 - Inline comments say why, not what.
 - Built (#4): `TODO` is allowed; `FIXME:`, `HACK:` and `XXX:` fail Checkstyle (`TodoComment`). Empty blocks need a comment. An empty `catch` is allowed only if its variable is named `expected`, `ignore` or `ignored`.
-- 154 of the 598 Java source files carry the Apache 2.0 licence header (the licence is `quant-core/LICENSE.txt`). Put it on new files.
+- 36 of the 341 Java source files carry the Apache 2.0 licence header (the licence is `LICENSE.txt` at the root, `quant-core/LICENSE.txt` until #40). Put it on new files.
 
 ## Imports
 
@@ -110,8 +112,8 @@ No wildcard imports (`AvoidStarImport`; #4 expanded the 201 files that had them)
 
 Built (#4): Checkstyle `DeclarationOrder` (static fields, instance fields, constructors, methods, each by descending visibility), constructors kept together, one top-level type per file. Braces on every `if`, `else`, `for`, `while` and `do` (`NeedBraces`); `} else {` on one line (`RightCurly`); `@Override` on every method whose comment is `{@inheritDoc}` (`MissingOverride`, which checks only those; elsewhere `@Override` is a habit); uppercase `L` on long literals (`UpperEll`); at most four exceptions in a `throws` clause. No `System.out` or `System.err` in main or test code.
 
-Built (#4), the other Checkstyle rules; `config/checkstyle/checkstyle.xml` is the full list:
-- Naming: `PackageName` (lowercase), `StaticVariableName` (camelCase), `ClassTypeParameterName`. `MethodName` applies to main sources only, so test methods may be named `should_x_when_y`.
+Built (#4), the other Checkstyle rules; soliscode-build-tools' `soliscode/checkstyle.xml` is the full list:
+- Naming: `PackageName` (lowercase), `StaticVariableName` (camelCase), `ClassTypeParameterName`. Built (soliscode/soliscode-parent#2; here #40): `MethodName` applies to test sources too, and a method with a JUnit test annotation (`@Test`, `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`, `@TestTemplate`) is plain camelCase, with no underscores, the readable sentence in `@DisplayName` (`TestMethodName`). Until #40 `MethodName` was off under `src/test`; `quant-analytics`'s tests already met both rules.
 - Fields are private, protected or package-private, never public unless constant (`VisibilityModifier`). An exception class has no mutable field (`MutableException`). An interface declares methods, not only constants (`InterfaceIsType`). A sealed class lists its `permits` (`SealedShouldHavePermitsList`).
 - No assignment inside an expression, `super(this.x = y)` included (`InnerAssignment`); no `switch` fall-through (`FallThrough`) and `default` last (`DefaultComesLast`); no empty statement (`EmptyStatement`) or free-standing block (`AvoidNestedBlocks`); no double-brace initialisation; `equals` and `hashCode` together (`EqualsHashCode`), and no covariant `equals` (`CovariantEquals`).
 - Annotations: each on its own line, except one without arguments (`AnnotationLocation`); `@Test`, not `@Test()`, and no trailing comma in an annotation array (`AnnotationUseStyle`); `@Deprecated` with a `@deprecated` tag (`MissingDeprecated`). Modifiers in the JLS order (`ModifierOrder`).
@@ -120,7 +122,7 @@ Built (#4), the other Checkstyle rules; `config/checkstyle/checkstyle.xml` is th
 ## Tests
 
 - JUnit 6 (Jupiter), with AssertJ where it reads better. Built (#3): Surefire runs only `**/*Test.java`, and JUnit runs no abstract class. A test class ends in `Test`; an abstract base class of tests that ends in `Test` begins with `Abstract`; a helper that is not a test does not end in `Test` (`*Contract`, `*Support`, `*TestData`, `*Utils`).
-- A collection is tested with the contracts in `quant-test`: implement the contract interfaces for it rather than writing the same tests again.
+- A collection is tested with the contracts in soliscode-test (`com.soliscode:soliscode-test`, test scope; `quant-test` until #40): implement the contract interfaces for it rather than writing the same tests again.
 - No `Thread.sleep` in tests (Built, #4: Checkstyle).
 - Parameterised tests (`@ParameterizedTest` with `@CsvSource` or `@MethodSource`) for tables of conventions and calculations, each row citing its source where the table does not.
 

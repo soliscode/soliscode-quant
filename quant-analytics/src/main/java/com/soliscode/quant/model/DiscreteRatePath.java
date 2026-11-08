@@ -3,9 +3,9 @@ package com.soliscode.quant.model;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import com.soliscode.quant.collection.series.ArraySeries;
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.collection.series.ArraySeries;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
 

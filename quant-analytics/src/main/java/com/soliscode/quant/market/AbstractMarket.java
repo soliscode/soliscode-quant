@@ -2,7 +2,7 @@ package com.soliscode.quant.market;
 
 import java.util.Objects;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 

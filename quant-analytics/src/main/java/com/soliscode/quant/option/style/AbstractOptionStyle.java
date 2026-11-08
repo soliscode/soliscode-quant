@@ -3,9 +3,9 @@ package com.soliscode.quant.option.style;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import com.soliscode.quant.core.builder.NestedAdder;
-import com.soliscode.quant.core.builder.NestedBuilder;
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.builder.NestedAdder;
+import com.soliscode.common.core.builder.NestedBuilder;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.time.Dates;
 

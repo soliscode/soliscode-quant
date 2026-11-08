@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedPartialCallOption;
@@ -77,7 +77,7 @@ public interface OptionConvention {
      * Builder for {@code OptionConvention} objects. This builder should be used when an option convention
      * is required that is not already defined in the class {@link OptionConventions}.
      */
-    class Builder implements com.soliscode.quant.core.builder.Builder<Builder, OptionConvention> {
+    class Builder implements com.soliscode.common.core.builder.Builder<Builder, OptionConvention> {
 
         private ExerciseStrategy defaultStrategy;
         private final Map<Class<? extends EmbeddedOption>, ExerciseStrategy> strategyByOption;

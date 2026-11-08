@@ -7,11 +7,11 @@ import java.util.function.BiFunction;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 
+import com.soliscode.common.collection.series.ArraySeries;
+import com.soliscode.common.collection.view.Views;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.PrincipalPayment;
-import com.soliscode.quant.collection.series.ArraySeries;
-import com.soliscode.quant.collection.view.Views;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.math.algebra.Algebra;
 import com.soliscode.quant.math.algebra.Algebras;

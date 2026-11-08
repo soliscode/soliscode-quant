@@ -11,7 +11,7 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
@@ -411,7 +411,7 @@ public final class PeriodicSchedule implements Schedule {
      * explicit first or last regular date.
      */
     public static final class Builder
-            implements com.soliscode.quant.core.builder.Builder<Builder, PeriodicSchedule> {
+            implements com.soliscode.common.core.builder.Builder<Builder, PeriodicSchedule> {
 
         private Optional<LocalDate> effectiveDateOption;
         private Optional<LocalDate> terminationDateOption;

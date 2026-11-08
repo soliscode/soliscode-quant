@@ -3,7 +3,7 @@ package com.soliscode.quant.instrument.us.municipal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
-import com.soliscode.quant.core.builder.IncompleteBuilderException;
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.InterestAtMaturityBond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Markets;

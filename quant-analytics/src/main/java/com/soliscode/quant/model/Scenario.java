@@ -4,7 +4,7 @@ import java.util.NoSuchElementException;
 
 import org.jspecify.annotations.Nullable;
 
-import com.soliscode.quant.collection.map.TypedHashMap;
+import com.soliscode.common.collection.map.TypedHashMap;
 import com.soliscode.quant.market.Symbol;
 
 /**
@@ -97,7 +97,7 @@ public interface Scenario {
     /**
      * Builder for {@code Scenario} objects.
      */
-    class Builder implements com.soliscode.quant.core.builder.Builder<Builder, Scenario> {
+    class Builder implements com.soliscode.common.core.builder.Builder<Builder, Scenario> {
 
         private TypedHashMap<String> factorMap;
 

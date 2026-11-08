@@ -3,7 +3,7 @@ package com.soliscode.quant.rate;
 import java.time.LocalDate;
 import java.util.Objects;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCount;
 

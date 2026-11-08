@@ -15,14 +15,13 @@ When a document and the code disagree, the code says what exists. A change that 
 
 ## 2. What the system is
 
-Built. A set of Java libraries, built with Maven, in four modules:
+Built (#40). A Java library, built with Maven, in one module:
 
 | Module | What |
 |--------|------|
-| `quant-core` | Small utilities every other module uses: argument checks (`Preconditions`), builders, mutable holders, object proxies |
-| `quant-collection` | Collections that complement `java.util`: sorted array lists, series keyed by date, identity sets, typed and bidirectional maps, multimaps, and views (filtered, mapped, reversed, synchronized, unmodifiable, null-refusing) |
-| `quant-test` | A JUnit 6 contract-testing library: reusable contracts for `Collection`, `List`, `Iterable`, `Object` and numeric types, implementations that fail on purpose ("breakable"), argument providers and assertions |
 | `quant-analytics` | Fixed-income analytics: bonds (US municipals among them) with embedded calls and puts, cash flows, yields and spreads, rate curves with interpolation and extrapolation, lattice and term-structure models, quotes, solvers, schedules, business-day adjustment, holiday calendars and day counts |
+
+It is built on the other SolisCode libraries, each a project of its own: soliscode-common (`common-core`: argument checks, builders, mutable holders, object proxies; `common-collection`: sorted array lists, series keyed by date, typed maps, views) and, for its tests, soliscode-test (JUnit 6 contracts, breakable implementations, providers and assertions), with the shared build of soliscode-parent. Until #40 this project held those libraries as its modules `quant-core`, `quant-collection` and `quant-test` (the user's decision of 2026-11-05, #6; [architecture.md](architecture.md) section 1).
 
 It is a library: there is no application, server or command line. It is not released yet. [RELEASES.md](../../../RELEASES.md) has the version scheme.
 
@@ -44,9 +43,9 @@ The user set these goals in the design review of 2026-11-03 (#23). Each has a "s
 ## 4. Scope
 
 ### 4.1 Built
-The four modules in section 2, as imported on 2026-11-03. Every test passes (#2): 5,172 tests on 2026-11-03, after #5.
+The module in section 2. Every test passes (#2): 9,672 tests on 2026-11-08, after #40. The project was imported on 2026-11-03 with four modules; #40 moved three of them to soliscode-common and soliscode-test.
 
-Built by #3: Java 25, the enforcer, the coverage checks, the version scheme with local releases (`scripts/release/release.sh`), and the git hooks. Built by #4: Checkstyle and Javadoc as gates. Built by #5: ErrorProne and NullAway, with JSpecify nullness.
+Built by #3: Java 25, the enforcer, the coverage checks, the version scheme with local releases (`scripts/release/release.sh`), and the git hooks. Built by #4: Checkstyle and Javadoc as gates. Built by #5: ErrorProne and NullAway, with JSpecify nullness. Since #40 the gates and the versions are soliscode-parent's, which also adds a licence gate.
 
 ### 4.2 Designed
 The features, each designed in its task (the folders and labels in [features/README.md](../features/README.md)):
@@ -73,8 +72,8 @@ Designed in tasks of their own: price↔yield to each market's convention (#29, 
 ## 5. Constraints
 
 - Java 25 and Maven 3.9 or later (Built, #3; the enforcer refuses older).
-- Dependencies come from Maven Central only. Nothing depends on a path outside this repository or on another local project.
-- A module may depend only on the modules [architecture.md](architecture.md) section 2 allows.
+- Third-party dependencies come from Maven Central only. Nothing depends on a path outside this repository, or on another local project but the released SolisCode libraries: `com.soliscode` artifacts of soliscode-parent (with soliscode-build-tools), soliscode-common and soliscode-test, at a released version installed in `~/.m2`, never a snapshot (#40). A change this project needs in one of them is made there, in a task of that project, and released; then this project moves to the release.
+- A module may depend only on what [architecture.md](architecture.md) section 2 allows.
 
 ## 6. Quality requirements
 
@@ -97,18 +96,19 @@ The rules every change keeps:
 - **Values immutable.** Instruments, curves, quotes, schedules and results are immutable once built, and safe to share between threads. A type that is not says so in its Javadoc. The process-wide registries in `market.Symbols` ([architecture.md](architecture.md) section 1) are a known exception.
 - **Invalid input refused.** A public method refuses invalid arguments with an exception that names the argument, and does not return a wrong answer. `Objects.requireNonNull(x, "x")` names it. `Preconditions` does not yet: its messages say "value: -1 cannot be negative". Until it takes a name, give the check an explicit message.
 - **Analytics shown against an independent source.** A calculation gives the result its published convention defines, to a stated precision, and its tests show it against figures from an independent source.
-- **Collection contracts kept.** Every collection keeps the contract of the `java.util` interface it implements, shown by the contract tests in `quant-test`.
+- **Collection contracts kept.** Every collection keeps the contract of the `java.util` interface it implements, shown by the contract tests of soliscode-test.
 - **Public API recorded.** Before the first release, 0.1.1, public API may be broken freely by a task or feature design that calls for the break (the user's decision, #23); after it, a break is the user's decision. Either way each break is recorded in `RELEASES.md` ([java-conventions.md](../reference/java-conventions.md), "Public API").
 - **Tests.** Every public behaviour has a test. A bug fix comes with a test that failed before it.
 
 ## 7. Static-analysis gates
 
-Gates fail the build like a compile error; "the tests pass" is no substitute. `CLAUDE.md`, "Static-analysis gates", lists them with their state (Built or Designed) and the flags never to use. In short:
+Gates fail the build like a compile error; "the tests pass" is no substitute. `CLAUDE.md`, "Static-analysis gates", lists them with their state (Built or Designed) and the flags never to use. Since #40 every gate is soliscode-parent's, inherited ([build-and-test.md](../reference/build-and-test.md), "Gates"). In short:
 - **Checkstyle**, on main and test sources: Built (#4).
 - **Javadoc** with `doclint` all, failing on warnings: Built (#4).
 - **ErrorProne and NullAway** in every module, with JSpecify nullness: Built (#5).
 - **JaCoCo coverage checks**, one minimum per module: Built (#3).
 - **Maven enforcer**: Built (#3).
+- **Licences**: every dependency names an OSI-approved licence: Built (soliscode/soliscode-parent#3; here #40).
 
 ## 8. Anti-patterns
 
@@ -125,7 +125,7 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 | Criterion | State |
 |-----------|-------|
 | Every test passes | Yes (#2) |
-| Every gate in section 7 runs and passes in every module | Yes: the coverage checks and the enforcer (#3), Checkstyle and Javadoc (#4), ErrorProne and NullAway (#5) |
+| Every gate in section 7 runs and passes in every module | Yes: the coverage checks and the enforcer (#3), Checkstyle and Javadoc (#4), ErrorProne and NullAway (#5), all soliscode-parent's since #40, with its licence gate |
 | A first release, `0.1.1`, installed from a tag | Not yet |
 | Goal 1: one entry point answers every measure, with a value or the typed not-applicable error, for each instrument in scope under each model; a zero-volatility tree matches discounting | Not yet: designed in F-001 (#34) and F-004 (#37) |
 | Goal 2: every benchmark meets its feature's target (no allocation on the primitive path or a curve lookup, F-003's fit cost, F-005's scaling), and the benchmark gate passes | Not yet: the gate is #31, the targets F-001 (#34), #33, F-003 (#36) and F-005 (#38) |

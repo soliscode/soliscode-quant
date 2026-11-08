@@ -6,7 +6,7 @@ import java.time.Period;
 import java.time.temporal.TemporalUnit;
 import java.util.List;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 

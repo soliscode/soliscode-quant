@@ -156,7 +156,7 @@ public interface BondMarket extends Market {
     /**
      * Builder for {@link BondMarket} objects.
      */
-    class Builder implements com.soliscode.quant.core.builder.Builder<Builder, BondMarket> {
+    class Builder implements com.soliscode.common.core.builder.Builder<Builder, BondMarket> {
 
         private static final AtomicInteger ANONYMOUS_MARKET_NUMBER = new AtomicInteger();
 

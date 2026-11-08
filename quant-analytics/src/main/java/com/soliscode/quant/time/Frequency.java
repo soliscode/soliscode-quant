@@ -2,7 +2,7 @@ package com.soliscode.quant.time;
 
 import java.time.Period;
 
-import com.soliscode.quant.core.util.Preconditions;
+import com.soliscode.common.core.util.Preconditions;
 
 /**
  * An enumeration of the common frequencies. These can be used to describe any periodic event
