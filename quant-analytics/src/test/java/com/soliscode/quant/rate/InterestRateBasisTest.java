@@ -305,7 +305,7 @@ class InterestRateBasisTest implements RateDataProvider {
     }
 
     @ParameterizedTest(name = "{0}, {4}: compoundFactor[{1}, {2}] = {3}")
-    @MethodSource("rateTestCaseProvider")
+    @MethodSource("invertibleRateTestCaseProvider")
     public void testImpliedRate(@ArgumentsToRateData final RateData data) {
         InterestRateBasis basis = new InterestRateBasis(DayCounts.DEFAULT, data.getCompounding(),
                 data.getFrequency());
@@ -314,7 +314,7 @@ class InterestRateBasisTest implements RateDataProvider {
     }
 
     @ParameterizedTest(name = "{0}, {4}, {2} years: compoundFactor[{1}, LocalDate, LocalDate] = {3}")
-    @MethodSource("rateTestCaseProvider")
+    @MethodSource("invertibleRateTestCaseProvider")
     public void testImpliedRateForDates(@ArgumentsToRateData final RateData data) {
         InterestRateBasis basis = new InterestRateBasis(DayCounts.DEFAULT, data.getCompounding(),
                 data.getFrequency());

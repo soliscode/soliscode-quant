@@ -15,8 +15,10 @@ import static java.lang.Math.pow;
 /// edition, Pearson, 2018, section 4.2, "Measuring Interest Rates". The derivatives with respect to the rate given
 /// below follow from it by the power and chain rules. The compound and discount factors have one case outside the
 /// formula: when \\( 1 + r/n \\) is negative and the time is less than one compounding period, which has no real
-/// root, simple compounding is used instead ([CompoundingMethod#SIMPLE]). [#impliedRate(double, double, Frequency)]
-/// has its own, wider exception, given in its Javadoc.
+/// root, simple compounding is used instead ([CompoundingMethod#SIMPLE]). That case, and only that case, gives a
+/// negative factor within one period, so [#impliedRate(double, double, Frequency)] uses the simple rate for a
+/// negative factor within one period and the periodic rate otherwise: it is the inverse of the compound factor
+/// wherever that is periodic.
 ///
 /// Instances of `PeriodicCompounding` are immutable, so instead of instantiating a new
 /// instance, the constant defined in [CompoundingMethod] should be used (see
@@ -203,16 +205,18 @@ public class PeriodicCompounding implements Compounding {
      * - \\( n \\) = The number of times that interest is compounded per year
      * - \\( t \\) = The time in years
      *
-     * When that rate is negative and the time is less than one compounding period (\\( n t &lt; 1 \\)), the simple
-     * rate \\( (C - 1)/t \\) is returned instead. That is not the inverse of
-     * {@link #compoundFactor(double, double, Frequency)}, which compounds such a rate periodically unless
-     * \\( 1 + r/n \\) is negative.
+     * It is the inverse of {@link #compoundFactor(double, double, Frequency)} wherever that compounds periodically.
+     * When the compound factor is negative and the time is less than one compounding period
+     * (\\( 0 &lt; n t &lt; 1 \\)), which has no real root, the simple rate \\( (C - 1)/t \\) is returned instead:
+     * within one period only {@code compoundFactor}'s simple case, where \\( 1 + r/n \\) is negative, gives such a
+     * factor, so that is its inverse too. A factor \\( 0 \\le C &lt; 1 - n t \\) can come from either case; the
+     * periodic rate, the one with \\( 1 + r/n \\ge 0 \\), is returned for it.
      */
     @Override
     public final double impliedRate(final double compoundFactor, final double years, final Frequency frequency) {
         double periods = frequency.getTimesPerYear() * years;
-        double periodRate = pow(compoundFactor, 1.0 / periods) - 1.0;
-        if (periodRate < 0 && periods > 0 && periods < 1.0) {
+        if (compoundFactor < 0.0 && periods > 0.0 && periods < 1.0) {
+            // Within one period only compoundFactor's simple case gives a negative factor, which has no real root
             return CompoundingMethod.SIMPLE.impliedRate(compoundFactor, years, frequency);
         } else {
             return (pow(compoundFactor, 1.0 / periods) - 1.0) * frequency.getTimesPerYear();

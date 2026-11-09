@@ -107,4 +107,39 @@ public interface RateDataProvider {
             .of(simpleRateTestCaseProvider())
             .append(periodicRateTestCaseProvider());
     }
+
+    /**
+     * Provides the rows of {@link #rateTestCaseProvider()} whose rate is the one the compound factor implies. It
+     * leaves out a periodic row compounded simply, where 1 + r/n is negative and the time is less than one period
+     * (0 &lt; nt &lt; 1), whose factor is zero or more: a periodic rate gives the same factor, and
+     * {@link Compounding#impliedRate} returns that one (#41).
+     *
+     * @return test data.
+     */
+    static Stream<Arguments> invertibleRateTestCaseProvider() {
+        return rateTestCaseProvider().filter(RateDataProvider::isInvertible);
+    }
+
+    /**
+     * Provides the rows of {@link #periodicRateTestCaseProvider()} that {@link #invertibleRateTestCaseProvider()}
+     * keeps.
+     *
+     * @return test data.
+     */
+    static Stream<Arguments> invertiblePeriodicRateTestCaseProvider() {
+        return periodicRateTestCaseProvider().filter(RateDataProvider::isInvertible);
+    }
+
+    private static boolean isInvertible(final Arguments arguments) {
+        final Object[] row = arguments.get();
+        if (row[0] != CompoundingMethod.PERIODIC) {
+            return true;
+        }
+        final double rate = (Double) row[1];
+        final double years = (Double) row[2];
+        final double n = ((Frequency) row[3]).getTimesPerYear();
+        final double periods = n * years;
+        final double factor = (Double) row[4];
+        return !(1.0 + rate / n < 0.0 && periods > 0.0 && periods < 1.0 && factor >= 0.0);
+    }
 }
