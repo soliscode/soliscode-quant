@@ -37,9 +37,11 @@ public class DiscreteFactorPath<T> implements FactorPath<T> {
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Each value holds until the next, so the path is constant when it has at most one value.
      */
     @Override
     public boolean isConstant() {
-        return factorSeries.size() > 1;
+        return factorSeries.size() <= 1;
     }
 }

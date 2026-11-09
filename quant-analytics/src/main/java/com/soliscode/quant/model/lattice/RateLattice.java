@@ -143,7 +143,7 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
             double spotDiscount = rateCurve.discountFactor(0.0, childTime, 0.0);
 
             // Figure out the initial guess for the high rate for this lattice level
-            double forwardRate = rateCurve.forwardRate(time, childTime);
+            double forwardRate = rateCurve.forwardRate(time, childTime - time);
             if (nodes.length == 1) {
                 RateLatticeNode root = nodes[0];
                 root.setForwardRate(forwardRate);

@@ -50,13 +50,14 @@ public class DiscreteRatePath implements RatePath {
     }
 
     /**
-     * Determines if the rate path represents a constant rate.
+     * Determines if the rate path represents a constant rate. Each rate holds until the next, so the path is
+     * constant when it has at most one rate.
      *
      * @return {@code true} if the rate is constant, {@code false} if it is not.
      */
     @Override
     public boolean isConstant() {
-        return rateSeries.size() != 1;
+        return rateSeries.size() <= 1;
     }
 
     /**

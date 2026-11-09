@@ -29,8 +29,8 @@ public class DiscreteCurve implements Curve {
      * Fields constructor for {@code DiscreteCurve} objects.
      * @param pointsArg The curve points.
      * @param interpolatorArg The interpolator to use for values between the discrete points.
-     * @param lowerExtrapolatorArg The extrapolator to use for values above the highest discrete point.
-     * @param higherExtrapolatorArg The extrapolator to use for values below the lowest discrete point.
+     * @param lowerExtrapolatorArg The extrapolator to use for values below the lowest discrete point.
+     * @param higherExtrapolatorArg The extrapolator to use for values above the highest discrete point.
      * @throws NullPointerException if any of the arguments are null.
      */
     public DiscreteCurve(final List<Point> pointsArg, final Interpolator interpolatorArg,
@@ -45,8 +45,8 @@ public class DiscreteCurve implements Curve {
     /**
      * Constructor for a {@code DiscreteCurve} with no points.
      * @param interpolatorArg The interpolator to use for values between the discrete points.
-     * @param lowerExtrapolatorArg The extrapolator to use for values above the highest discrete point.
-     * @param higherExtrapolatorArg The extrapolator to use for values below the lowest discrete point.
+     * @param lowerExtrapolatorArg The extrapolator to use for values below the lowest discrete point.
+     * @param higherExtrapolatorArg The extrapolator to use for values above the highest discrete point.
      * @throws NullPointerException if any of the arguments are null.
      */
     public DiscreteCurve(final Interpolator interpolatorArg, final Extrapolator lowerExtrapolatorArg,
@@ -65,7 +65,7 @@ public class DiscreteCurve implements Curve {
                 // Interpolate
                 double interpolatedValue = interpolator.interpolate(i - 1, i, xValue);
                 return interpolatedValue;
-            } else if (i < 0) {
+            } else if (i == 0) {
                 return lowerExtrapolator.extrapolate(xValue);
             } else {
                 return higherExtrapolator.extrapolate(xValue);

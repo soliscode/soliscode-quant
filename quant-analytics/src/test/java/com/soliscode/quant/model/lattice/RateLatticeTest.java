@@ -55,8 +55,8 @@ public class RateLatticeTest {
                 Scenario.empty());
 
         assertThat(zeroRateCurve.forwardRate(0.0, 1.0)).isCloseTo(0.03500, within(accuracy));
-        assertThat(zeroRateCurve.forwardRate(1.0, 2.0)).isCloseTo(0.04523, within(accuracy));
-        assertThat(zeroRateCurve.forwardRate(2.0, 3.0)).isCloseTo(0.05580, within(accuracy));
+        assertThat(zeroRateCurve.forwardRate(1.0, 1.0)).isCloseTo(0.04523, within(accuracy));
+        assertThat(zeroRateCurve.forwardRate(2.0, 1.0)).isCloseTo(0.05580, within(accuracy));
 
         List<LocalDate> latticeDates = List.of(
             referenceDate,

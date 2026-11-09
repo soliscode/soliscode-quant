@@ -1,14 +1,18 @@
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.DoubleUnaryOperator;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.DimensionMismatchException;
+import org.apache.commons.math3.exception.MathIllegalArgumentException;
+import org.apache.commons.math3.exception.MathIllegalStateException;
 
 import com.soliscode.common.collection.series.Series;
 import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.math.ZeroAtValueFunction;
@@ -50,11 +54,56 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * <li>Repeat until all maturities are covered: Continue the process for all remaining fixed-income instruments,
  *     moving from shortest to longest maturity. This ensures that the entire term structure is accounted for.</li>
  * </ol>
+ * <h2>The solve for each knot</h2>
+ * Each instrument adds one knot to the curve, at its term's date (its maturity, for a term added by its bond). The
+ * knot's zero rate is solved so that the instrument's present value off the curve, at a z-spread of zero, equals its
+ * present value from its quote; the knots before it are fixed. The solver is
+ * {@link NewtonRaphsonWithBisectionSolver}, on zero rates from {@value #MIN_ZERO_RATE} to {@value #MAX_ZERO_RATE},
+ * to an absolute accuracy of {@value #KNOT_ACCURACY}, in at most {@value #KNOT_MAX_EVALS} evaluations. Its
+ * derivative is that of the present value with respect to the knot's zero rate, by a central difference of
+ * {@value #KNOT_STEP}: only the knot moves, not the whole curve.
+ * <p>
+ * Each quote is valued on the date it settles. Its trade date is backed out of the base date with the business days
+ * of its market's calendar ({@link #settlingOn(Quote, LocalDate)}), so a quote in a market that settles in business
+ * days settles on the base date when that is a business day.
+ * <p>
+ * Once the curve is built, every instrument is priced off it again, and must reprice to within
+ * {@link #REPRICING_TOLERANCE} of its present value. If no zero rate in the range reprices an instrument, the solver
+ * does not converge, or the curve does not reprice an instrument, the bootstrap throws
+ * {@link CurveBootstrapException}, naming the term's date, and returns no curve.
  *
  * @author evanbergstrom
  * @since 1.0.0
  */
 public final class CurveBootstrapCalculations {
+
+    /**
+     * The relative tolerance to which the bootstrapped curve reprices each input: the present value off the curve
+     * differs from the present value from the quote by at most this times the larger of that present value's
+     * magnitude and 1 ({@value}, 1e-8 per 100 of face value).
+     */
+    public static final double REPRICING_TOLERANCE = 1e-10;
+
+    /** The lowest zero rate a knot is solved for ({@value}): negative rates are allowed. */
+    public static final double MIN_ZERO_RATE = -0.10;
+
+    /** The highest zero rate a knot is solved for ({@value}). */
+    public static final double MAX_ZERO_RATE = 1.00;
+
+    /** The solver's absolute accuracy in a knot's zero rate ({@value}). */
+    public static final double KNOT_ACCURACY = 1e-12;
+
+    /**
+     * The most evaluations the solver makes for a knot ({@value}). An evaluation with the derivative prices the
+     * instrument three times, so a knot takes at most three times as many present values.
+     */
+    public static final int KNOT_MAX_EVALS = 100;
+
+    /** The step in a knot's zero rate for the central difference that gives the solver its derivative ({@value}). */
+    public static final double KNOT_STEP = 1e-7;
+
+    private static final SolverConfig KNOT_SOLVER_CONFIG =
+            new SolverConfig(KNOT_ACCURACY, KNOT_MAX_EVALS, MIN_ZERO_RATE, MAX_ZERO_RATE);
 
     private CurveBootstrapCalculations() {
     }
@@ -69,6 +118,7 @@ public final class CurveBootstrapCalculations {
      * @param termStructure the term structure of instruments to use to construct the curve.
      * @param scenario the market scenario to use.
      * @return a zero rate curve for the term structure.
+     * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
      */
     public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure,
             final Scenario scenario) {
@@ -88,61 +138,112 @@ public final class CurveBootstrapCalculations {
      * @param scenario the market scenario to use.
      * @param builder the builder to use to construct the underlying curve.
      * @return a zero rate curve for the term structure.
+     * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
      */
     public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure, final Scenario scenario,
             final Curve.Builder builder) {
         final LocalDate baseDate = termStructure.getBaseDate();
         final InterestRateBasis basis = termStructure.getBasis();
+        final List<Input> inputs = new ArrayList<>();
 
-        for (final Series.Point<LocalDate,YieldTerm> point : termStructure.getTerms()) {
-            final YieldTerm term = point.getValue();
-            final Bond bond = term.getInstrument();
-            final Symbol<ZeroRateCurve> discountCurveKey = bond.getMarket().getDiscountCurveSymbol();
-
-            // TODO: Instead of adjusting, we should check that the settle date matches the base date.
-            final LocalDate tradeDate = baseDate.minusDays(bond.getMarket().getDefaultSettleDelay());
-            Quote quote = term.getQuote().withTradeDate(tradeDate);
+        for (final Series.Point<LocalDate, YieldTerm> point : termStructure.getTerms()) {
+            final Bond bond = point.getValue().getInstrument();
+            final Quote quote = settlingOn(point.getValue().getQuote(), baseDate);
+            final Input input = new Input(point.getKey(), bond, bond.presentValueFromQuote(quote, scenario),
+                    Quote.ofZSpread(0.0, quote.getTradeDate(), quote.getSettleDate(), bond.getMarket()));
 
             final double years = basis.getDayCount().yearFraction(baseDate, point.getKey());
             final double yield = bond.yieldFromQuote(quote, scenario);
-            final double pv = bond.presentValueFromQuote(quote, scenario);
             builder.addPoint(years, yield);
 
-            final ZSpreadQuote zeroZSpread = Quote.ofZSpread(0.0, tradeDate, baseDate, bond.getMarket());
-
             // TODO: Avoid constructing the ZeroRateCurve for each iteration.
-            solveForZeroRate(pv, BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG, yield,
-                    new UnivariateDifferentiableFunction() {
-
-                @Override
-                public double value(final double zeroRate) {
-                    builder.setLastPoint(years, zeroRate);
-                    ZeroRateCurve zeroCurve = new ZeroRateCurve(builder.build(), basis, baseDate);
-                    Scenario scenarioWithCurve = scenario.overrideFactor(discountCurveKey, zeroCurve);
-                    return bond.presentValueFromZSpread(zeroZSpread, scenarioWithCurve);
-                }
-
-                @Override
-                public DerivativeStructure value(final DerivativeStructure zeroRate) throws DimensionMismatchException {
-                    builder.setLastPoint(years, zeroRate.getValue());
-                    ZeroRateCurve zeroCurve = new ZeroRateCurve(builder.build(), basis, baseDate);
-                    Scenario scenarioWithCurve = scenario.overrideFactor(discountCurveKey, zeroCurve);
-                    return bond.priceAnalysisFromZSpread(zeroZSpread, scenarioWithCurve)
-                            .getPresentValueDerivatives();
-                }
+            final double zeroRate = solveForKnot(input, yield, knotRate -> {
+                builder.setLastPoint(years, knotRate);
+                return input.presentValueOff(new ZeroRateCurve(builder.build(), basis, baseDate), scenario);
             });
+            builder.setLastPoint(years, zeroRate);
+            inputs.add(input);
         }
-        Curve curve = builder.build();
-        return new ZeroRateCurve(curve, basis, baseDate);
+
+        final ZeroRateCurve curve = new ZeroRateCurve(builder.build(), basis, baseDate);
+        for (final Input input : inputs) {
+            input.requireRepriced(curve, scenario);
+        }
+        return curve;
     }
 
-    private static double solveForZeroRate(final double presentValue, final SolverConfig solverConfig,
-            final double initialGuess, final UnivariateDifferentiableFunction pvFunction) {
+    /**
+     * Gives a quote the trade date from which it settles on the base date of a curve: the settle delay of the quote's
+     * market, in business days of that market's calendar, before the base date. The quote's market sets its settle
+     * date, so a market that settles in business days on the same calendar settles the quote on the base date when
+     * that is a business day.
+     *
+     * @param quote    the quote of an instrument of the term structure.
+     * @param baseDate the base date of the curve.
+     * @return the quote with that trade date.
+     */
+    static Quote settlingOn(final Quote quote, final LocalDate baseDate) {
+        final Market market = quote.getMarket();
+        return quote.withTradeDate(
+                market.getDefaultCalendar().minusBusinessDays(baseDate, market.getDefaultSettleDelay()));
+    }
 
-        NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(solverConfig.getAccuracy());
-        UnivariateDifferentiableFunction rootFunction = new ZeroAtValueFunction(presentValue, pvFunction);
-        double zSpread = solver.solve(solverConfig.getMaxEvals(), rootFunction, solverConfig.getMinValue(),
-                solverConfig.getMaxValue(), initialGuess);
-        return zSpread;
+    private static double solveForKnot(final Input input, final double yield, final DoubleUnaryOperator pvAtKnot) {
+        final UnivariateDifferentiableFunction pvFunction = new UnivariateDifferentiableFunction() {
+
+            @Override
+            public double value(final double zeroRate) {
+                return pvAtKnot.applyAsDouble(zeroRate);
+            }
+
+            // The present value and its derivative with respect to the knot's zero rate, by a central difference.
+            // The solver asks for the first derivative only; DerivativeStructure.compose refuses a higher order.
+            @Override
+            public DerivativeStructure value(final DerivativeStructure zeroRate) {
+                final double rate = zeroRate.getValue();
+                final double up = pvAtKnot.applyAsDouble(rate + KNOT_STEP);
+                final double down = pvAtKnot.applyAsDouble(rate - KNOT_STEP);
+                final double pv = pvAtKnot.applyAsDouble(rate);
+                return zeroRate.compose(pv, (up - down) / (2.0 * KNOT_STEP));
+            }
+        };
+
+        final NewtonRaphsonWithBisectionSolver solver =
+                new NewtonRaphsonWithBisectionSolver(KNOT_SOLVER_CONFIG.getAccuracy());
+        try {
+            return solver.solve(KNOT_SOLVER_CONFIG.getMaxEvals(),
+                    new ZeroAtValueFunction(input.presentValue(), pvFunction), KNOT_SOLVER_CONFIG.getMinValue(),
+                    KNOT_SOLVER_CONFIG.getMaxValue(), yield);
+        } catch (final MathIllegalArgumentException | MathIllegalStateException e) {
+            throw new CurveBootstrapException("Could not solve for a zero rate from " + MIN_ZERO_RATE + " to "
+                    + MAX_ZERO_RATE + " that reprices the instrument of the term at " + input.termDate()
+                    + " at its present value " + input.presentValue() + ": " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * An instrument of the term structure, with its present value from its quote.
+     *
+     * @param termDate     the term's date, where its knot is: the instrument's maturity, for a term added by its
+     *                     bond.
+     * @param bond         the instrument.
+     * @param presentValue its present value from its quote.
+     * @param zeroSpread   a z-spread quote of zero, on the quote's trade and settle dates, to price it off a curve.
+     */
+    private record Input(LocalDate termDate, Bond bond, double presentValue, ZSpreadQuote zeroSpread) {
+
+        double presentValueOff(final ZeroRateCurve curve, final Scenario scenario) {
+            return bond.presentValueFromZSpread(zeroSpread,
+                    scenario.overrideFactor(bond.getMarket().getDiscountCurveSymbol(), curve));
+        }
+
+        void requireRepriced(final ZeroRateCurve curve, final Scenario scenario) {
+            final double repriced = presentValueOff(curve, scenario);
+            if (!(Math.abs(repriced - presentValue) <= REPRICING_TOLERANCE * Math.max(Math.abs(presentValue), 1.0))) {
+                throw new CurveBootstrapException("The bootstrapped curve does not reprice the instrument of the term "
+                        + "at " + termDate + ": it prices it at " + repriced + ", not its present value " + presentValue
+                        + ", beyond the tolerance " + REPRICING_TOLERANCE);
+            }
+        }
     }
 }

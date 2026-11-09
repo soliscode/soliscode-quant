@@ -91,13 +91,12 @@ public class ZeroRateCurve extends AbstractRateCurve {
      * @return the discount factor to discount from the future date to the settlement date.
      */
     public final double discountFactor(final LocalDate settleDate, final LocalDate futureDate, final double spread) {
-        double rate = getAtDate(futureDate) + spread;
-        double discountFactor = getBasis().discountFactor(rate, settleDate, futureDate);
+        double discountFactor = getBasis().discountFactor(getAtDate(futureDate) + spread, getBaseDate(), futureDate);
         if (settleDate.isEqual(getBaseDate())) {
             return discountFactor;
         } else {
-            double compoundFactor = getBasis().compoundFactor(rate, getBaseDate(), settleDate);
-            return discountFactor / compoundFactor;
+            return discountFactor
+                * getBasis().compoundFactor(getAtDate(settleDate) + spread, getBaseDate(), settleDate);
         }
     }
 
@@ -124,13 +123,11 @@ public class ZeroRateCurve extends AbstractRateCurve {
      * @return the discount factor to discount from the future date to the settlement date.
      */
     public final double discountFactor(final double settleYears, final double futureYears, final double spread) {
-        double rate = getAtYear(futureYears) + spread;
-        double discountFactor = getBasis().discountFactor(rate, futureYears - settleYears);
+        double discountFactor = getBasis().discountFactor(getAtYear(futureYears) + spread, futureYears);
         if (settleYears == 0.0) {
             return discountFactor;
         } else {
-            double compoundFactor = getBasis().compoundFactor(rate, settleYears);
-            return discountFactor / compoundFactor;
+            return discountFactor * getBasis().compoundFactor(getAtYear(settleYears) + spread, settleYears);
         }
     }
 
@@ -146,56 +143,69 @@ public class ZeroRateCurve extends AbstractRateCurve {
      */
     public final DerivativeStructure discountFactor(final LocalDate settleDate, final LocalDate futureDate,
             final DerivativeStructure spread) {
-        DerivativeStructure rate = spread.add(getAtDate(futureDate));
-        DerivativeStructure discountFactor = getBasis().discountFactor(rate, settleDate, futureDate);
+        DerivativeStructure discountFactor = getBasis().discountFactor(spread.add(getAtDate(futureDate)), getBaseDate(),
+                futureDate);
         if (settleDate.isEqual(getBaseDate())) {
             return discountFactor;
         } else {
-            DerivativeStructure compoundFactor = getBasis().compoundFactor(rate, getBaseDate(), settleDate);
-            return discountFactor.divide(compoundFactor);
+            return discountFactor.multiply(
+                    getBasis().compoundFactor(spread.add(getAtDate(settleDate)), getBaseDate(), settleDate));
         }
     }
 
     /**
-     * Computes the forward rate at a time in the future for a given tenor rate. For example, to calculate the 3-year
-     * rate 2 years forward in the future:
+     * Computes the forward rate at a time in the future for a given tenor: the rate from {@code forwardYears} to
+     * {@code forwardYears + tenorYears}. For example, to calculate the 3-year rate 2 years forward in the future (the
+     * rate from 2 to 5 years):
      * ```java
      *     double rate = rateCurve.forwardRate(2.0, 3.0);
      * ```
-     * The rate is computed using the same basis as the original rate
+     * The rate is computed using the same basis as the original rate: with zero rates R(t), it is the rate F over the
+     * tenor for which compounding at R(start) to the start and then at F to the end gives the same factor as
+     * compounding at R(end) to the end.
      *
      * @param forwardYears The number of years forward to calculate the rate.
      * @param tenorYears   The tenor of the rate (i.e. 2Y rate, 3Y rate, 5Y rate, etc.)
      * @return The forward rate.
+     * @throws IllegalArgumentException if {@code tenorYears} is not greater than zero.
      */
     public double forwardRate(final double forwardYears, final double tenorYears) {
-        return getBasis().forwardRate(getAtYear(forwardYears), forwardYears, getAtYear(tenorYears), tenorYears);
+        requirePositiveTenor(tenorYears);
+        double endYears = forwardYears + tenorYears;
+        return getBasis().forwardRate(getAtYear(forwardYears), forwardYears, getAtYear(endYears), endYears);
     }
 
     /**
-     * Computes the forward rate at a time in the future for a given tenor date. The rate is computed using the same
-     * basis as the original rate.
+     * Computes the forward rate between two dates: the rate from {@code forwardDate} to {@code endDate}. The rate is
+     * computed using the same basis as the original rate.
      *
-     * @param forwardDate The forward date to calculate the rate for.
-     * @param tenorDate   The tenor date to calculate the rate for.
+     * @param forwardDate The forward date, where the rate starts.
+     * @param endDate     The date the rate ends.
      * @return The forward rate.
      */
-    public final double forwardRate(final LocalDate forwardDate, final LocalDate tenorDate) {
-        return getBasis().forwardRate(getBaseDate(), getAtDate(forwardDate), forwardDate, getAtDate(tenorDate),
-                tenorDate);
+    public final double forwardRate(final LocalDate forwardDate, final LocalDate endDate) {
+        return getBasis().forwardRate(getBaseDate(), getAtDate(forwardDate), forwardDate, getAtDate(endDate),
+                endDate);
     }
 
     /**
-     * Computes the forward rate at a time in the future for a given tenor year. The rate is computed using the same
-     * basis as the original rate.
+     * Computes the forward rate at a date in the future for a given tenor: the rate from {@code forwardDate} to
+     * {@code tenorYears} after it, in years of the curve's day count. The rate is computed using the same basis as
+     * the original rate.
      *
      * @param forwardDate The forward date to calculate the rate for.
-     * @param tenorYears   The tenor years to calculate the rate for.
+     * @param tenorYears  The tenor of the rate, in years.
      * @return The forward rate.
+     * @throws IllegalArgumentException if {@code tenorYears} is not greater than zero.
      */
     public final double forwardRate(final LocalDate forwardDate, final double tenorYears) {
-        double forwardYears = getBasis().getDayCount().yearFraction(getBaseDate(), forwardDate);
-        return getBasis().forwardRate(getAtYear(forwardYears), forwardYears, getAtYear(tenorYears), tenorYears);
+        return forwardRate(getBasis().getDayCount().yearFraction(getBaseDate(), forwardDate), tenorYears);
+    }
+
+    private static void requirePositiveTenor(final double tenorYears) {
+        if (!(tenorYears > 0.0)) {
+            throw new IllegalArgumentException("tenorYears must be greater than zero: " + tenorYears);
+        }
     }
 
     // public final ZeroRateCurve forwardCurveAtYears(final double forwardYears) {

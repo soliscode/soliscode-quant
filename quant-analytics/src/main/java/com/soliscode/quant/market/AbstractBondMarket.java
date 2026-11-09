@@ -164,6 +164,15 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
                 && Objects.equals(yieldConvention, other.yieldConvention);
     }
 
+    /// Only another `AbstractBondMarket` may equal a bond market: its [#equals(Object)] and [#hashCode()] compare the
+    /// bond market's own settings too.
+    /// @param other the other market
+    /// @return `true` if `other` is an `AbstractBondMarket`.
+    @Override
+    protected boolean canEqual(final Object other) {
+        return other instanceof AbstractBondMarket;
+    }
+
     /// Gets the string representation of the bond market object.
     ///
     /// @return the string representation if the object.
