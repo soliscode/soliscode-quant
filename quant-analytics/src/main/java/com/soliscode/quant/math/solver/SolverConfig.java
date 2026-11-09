@@ -10,21 +10,36 @@ import com.soliscode.common.core.util.Preconditions;
  */
 public class SolverConfig {
 
+    /**
+     * The maximum number of evaluations that {@link #SolverConfig(double)} sets: 10,000.
+     *
+     * <p>A bisection over the widest bounds, {@code -Double.MAX_VALUE} to {@code Double.MAX_VALUE}, halves a bracket
+     * just under 2<sup>1025</sup> wide down to the spacing of doubles near zero, {@code Double.MIN_VALUE} =
+     * 2<sup>-1074</sup>: about 2,100 halvings, each one evaluation. The default allows that and leaves room for the
+     * Newton steps of {@link NewtonRaphsonWithBisectionSolver}, which may shrink the bracket by less than half. An
+     * accuracy the solver cannot meet, one below the spacing of doubles near the root, then ends in a
+     * {@code TooManyEvaluationsException} after 10,000 evaluations rather than about 2<sup>31</sup>, as the
+     * constitution's bound on iterative methods requires.
+     */
+    public static final int DEFAULT_MAX_EVALS = 10_000;
+
     private final double accuracy;
     private final int maxEvals;
     private final double minValue;
     private final double maxValue;
 
     /**
-     * Creates a configuration with a specified accuracy but no limit on the number of evaluations or the value of the
-     * result: the bounds are {@code -Double.MAX_VALUE} and {@code Double.MAX_VALUE}, so a negative result is allowed.
-     * The solvers evaluate the function at both bounds, so it must not be NaN there; a function that is, such as a
-     * yield's discount factor {@code (1 + y)^-t}, needs explicit bounds.
+     * Creates a configuration with a specified accuracy, at most {@link #DEFAULT_MAX_EVALS} (10,000) evaluations, and
+     * no limit on the value of the result: the bounds are {@code -Double.MAX_VALUE} and {@code Double.MAX_VALUE}, so
+     * a negative result is allowed. The default is enough for a bisection over those bounds to converge, and bounds a
+     * solve whose accuracy cannot be met; {@link #DEFAULT_MAX_EVALS} says why. The solvers evaluate the function at
+     * both bounds, so it must not be NaN there; a function that is, such as a yield's discount factor
+     * {@code (1 + y)^-t}, needs explicit bounds.
      *
      * @param accuracyArg the required accuracy for the result.
      */
     public SolverConfig(final double accuracyArg) {
-        this(accuracyArg, Integer.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE);
+        this(accuracyArg, DEFAULT_MAX_EVALS, -Double.MAX_VALUE, Double.MAX_VALUE);
     }
 
     /**

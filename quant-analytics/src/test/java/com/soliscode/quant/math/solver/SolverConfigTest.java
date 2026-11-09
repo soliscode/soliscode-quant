@@ -2,6 +2,7 @@ package com.soliscode.quant.math.solver;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
+import org.apache.commons.math3.exception.TooManyEvaluationsException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,7 @@ public class SolverConfigTest {
         SolverConfig config = new SolverConfig(5.0);
 
         assertEquals(5.0, config.getAccuracy());
-        assertEquals(Integer.MAX_VALUE, config.getMaxEvals());
+        assertEquals(SolverConfig.DEFAULT_MAX_EVALS, config.getMaxEvals());
         assertEquals(-Double.MAX_VALUE, config.getMinValue());
         assertEquals(Double.MAX_VALUE, config.getMaxValue());
     }
@@ -64,6 +65,67 @@ public class SolverConfigTest {
     @DisplayName("The accuracy and max evals constructor's bounds admit a negative root")
     public void testAccuracyAndMaxEvalConstructorSolvesNegativeRoot() {
         assertEquals(Math.log(0.5), solve(new SolverConfig(1e-10, 100), expMinusHalf()), 1e-9);
+    }
+
+    /// A step function, -1 at and below `x` and 1 above, so the solver's root lies between `x` and the next double
+    /// above it. Its derivative is zero, so the solver bisects at every step. It counts its evaluations and fails the
+    /// test after `limit`, so a solve with no bound on its evaluations ends.
+    private static final class Step implements UnivariateDifferentiableFunction {
+        private final double x;
+        private final long limit;
+        private long evaluations;
+
+        Step(final double xArg, final long limitArg) {
+            this.x = xArg;
+            this.limit = limitArg;
+        }
+
+        private double count(final double at) {
+            evaluations++;
+            if (evaluations > limit) {
+                throw new AssertionError("more than " + limit + " evaluations");
+            }
+            return at <= x ? -1.0 : 1.0;
+        }
+
+        @Override
+        public double value(final double at) {
+            return count(at);
+        }
+
+        @Override
+        public DerivativeStructure value(final DerivativeStructure at) {
+            return new DerivativeStructure(1, 1, count(at.getValue()), 0.0);
+        }
+    }
+
+    @Test
+    @DisplayName("The accuracy constructor's default limits the evaluations")
+    public void testAccuracyConstructorDefaultMaxEvals() {
+        assertEquals(SolverConfig.DEFAULT_MAX_EVALS, new SolverConfig(5.0).getMaxEvals());
+        assertEquals(10_000, SolverConfig.DEFAULT_MAX_EVALS);
+    }
+
+    @Test
+    @DisplayName("A solve whose accuracy cannot be met stops at the default limit")
+    public void testUnmetAccuracyStopsAtDefaultLimit() {
+        // The doubles near 1 are 2.2e-16 apart, so a bracket around a root there never gets as narrow as 1e-20.
+        Step f = new Step(1.0, 1_000_000L);
+        assertThrows(TooManyEvaluationsException.class, () -> solve(new SolverConfig(1e-20), f));
+        assertEquals(SolverConfig.DEFAULT_MAX_EVALS, f.evaluations);
+    }
+
+    @Test
+    @DisplayName("The default limit lets bisection over every finite double converge to the spacing near zero")
+    public void testDefaultLimitAllowsWidestBisection() {
+        // From the start of zero the bracket is [0, Double.MAX_VALUE], just under 2^1024 wide. Halving it to the
+        // spacing of the subnormals, Double.MIN_VALUE = 2^-1074, takes 1024 + 1074 = 2098 bisections, each one
+        // evaluation, after the two ends and the start: 2101 evaluations, within the default.
+        double below = 1000 * Double.MIN_VALUE;
+        Step f = new Step(below, SolverConfig.DEFAULT_MAX_EVALS);
+        double root = solve(new SolverConfig(Double.MIN_VALUE), f);
+        assertEquals(below, root, Double.MIN_VALUE);
+        assertEquals(2101, f.evaluations);
     }
 
     @Test
