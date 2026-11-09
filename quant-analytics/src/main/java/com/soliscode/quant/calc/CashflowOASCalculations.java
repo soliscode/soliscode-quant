@@ -131,7 +131,7 @@ public final class CashflowOASCalculations {
                                       final Scenario scenario,
             final PriceConvention priceConvention) {
 
-        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvalautionsForModel(options, tradeDate,
+        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
                 optionConvention, lattice.getLevelDates());
 
         ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
@@ -199,7 +199,7 @@ public final class CashflowOASCalculations {
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
             final PriceConvention priceConvention) {
 
-        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvalautionsForModel(options, tradeDate,
+        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
                 optionConvention, lattice.getLevelDates());
         ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
                 scenario);
@@ -377,7 +377,7 @@ public final class CashflowOASCalculations {
         if (redemption.isEmpty() || !settleDate.isBefore(redemption.get().getDate())) {
             return 0.0;
         } else {
-            List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvalautionsForModel(options, tradeDate,
+            List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
                 optionConvention, lattice.getLevelDates());
             ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows,
                     settleDate,
@@ -440,7 +440,7 @@ public final class CashflowOASCalculations {
             final LocalDate settleDate, final double oas, final RateLattice lattice, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
 
-        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvalautionsForModel(options, tradeDate,
+        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
                 optionConvention, lattice.getLevelDates());
         ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
                 scenario);

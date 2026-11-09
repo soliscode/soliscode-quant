@@ -117,9 +117,9 @@ public class EmbeddedPutOptionTest {
 
         assertThat(option.equals("Not an Option")).isFalse();
 
-        EmbeddedFullCallOption otherPutOption = new EmbeddedFullCallOption(100.0,
+        EmbeddedFullCallOption callOption = new EmbeddedFullCallOption(100.0,
             new EuropeanOptionStyle(LocalDate.of(2020, 5, 17), 0), false);
-        assertThat(option.equals(otherPutOption)).isFalse();
+        assertThat(option.equals(callOption)).isFalse();
     }
 
     @ParameterizedTest
@@ -181,17 +181,17 @@ public class EmbeddedPutOptionTest {
             //           date,                      price, style,     pv,    strategy,
             //           original, current, exercised, cash, notional
             Arguments.of(LocalDate.of(2023, 5, 17), 100.0, american1, 98.0, ExerciseStrategy.OPTIMAL,
-                         100.0,    100.0,   true,      100.0, 100.0),  // in-the-money call.
+                         100.0,    100.0,   true,      100.0, 100.0),  // in-the-money put.
             Arguments.of(LocalDate.of(2023, 5, 17), 100.0, american1, 102.0,  ExerciseStrategy.OPTIMAL,
-                         100.0,    100.0,   false,       0.0,   0.0),  // out-of-the-money call
+                         100.0,    100.0,   false,       0.0,   0.0),  // out-of-the-money put
             Arguments.of(LocalDate.of(2023, 5, 17), 101.0, american1, 98.0, ExerciseStrategy.OPTIMAL,
-                         100.0,    100.0,   true,      101.0, 100.0),  // in-the-money premium call
+                         100.0,    100.0,   true,      101.0, 100.0),  // in-the-money premium put
             Arguments.of(LocalDate.of(2023, 5, 17), 101.0, american1, 102.5, ExerciseStrategy.OPTIMAL,
-                         100.0,    100.0,   false,       0.0,   0.0),  // out-of-the-money premium call
+                         100.0,    100.0,   false,       0.0,   0.0),  // out-of-the-money premium put
             Arguments.of(LocalDate.of(2023, 5, 17), 100.0, american1, 99.0, ExerciseStrategy.NEVER,
-                         100.0,    100.0,   false,       0.0,   0.0),  // in-the-money call, strategy=never
+                         100.0,    100.0,   false,       0.0,   0.0),  // in-the-money put, strategy=never
             Arguments.of(LocalDate.of(2023, 5, 17), 100.0, american1, 101.0,  ExerciseStrategy.ALWAYS,
-                         100.0,    100.0,   true,      100.0, 100.0)   // out-of-the-money call, strategy=always
+                         100.0,    100.0,   true,      100.0, 100.0)   // out-of-the-money put, strategy=always
         );
     }
 

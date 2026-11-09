@@ -26,7 +26,8 @@ public abstract class BondSpec<B extends Bond.Builder<B, I>, I extends Bond>
     ///
     /// @param builder The builder to set the values in.
     /// @param market  The market to take the values from.
-    protected void setDefaultsFromMarket(final Bond.Builder<B, I> builder, final BondMarket market) {
+    @Override
+    protected void setDefaultsFromMarket(final B builder, final BondMarket market) {
         super.setDefaultsFromMarket(builder, market);
         builder.setYieldBasis(market.getDefaultYieldBasis());
         builder.setFirstSettleDate(LocalDate.now(ZoneId.systemDefault()));

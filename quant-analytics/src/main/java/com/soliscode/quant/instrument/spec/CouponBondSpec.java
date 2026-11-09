@@ -21,7 +21,8 @@ public abstract class CouponBondSpec <B extends CouponBond.Builder<B, I>, I exte
     ///
     /// @param builder The builder to set the values in.
     /// @param market  The market to take the values from.
-    protected void setDefaultsFromMarket(final CouponBond.Builder<B, I> builder, final BondMarket market) {
+    @Override
+    protected void setDefaultsFromMarket(final B builder, final BondMarket market) {
         super.setDefaultsFromMarket(builder, market);
         builder.setRollConvention(market.getDefaultRollConvention());
         builder.setDateAdjustment(market.getDefaultDateAdjustment());

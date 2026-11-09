@@ -75,7 +75,7 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
      */
     @Override
     public Optional<LocalDate> maxDate() {
-        return Optional.ofNullable(cashflows.getLast().getDate());
+        return cashflows.isEmpty() ? Optional.empty() : Optional.of(cashflows.getLast().getDate());
     }
 
     /**

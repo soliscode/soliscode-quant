@@ -37,11 +37,13 @@ public abstract class InstrumentSpec<B extends Instrument.Builder<B, M, I>, M ex
     /// @return The instrument.
     public abstract I build(B builder);
 
-    /// Sets the market in the builder, and the market's default holiday calendar.
+    /// Sets the market in the builder, and the market's default holiday calendar. Each subclass overrides this
+    /// method to add its own defaults, calling it through `super` first, so a call through any of the base types
+    /// sets every default the specification has.
     ///
     /// @param builder The builder to set the values in.
     /// @param market  The market to take the values from.
-    protected void setDefaultsFromMarket(final Instrument.Builder<B, M, I> builder, final M market) {
+    protected void setDefaultsFromMarket(final B builder, final M market) {
         builder.setMarket(market);
         builder.setHolidayCalendar(market.getDefaultCalendar());
     }

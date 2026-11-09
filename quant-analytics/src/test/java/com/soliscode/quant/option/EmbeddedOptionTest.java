@@ -111,7 +111,7 @@ public class EmbeddedOptionTest {
     public void testRemainingEvaluationsForModelForEmptyDates() {
         List<EmbeddedOption> options = getOptionsList();
         List<LocalDate> modelDates = List.of();
-        List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvalautionsForModel(options, LocalDate.of(2020, 1, 17),
+        List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvaluationsForModel(options, LocalDate.of(2020, 1, 17),
                 OptionConventions.ALL_OPTIMAL, modelDates);
 
         assertThat(evals).isSorted();
@@ -122,7 +122,7 @@ public class EmbeddedOptionTest {
     public void testRemainingEvaluationsForModelForSingleDate() {
         List<EmbeddedOption> options = getOptionsList();
         List<LocalDate> modelDates = List.of(LocalDate.of(2020, 7, 17));
-        List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvalautionsForModel(options, LocalDate.of(2020, 1, 17),
+        List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvaluationsForModel(options, LocalDate.of(2020, 1, 17),
                 OptionConventions.ALL_OPTIMAL, modelDates);
 
         assertThat(evals).isSorted();
@@ -138,7 +138,7 @@ public class EmbeddedOptionTest {
 
         final List<EmbeddedOption> options = getOptionsList();
         List<LocalDate> modelDates = List.of(LocalDate.of(2020, 7, 17));
-        final List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvalautionsForModel(options,
+        final List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvaluationsForModel(options,
                 LocalDate.of(2020, 1, 17), noPuts, modelDates);
 
         assertThat(evals).isSorted();

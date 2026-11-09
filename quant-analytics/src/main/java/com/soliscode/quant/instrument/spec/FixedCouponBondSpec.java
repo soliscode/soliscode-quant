@@ -31,6 +31,7 @@ public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond
     ///
     /// @param builder The builder to set the values in.
     /// @param market  The market to take the values from.
+    @Override
     protected void setDefaultsFromMarket(final FixedCouponBond.Builder builder, final BondMarket market) {
         super.setDefaultsFromMarket(builder, market);
         builder.setOptionConvention(market.getDefaultOptionConvention());

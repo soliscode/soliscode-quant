@@ -10,6 +10,14 @@ import static java.lang.Math.pow;
 /// investment will grow over time  when interest is compounded. The more frequently interest is
 /// compounded, the faster an investment will grow.
 ///
+/// An amount invested for \\( t \\) years at an annual rate \\( r \\) compounded \\( n \\) times a year
+/// grows by the factor \\( (1 + r/n)^{n t} \\): J. C. Hull, *Options, Futures, and Other Derivatives*, 10th
+/// edition, Pearson, 2018, section 4.2, "Measuring Interest Rates". The derivatives with respect to the rate given
+/// below follow from it by the power and chain rules. The compound and discount factors have one case outside the
+/// formula: when \\( 1 + r/n \\) is negative and the time is less than one compounding period, which has no real
+/// root, simple compounding is used instead ([CompoundingMethod#SIMPLE]). [#impliedRate(double, double, Frequency)]
+/// has its own, wider exception, given in its Javadoc.
+///
 /// Instances of `PeriodicCompounding` are immutable, so instead of instantiating a new
 /// instance, the constant defined in [CompoundingMethod] should be used (see
 /// [CompoundingMethod#PERIODIC]).
@@ -41,7 +49,7 @@ public class PeriodicCompounding implements Compounding {
     /// {@inheritDoc}
     /// The formula for the compound factor is:
     ///
-    /// \\[ C = 1 + \\left(\\dfrac{r}{n}\\right)^{n t} \\]
+    /// \\[ C = \\left(1 + \\dfrac{r}{n}\\right)^{n t} \\]
     ///
     /// - \\( C \\) = The compounding factor
     /// - \\( r \\) = The annual interest rate
@@ -50,7 +58,7 @@ public class PeriodicCompounding implements Compounding {
     ///
     /// For example, to calculate the compound factor for a rate of 5% compounded semiannually over 3 years:
     /// ```java
-    ///     Compounding compounding = CompoundingMethods.PERIODIC;
+    ///     Compounding compounding = CompoundingMethod.PERIODIC;
     ///     double rate = 0.05;
     ///     double years = 3.0;
     ///     double c = compounding.compoundFactor(rate, years, Frequency.SEMIANNUAL);
@@ -80,21 +88,21 @@ public class PeriodicCompounding implements Compounding {
      *
      * The formula for the compound factor and its first two derivative are:
      *
-     * \\[ C = 1 + \\left(\\dfrac{r}{n}\\right)^{n t} \\]
-     * \\[ C' = \\frac{dC}{d r} = \\dfrac{n t\\cdot\\left(\\frac{r}{n}\\right)^{n t}}{r} \\]
+     * \\[ C = \\left(1 + \\dfrac{r}{n}\\right)^{n t} \\]
+     * \\[ C' = \\frac{dC}{d r} = t\\left(1 + \\dfrac{r}{n}\\right)^{n t - 1} \\]
      * \\[ C'' = \\frac{d^2 C}{d r^2}
-     *     = \\dfrac{n t\\cdot\\left(n t-1\\right)\\cdot\\left(\\frac{r}{n}\\right)^{n t}}{r^2} \\]
+     *     = \\dfrac{t\\left(n t - 1\\right)}{n}\\left(1 + \\dfrac{r}{n}\\right)^{n t - 2} \\]
      *
      * - \\( C \\) = The compounding factor
      * - \\( r \\) = The annual interest rate
      * - \\( n \\) = The number of times that interest is compounded per year
      * - \\( t \\) = The time in years
      *
-     * For example, to calculate the compound factor ands the first two derivatives for a rate of 5% compounded
+     * For example, to calculate the compound factor and its first two derivatives for a rate of 5% compounded
      * semiannually over 3 years:
      * ```java
-     *      Compounding compounding = CompoundingMethods.PERIODIC;
-     *      DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.05)
+     *      Compounding compounding = CompoundingMethod.PERIODIC;
+     *      DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.05);
      *      double years = 3.0;
      *      DerivativeStructure cd = compounding.compoundFactor(rate, years, Frequency.SEMIANNUAL);
      *      double c = cd.getValue();
@@ -132,7 +140,7 @@ public class PeriodicCompounding implements Compounding {
      *
      * For example, to calculate the discount factor for a rate of 5% compounded semiannually over 3 years:
      * ```java
-     *      Compounding compounding = CompoundingMethods.PERIODIC;
+     *      Compounding compounding = CompoundingMethod.PERIODIC;
      *      double rate = 0.05;
      *      double years = 3.0;
      *      double d = compounding.discountFactor(rate, years, Frequency.SEMIANNUAL);
@@ -140,7 +148,7 @@ public class PeriodicCompounding implements Compounding {
      * Then, to compute the value of a $100 cashflow  thee years in the future based upon the accrual rate above:
      * ```java
      *      double futureValue = 100.0;
-     *      double currentValue = currentValue * c;
+     *      double currentValue = futureValue * d;
      * ```
      * @throws NullPointerException if the {@code frequency} argument is null.
      */
@@ -155,13 +163,9 @@ public class PeriodicCompounding implements Compounding {
      * The formula for the discount factor and its first two derivative are:
      *
      * \\[ D = \\frac{1}{(1 + \\frac{r}{n})^{n t}} \\]
-     * \\[ D' = \\frac{d D}{d r}
-     *     = -\\dfrac{n t\\cdot\\left(\\frac{r}{n}\\right)^{n t}}
-     *       {r\\cdot\\left(\\left(\\frac{r}{n}\\right)^{n t}+1\\right)^2} \\]
-     * \\[ D' = \\frac{d^2 D}{d r^2}
-     *     = \\dfrac{n t\\cdot\\left(\\frac{r}{n}\\right)^{n t}\\,
-     *       \\left(\\left(n t+1\\right)\\cdot\\left(\\frac{}{n}\\right)^{n t}-n t+1\\right)}
-     *       {r^2\\cdot\\left(\\left(\\frac{r}{n}\\right)^{n t}+1\\right)^3} \\]
+     * \\[ D' = \\frac{d D}{d r} = -t\\left(1 + \\dfrac{r}{n}\\right)^{-n t - 1} \\]
+     * \\[ D'' = \\frac{d^2 D}{d r^2}
+     *     = \\dfrac{t\\left(n t + 1\\right)}{n}\\left(1 + \\dfrac{r}{n}\\right)^{-n t - 2} \\]
      *
      * Where:
      * - \\( D \\) = The discount factor
@@ -169,16 +173,16 @@ public class PeriodicCompounding implements Compounding {
      * - \\( n \\) = The number of times that interest is compounded per year
      * - \\( t \\) = The time in years
      *
-     * For example, to calculate the compound factor ands the first two derivatives for a rate of 5% compounded
+     * For example, to calculate the discount factor and its first two derivatives for a rate of 5% compounded
      * semiannually over 3 years:
      * ```java
-     *      Compounding compounding = CompoundingMethods.PERIODIC;
-     *      DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.05)
+     *      Compounding compounding = CompoundingMethod.PERIODIC;
+     *      DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.05);
      *      double years = 3.0;
-     *      DerivativeStructure cd = compounding.compoundFactor(rate, years, Frequency.SEMIANNUAL);
-     *      double c = cd.getValue();
-     *      double dCdr = cd.getPartialDerivative(1);
-     *      double dC2dr2 = cd.getPartialDerivative(2);
+     *      DerivativeStructure dd = compounding.discountFactor(rate, years, Frequency.SEMIANNUAL);
+     *      double d = dd.getValue();
+     *      double dDdr = dd.getPartialDerivative(1);
+     *      double dD2dr2 = dd.getPartialDerivative(2);
      * ```
      * @throws NullPointerException if the {@code annualRate} or {@code frequency} arguments are null.
      */
@@ -192,12 +196,17 @@ public class PeriodicCompounding implements Compounding {
      * {@inheritDoc}
      * The formula for the implied rate is:
      *
-     * \\[ r = (C^{1/{n t}} - 1) t \\]
+     * \\[ r = n\\left(C^{1/(n t)} - 1\\right) \\]
      *
      * - \\( r \\) = The implied annual interest rate
      * - \\( C \\) = The compounding factor
      * - \\( n \\) = The number of times that interest is compounded per year
      * - \\( t \\) = The time in years
+     *
+     * When that rate is negative and the time is less than one compounding period (\\( n t &lt; 1 \\)), the simple
+     * rate \\( (C - 1)/t \\) is returned instead. That is not the inverse of
+     * {@link #compoundFactor(double, double, Frequency)}, which compounds such a rate periodically unless
+     * \\( 1 + r/n \\) is negative.
      */
     @Override
     public final double impliedRate(final double compoundFactor, final double years, final Frequency frequency) {

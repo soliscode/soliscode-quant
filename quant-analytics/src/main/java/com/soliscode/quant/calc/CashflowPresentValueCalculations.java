@@ -111,8 +111,16 @@ public final class CashflowPresentValueCalculations {
     /// Calculate the present value of the cashflows remaining after the settlement date, discounted to the settlement
     /// date, without considering any embedded options.
     ///
+    /// The redemption date of the analysis is the date of the schedule's last principal payment. For a schedule with
+    /// no principal payment it is the schedule's last cashflow date, and for an empty schedule the settlement date;
+    /// no principal payment is added to the present value for them.
+    ///
+    /// The trade date does not change the result. It decides which embedded options are still to be considered, and
+    /// this method considers none; it is taken so that this method has the arguments of the calculations that do
+    /// consider options, such as `presentValueFromCashflows`, which falls back to this one when no option remains.
+    ///
     /// @param cashflows      the cashflows to value.
-    /// @param tradeDate      the date the bond is traded on.
+    /// @param tradeDate      the date the bond is traded on, which does not change the result.
     /// @param settleDate     the settlement date to discount the cashflows to.
     /// @param scenario       the market scenario to use to value uncertain cashflows.
     /// @param discountFactor the discount function to value the cashflows to the settlement date.
@@ -120,8 +128,8 @@ public final class CashflowPresentValueCalculations {
     public static PVAnalysis<Double> presentValueToMaturity(final CashflowSchedule cashflows,
             final LocalDate tradeDate, final LocalDate settleDate, final Scenario scenario,
             final BiFunction<LocalDate, LocalDate, Double> discountFactor) {
-                return presentValueToMaturity(Algebras.DOUBLE, 0.0, cashflows, settleDate, scenario, discountFactor);
-            }
+        return presentValueToMaturity(Algebras.DOUBLE, 0.0, cashflows, settleDate, scenario, discountFactor);
+    }
 
     private static <N> PVAnalysis<N> presentValueFromCashflows(final Algebra<N> algebra, final N zero,
             final CashflowSchedule cashflows, final LocalDate tradeDate, final LocalDate settleDate,
@@ -163,12 +171,12 @@ public final class CashflowPresentValueCalculations {
         N netPresentValue = zero;
         double remainingNotional = CashflowCalculations.remainingNotional(cashflows, settleDate, scenario);
 
-        // We will find the final redemption as we traverse the cashflow schedule. if we do not find one, we'll assume
-        // the remaining principal is redeemed on the last day of the schedule.
+        // The final redemption is the last principal payment. If there is none, the redemption date reported is the
+        // schedule's last day (the settle date for an empty schedule); no principal is added to the present value.
         Optional<PrincipalPayment> redemption = cashflows.finalRedemption();
         LocalDate finalRedemptionDate = redemption
             .map(Cashflow::getDate)
-            .orElse(settleDate);
+            .orElseGet(() -> cashflows.maxDate().orElse(settleDate));
 
         CashflowSchedule remainingCashflows = cashflows.remaining(settleDate, scenario);
         for (final Cashflow cf : remainingCashflows) {

@@ -396,7 +396,7 @@ public abstract class EmbeddedOption {
      * @param modelDates the dates the model will compute the present value for.
      * @return all the options evaluations in sorted order.
      */
-    public static List<EmbeddedOptionEval> remainingEvalautionsForModel(final List<EmbeddedOption> options,
+    public static List<EmbeddedOptionEval> remainingEvaluationsForModel(final List<EmbeddedOption> options,
             final LocalDate tradeDate, final OptionConvention convention, final List<LocalDate> modelDates) {
         final List<EmbeddedOptionEval> evals = options.stream()
                 .filter(opt -> opt.isRemaining(tradeDate) && convention.includeOption(opt, options))
