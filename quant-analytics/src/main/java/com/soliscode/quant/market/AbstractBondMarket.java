@@ -1,7 +1,11 @@
 package com.soliscode.quant.market;
 
 import java.util.Objects;
+import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
+import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.time.adjust.DateAdjustment;
@@ -24,6 +28,8 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     private final RollConvention defaultRollConvention;
     private final OptionConvention defaultOptionConvention;
     private final PriceConvention defaultPriceConvention;
+    @Nullable
+    private final YieldConvention yieldConvention;
 
     /// Fields constructor for `CustomBondMarket` objects. Consider using the builder
     /// [BondMarket.Builder] instead of calling this constructor.
@@ -80,6 +86,43 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
         this.defaultRollConvention = defaultRollConventionArg;
         this.defaultOptionConvention = defaultOptionConventionArg;
         this.defaultPriceConvention = defaultPriceConventionArg;
+        this.yieldConvention = null;
+    }
+
+    /// The fields constructor with a payment calendar and a yield convention (F-006).
+    ///
+    /// @param name                       the name of the market
+    /// @param defaultCalendarArg         the default holiday calendar
+    /// @param defaultPaymentCalendarArg  the calendar payments are made by
+    /// @param defaultSettleDelayArg      the days from trade to settlement
+    /// @param defaultYieldBasisArg       the basis of yields
+    /// @param defaultCouponRateBasisArg  the basis of coupons
+    /// @param defaultCallNoticeDaysArg   the days of notice before a call
+    /// @param dateAdjustmentArg          the adjustment of payment dates
+    /// @param defaultRollConventionArg   the roll convention of schedules
+    /// @param defaultOptionConventionArg the convention for embedded options
+    /// @param defaultPriceConventionArg  the convention for prices
+    /// @param yieldConventionArg         the market's yield convention, or `null` for day-count discounting
+    /// @throws NullPointerException if a calendar is `null`
+    public AbstractBondMarket(final String name, final Calendar defaultCalendarArg,
+            final Calendar defaultPaymentCalendarArg,
+            final int defaultSettleDelayArg, final InterestRateBasis defaultYieldBasisArg,
+            final InterestRateBasis defaultCouponRateBasisArg, final int defaultCallNoticeDaysArg,
+            final DateAdjustment dateAdjustmentArg, final RollConvention defaultRollConventionArg,
+            final OptionConvention defaultOptionConventionArg, final PriceConvention defaultPriceConventionArg,
+            @Nullable final YieldConvention yieldConventionArg) {
+        super(name);
+        this.defaultCalendar = Objects.requireNonNull(defaultCalendarArg, "defaultCalendar");
+        this.defaultPaymentCalendar = Objects.requireNonNull(defaultPaymentCalendarArg, "defaultPaymentCalendar");
+        this.defaultSettleDelay = defaultSettleDelayArg;
+        this.defaultYieldBasis = defaultYieldBasisArg;
+        this.defaultCouponRateBasis = defaultCouponRateBasisArg;
+        this.defaultCallNoticeDays = defaultCallNoticeDaysArg;
+        this.dateAdjustment = dateAdjustmentArg;
+        this.defaultRollConvention = defaultRollConventionArg;
+        this.defaultOptionConvention = defaultOptionConventionArg;
+        this.defaultPriceConvention = defaultPriceConventionArg;
+        this.yieldConvention = yieldConventionArg;
     }
 
     /// Provides a hash code for this object.
@@ -91,7 +134,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
         result = prime * result + Objects.hash(defaultCalendar, defaultPaymentCalendar, defaultSettleDelay,
                 defaultYieldBasis,
                 defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
-                defaultOptionConvention, defaultPriceConvention);
+                defaultOptionConvention, defaultPriceConvention, yieldConvention);
         return result;
     }
 
@@ -117,7 +160,8 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
                 && Objects.equals(dateAdjustment, other.dateAdjustment)
                 && Objects.equals(defaultRollConvention, other.defaultRollConvention)
                 && Objects.equals(defaultOptionConvention, other.defaultOptionConvention)
-                && defaultPriceConvention == other.defaultPriceConvention;
+                && defaultPriceConvention == other.defaultPriceConvention
+                && Objects.equals(yieldConvention, other.yieldConvention);
     }
 
     /// Gets the string representation of the bond market object.
@@ -131,7 +175,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
                 + ", defaultCouponRateBasis=" + defaultCouponRateBasis + ", defaultCallNoticeDays="
                 + defaultCallNoticeDays + ", dateAdjustment=" + dateAdjustment + ", defaultRollConvention="
                 + defaultRollConvention + ", defaultOptionConvention=" + defaultOptionConvention
-                + ", defaultPriceConvention=" + defaultPriceConvention + "]";
+                + ", defaultPriceConvention=" + defaultPriceConvention + ", yieldConvention=" + yieldConvention + "]";
     }
 
     /// {@inheritDoc}
@@ -192,5 +236,11 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     @Override
     public PriceConvention getDefaultPriceConvention() {
         return defaultPriceConvention;
+    }
+
+    /// {@inheritDoc}
+    @Override
+    public Optional<YieldConvention> getYieldConvention() {
+        return Optional.ofNullable(yieldConvention);
     }
 }

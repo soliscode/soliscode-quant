@@ -59,7 +59,9 @@ public class EmbeddedFullCallOption extends EmbeddedCallOption {
         if (!super.equals(obj)) {
             return false;
         }
-        return obj instanceof EmbeddedFullCallOption;
+        // A pre-refunding is a full call that is always exercised: it equals only another pre-refunding, on both sides.
+        return obj instanceof EmbeddedFullCallOption other
+                && (this instanceof EmbeddedPrerefunding) == (other instanceof EmbeddedPrerefunding);
     }
 
     /**

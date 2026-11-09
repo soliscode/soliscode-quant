@@ -12,6 +12,7 @@ import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.DiscountBondYieldCalculations;
 import com.soliscode.quant.calc.YieldAnalysis;
+import com.soliscode.quant.calc.convention.CouponTerms;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.market.BondMarket;
@@ -106,6 +107,10 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final double presentValueFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.presentValue(this, formula.get(), quote.getValue());
+        }
         return DiscountBondYieldCalculations.presentValueFromYield(getMaturityDate(), getOriginalNotional(),
                 quote.getValue(),
                 getYieldBasis(), quote.getSettleDate(), options, optionConvention);
@@ -120,6 +125,10 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final double priceFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.price(this, formula.get(), quote.getValue());
+        }
         return DiscountBondYieldCalculations.priceFromYield(getMaturityDate(), getOriginalNotional(), quote.getValue(),
                 getYieldBasis(), quote.getSettleDate(), options, getOptionConvention());
     }
@@ -129,6 +138,10 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final YieldAnalysis priceAnalysisFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.analysis(this, formula.get(), quote.getValue(), quote.getSettleDate());
+        }
         return DiscountBondYieldCalculations.priceFromYieldAnalysis(getMaturityDate(), getOriginalNotional(),
                 quote.getValue(),
                 getYieldBasis(), quote.getSettleDate(), options, getOptionConvention());
@@ -143,6 +156,10 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final double yieldFromPrice(final PriceQuote quote, final Scenario scneario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.yieldFromPrice(this, formula.get(), quote.getValue());
+        }
         return DiscountBondYieldCalculations.yieldFromPrice(getMaturityDate(), getOriginalNotional(), quote.getValue(),
                 getYieldBasis(), quote.getSettleDate(), options, getOptionConvention(),
                 BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
@@ -153,6 +170,11 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.analysis(this, formula.get(),
+                    MarketYields.yieldFromPrice(this, formula.get(), quote.getValue()), quote.getSettleDate());
+        }
         return DiscountBondYieldCalculations.yieldFromPriceAnalysis(getMaturityDate(), getOriginalNotional(),
                 quote.getValue(),
                 getYieldBasis(), quote.getSettleDate(), options, getOptionConvention(),
@@ -171,6 +193,15 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
     @Override
     public double accruedInterest(final LocalDate settleDate, final Scenario scenario) {
         return 0.0;
+    }
+
+    /// The bond's prices by its market's convention (F-006): a Treasury bill's investment rate (R-15), or a zero on
+    /// the semiannual grid of its convention (R-21), to the lower of call and maturity.
+    private Optional<MarketYields.Formula> formula(final LocalDate tradeDate, final LocalDate settleDate) {
+        return MarketYields.conventionOf(this).map(convention -> MarketYields.isBill(convention, this)
+                ? MarketYields.bill(this, settleDate)
+                : MarketYields.coupon(this, convention, CouponTerms.zeroCoupon(getFirstSettleDate(),
+                        getMaturityDate()), tradeDate, settleDate));
     }
 
     // ----------------------------------------------------------------------------------------------------------------

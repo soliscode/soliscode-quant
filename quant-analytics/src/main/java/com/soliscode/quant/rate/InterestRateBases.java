@@ -27,6 +27,12 @@ public final class InterestRateBases {
     public static final InterestRateBasis US_TREASURY_BOND = new InterestRateBasis(
         DayCounts.ACTUAL_ACTUAL_ICMA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
 
+    /// The interest rate basis for U.S. corporate and agency bonds: 30/360, semiannual. FINRA Rule 11620(b) (Uniform
+    /// Practice Code, "Basis of Interest") sets 30/360 for them, with a table of elapsed days that is the rule of
+    /// [com.soliscode.quant.time.daycount.Thirty360ISDADayCount] (F-006 R-09).
+    public static final InterestRateBasis US_CORPORATE_BOND = new InterestRateBasis(
+        DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
+
     private InterestRateBases() {
     }
 }

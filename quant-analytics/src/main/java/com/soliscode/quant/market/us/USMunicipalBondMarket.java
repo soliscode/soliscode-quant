@@ -1,5 +1,9 @@
 package com.soliscode.quant.market.us;
 
+import java.util.Optional;
+
+import com.soliscode.quant.calc.convention.MsrbConvention;
+import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.market.AbstractMarket;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.OptionConvention;
@@ -143,5 +147,15 @@ public class USMunicipalBondMarket extends AbstractMarket implements BondMarket 
     @Override
     public final PriceConvention getDefaultPriceConvention() {
         return PriceConvention.CLEAN_PRICE;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * F-006: MSRB Rule G-33.
+     */
+    @Override
+    public final Optional<YieldConvention> getYieldConvention() {
+        return Optional.of(MsrbConvention.INSTANCE);
     }
 }

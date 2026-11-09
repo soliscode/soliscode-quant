@@ -1,5 +1,7 @@
 package com.soliscode.quant.market;
 
+import com.soliscode.quant.market.us.USAgencyBondMarket;
+import com.soliscode.quant.market.us.USCorporateBondMarket;
 import com.soliscode.quant.market.us.USMunicipalBondMarket;
 import com.soliscode.quant.market.us.USTreasuryBondMarket;
 
@@ -43,6 +45,12 @@ public final class Markets {
 
     /** The U.S. Treasury Bond Market */
     public static final USTreasuryBondMarket US_TREASURY_BOND_MARKET = new USTreasuryBondMarket();
+
+    /** The U.S. Corporate Bond Market (F-006). */
+    public static final USCorporateBondMarket US_CORPORATE_BOND_MARKET = new USCorporateBondMarket();
+
+    /** The U.S. Agency Bond Market (F-006). */
+    public static final USAgencyBondMarket US_AGENCY_BOND_MARKET = new USAgencyBondMarket();
 
     private Markets() {
     }

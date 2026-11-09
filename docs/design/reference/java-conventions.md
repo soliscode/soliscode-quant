@@ -124,6 +124,7 @@ Built (#4), the other Checkstyle rules; soliscode-build-tools' `soliscode/checks
 - JUnit 6 (Jupiter), with AssertJ where it reads better. Built (#3): Surefire runs only `**/*Test.java`, and JUnit runs no abstract class. A test class ends in `Test`; an abstract base class of tests that ends in `Test` begins with `Abstract`; a helper that is not a test does not end in `Test` (`*Contract`, `*Support`, `*TestData`, `*Utils`).
 - A collection is tested with the contracts in soliscode-test (`com.soliscode:soliscode-test`, test scope; `quant-test` until #40): implement the contract interfaces for it rather than writing the same tests again.
 - No `Thread.sleep` in tests (Built, #4: Checkstyle).
+- A new bond type supports its market's yield convention (F-006, #29; constitution section 6): its price and yield follow the market's published formulas through `calc.convention` (or a new convention there, with its source cited in its Javadoc), and its tests reproduce the source's worked examples to the precision the source prints, or, where the source publishes none, work its formula step by step, each citing the source. No test holds market data copied from EMMA or TRACE (the user's decision, #29).
 - Parameterised tests (`@ParameterizedTest` with `@CsvSource` or `@MethodSource`) for tables of conventions and calculations, each row citing its source where the table does not.
 
 ## Errors and validation

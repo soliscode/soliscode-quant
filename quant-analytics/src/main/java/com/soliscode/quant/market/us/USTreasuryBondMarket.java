@@ -1,5 +1,9 @@
 package com.soliscode.quant.market.us;
 
+import java.util.Optional;
+
+import com.soliscode.quant.calc.convention.StreetConvention;
+import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.market.AbstractMarket;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.OptionConvention;
@@ -167,5 +171,15 @@ public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
     @Override
     public PriceConvention getDefaultPriceConvention() {
         return PriceConvention.CLEAN_PRICE;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * F-006: the street convention with actual days (31 CFR Part 356, Appendix B, "r" and "s").
+     */
+    @Override
+    public Optional<YieldConvention> getYieldConvention() {
+        return Optional.of(StreetConvention.US_TREASURY);
     }
 }

@@ -4,6 +4,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.jspecify.annotations.Nullable;
+
+import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
@@ -74,6 +77,35 @@ public class CustomBondMarket extends AbstractBondMarket {
     }
 
     /**
+     * Fields constructor for {@code CustomBondMarket} objects with a payment calendar and a yield convention (F-006).
+     * Consider using the builder {@link BondMarket.Builder} instead of calling this constructor.
+     *
+     * @param name the name of the market;
+     * @param defaultCalendar the default holiday calendar used by the market.
+     * @param defaultPaymentCalendar the holiday calendar whose business days payments are made on.
+     * @param defaultSettleDelay the number of days between trade and settlement.
+     * @param defaultYieldBasis the conventional basis used to compute the yield.
+     * @param defaultCouponRateBasis the basis used to compute interest payments.
+     * @param defaultCallNoticeDays the number of days a holder must be notified before a call is exercised.
+     * @param dateAdjustment the adjustment used when payments fall on holidays.
+     * @param defaultRollConvention the convention used when payments fall on the end of the month.
+     * @param defaultOptionConvention the convention used when considering embedded options during calculations.
+     * @param defaultPriceConvention the convention used when quoting the price.
+     * @param yieldConvention the market's yield convention, or {@code null} to discount by the yield basis.
+     * @throws NullPointerException if {@code defaultPaymentCalendar} is {@code null}.
+     */
+    public CustomBondMarket(final String name, final Calendar defaultCalendar, final Calendar defaultPaymentCalendar,
+            final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
+            final InterestRateBasis defaultCouponRateBasis, final int defaultCallNoticeDays,
+            final DateAdjustment dateAdjustment, final RollConvention defaultRollConvention,
+            final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention,
+            @Nullable final YieldConvention yieldConvention) {
+        super(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay, defaultYieldBasis,
+                defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
+                defaultOptionConvention, defaultPriceConvention, yieldConvention);
+    }
+
+    /**
      * Creates a builder for {@code CustomBondMarket} objects.
      * @return An instance of the builder.
      */
@@ -122,6 +154,8 @@ public class CustomBondMarket extends AbstractBondMarket {
         private Optional<RollConvention> defaultRollConventionOption;
         private Optional<OptionConvention> defaultOptionConventionOption;
         private Optional<PriceConvention> defaultPriceConventionOption;
+        private Optional<YieldConvention> yieldConventionOption;
+        private boolean yieldConventionSet;
 
         /**
          * Creates a builder for {@code CustomBondMarket} objects.
@@ -138,6 +172,7 @@ public class CustomBondMarket extends AbstractBondMarket {
             defaultRollConventionOption = Optional.empty();
             defaultOptionConventionOption = Optional.empty();
             defaultPriceConventionOption = Optional.empty();
+            yieldConventionOption = Optional.empty();
         }
 
         /**
@@ -157,6 +192,8 @@ public class CustomBondMarket extends AbstractBondMarket {
             defaultRollConventionOption = other.defaultRollConventionOption;
             defaultOptionConventionOption = other.defaultOptionConventionOption;
             defaultPriceConventionOption = other.defaultPriceConventionOption;
+            yieldConventionOption = other.yieldConventionOption;
+            yieldConventionSet = other.yieldConventionSet;
         }
 
         /**
@@ -176,6 +213,7 @@ public class CustomBondMarket extends AbstractBondMarket {
             defaultRollConventionOption = Optional.of(market.getDefaultRollConvention());
             defaultOptionConventionOption = Optional.of(market.getDefaultOptionConvention());
             defaultPriceConventionOption = Optional.of(market.getDefaultPriceConvention());
+            yieldConventionOption = market.getYieldConvention();
         }
 
         /**
@@ -217,7 +255,8 @@ public class CustomBondMarket extends AbstractBondMarket {
 
             return new CustomBondMarket(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay,
                     defaultYieldBasis, defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment,
-                    defaultRollConvention, defaultOptionConvention, defaultPriceConvention);
+                    defaultRollConvention, defaultOptionConvention, defaultPriceConvention,
+                    yieldConventionOption.orElse(null));
         }
 
         /**
@@ -269,6 +308,10 @@ public class CustomBondMarket extends AbstractBondMarket {
          * @return An instance of the builder.
          */
         public Builder setDefaultYieldBasis(final InterestRateBasis defaultYieldBasis) {
+            if (!yieldConventionSet
+                    && defaultYieldBasisOption.map(basis -> !basis.equals(defaultYieldBasis)).orElse(false)) {
+                yieldConventionOption = Optional.empty();
+            }
             this.defaultYieldBasisOption = Optional.of(defaultYieldBasis);
             return self();
         }
@@ -327,6 +370,20 @@ public class CustomBondMarket extends AbstractBondMarket {
          */
         public Builder setDefaultOptionConvention(final OptionConvention defaultOptionConvention) {
             this.defaultOptionConventionOption = Optional.of(defaultOptionConvention);
+            return self();
+        }
+
+        /**
+         * Sets the market's yield convention (F-006). A builder made from a market keeps the market's convention
+         * until a different yield basis is set, which clears it; a convention set here is never cleared.
+         *
+         * @param yieldConvention the yield convention
+         * @return An instance of the builder.
+         * @throws NullPointerException if {@code yieldConvention} is {@code null}
+         */
+        public Builder setYieldConvention(final YieldConvention yieldConvention) {
+            this.yieldConventionOption = Optional.of(Objects.requireNonNull(yieldConvention, "yieldConvention"));
+            this.yieldConventionSet = true;
             return self();
         }
 

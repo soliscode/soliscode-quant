@@ -72,9 +72,11 @@ It adds no Surefire, Javadoc, JaCoCo or Checkstyle configuration, and no plugin.
 
 ## Tests
 
-Built. 9,672 tests in `quant-analytics` on 2026-11-08, on JUnit 6.1.3 since #3, and every one passes: as many as `quant-analytics` ran on `main` before #40 (at `4b76c3a`). The 55 that failed at the import were fixed by #2, which gives the reason for each. Before #40 the project's other modules ran 1,226 more (1,139 in `quant-test`, 22 in `quant-core`, 65 in `quant-collection`), which now run in soliscode-test and soliscode-common.
+Built. 9,780 tests in `quant-analytics` on 2026-11-09 (9,672 on 2026-11-08, before #29), on JUnit 6.1.3 since #3, and every one passes: as many as `quant-analytics` ran on `main` before #40 (at `4b76c3a`). The 55 that failed at the import were fixed by #2, which gives the reason for each. Before #40 the project's other modules ran 1,226 more (1,139 in `quant-test`, 22 in `quant-core`, 65 in `quant-collection`), which now run in soliscode-test and soliscode-common.
 
 The parent's Surefire runs the classes named `**/*Test.java` and no others, and JUnit runs no abstract class. So a test class ends in `Test`, an abstract base class of tests that ends in `Test` begins with `Abstract` (`AbstractCalendarTest`), and a helper that is not a test does not end in `Test` (`*Contract`, `*Support`, `*TestData`, `*Utils`). Until #3, Surefire's `<includes>` held an `<exclude>` by mistake, which Maven read as one more include, of `**/Test*.java`, so helpers whose names began with `Test` ran as tests; #3 fixed it, and removed the empty `CashfowScheduleTest`.
+
+Built (#29): the price↔yield tests of F-006 ([features/006-market-yield-conventions](../features/006-market-yield-conventions/design.md), section 6) are part of the full verify: `calc.convention`'s tests, against 31 CFR 356 Appendix B's worked examples and each convention's formula worked step by step, and the bonds' and markets' tests that use them (`instrument.MarketYieldsTest`, `market.us.USCorporateBondMarketTest`, `market.YieldConventionBuilderTest`). They must stay green: later work (the pricing engine, #34; Hipparchus, #30; the benchmark work, #31) that changes a figure they hold has broken a market's convention, not the test.
 
 `mvn -Dmaven.test.failure.ignore=true install` shows every test's result past a failure. That flag is for looking only: no gate may use it.
 

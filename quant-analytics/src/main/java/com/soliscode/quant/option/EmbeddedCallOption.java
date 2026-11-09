@@ -23,7 +23,7 @@ public abstract class EmbeddedCallOption extends EmbeddedOption {
      *
      * @param priceArg       The price paid by the issuer to the holder of the instrument.
      * @param exerciseStyle  The exercise style to use when determining exercise and any resulting payments.
-     * @param isDefeased     {@code true} the call is still exercisable, {@code false} if it has been defeased.
+     * @param isDefeased     {@code true} if the call has been defeased and can no longer be exercised.
      */
     protected EmbeddedCallOption(final double priceArg, final OptionStyle exerciseStyle, final boolean isDefeased) {
         super(exerciseStyle, isDefeased);

@@ -96,6 +96,10 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public final double presentValueFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.presentValue(this, formula.get(), quote.getValue());
+        }
         return InterestAtMaturityBondYieldCalculations.presentValueFromYield(quote.getSettleDate(), quote.getValue(),
                 getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional());
     }
@@ -109,6 +113,10 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public double priceFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.price(this, formula.get(), quote.getValue());
+        }
         return InterestAtMaturityBondYieldCalculations.priceFromYield(quote.getSettleDate(), quote.getValue(),
                 getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional(),
                 getPriceConvention());
@@ -119,6 +127,10 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public YieldAnalysis priceAnalysisFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.analysis(this, formula.get(), quote.getValue(), quote.getSettleDate());
+        }
         return InterestAtMaturityBondYieldCalculations.priceFromYieldAnalysis(quote.getSettleDate(), quote.getValue(),
                 getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional(),
                 getPriceConvention());
@@ -133,6 +145,10 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public double yieldFromPrice(final PriceQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.yieldFromPrice(this, formula.get(), quote.getValue());
+        }
         return InterestAtMaturityBondYieldCalculations.yieldFromPrice(quote.getSettleDate(), quote.getValue(),
                 getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional(),
                 getPriceConvention());
@@ -143,6 +159,11 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
+        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
+        if (formula.isPresent()) {
+            return MarketYields.analysis(this, formula.get(),
+                    MarketYields.yieldFromPrice(this, formula.get(), quote.getValue()), quote.getSettleDate());
+        }
         return InterestAtMaturityBondYieldCalculations.yieldFromPriceAnalysis(quote.getSettleDate(), quote.getValue(),
                 getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional(),
                 getPriceConvention());
@@ -157,8 +178,20 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public double accruedInterest(final LocalDate settleDate, final Scenario scenario) {
+        if (settleDate.isBefore(getMaturityDate()) && !settleDate.isBefore(getFirstSettleDate())) {
+            final Optional<MarketYields.Formula> formula = formula(settleDate);
+            if (formula.isPresent()) {
+                return MarketYields.accrued(this, formula.get());
+            }
+        }
         return InterestAtMaturityBondYieldCalculations.accruedInterest(accrualRate, getOriginalNotional(),
             getFirstSettleDate(), settleDate);
+    }
+
+    /// The bond's prices by its market's convention (F-006 R-19): MSRB Rule G-33(b)(i)(A) on the issuer's basis.
+    private Optional<MarketYields.Formula> formula(final LocalDate settleDate) {
+        return MarketYields.conventionOf(this)
+                .map(convention -> MarketYields.interestAtMaturity(this, accrualRate, settleDate));
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -480,7 +513,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
             double offeringPrice = getOfferingYield().orElse(originalNotional);
 
             InterestRateBasis defaultYieldBasis = market.getDefaultYieldBasis();
-            DayCount yieldDayCount = getDayCount().orElse(defaultYieldBasis.getDayCount());
+            DayCount yieldDayCount = getYieldDayCount().orElse(defaultYieldBasis.getDayCount());
             Frequency yieldFrequency = getYieldFrequency().orElse(defaultYieldBasis.getFrequency());
             Compounding yieldCompounding = getYieldCompounding().orElse(defaultYieldBasis.getCompounding());
             InterestRateBasis yieldBasis = new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency);

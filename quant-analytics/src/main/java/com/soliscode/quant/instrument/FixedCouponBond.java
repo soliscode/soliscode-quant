@@ -11,6 +11,7 @@ import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.calc.YieldAnalysis;
+import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
@@ -203,6 +204,11 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      */
     @Override
     public double presentValueFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<YieldConvention> convention = MarketYields.conventionOf(this);
+        if (convention.isPresent()) {
+            return MarketYields.presentValue(this, formula(convention.get(), quote.getTradeDate(),
+                    quote.getSettleDate()), quote.getValue());
+        }
         return CashflowYieldCalculations.presentValueFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), getYieldBasis(), options, optionConvention, scenario);
     }
@@ -216,6 +222,11 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      */
     @Override
     public final double priceFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<YieldConvention> convention = MarketYields.conventionOf(this);
+        if (convention.isPresent()) {
+            return MarketYields.price(this, formula(convention.get(), quote.getTradeDate(), quote.getSettleDate()),
+                    quote.getValue());
+        }
         return CashflowYieldCalculations.priceFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), getYieldBasis(), options, optionConvention, getPriceConvention(), scenario);
     }
@@ -225,6 +236,11 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      */
     @Override
     public final YieldAnalysis priceAnalysisFromYield(final YieldQuote quote, final Scenario scenario) {
+        final Optional<YieldConvention> convention = MarketYields.conventionOf(this);
+        if (convention.isPresent()) {
+            return MarketYields.analysis(this, formula(convention.get(), quote.getTradeDate(),
+                    quote.getSettleDate()), quote.getValue(), quote.getSettleDate());
+        }
         return CashflowYieldCalculations.priceAnalysisFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), getYieldBasis(), options, optionConvention, getPriceConvention(), scenario);
     }
@@ -239,6 +255,11 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      */
     @Override
     public final double yieldFromPrice(final PriceQuote quote, final Scenario scenario) {
+        final Optional<YieldConvention> convention = MarketYields.conventionOf(this);
+        if (convention.isPresent()) {
+            return MarketYields.yieldFromPrice(this, formula(convention.get(), quote.getTradeDate(),
+                    quote.getSettleDate()), quote.getValue());
+        }
         return CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), getYieldBasis(), options, optionConvention, getPriceConvention(), scenario,
                 BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
@@ -249,6 +270,13 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      */
     @Override
     public final YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
+        final Optional<YieldConvention> convention = MarketYields.conventionOf(this);
+        if (convention.isPresent()) {
+            final MarketYields.Formula formula = formula(convention.get(), quote.getTradeDate(),
+                    quote.getSettleDate());
+            return MarketYields.analysis(this, formula, MarketYields.yieldFromPrice(this, formula, quote.getValue()),
+                    quote.getSettleDate());
+        }
         return CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), getYieldBasis(), options, optionConvention, getPriceConvention(), scenario,
                 BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
@@ -263,7 +291,18 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      */
     @Override
     public final double accruedInterest(final LocalDate settleDate, final Scenario scenario) {
+        final Optional<YieldConvention> convention = MarketYields.conventionOf(this);
+        if (convention.isPresent() && settleDate.isBefore(getMaturityDate())
+                && !settleDate.isBefore(getFirstSettleDate())) {
+            return MarketYields.accrued(this, formula(convention.get(), settleDate, settleDate));
+        }
         return CashflowCalculations.accruedFixedInterest(cashflows, settleDate);
+    }
+
+    /// The bond's prices by its market's convention (F-006).
+    private MarketYields.Formula formula(final YieldConvention convention, final LocalDate tradeDate,
+            final LocalDate settleDate) {
+        return MarketYields.coupon(this, convention, MarketYields.couponTerms(this), tradeDate, settleDate);
     }
 
     // ----------------------------------------------------------------------------------------------------------------

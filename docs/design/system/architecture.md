@@ -51,7 +51,7 @@ Designed, the changes to come:
 
 ## 3. Packages
 
-Built. Every package of `quant-analytics` is under `com.soliscode.quant`: the root `com.soliscode.quant`, and `calc`, `cashflows`, `instrument` (`.spec`, `.spec.us`, `.spec.us.municipal`, `.us`, `.us.municipal`), `market` (`.quote`, `.us`), `math` (`.algebra`, `.solver`), `model` (`.curve`, `.curve.interpolate`, `.lattice`, `.termstructure`), `option` (`.style`), `rate`, `schedule`, `time` (`.adjust`, `.calendar`, `.calendar.us`, `.calendar.western`, `.daycount`).
+Built. Every package of `quant-analytics` is under `com.soliscode.quant`: the root `com.soliscode.quant`, and `calc` (`.convention`, F-006, #29), `cashflows`, `instrument` (`.spec`, `.spec.us`, `.spec.us.municipal`, `.us`, `.us.municipal`), `market` (`.quote`, `.us`), `math` (`.algebra`, `.solver`), `model` (`.curve`, `.curve.interpolate`, `.lattice`, `.termstructure`), `option` (`.style`), `rate`, `schedule`, `time` (`.adjust`, `.calendar`, `.calendar.us`, `.calendar.western`, `.daycount`).
 
 The libraries it uses are in their own packages: soliscode-common's in `com.soliscode.common.core.*` and `com.soliscode.common.collection.*` (`com.soliscode.quant.core.*` and `.collection.*` until #40), soliscode-test's in `com.soliscode.test.*`.
 
