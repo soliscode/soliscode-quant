@@ -46,7 +46,7 @@ public class SifmaUSCalendarTest extends AbstractCalendarTest {
             Holidays.startingIn(USHolidays.JUNETEENTH, 2022),
             USHolidays.LABOR_DAY,
             USHolidays.COLUMBUS_DAY,
-            USHolidays.VETERANS_DAY,
+            Holidays.observedSundayToMonday(USHolidays.VETERANS_DAY),
             USHolidays.THANKSGIVING_DAY,
             USHolidays.CHRISTMAS_DAY
         );
@@ -123,8 +123,8 @@ public class SifmaUSCalendarTest extends AbstractCalendarTest {
         assertThat(getCalendar().isBusinessDay(date)).isFalse();
     }
 
-    /// SIFMA's dates for holidays on a weekend, and its other dated closes and non-closes, 2015 to 2027 (SIFMA's
-    /// *U.S. Holiday Archive*, *Historical Holiday Recommendations* and 2026-2027 *Holiday Schedule*).
+    /// SIFMA's dates for holidays on a weekend, and its other dated closes and non-closes, 1998 to 2027 (SIFMA's
+    /// *U.S. Holiday Archive*, *Historical Holiday Recommendations 1996 - 2019* and 2026-2027 *Holiday Schedule*).
     @ParameterizedTest(name = "{0}: business day {1}")
     @CsvSource({
         // Good Friday: a full close, and an early close only (2015, 2021, 2023), never a settlement day
@@ -132,13 +132,19 @@ public class SifmaUSCalendarTest extends AbstractCalendarTest {
         // Juneteenth: no close in 2021 (a Saturday, before SIFMA's schedule had it), then from 2022
         "2021-06-18, true", "2022-06-20, false", "2023-06-19, false", "2025-06-19, false", "2027-06-18, false",
         // Independence Day on a Saturday closes the Friday before, on a Sunday the Monday after
-        "2020-07-03, false", "2026-07-03, false", "2021-07-05, false", "2027-07-05, false",
+        "1998-07-03, false", "2009-07-03, false", "2020-07-03, false", "2026-07-03, false",
+        "1999-07-05, false", "2004-07-05, false", "2010-07-05, false", "2021-07-05, false", "2027-07-05, false",
         // Christmas on a Saturday and on a Sunday
-        "2021-12-24, false", "2027-12-24, false", "2022-12-26, false",
+        "1999-12-24, false", "2004-12-24, false", "2010-12-24, false", "2021-12-24, false", "2027-12-24, false",
+        "2005-12-26, false", "2011-12-26, false", "2022-12-26, false",
         // New Year's Day on a Saturday closes no weekday; on a Sunday, the Monday after
-        "2021-12-31, true", "2027-12-31, true", "2017-01-02, false", "2023-01-02, false",
-        // Veterans Day on a Saturday closes no weekday; a full close on a weekday; Columbus Day every year
-        "2017-11-10, true", "2023-11-10, true", "2022-11-11, false", "2027-11-11, false",
+        "2004-12-31, true", "2010-12-31, true", "2021-12-31, true", "2027-12-31, true",
+        "2006-01-02, false", "2012-01-02, false", "2017-01-02, false", "2023-01-02, false",
+        // Veterans Day on a Saturday closes no weekday, on a Sunday the Monday after; a full close on a weekday;
+        // Columbus Day every year
+        "2000-11-10, true", "2006-11-10, true", "2017-11-10, true", "2023-11-10, true",
+        "2001-11-12, false", "2007-11-12, false", "2012-11-12, false", "2018-11-12, false",
+        "2022-11-11, false", "2027-11-11, false",
         "2016-10-10, false", "2023-10-09, false", "2027-10-11, false"})
     void publishedWeekendRules(final LocalDate date, final boolean businessDay) {
         assertThat(getCalendar().isBusinessDay(date)).isEqualTo(businessDay);
