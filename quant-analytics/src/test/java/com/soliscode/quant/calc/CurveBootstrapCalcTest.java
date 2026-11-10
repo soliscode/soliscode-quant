@@ -244,4 +244,31 @@ public class CurveBootstrapCalcTest {
         assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(2019, 10, 31));
         assertThat(quote.getSettleDate()).isEqualTo(monday);
     }
+
+    @Test
+    @DisplayName("a quote in the default market settles on a Monday base date, traded on the Friday before")
+    void defaultMarketQuoteSettlesOnMondayBaseDate() {
+        // The default market settles T+1 in business days on the weekends-only calendar (T-0042). One business day
+        // before Monday 4 November 2019 is Friday 1 November, and T+1 from it is the Monday. Until T-0042 the
+        // default market settled in calendar days, so the Friday trade settled on Saturday 2 November.
+        LocalDate monday = LocalDate.of(2019, 11, 4);
+        Quote quote = CurveBootstrapCalculations.settlingOn(
+            Quote.ofYield(0.03, LocalDate.of(2019, 1, 2), Markets.DEFAULT_MARKET), monday);
+        assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(2019, 11, 1));
+        assertThat(quote.getSettleDate()).isEqualTo(monday);
+    }
+
+    @Test
+    @DisplayName("default-market quotes on a Monday base date give the closed-form zero rates")
+    void mondayBaseDateWithDefaultMarketQuotes() {
+        LocalDate monday = LocalDate.of(2019, 11, 4);
+        double[] coupons = {0.030, 0.035, 0.040};
+        ZeroRateCurve curve = CurveBootstrapCalculations.bootstrapZeroRateCurve(
+            parTerms(ANNUAL, monday, Markets.DEFAULT_MARKET, coupons), Scenario.empty());
+        double[] zeroRates = closedFormZeroRates(coupons);
+        for (int n = 1; n <= coupons.length; n++) {
+            assertThat(curve.getAtYear(n)).as("zero rate at %d years", n)
+                .isCloseTo(zeroRates[n - 1], within(RATE_TOLERANCE));
+        }
+    }
 }

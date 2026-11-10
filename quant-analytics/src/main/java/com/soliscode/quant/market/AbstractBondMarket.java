@@ -44,6 +44,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     /// @param defaultRollConventionArg the convention used when payments fall on the end of the month.
     /// @param defaultOptionConventionArg the convention used when considering embedded options during calculations.
     /// @param defaultPriceConventionArg the convention used when quoting the price.
+    /// @throws IllegalArgumentException if `defaultSettleDelayArg` is negative.
     public AbstractBondMarket(final String name, final Calendar defaultCalendarArg,
             final int defaultSettleDelayArg, final InterestRateBasis defaultYieldBasisArg,
             final InterestRateBasis defaultCouponRateBasisArg, final int defaultCallNoticeDaysArg,
@@ -69,6 +70,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     /// @param defaultOptionConventionArg the convention used when considering embedded options during calculations.
     /// @param defaultPriceConventionArg the convention used when quoting the price.
     /// @throws NullPointerException if `defaultCalendarArg` or `defaultPaymentCalendarArg` is `null`.
+    /// @throws IllegalArgumentException if `defaultSettleDelayArg` is negative.
     public AbstractBondMarket(final String name, final Calendar defaultCalendarArg,
             final Calendar defaultPaymentCalendarArg,
             final int defaultSettleDelayArg, final InterestRateBasis defaultYieldBasisArg,
@@ -78,7 +80,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
         super(name);
         this.defaultCalendar = Objects.requireNonNull(defaultCalendarArg, "defaultCalendar");
         this.defaultPaymentCalendar = Objects.requireNonNull(defaultPaymentCalendarArg, "defaultPaymentCalendar");
-        this.defaultSettleDelay = defaultSettleDelayArg;
+        this.defaultSettleDelay = requireNonNegativeSettleDelay(defaultSettleDelayArg);
         this.defaultYieldBasis = defaultYieldBasisArg;
         this.defaultCouponRateBasis = defaultCouponRateBasisArg;
         this.defaultCallNoticeDays = defaultCallNoticeDaysArg;
@@ -104,6 +106,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     /// @param defaultPriceConventionArg  the convention for prices
     /// @param yieldConventionArg         the market's yield convention, or `null` for day-count discounting
     /// @throws NullPointerException if a calendar is `null`
+    /// @throws IllegalArgumentException if `defaultSettleDelayArg` is negative
     public AbstractBondMarket(final String name, final Calendar defaultCalendarArg,
             final Calendar defaultPaymentCalendarArg,
             final int defaultSettleDelayArg, final InterestRateBasis defaultYieldBasisArg,
@@ -114,7 +117,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
         super(name);
         this.defaultCalendar = Objects.requireNonNull(defaultCalendarArg, "defaultCalendar");
         this.defaultPaymentCalendar = Objects.requireNonNull(defaultPaymentCalendarArg, "defaultPaymentCalendar");
-        this.defaultSettleDelay = defaultSettleDelayArg;
+        this.defaultSettleDelay = requireNonNegativeSettleDelay(defaultSettleDelayArg);
         this.defaultYieldBasis = defaultYieldBasisArg;
         this.defaultCouponRateBasis = defaultCouponRateBasisArg;
         this.defaultCallNoticeDays = defaultCallNoticeDaysArg;
@@ -251,5 +254,13 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     @Override
     public Optional<YieldConvention> getYieldConvention() {
         return Optional.ofNullable(yieldConvention);
+    }
+
+    // A market settles a whole number of business days after the trade (Market#getSettleDate), never before it.
+    private static int requireNonNegativeSettleDelay(final int defaultSettleDelay) {
+        if (defaultSettleDelay < 0) {
+            throw new IllegalArgumentException("defaultSettleDelay must not be negative: " + defaultSettleDelay);
+        }
+        return defaultSettleDelay;
     }
 }

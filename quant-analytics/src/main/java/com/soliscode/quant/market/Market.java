@@ -79,21 +79,33 @@ public interface Market {
     Symbol<FactorPath<Double>> getVolatilitySymbol();
 
     /**
-     * Gets the default settlement date for a trade date for the market.
+     * Gets the default settlement date for a trade date for the market: the market's default settle delay, in
+     * business days of its default calendar, after the trade date. See {@link #getSettleDate(LocalDate, int)}.
+     *
      * @param tradeDate the date the instrument is traded.
      * @return the date the instrument settles.
      */
     default LocalDate getSettleDate(final LocalDate tradeDate) {
-        return tradeDate.plusDays(getDefaultSettleDelay());
+        return getSettleDate(tradeDate, getDefaultSettleDelay());
     }
 
     /**
-     * Gets the default settlement date for a trade date for the market.
+     * Gets the settlement date for a trade date and a settle delay: the delay, in business days of the market's
+     * default calendar, after the trade date. Settlement is counted in business days in every market: regular-way
+     * settlement in US securities is "the first business day after the date of the contract" (SEC Rule 15c6-1(a),
+     * as amended in 2023, with compliance from 28 May 2024), and in municipal securities the first business day
+     * after the trade date (MSRB Rules G-12(b) and G-15(b), as amended effective 28 May 2024). A delay of zero
+     * settles on the trade date.
+     *
      * @param tradeDate the date the instrument is traded.
-     * @param settleDelay the number of days after the trade that settlement occurs.
+     * @param settleDelay the number of business days after the trade that settlement occurs.
      * @return the date the instrument settles.
+     * @throws IllegalArgumentException if {@code settleDelay} is negative.
      */
     default LocalDate getSettleDate(final LocalDate tradeDate, final int settleDelay) {
-        return tradeDate.plusDays(settleDelay);
+        if (settleDelay < 0) {
+            throw new IllegalArgumentException("settleDelay must not be negative: " + settleDelay);
+        }
+        return getDefaultCalendar().plusBusinessDays(tradeDate, settleDelay);
     }
 }

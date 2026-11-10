@@ -74,7 +74,7 @@ public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
      * <p>
      * The settlement convention for the U.S. Treasury market is known as T+1, which stands for "trade date plus one
      * business day." Under this convention, the settlement of U.S. Treasury trades occurs one business day after the
-     * trade date.
+     * trade date, on the SIFMA calendar. It is market practice: SEC Rule 15c6-1(a) exempts government securities.
      *
      * @return the value 1.
      */

@@ -33,8 +33,8 @@ import com.soliscode.quant.time.daycount.Thirty360ISDADayCount;
  */
 public class USMunicipalBondMarket extends AbstractMarket implements BondMarket {
 
-    /** Default number of days ({@value}) between the trade date and the settlement date. */
-    public static final int DEFAULT_SETTLE_DATE_OFFSET = 2;
+    /** Default number of business days ({@value}) between the trade date and the settlement date. */
+    public static final int DEFAULT_SETTLE_DATE_OFFSET = 1;
 
     /** Default number of days ({@value}) that a call notice must be issued before a call can be exercised. */
     public static final int DEFAULT_CALL_NOTICE_DAYS = 30;
@@ -66,11 +66,11 @@ public class USMunicipalBondMarket extends AbstractMarket implements BondMarket 
     /**
      * {@inheritDoc}
      * <p>
-     * The settlement convention for the U.S. municipal market is known as T+1, which stands for "trade date plus two
-     * business days." Under this convention, the settlement of U.S. municipal trades occurs two business days after
-     * the trade date.
+     * The settlement convention for the U.S. municipal market is T+1, "trade date plus one business day": regular-way
+     * municipal trades settle on the first business day after the trade date (MSRB Rules G-12(b) and G-15(b), as
+     * amended effective 28 May 2024; T+2 before then).
      *
-     * @return the settlement delay ({@value DEFAULT_SETTLE_DATE_OFFSET} days).
+     * @return the settlement delay ({@value DEFAULT_SETTLE_DATE_OFFSET} business day).
      */
     @Override
     public final int getDefaultSettleDelay() {

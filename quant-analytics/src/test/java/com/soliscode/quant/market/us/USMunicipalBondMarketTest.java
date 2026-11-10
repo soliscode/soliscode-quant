@@ -43,7 +43,8 @@ public class USMunicipalBondMarketTest {
 
     @Test
     public void testGetDefaultSettlementDateOffset() {
-        assertThat(market.getDefaultSettleDelay()).isEqualTo(2);
+        // T+1: MSRB Rules G-12(b) and G-15(b), as amended effective 28 May 2024 (T+2 before then).
+        assertThat(market.getDefaultSettleDelay()).isEqualTo(1);
     }
 
     @Test

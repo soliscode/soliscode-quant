@@ -38,6 +38,7 @@ public class CustomBondMarket extends AbstractBondMarket {
      * @param defaultRollConvention the convention used when payments fall on the end of the month.
      * @param defaultOptionConvention the convention used when considering embedded options during calculations.
      * @param defaultPriceConvention the convention used when quoting the price.
+     * @throws IllegalArgumentException if {@code defaultSettleDelay} is negative.
      */
     public CustomBondMarket(final String name, final Calendar defaultCalendar,
             final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
@@ -65,6 +66,7 @@ public class CustomBondMarket extends AbstractBondMarket {
      * @param defaultOptionConvention the convention used when considering embedded options during calculations.
      * @param defaultPriceConvention the convention used when quoting the price.
      * @throws NullPointerException if {@code defaultPaymentCalendar} is {@code null}.
+     * @throws IllegalArgumentException if {@code defaultSettleDelay} is negative.
      */
     public CustomBondMarket(final String name, final Calendar defaultCalendar, final Calendar defaultPaymentCalendar,
             final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
@@ -93,6 +95,7 @@ public class CustomBondMarket extends AbstractBondMarket {
      * @param defaultPriceConvention the convention used when quoting the price.
      * @param yieldConvention the market's yield convention, or {@code null} to discount by the yield basis.
      * @throws NullPointerException if {@code defaultPaymentCalendar} is {@code null}.
+     * @throws IllegalArgumentException if {@code defaultSettleDelay} is negative.
      */
     public CustomBondMarket(final String name, final Calendar defaultCalendar, final Calendar defaultPaymentCalendar,
             final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
@@ -236,6 +239,7 @@ public class CustomBondMarket extends AbstractBondMarket {
          * Creates an instance of {@link CustomBondMarket} based upon the values that have been set into the
          * builder.
          * @return An instance of {@code CustomBondMarket}.
+         * @throws IllegalArgumentException if the default settle delay is negative.
          */
         @Override
         public CustomBondMarket build() {

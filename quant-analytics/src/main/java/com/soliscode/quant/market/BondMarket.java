@@ -1,6 +1,5 @@
 package com.soliscode.quant.market;
 
-import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -130,11 +129,6 @@ public interface BondMarket extends Market {
      */
     default Optional<YieldConvention> getYieldConvention() {
         return Optional.empty();
-    }
-
-    @Override
-    default LocalDate getSettleDate(final LocalDate tradeDate) {
-        return getDefaultCalendar().plusBusinessDays(tradeDate, getDefaultSettleDelay());
     }
 
     /**
@@ -413,6 +407,7 @@ public interface BondMarket extends Market {
          * Creates an instance of {@link CustomBondMarket} based upon the values that have been set into the
          * builder.
          * @return An instance of {@code BondMarket}.
+         * @throws IllegalArgumentException if the default settlement date offset is negative.
          */
         @Override
         public BondMarket build() {

@@ -167,12 +167,12 @@ public class YieldQuoteTest {
         public void testMinimalBuilder() {
             YieldQuote quote = YieldQuote.builder()
                 .setYield(4.25)
-                .setTradeDate(LocalDate.of(20210, 5, 27))
+                .setTradeDate(LocalDate.of(2021, 5, 27))
                 .build();
 
             assertThat(quote.getValue()).isEqualTo(4.25);
-            assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(20210, 5, 27));
-            assertThat(quote.getSettleDate()).isEqualTo(LocalDate.of(20210, 5, 28));
+            assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(2021, 5, 27));
+            assertThat(quote.getSettleDate()).isEqualTo(LocalDate.of(2021, 5, 28));
             assertThat(quote.getMarket()).isEqualTo(Markets.defaultMarket());
         }
 
@@ -180,14 +180,14 @@ public class YieldQuoteTest {
         public void testMaximalBuilder() {
             YieldQuote quote = YieldQuote.builder()
                 .setYield(4.25)
-                .setTradeDate(LocalDate.of(20210, 5, 27))
-                .setSettleDate(LocalDate.of(20210, 5, 31))
+                .setTradeDate(LocalDate.of(2021, 5, 27))
+                .setSettleDate(LocalDate.of(2021, 5, 31))
                 .setMarket(Markets.US_TREASURY_BOND_MARKET)
                 .build();
 
             assertThat(quote.getValue()).isEqualTo(4.25);
-            assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(20210, 5, 27));
-            assertThat(quote.getSettleDate()).isEqualTo(LocalDate.of(20210, 5, 31));
+            assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(2021, 5, 27));
+            assertThat(quote.getSettleDate()).isEqualTo(LocalDate.of(2021, 5, 31));
             assertThat(quote.getMarket()).isEqualTo(Markets.US_TREASURY_BOND_MARKET);
         }
 
@@ -195,23 +195,25 @@ public class YieldQuoteTest {
         public void testBuilderWithSettleDelay() {
             YieldQuote quote = YieldQuote.builder()
                 .setYield(4.25)
-                .setTradeDate(LocalDate.of(20210, 5, 27))
+                .setTradeDate(LocalDate.of(2021, 5, 27))
                 .setSettleDelay(3)
                 .build();
 
             assertThat(quote.getValue()).isEqualTo(4.25);
-            assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(20210, 5, 27));
-            assertThat(quote.getSettleDate()).isEqualTo(LocalDate.of(20210, 5, 30));
+            assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(2021, 5, 27));
+            // T+3 in business days on the default market's weekends-only calendar (Market.getSettleDate, T-0042):
+            // Thursday 27 May 2021 settles on Friday 28 May, Monday 31 May, Tuesday 1 June.
+            assertThat(quote.getSettleDate()).isEqualTo(LocalDate.of(2021, 6, 1));
             assertThat(quote.getMarket()).isEqualTo(Markets.defaultMarket());
         }
 
         @Test
         public void testBuilderFromQuote() {
-            YieldQuote original = new YieldQuote(5.25, LocalDate.of(20210, 5, 27), Markets.defaultBondMarket());
+            YieldQuote original = new YieldQuote(5.25, LocalDate.of(2021, 5, 27), Markets.defaultBondMarket());
             YieldQuote copy = YieldQuote.builder(original).build();
             assertThat(copy).isEqualTo(original);
 
-            PriceQuote priceQuote = new PriceQuote(98.5, LocalDate.of(20210, 5, 27), Markets.defaultBondMarket());
+            PriceQuote priceQuote = new PriceQuote(98.5, LocalDate.of(2021, 5, 27), Markets.defaultBondMarket());
             PriceQuote copy2 = PriceQuote.builder(original).setPrice(98.5).build();
             assertThat(copy2).isEqualTo(priceQuote);
         }
@@ -236,7 +238,7 @@ public class YieldQuoteTest {
         public void testFailOnMissingPrice() {
             assertThrows(IncompleteBuilderException.class, () -> {
                 YieldQuote.builder()
-                    .setTradeDate(LocalDate.of(20210, 5, 27))
+                    .setTradeDate(LocalDate.of(2021, 5, 27))
                     .build();
             });
         }
