@@ -282,7 +282,7 @@ public final class CashflowYieldToWorstCalculations {
         double accrued = accruedInterest(cashflows, settleDate, Scenario.empty());
         double price = priceConvention.priceFromPresentValue(presentValue, accrued);
 
-        return new YieldAnalysis(pvD, price, yield, settleDate, redemptionDate, accrued);
+        return new YieldAnalysis(pvD, price, yield, settleDate, redemptionDate, redemptionPrice, accrued);
     }
 
     private static double yieldToRedemptionFromPrice(final CashflowSchedule cashflows, final double price,

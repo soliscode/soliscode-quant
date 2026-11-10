@@ -4,22 +4,26 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.calc.InterestAtMaturityBondYieldCalculations;
+import com.soliscode.quant.calc.CashflowCalculations;
+import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
+import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.rate.Compounding;
@@ -28,11 +32,23 @@ import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
+import com.soliscode.quant.time.daycount.IssueDateDayCount;
 
 /**
  * A bond that does not pay any coupons, and pays back the original principal and interest at the maturity date.
  * It differs from a zero coupon bond in that it is not sold at a discount, it is sold close to face value and
  * pays an additional amount of interest above the original face value at maturity.
+ * <p>
+ * Its cash flows are one interest payment, from the first settlement (issue) date to maturity, and the principal
+ * (F-006 design section 3.3, R-15). The interest paid and the interest accrued at settlement follow the accrual
+ * rate's basis ({@link FixedCoupon.AmountRule#COMPOUNDED}): the notional times its accrual factor from the issue date,
+ * so a {@code SIMPLE} basis pays MSRB Rule G-33(b)(i)(A)'s (DIR/B)&middot;R&middot;100 and a compounded one
+ * compounds. Where the caller gives the accrual no compounding, it takes the market convention's
+ * ({@link MarketConvention#getInterestAtMaturityAccrualCompounding()}), else the market's coupon basis's. Its price,
+ * yield and accrued interest are those of the cash-flow present value ({@link CashflowYieldCalculations}) on its
+ * yield basis (requirements D-1): under a {@code SIMPLE} yield basis on a day count measured from the issue date, the
+ * price is MSRB Rule G-33(b)(i)(A)'s P = [(RV + (DIR/B)&middot;R&middot;100) / (1 + ((DIR &minus; A)/B)&middot;Y)]
+ * &minus; (A/B)&middot;R&middot;100.
  *
  * @author evanbergstrom
  * @since 1.0.0
@@ -45,9 +61,12 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
     /** The cashflows paid to the holder of the bond over it's lifetime. */
     private final CashflowSchedule cashflows;
 
+    /** Whether the yield basis was given, rather than taken from the market's convention. */
+    private final boolean yieldBasisGiven;
+
     /**
-     * The field constructor for the bond. This constructor should not be called directly,
-     * and the {@link Builder} class should be used instead.
+     * The field constructor for the bond, with a yield basis given, which is used as given. This constructor should
+     * not be called directly, and the {@link Builder} class should be used instead.
      * @see InterestAtMaturityBond.Builder
      * @param market                Market the bonds trades in.
      * @param firstSettleDate       Date the bond can settle after issuance.
@@ -65,16 +84,65 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
                                   final Calendar calendar, final InterestRateBasis yieldBasis,
                                   final double offeringYield, final double offeringPrice,
                                           final PriceConvention priceConvention) {
-        super(market, firstSettleDate, maturityDate, calendar, yieldBasis, notional,
+        this(market, firstSettleDate, maturityDate, accrualRateArg, notional, calendar, Optional.of(yieldBasis),
+                offeringYield, offeringPrice, priceConvention);
+    }
+
+    /**
+     * The field constructor for the bond, which takes its yield basis from its market's convention when none is given
+     * (F-006 design section 3.3, requirements R-15). This constructor should not be called directly, and the
+     * {@link Builder} class should be used instead.
+     * <p>
+     * With no yield basis given, the bond takes its market convention's interest-at-maturity basis
+     * ({@link MarketConvention#getInterestAtMaturityBasis()}), made from its first settlement (issue) date and the
+     * accrual rate's day count and frequency: for the US markets {@code SIMPLE} on an {@link IssueDateDayCount}, so
+     * that the time from settlement to redemption is G-33(b)(i)(A)'s (DIR &minus; A)/B. A convention with none gives
+     * the market's default yield basis, as before F-006.
+     *
+     * @param market                Market the bonds trades in.
+     * @param firstSettleDate       Date the bond can settle after issuance, its issue date.
+     * @param maturityDate          Date the bond matures and the final principal payment is made.
+     * @param accrualRateArg        Interest accrual rate expressed as a decimal (e.g. 5% = 0.05).
+     * @param notional              Notional amount (face value) of the bond.
+     * @param calendar              Calendar used to define the business days for the market.
+     * @param yieldBasis            Basis used for computing the yield, or empty to take it from the market's
+     *                              convention.
+     * @param offeringYield         Yield of the bond based upon it;s offering price.
+     * @param offeringPrice         Price at issuance.
+     * @param priceConvention       The convention used to quote the price of the bond.
+     * @throws NullPointerException if an argument is {@code null}.
+     */
+    public InterestAtMaturityBond(final BondMarket market, final LocalDate firstSettleDate,
+                                  final LocalDate maturityDate, final FixedRate accrualRateArg, final double notional,
+                                  final Calendar calendar, final Optional<InterestRateBasis> yieldBasis,
+                                  final double offeringYield, final double offeringPrice,
+                                  final PriceConvention priceConvention) {
+        super(market, firstSettleDate, maturityDate, calendar,
+                interestAtMaturityBasis(market, firstSettleDate, accrualRateArg, yieldBasis), notional,
                 offeringYield, offeringPrice, priceConvention);
 
         List<Cashflow> listOfCashflows = List.of(
-                new FixedCoupon(accrualRateArg, firstSettleDate, maturityDate),
+                new FixedCoupon(accrualRateArg, firstSettleDate, maturityDate, FixedCoupon.AmountRule.COMPOUNDED),
                 new FullPrincipalPayment(maturityDate)
             );
 
         this.accrualRate = accrualRateArg;
         this.cashflows = CashflowSchedule.of(listOfCashflows, getOriginalNotional());
+        this.yieldBasisGiven = yieldBasis.isPresent();
+    }
+
+    // The yield basis given, or else the one the market's convention gives an interest-at-maturity bond; the choice is
+    // the convention's parameter, made when the bond is built (F-006 design section 3.3).
+    private static InterestRateBasis interestAtMaturityBasis(final BondMarket market, final LocalDate issueDate,
+            final FixedRate accrualRate, final Optional<InterestRateBasis> givenYieldBasis) {
+        Objects.requireNonNull(market, "market");
+        Objects.requireNonNull(issueDate, "firstSettleDate");
+        Objects.requireNonNull(accrualRate, "accrualRate");
+        return Objects.requireNonNull(givenYieldBasis, "yieldBasis").orElseGet(() -> market.getMarketConvention()
+                .getInterestAtMaturityBasis()
+                .map(rule -> rule.basisFor(issueDate, accrualRate.getBasis().getDayCount(),
+                        accrualRate.getBasis().getFrequency()))
+                .orElseGet(market::getDefaultYieldBasis));
     }
 
     /**
@@ -96,12 +164,8 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public final double presentValueFromYield(final YieldQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.presentValue(this, formula.get(), quote.getValue());
-        }
-        return InterestAtMaturityBondYieldCalculations.presentValueFromYield(quote.getSettleDate(), quote.getValue(),
-                getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional());
+        return CashflowYieldCalculations.presentValueFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
+                quote.getValue(), yieldBasisOf(quote), getOptions(), getOptionConvention(), scenario, discountTo());
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -113,13 +177,9 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public double priceFromYield(final YieldQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.price(this, formula.get(), quote.getValue());
-        }
-        return InterestAtMaturityBondYieldCalculations.priceFromYield(quote.getSettleDate(), quote.getValue(),
-                getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional(),
-                getPriceConvention());
+        return CashflowYieldCalculations.priceFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
+                quote.getValue(), yieldBasisOf(quote), getOptions(), getOptionConvention(), getPriceConvention(),
+                scenario, discountTo());
     }
 
     /**
@@ -127,13 +187,9 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public YieldAnalysis priceAnalysisFromYield(final YieldQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.analysis(this, formula.get(), quote.getValue(), quote.getSettleDate());
-        }
-        return InterestAtMaturityBondYieldCalculations.priceFromYieldAnalysis(quote.getSettleDate(), quote.getValue(),
-                getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional(),
-                getPriceConvention());
+        return CashflowYieldCalculations.priceAnalysisFromYield(cashflows, quote.getTradeDate(),
+                quote.getSettleDate(), quote.getValue(), yieldBasisOf(quote), getOptions(), getOptionConvention(),
+                getPriceConvention(), scenario, discountTo());
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -142,31 +198,51 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
 
     /**
      * {@inheritDoc}
+     * The yield is solved with the market convention's solver configuration.
      */
     @Override
     public double yieldFromPrice(final PriceQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.yieldFromPrice(this, formula.get(), quote.getValue());
-        }
-        return InterestAtMaturityBondYieldCalculations.yieldFromPrice(quote.getSettleDate(), quote.getValue(),
-                getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional(),
-                getPriceConvention());
+        return yieldFromPrice(quote, scenario, yieldSolverConfig());
     }
 
     /**
      * {@inheritDoc}
      */
     @Override
+    public double yieldFromPrice(final PriceQuote quote, final Scenario scenario, final SolverConfig solverConfig) {
+        return CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
+                quote.getValue(), getYieldBasis(), getOptions(), getOptionConvention(), getPriceConvention(), scenario,
+                solverConfig, discountTo());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public double yieldFromPrice(final PriceQuote quote, final InterestRateBasis basis, final Scenario scenario) {
+        return CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
+                quote.getValue(), Objects.requireNonNull(basis, "basis"), getOptions(), getOptionConvention(),
+                getPriceConvention(), scenario, yieldSolverConfig(), discountTo());
+    }
+
+    /**
+     * {@inheritDoc}
+     * The yield is solved with the market convention's solver configuration.
+     */
+    @Override
     public YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.analysis(this, formula.get(),
-                    MarketYields.yieldFromPrice(this, formula.get(), quote.getValue()), quote.getSettleDate());
-        }
-        return InterestAtMaturityBondYieldCalculations.yieldFromPriceAnalysis(quote.getSettleDate(), quote.getValue(),
-                getFirstSettleDate(), getMaturityDate(), accrualRate, getYieldBasis(), getOriginalNotional(),
-                getPriceConvention());
+        return yieldAnalysisFromPrice(quote, scenario, yieldSolverConfig());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario,
+            final SolverConfig solverConfig) {
+        return CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, quote.getTradeDate(),
+                quote.getSettleDate(), quote.getValue(), getYieldBasis(), getOptions(), getOptionConvention(),
+                getPriceConvention(), scenario, solverConfig, discountTo());
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -178,20 +254,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public double accruedInterest(final LocalDate settleDate, final Scenario scenario) {
-        if (settleDate.isBefore(getMaturityDate()) && !settleDate.isBefore(getFirstSettleDate())) {
-            final Optional<MarketYields.Formula> formula = formula(settleDate);
-            if (formula.isPresent()) {
-                return MarketYields.accrued(this, formula.get());
-            }
-        }
-        return InterestAtMaturityBondYieldCalculations.accruedInterest(accrualRate, getOriginalNotional(),
-            getFirstSettleDate(), settleDate);
-    }
-
-    /// The bond's prices by its market's convention (F-006 R-19): MSRB Rule G-33(b)(i)(A) on the issuer's basis.
-    private Optional<MarketYields.Formula> formula(final LocalDate settleDate) {
-        return MarketYields.conventionOf(this)
-                .map(convention -> MarketYields.interestAtMaturity(this, accrualRate, settleDate));
+        return CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -360,6 +423,11 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
             dayCountOption = Optional.of(bond.getAccrualRate().getBasis().getDayCount());
             accrualFrequencyOption = Optional.of(bond.getAccrualRate().getBasis().getFrequency());
             compoundingOption = Optional.of(bond.getAccrualRate().getBasis().getCompounding());
+            // A basis the bond took from its market's convention is the market's again, so that the copy takes it
+            // from the convention when it is built.
+            if (!((InterestAtMaturityBond) bond).yieldBasisGiven) {
+                setYieldBasisFromMarket(bond.getMarket().getDefaultYieldBasis());
+            }
         }
 
         /**
@@ -516,7 +584,11 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
             DayCount yieldDayCount = getYieldDayCount().orElse(defaultYieldBasis.getDayCount());
             Frequency yieldFrequency = getYieldFrequency().orElse(defaultYieldBasis.getFrequency());
             Compounding yieldCompounding = getYieldCompounding().orElse(defaultYieldBasis.getCompounding());
-            InterestRateBasis yieldBasis = new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency);
+            // A yield basis the caller set is used as given; any other is taken from the market's convention.
+            Optional<InterestRateBasis> yieldBasis = isYieldBasisGiven()
+                    ? Optional.of(new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency,
+                            getYieldFinalPeriodBasis().orElse(null)))
+                    : Optional.empty();
 
             InterestRateBasis defaultCouponBasis = market.getDefaultCouponRateBasis();
             double annualRate = getAnnualRate().orElseThrow(() ->
@@ -524,7 +596,9 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
 
             DayCount dayCount = getDayCount().orElse(defaultCouponBasis.getDayCount());
             Frequency accrualFrequency = getAccrualFrequency().orElse(defaultCouponBasis.getFrequency());
-            Compounding accrualCompounding = getCompounding().orElse(defaultCouponBasis.getCompounding());
+            // An accrual compounding the caller did not give is the market convention's, else the coupon basis's.
+            Compounding accrualCompounding = getCompounding().orElseGet(() -> market.getMarketConvention()
+                    .getInterestAtMaturityAccrualCompounding().orElse(defaultCouponBasis.getCompounding()));
 
             InterestRateBasis couponBasis = new InterestRateBasis(dayCount, accrualCompounding, accrualFrequency);
             FixedRate accrualRate = new FixedRate(annualRate, couponBasis);

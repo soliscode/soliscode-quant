@@ -57,7 +57,7 @@ public interface Cashflow extends Comparable<Cashflow> {
 
     /**
      * Determines if the cashflow is still pending at the provided date. If a cashflow has already occurred, it is no
-     * longer pending. Cashflows that occur on the date provided are not considered to be still pending.
+     * longer pending. Cashflows that occur on the date provided are still considered pending (the inclusive form).
      *
      * @param date The date to check the status of the cashflow on.
      * @return {@code true} if the cashflow is still pending, {@code false} if it is not.
@@ -81,7 +81,7 @@ public interface Cashflow extends Comparable<Cashflow> {
 
     /**
      * Determines if the cashflow has already occurred at the provided date. If a cashflow has already occurred, it is
-     * no longer pending. Cashflows that occur on the date provided are considered to have occurred.
+     * no longer pending. Cashflows that occur on the date provided are not considered to have occurred.
      *
      * @param date The date to check the status of the cashflow on.
      * @return {@code true} if the cashflow has occurred, {@code false} if it has not.

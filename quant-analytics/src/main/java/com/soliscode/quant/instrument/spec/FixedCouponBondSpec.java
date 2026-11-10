@@ -3,6 +3,7 @@ package com.soliscode.quant.instrument.spec;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.BondMarket;
@@ -26,15 +27,14 @@ public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond
     public FixedCouponBondSpec() {
     }
 
-    /// Sets the coupon bond defaults (see [CouponBondSpec]) and the market's default option convention in the
-    /// builder.
+    /// Sets the coupon bond defaults (see [CouponBondSpec]) in the builder, the market's default option convention
+    /// among them: the builder's `setMarket` sets it, so the specification and a caller's `setMarket` agree.
     ///
     /// @param builder The builder to set the values in.
     /// @param market  The market to take the values from.
     @Override
     protected void setDefaultsFromMarket(final FixedCouponBond.Builder builder, final BondMarket market) {
         super.setDefaultsFromMarket(builder, market);
-        builder.setOptionConvention(market.getDefaultOptionConvention());
     }
 
     @Override
@@ -57,7 +57,12 @@ public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond
         DayCount yieldDayCount = builder.getYieldDayCount().orElseThrow(missingField("YieldDayCount"));
         Frequency yieldFrequency = builder.getYieldFrequency().orElseThrow(missingField("YieldFrequency"));
         Compounding yieldCompounding = builder.getYieldCompounding().orElseThrow(missingField("YieldCompounding"));
-        InterestRateBasis yieldBasis = new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency);
+        // A yield basis the caller set is used as given; any other is taken from the market's convention when the
+        // bond is built (F-006 design section 4).
+        Optional<InterestRateBasis> yieldBasis = builder.isYieldBasisGiven()
+                ? Optional.of(new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency,
+                        builder.getYieldFinalPeriodBasis().orElse(null)))
+                : Optional.empty();
 
         Double originalNotional = builder.getOriginalNotional().orElseThrow(missingField("OriginalNotional"));
 
@@ -73,6 +78,6 @@ public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond
         return new FixedCouponBond(market, firstSettleDate, maturityDate, calendar, yieldBasis,
                 originalNotional, adjuster, couponRate, rollConvention, builder.getFirstRegularDate(),
                 builder.getLastRegularDate(), offeringYield, offeringPrice, priceConvention, unmodifiableOptions,
-                optionConvention);
+                optionConvention, builder.isCouponDayCountGiven());
     }
 }

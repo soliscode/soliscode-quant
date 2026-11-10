@@ -2,7 +2,6 @@ package com.soliscode.quant.instrument.spec;
 
 import com.soliscode.quant.instrument.CouponBond;
 import com.soliscode.quant.market.BondMarket;
-import com.soliscode.quant.rate.InterestRateBasis;
 
 /// The base class for coupon bond specifications.
 ///
@@ -16,8 +15,9 @@ public abstract class CouponBondSpec <B extends CouponBond.Builder<B, I>, I exte
     }
 
     /// Sets the bond defaults (see [BondSpec]) and the market's default roll convention and date adjustment in the
-    /// builder. The coupon frequency, compounding and day count are taken from the market's default coupon rate
-    /// basis.
+    /// builder. The coupon frequency, compounding and day count are the market's default coupon rate basis, which the
+    /// builder's `setMarket` sets as the market's, not the caller's, so that a bond paying on month ends can take its
+    /// market's month-end day count for its coupon periods (F-006 design section 3.1).
     ///
     /// @param builder The builder to set the values in.
     /// @param market  The market to take the values from.
@@ -26,10 +26,5 @@ public abstract class CouponBondSpec <B extends CouponBond.Builder<B, I>, I exte
         super.setDefaultsFromMarket(builder, market);
         builder.setRollConvention(market.getDefaultRollConvention());
         builder.setDateAdjustment(market.getDefaultDateAdjustment());
-
-        InterestRateBasis couponBasis = market.getDefaultCouponRateBasis();
-        builder.setCouponFrequency(couponBasis.getFrequency());
-        builder.setCouponCompounding(couponBasis.getCompounding());
-        builder.setCouponDayCount(couponBasis.getDayCount());
     }
 }

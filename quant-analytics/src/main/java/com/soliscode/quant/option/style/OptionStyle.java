@@ -38,6 +38,25 @@ public interface OptionStyle {
     int getNoticeDays();
 
     /**
+     * Gets the days of notice after trade: the number of days after the trade date before notice of exercise can
+     * first be given (F-006 requirements D-6). MSRB Rule G-15(a)(i)(A)(5)(c)(iv)(B) assumes "that a notice of call may
+     * be issued on the day after trade date", one day after trade; a market with no such rule has none. The earliest
+     * exercise date, the last notice date and the exercise dates all count it.
+     *
+     * @return the days of notice after trade, zero or more.
+     */
+    int getNoticeAfterTradeDays();
+
+    /**
+     * Gets a copy of this style with other days of notice after trade, every other field the same.
+     *
+     * @param noticeAfterTradeDays the days after the trade date before notice can first be given.
+     * @return the style with those days; this style if it already has them.
+     * @throws IllegalArgumentException if `noticeAfterTradeDays` is negative.
+     */
+    OptionStyle withNoticeAfterTradeDays(int noticeAfterTradeDays);
+
+    /**
      * Gets the dates on which the option can be exercised after the trade date. If an exercise date is equal to the
      * trade date, it will not be included. all the exercise date will be after the trade date, and after any
      * required notice period as defined by the {@link #getNoticeDays()} method.
@@ -68,17 +87,19 @@ public interface OptionStyle {
             List<LocalDate> modelDates);
 
     /**
-     * Gets the first date that the option could be called based solely upon the notice period.
+     * Gets the first date that the option could be exercised: the later of its initial exercise date and the trade
+     * date plus the days of notice after trade plus the notice days.
      *
      * @param tradeDate  the date the bond is traded.
-     * @return the earliest date that bond could be called after the notice period.
+     * @return the earliest date that bond could be called after the days of notice after trade and the notice period.
      */
     LocalDate getEarliestExerciseDate(LocalDate tradeDate);
 
     /**
-     * Gets the last day that notice of option exercise can be given before expiration.
+     * Gets the last trade date from which notice of exercise on the expiration date can still be given: the
+     * expiration date less the notice days and the days of notice after trade.
      *
-     * @return the last day that notice of option exercise can be given.
+     * @return the last trade date on which notice of option exercise can be given.
      */
     LocalDate getLastNoticeDate();
 }

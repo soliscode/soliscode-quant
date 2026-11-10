@@ -34,7 +34,20 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
      * @param noticeDays The number of days of notice before exercising the option.
      */
     public EuropeanOptionStyle(final LocalDate expirationDateArg, final int noticeDays) {
-        super(noticeDays);
+        this(expirationDateArg, noticeDays, 0);
+    }
+
+    /**
+     * Creates an instance of `EuropeanOptionStyle` with days of notice after trade.
+     *
+     * @param expirationDateArg The date that the option expires.
+     * @param noticeDays The number of days of notice before exercising the option.
+     * @param noticeAfterTradeDays The number of days after the trade date before notice can first be given.
+     * @throws IllegalArgumentException if `noticeDays` or `noticeAfterTradeDays` is negative.
+     */
+    public EuropeanOptionStyle(final LocalDate expirationDateArg, final int noticeDays,
+            final int noticeAfterTradeDays) {
+        super(noticeDays, noticeAfterTradeDays);
         Preconditions.notNull(expirationDateArg);
         this.expirationDate = expirationDateArg;
     }
@@ -74,7 +87,17 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
      */
     @Override
     public String toString() {
-        return "EuropeanOptionStyle [expirationDate=" + expirationDate + ", noticeDays=" + getNoticeDays() + "]";
+        return "EuropeanOptionStyle [expirationDate=" + expirationDate + ", noticeDays=" + getNoticeDays()
+                + ", noticeAfterTradeDays=" + getNoticeAfterTradeDays() + "]";
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public EuropeanOptionStyle withNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        return noticeAfterTradeDays == getNoticeAfterTradeDays() ? this
+                : new EuropeanOptionStyle(expirationDate, getNoticeDays(), noticeAfterTradeDays);
     }
 
     /**
@@ -180,7 +203,7 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
             BondMarket market = getAdder().getParent().getMarket().orElse(Markets.DEFAULT_BOND_MARKET);
             int noticeDays = getNoticeDays().orElseGet(market::getDefaultCallNoticeDays);
 
-            return new EuropeanOptionStyle(expirationDate, noticeDays);
+            return new EuropeanOptionStyle(expirationDate, noticeDays, getNoticeAfterTradeDays());
         }
     }
 }

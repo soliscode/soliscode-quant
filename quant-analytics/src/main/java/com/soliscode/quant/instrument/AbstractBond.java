@@ -2,6 +2,7 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.function.Function;
 
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.BondAnalysis;
@@ -12,8 +13,10 @@ import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.calc.OASAnalysis;
 import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.calc.ZSpreadAnalysis;
+import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.instrument.spec.BondSpec;
 import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -22,10 +25,12 @@ import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
 import com.soliscode.quant.market.quote.SpreadQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
+import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -570,6 +575,63 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         return false;
     }
 
+    /**
+     * The date each cash flow is discounted to, as the market convention says (F-006 requirements D-7): its
+     * scheduled date or its payment date.
+     *
+     * @return the function giving the date discounted to.
+     */
+    protected final Function<Cashflow, LocalDate> discountTo() {
+        return getMarket().getMarketConvention().getDiscountTo() == MarketConvention.DiscountTo.SCHEDULED_DATE
+            ? Cashflow::getScheduledDate : Cashflow::getDate;
+    }
+
+    /**
+     * The market convention's yield solver configuration (F-006 design section 3.7), used where the caller gives
+     * none: the convention's own, or {@link BondCalculations#DEFAULT_YIELD_SOLVER_CONFIG} where it sets none.
+     *
+     * @return the solver configuration.
+     */
+    protected final SolverConfig yieldSolverConfig() {
+        return marketYieldSolverConfig().orElse(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
+    }
+
+    /**
+     * The yield solver configuration the market convention sets, if any (F-006 design section 3.7): with one, a
+     * closed-form yield is bounded as a solved one is; with none, it is not, as before F-006.
+     *
+     * @return the market convention's solver configuration, or empty.
+     */
+    protected final Optional<SolverConfig> marketYieldSolverConfig() {
+        return getMarket().getMarketConvention().getYieldSolverConfig();
+    }
+
+    /**
+     * The basis a yield quote's yield is in: the basis it names, or else the bond's yield basis (F-006 design section
+     * 3.6).
+     *
+     * @param quote the yield quote.
+     * @return the basis of its yield.
+     */
+    protected final InterestRateBasis yieldBasisOf(final YieldQuote quote) {
+        return quote.getBasis().orElse(yieldBasis);
+    }
+
+    /**
+     * An option with its market's days of notice after trade (F-006 requirements D-6), given to it when the bond is
+     * built: an option whose style carries none of its own takes the market's; one whose style the caller gave some
+     * keeps them, as the caller's setting (requirements R-21).
+     *
+     * @param option the option.
+     * @param noticeAfterTradeDays the market convention's days of notice after trade.
+     * @return the option with the days of notice after trade.
+     */
+    protected static EmbeddedOption withMarketNoticeAfterTrade(final EmbeddedOption option,
+            final int noticeAfterTradeDays) {
+        return option.getExerciseStyle().getNoticeAfterTradeDays() == 0
+            ? option.withNoticeAfterTradeDays(noticeAfterTradeDays) : option;
+    }
+
     private static LocalDate settleDate(final LocalDate tradeDate, final LocalDate firstSettleDate,
             final Calendar holidayCalendar, final int settleDateOffset) {
 
@@ -669,6 +731,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         private Optional<Frequency> yieldFrequencyOption;
         private Optional<Compounding> yieldCompoundingOption;
         private Optional<PriceConvention> priceConventionOption;
+        private Optional<InterestRateBasis> yieldFinalPeriodBasisOption = Optional.empty();
+        private boolean yieldBasisGiven;
 
         /**
          * Create a builder with no field values set. Some mandatory fields must be set in order
@@ -703,6 +767,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             this.yieldFrequencyOption = other.yieldFrequencyOption;
             this.yieldCompoundingOption = other.yieldCompoundingOption;
             this.priceConventionOption = other.priceConventionOption;
+            this.yieldFinalPeriodBasisOption = other.yieldFinalPeriodBasisOption;
+            this.yieldBasisGiven = other.yieldBasisGiven;
         }
 
         /**
@@ -724,6 +790,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             this.yieldFrequencyOption = Optional.of(other.getYieldBasis().getFrequency());
             this.yieldCompoundingOption = Optional.of(other.getYieldBasis().getCompounding());
             this.priceConventionOption = Optional.of(other.getPriceConvention());
+            this.yieldFinalPeriodBasisOption = other.getYieldBasis().getFinalPeriodBasis();
+            this.yieldBasisGiven = true;
         }
 
         /**
@@ -742,9 +810,43 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         @Override
         public B setMarket(final BondMarket market) {
             super.setMarket(market);
-            setYieldBasis(market.getDefaultYieldBasis());
+            setYieldBasisFromMarket(market.getDefaultYieldBasis());
             setPriceConvention(market.getDefaultPriceConvention());
             return self();
+        }
+
+        /**
+         * Sets the yield basis to a market's default, so that the bond takes its yield basis from its market's
+         * convention when it is built ({@link #isYieldBasisGiven()} is then {@code false}; F-006 design section 4).
+         *
+         * @param yieldBasis the market's default yield basis
+         */
+        protected final void setYieldBasisFromMarket(final InterestRateBasis yieldBasis) {
+            this.yieldDayCountOption = Optional.of(yieldBasis.getDayCount());
+            this.yieldFrequencyOption = Optional.of(yieldBasis.getFrequency());
+            this.yieldCompoundingOption = Optional.of(yieldBasis.getCompounding());
+            this.yieldFinalPeriodBasisOption = yieldBasis.getFinalPeriodBasis();
+            this.yieldBasisGiven = false;
+        }
+
+        /**
+         * Whether the caller set the yield basis, or any part of it, since the market's defaults were set. A bond
+         * whose yield basis the caller gave uses it as given, with the final-period basis it holds, if any; any
+         * other takes its yield basis from its market's convention when it is built (F-006 design section 4).
+         *
+         * @return {@code true} if the caller set the yield basis
+         */
+        public boolean isYieldBasisGiven() {
+            return yieldBasisGiven;
+        }
+
+        /**
+         * The final-period basis of the yield basis the caller set ({@link InterestRateBasis#getFinalPeriodBasis()}).
+         *
+         * @return the final-period basis, or empty for none
+         */
+        public Optional<InterestRateBasis> getYieldFinalPeriodBasis() {
+            return yieldFinalPeriodBasisOption;
         }
 
         /**
@@ -789,6 +891,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             this.yieldDayCountOption = Optional.of(yieldBasis.getDayCount());
             this.yieldFrequencyOption = Optional.of(yieldBasis.getFrequency());
             this.yieldCompoundingOption = Optional.of(yieldBasis.getCompounding());
+            this.yieldFinalPeriodBasisOption = yieldBasis.getFinalPeriodBasis();
+            this.yieldBasisGiven = true;
             return self();
         }
 
@@ -798,6 +902,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         @Override
         public B setYieldDayCount(final DayCount dayCount) {
             this.yieldDayCountOption = Optional.of(dayCount);
+            this.yieldBasisGiven = true;
             return self();
         }
 
@@ -815,6 +920,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         @Override
         public B setYieldFrequency(final Frequency frequency) {
             this.yieldFrequencyOption = Optional.of(frequency);
+            this.yieldBasisGiven = true;
             return self();
         }
 
@@ -832,6 +938,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         @Override
         public final B setYieldCompounding(final Compounding compounding) {
             this.yieldCompoundingOption = Optional.of(compounding);
+            this.yieldBasisGiven = true;
             return self();
         }
 

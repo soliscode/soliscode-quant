@@ -1,22 +1,25 @@
 package com.soliscode.quant.market.us;
 
-import java.util.Optional;
-
-import com.soliscode.quant.calc.convention.MsrbConvention;
-import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.market.AbstractMarket;
 import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.YieldBasisRule;
+import com.soliscode.quant.market.ZeroCouponConvention;
+import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
+import com.soliscode.quant.time.daycount.DayCounts;
 import com.soliscode.quant.time.daycount.Thirty360ISDADayCount;
 
 /**
@@ -38,6 +41,35 @@ public class USMunicipalBondMarket extends AbstractMarket implements BondMarket 
 
     /** Default number of days ({@value}) that a call notice must be issued before a call can be exercised. */
     public static final int DEFAULT_CALL_NOTICE_DAYS = 30;
+
+    /// MSRB Rule G-33's convention (F-006 design section 4): time in coupon periods of G-33(e)'s 30/360 days, E counted
+    /// ("the number of days in the interest payment period in which the settlement date falls", G-33(b)), a short first
+    /// period measured in its own length from the dated date (G-33(b) with A and E counted in that period, the user's
+    /// decision of 2026-11-10, F-006 requirements R-17), simple
+    /// interest over the final period (G-33(b)(i)(B)(1)), accrued interest by 30/360 ISDA over 360 (G-33(a)),
+    /// discounting to the scheduled date, notice one day after trade (G-15(c)(iv)(B), notice "on the day after trade
+    /// date"), zeros compounded semiannually in half-years counted back from maturity (the MSRB's 1982 notice), with
+    /// simple interest over the final one, interest-at-maturity bonds accruing and yielding simple interest from the
+    /// issue date (G-33(b)(i)(A)), and a yield solver of 1e-12, 200 evaluations, yields from &minus;50% to 100%
+    /// (F-006 design section 3.7).
+    public static final MarketConvention MARKET_CONVENTION = MarketConvention.builder()
+        .setDiscountTime(MarketConvention.DiscountTime.COUPON_PERIODS)
+        .setPeriodLength(CouponPeriodDayCount.PeriodLength.COUNTED)
+        .setShortFirstPeriod(CouponPeriodDayCount.ShortFirstPeriod.OWN_LENGTH)
+        .setFinalPeriodCompounding(CompoundingMethod.SIMPLE)
+        .setAccrualDayCount(DayCounts.THIRTY_360_ISDA)
+        .setDiscountTo(MarketConvention.DiscountTo.SCHEDULED_DATE)
+        .setNoticeAfterTradeDays(1)
+        .setInterestAtMaturityBasis(YieldBasisRule.fromIssueDate(CompoundingMethod.SIMPLE))
+        .setInterestAtMaturityAccrualCompounding(CompoundingMethod.SIMPLE)
+        .setZeroCouponConvention(ZeroCouponConvention.builder()
+            .setDiscountTime(MarketConvention.DiscountTime.COUPON_PERIODS)
+            .setFrequency(Frequency.SEMIANNUAL)
+            .setCompounding(CompoundingMethod.PERIODIC)
+            .setFinalPeriodCompounding(CompoundingMethod.SIMPLE)
+            .build())
+        .setYieldSolverConfig(USMarketConventions.YIELD_SOLVER_CONFIG)
+        .build();
 
     private static final String NAME = "U.S. Municipal Bond Market";
 
@@ -152,10 +184,10 @@ public class USMunicipalBondMarket extends AbstractMarket implements BondMarket 
     /**
      * {@inheritDoc}
      * <p>
-     * F-006: MSRB Rule G-33.
+     * MSRB Rule G-33's convention, {@link #MARKET_CONVENTION}.
      */
     @Override
-    public final Optional<YieldConvention> getYieldConvention() {
-        return Optional.of(MsrbConvention.INSTANCE);
+    public final MarketConvention getMarketConvention() {
+        return MARKET_CONVENTION;
     }
 }

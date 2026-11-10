@@ -17,6 +17,8 @@ import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
+import com.soliscode.quant.time.daycount.DayCount;
 
 import static com.soliscode.quant.time.Dates.isLastDayOfMonth;
 
@@ -61,6 +63,8 @@ import static com.soliscode.quant.time.Dates.isLastDayOfMonth;
  * @since 1.0.0
  */
 public final class PeriodicSchedule implements Schedule {
+
+    private static final int MONTHS_IN_YEAR = 12;
 
     private final LocalDate effectiveDate;
     private final LocalDate terminationDate;
@@ -364,6 +368,62 @@ public final class PeriodicSchedule implements Schedule {
     @Override
     public List<SchedulePeriod> getPeriods() {
         return periods;
+    }
+
+    /**
+     * The day count that measures time in this schedule's coupon periods (F-006 design section 3.1): its regular
+     * periods, continued by quasi-coupon periods of the same length before the first regular date and after the last,
+     * on the dates the schedule's roll convention gives them. Its grid is anchored where the schedule's regular dates
+     * are generated from (the last regular date for the backward stub conventions, the first for the others), and
+     * its roll day is the latest day of the month the regular dates fall on, so a date clipped to the end of a short
+     * month does not carry the clipped day on and an end-of-month schedule stays on month ends.
+     *
+     * @param innerDayCount the day count that counts the days in and of each period.
+     * @param length how the length of each period is found.
+     * @return the coupon-period day count.
+     * @throws NullPointerException if an argument is {@code null}.
+     * @throws IllegalArgumentException if the schedule's period is not a whole number of months from 1 to 12.
+     */
+    public CouponPeriodDayCount couponPeriodDayCount(final DayCount innerDayCount,
+            final CouponPeriodDayCount.PeriodLength length) {
+        final long months = period.toTotalMonths();
+        if (months < 1 || months > MONTHS_IN_YEAR || period.get(ChronoUnit.DAYS) != 0) {
+            throw new IllegalArgumentException("the schedule's period " + period
+                + " must be a whole number of months from 1 to 12 to measure time in coupon periods");
+        }
+        final LocalDate anchor = stubConvention.isBackward() ? regularEndDate : regularStartDate;
+        final RegularDates regular = new RegularDates(anchor, period, rollConvention);
+        int rollDay = 1;
+        // Four years either way holds every month's length, 29 February among them, for any period of months.
+        final long span = 4L * MONTHS_IN_YEAR / months + 1;
+        for (long k = -span; k <= span; k++) {
+            rollDay = Math.max(rollDay, regular.at(k).getDayOfMonth());
+        }
+        return new CouponPeriodDayCount(anchor, Math.toIntExact(months), rollDay, innerDayCount, length);
+    }
+
+    /**
+     * The day count of {@link #couponPeriodDayCount(DayCount, CouponPeriodDayCount.PeriodLength)}, with a short first
+     * period measured as {@code shortFirstPeriod} says (F-006 design section 3.1): in the quasi-coupon period that
+     * ends at the first coupon, or in its own length from the schedule's effective date, the dated date
+     * ({@link CouponPeriodDayCount#withOwnLengthFirstPeriod(LocalDate)}). A first period that is not short is
+     * measured on the grid either way.
+     *
+     * @param innerDayCount the day count that counts the days in and of each period.
+     * @param length how the length of each period is found.
+     * @param shortFirstPeriod how a short first period is measured.
+     * @return the coupon-period day count.
+     * @throws NullPointerException if an argument is {@code null}.
+     * @throws IllegalArgumentException if the schedule's period is not a whole number of months from 1 to 12.
+     */
+    public CouponPeriodDayCount couponPeriodDayCount(final DayCount innerDayCount,
+            final CouponPeriodDayCount.PeriodLength length,
+            final CouponPeriodDayCount.ShortFirstPeriod shortFirstPeriod) {
+        Objects.requireNonNull(shortFirstPeriod, "shortFirstPeriod");
+        final CouponPeriodDayCount grid = couponPeriodDayCount(innerDayCount, length);
+        final SchedulePeriod first = periods.getFirst();
+        return shortFirstPeriod == CouponPeriodDayCount.ShortFirstPeriod.OWN_LENGTH
+            && first.getLength() == PeriodLength.SHORT ? grid.withOwnLengthFirstPeriod(first.getStartDate()) : grid;
     }
 
     @Override

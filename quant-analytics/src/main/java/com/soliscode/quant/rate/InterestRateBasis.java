@@ -2,8 +2,10 @@ package com.soliscode.quant.rate;
 
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 
-import com.soliscode.common.core.util.Preconditions;
+import org.jspecify.annotations.Nullable;
+
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCount;
 
@@ -22,6 +24,16 @@ import com.soliscode.quant.time.daycount.DayCount;
 /// interest and computing yield. The standard interest rate basis for each market can be found
 /// in [InterestRateBases].
 ///
+/// ## The final-period basis
+///
+/// A basis may hold a second basis for the final coupon period (F-006 design section 3.2): where a convention
+/// discounts the final period differently from the others, a cash flow whose final period holds settlement is
+/// discounted by it. Under *Standard Securities Calculation Methods* and MSRB Rule G-33(b)(i)(B)(1) it is simple
+/// interest at the coupon frequency on the same day count: "(1 + ((E &minus; A)/E &middot; Y/M))". The basis does not
+/// know dates; it only holds the final-period basis, and the calculation decides where the final period is. The
+/// methods of this class all use the basis's own day count, compounding and frequency, never the final-period basis;
+/// [#withFrequency(Frequency)], [#withDayCount(DayCount)] and [#withCompounding(Compounding)] keep it as it is.
+///
 /// @author evanbergstrom
 /// @since 1.0.0
 public class InterestRateBasis {
@@ -29,6 +41,7 @@ public class InterestRateBasis {
     private final DayCount dayCount;
     private final Frequency frequency;
     private final Compounding compounding;
+    private final @Nullable InterestRateBasis finalPeriodBasis;
 
     /**
      * Fields constructor for interest rate basis objects.
@@ -40,10 +53,22 @@ public class InterestRateBasis {
      */
     public InterestRateBasis(final DayCount dayCountArg, final Compounding compoundingArg,
         final Frequency frequencyArg) {
-        Preconditions.notNull(dayCountArg, compoundingArg, frequencyArg);
-        this.dayCount = dayCountArg;
-        this.compounding = compoundingArg;
-        this.frequency = frequencyArg;
+        this(dayCountArg, compoundingArg, frequencyArg, null);
+    }
+
+    /// Fields constructor for a basis with a basis for the final coupon period.
+    ///
+    /// @param dayCountArg         The day count method for the basis.
+    /// @param compoundingArg      The compounding method for the basis.
+    /// @param frequencyArg        The compounding frequency for the basis.
+    /// @param finalPeriodBasisArg The basis for the final coupon period, or `null` for none.
+    /// @throws NullPointerException if the day count, compounding or frequency is `null`.
+    public InterestRateBasis(final DayCount dayCountArg, final Compounding compoundingArg,
+            final Frequency frequencyArg, final @Nullable InterestRateBasis finalPeriodBasisArg) {
+        this.dayCount = Objects.requireNonNull(dayCountArg, "dayCount");
+        this.compounding = Objects.requireNonNull(compoundingArg, "compounding");
+        this.frequency = Objects.requireNonNull(frequencyArg, "frequency");
+        this.finalPeriodBasis = finalPeriodBasisArg;
     }
 
     /**
@@ -52,18 +77,19 @@ public class InterestRateBasis {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(dayCount, frequency, compounding);
+        return Objects.hash(dayCount, frequency, compounding, finalPeriodBasis);
     }
 
     /**
      * Indicates wether another instance of InterestRateBasis is equal to this one. The two objects are considered
-     * equal if they have the same day count, compounding, and frequency values.
+     * equal if they have the same day count, compounding, and frequency values, and the same final-period basis or
+     * none.
      *
      * @param obj An object to compare this one to.
      * @return {@code true} if the objects are equal, {@code false} if they are not.
      */
     @Override
-    public boolean equals(final Object obj) {
+    public boolean equals(final @Nullable Object obj) {
         if (this == obj) {
             return true;
         }
@@ -71,7 +97,8 @@ public class InterestRateBasis {
             return false;
         }
         return Objects.equals(dayCount, other.dayCount) && frequency == other.frequency
-                && Objects.equals(compounding, other.compounding);
+                && Objects.equals(compounding, other.compounding)
+                && Objects.equals(finalPeriodBasis, other.finalPeriodBasis);
     }
 
     /**
@@ -84,7 +111,8 @@ public class InterestRateBasis {
     @Override
     public String toString() {
         return InterestRateBasis.class.getSimpleName() + "[dayCount=" + dayCount + ", compounding=" + compounding
-                + ", frequuency=" + frequency + "]";
+                + ", frequuency=" + frequency
+                + (finalPeriodBasis == null ? "" : ", finalPeriodBasis=" + finalPeriodBasis) + "]";
     }
 
 
@@ -100,7 +128,7 @@ public class InterestRateBasis {
     /// @return The new basis with the specified frequency.
     /// @throws NullPointerException if the {@code newFrequency} argument is null.
     public InterestRateBasis withFrequency(final Frequency newFrequency) {
-        return new InterestRateBasis(dayCount, compounding, newFrequency);
+        return new InterestRateBasis(dayCount, compounding, newFrequency, finalPeriodBasis);
     }
 
     /// Creates a copy of the basis with a different day count method. The frequency and compounding values will remain
@@ -115,7 +143,7 @@ public class InterestRateBasis {
     /// @return The new basis with the specified day count method.
     /// @throws NullPointerException if the `newDayCount` argument is null.
     public InterestRateBasis withDayCount(final DayCount newDayCount) {
-        return new InterestRateBasis(newDayCount, compounding, frequency);
+        return new InterestRateBasis(newDayCount, compounding, frequency, finalPeriodBasis);
     }
 
     /**
@@ -132,7 +160,38 @@ public class InterestRateBasis {
      * @throws NullPointerException if the {@code newCompounding} argument is null.
      */
     public InterestRateBasis withCompounding(final Compounding newCompounding) {
-        return new InterestRateBasis(dayCount, newCompounding, frequency);
+        return new InterestRateBasis(dayCount, newCompounding, frequency, finalPeriodBasis);
+    }
+
+    /// Creates a copy of the basis with a basis for the final coupon period. The day count, compounding and frequency
+    /// stay the same.
+    ///
+    /// For example, the street convention's simple interest over the final period:
+    /// ```java
+    ///     InterestRateBasis simple = oldBasis.withCompounding(CompoundingMethod.SIMPLE);
+    ///     InterestRateBasis newBasis = oldBasis.withFinalPeriodBasis(simple);
+    /// ```
+    ///
+    /// @param newFinalPeriodBasis The basis for the final coupon period.
+    /// @return The new basis with the final-period basis.
+    /// @throws NullPointerException if the `newFinalPeriodBasis` argument is null.
+    public InterestRateBasis withFinalPeriodBasis(final InterestRateBasis newFinalPeriodBasis) {
+        return new InterestRateBasis(dayCount, compounding, frequency,
+            Objects.requireNonNull(newFinalPeriodBasis, "newFinalPeriodBasis"));
+    }
+
+    /// Creates a copy of the basis with no basis for the final coupon period.
+    ///
+    /// @return The new basis, without a final-period basis.
+    public InterestRateBasis withoutFinalPeriodBasis() {
+        return new InterestRateBasis(dayCount, compounding, frequency, null);
+    }
+
+    /// Returns the basis for the final coupon period, if the basis has one (see the class description).
+    ///
+    /// @return the final-period basis, or empty
+    public Optional<InterestRateBasis> getFinalPeriodBasis() {
+        return Optional.ofNullable(finalPeriodBasis);
     }
 
     /**

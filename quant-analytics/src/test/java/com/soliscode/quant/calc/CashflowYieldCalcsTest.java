@@ -52,8 +52,11 @@ class CashflowYieldCalcsTest {
                 //           PV,     Price,  Yield, Duration, Convexity, AccruedInterest)
                 Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2019, 11, 1),
                              100.00, 100.00,  0.05,  -275.40,    921.06,            0.00),
+                // Settled on the maturity date: the final coupon and the principal, scheduled on that date, are the
+                // seller's, so the buyer receives nothing (F-006: a cashflow scheduled on the settlement date is not
+                // received; it was 102.50 before T-0043), as the yield's "no cashflows after settlement" already said.
                 Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2022, 11, 1),
-                             102.50, 102.50,  0.00,      0.0,      0.00,            0.00),
+                               0.00,   0.00,  0.00,      0.0,      0.00,            0.00),
                 Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2022, 11, 2),
                                0.00,   0.00,  0.00,      0.0,      0.00,            0.00)
             );

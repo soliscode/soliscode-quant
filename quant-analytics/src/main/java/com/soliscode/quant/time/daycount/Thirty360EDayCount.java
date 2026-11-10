@@ -47,6 +47,14 @@ public final class Thirty360EDayCount extends AbstractDayCount {
         return thirty360Days(firstDate, day1, secondDate, day2);
     }
 
+    /// A 30/360 count: thirty-day months and a 360-day year.
+    ///
+    /// @return `true`
+    @Override
+    public boolean isThirty360() {
+        return true;
+    }
+
     @Override
     public double yearFraction(final LocalDate firstDate, final LocalDate secondDate) {
         return daysBetween(firstDate, secondDate) / (double) THIRTY_360_DAYS_IN_YEAR;

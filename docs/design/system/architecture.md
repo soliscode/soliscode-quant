@@ -51,7 +51,9 @@ Designed, the changes to come:
 
 ## 3. Packages
 
-Built. Every package of `quant-analytics` is under `com.soliscode.quant`: the root `com.soliscode.quant`, and `calc` (`.convention`, F-006, #29), `cashflows`, `instrument` (`.spec`, `.spec.us`, `.spec.us.municipal`, `.us`, `.us.municipal`), `market` (`.quote`, `.us`), `math` (`.algebra`, `.solver`), `model` (`.curve`, `.curve.interpolate`, `.lattice`, `.termstructure`), `option` (`.style`), `rate`, `schedule`, `time` (`.adjust`, `.calendar`, `.calendar.us`, `.calendar.western`, `.daycount`).
+Built. Every package of `quant-analytics` is under `com.soliscode.quant`: the root `com.soliscode.quant`, and `calc`, `cashflows`, `instrument` (`.spec`, `.spec.us`, `.spec.us.municipal`, `.us`, `.us.municipal`), `market` (`.quote`, `.us`), `math` (`.algebra`, `.solver`), `model` (`.curve`, `.curve.interpolate`, `.lattice`, `.termstructure`), `option` (`.style`), `rate`, `schedule`, `time` (`.adjust`, `.calendar`, `.calendar.us`, `.calendar.western`, `.daycount`).
+
+Each bond market in `market` holds its price, yield and accrued-interest convention as a `MarketConvention`, an immutable value of parameters (the discount time, the coupon period's length, the short-first-period rule, the month-end day count, the final-period compounding, the accrual, the date a cash flow is discounted to, the days of notice after trade, the interest-at-maturity basis and accrual compounding, the zero-coupon convention and the yield solver), which its bonds take when they are built (F-006, #43). The calculations in `calc` take those parameters and do not know which market or kind of bond they serve. `calc.convention`, the second calculation engine #29 built, was removed by #43.
 
 The libraries it uses are in their own packages: soliscode-common's in `com.soliscode.common.core.*` and `com.soliscode.common.collection.*` (`com.soliscode.quant.core.*` and `.collection.*` until #40), soliscode-test's in `com.soliscode.test.*`.
 

@@ -5,30 +5,36 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.DiscountBondYieldCalculations;
 import com.soliscode.quant.calc.YieldAnalysis;
-import com.soliscode.quant.calc.convention.CouponTerms;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.YieldBasisRule;
+import com.soliscode.quant.market.ZeroCouponConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
+import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.WithOptionsBuilder;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.rate.SimpleFractionCompounding;
+import com.soliscode.quant.schedule.PeriodicSchedule;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.Calendar;
+import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
 import com.soliscode.quant.time.daycount.DayCount;
 
 /**
@@ -41,11 +47,18 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
 
     private final CashflowSchedule cashflows;
     private final List<EmbeddedOption> options;
+    /**
+     * The options as the caller gave them, before the market's days of notice after trade, which a copy of the bond
+     * starts from.
+     */
+    private final List<EmbeddedOption> givenOptions;
     private final OptionConvention optionConvention;
+    private final List<LocalDate> periodDates;
+    private final boolean yieldBasisGiven;
 
     /**
-     * Fields constructor for {@code ZeroCouponBond} objects. This is to be called by subclasses. To construct a zero
-     * coupon bond, use the builder {@code ZeroCouponBond.BuilderBase}.
+     * Fields constructor for {@code ZeroCouponBond} objects whose yield basis is given, and used as given. This is to
+     * be called by subclasses. To construct a zero coupon bond, use the builder {@code ZeroCouponBond.BuilderBase}.
      *
      * @param market                Market the bonds trades in.
      * @param firstSettleDate       Date the bond can settle after issuance.
@@ -64,16 +77,70 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
                              final double originalNotional, final double offeringYield, final double offeringPrice,
                              final PriceConvention priceConvention, final List<EmbeddedOption> optionsArg,
                              final OptionConvention optionConventionArg) {
-        super(market, firstSettleDate, maturityDate, calendar, yieldBasis, originalNotional,
+        this(market, firstSettleDate, maturityDate, calendar, Optional.of(yieldBasis), originalNotional,
+                offeringYield, offeringPrice, priceConvention, optionsArg, optionConventionArg);
+    }
+
+    /**
+     * Fields constructor for {@code ZeroCouponBond} objects that take their market's zero-coupon convention
+     * ({@link ZeroCouponConvention}, F-006 design sections 3.6 and 9) when they are built. This is to be called by
+     * subclasses. To construct a zero coupon bond, use the builder {@code ZeroCouponBond.BuilderBase}.
+     * <p>
+     * With no yield basis given, the bond's original term, from its first settlement (issue) date to maturity, fixes
+     * its basis for every settlement date (requirements D-3): within the convention's short-term limit, the
+     * convention's short-term basis made from the issue date at its frequency ({@link YieldBasisRule}; for US
+     * Treasury bills {@link SimpleFractionCompounding} on actual days over y, 31 CFR Part 356, Appendix B, Section
+     * VI.D); otherwise, with the discount time in coupon periods, the convention's compounding (the market's yield
+     * compounding by default) at its frequency over quasi-coupon periods counted back from maturity
+     * ({@link PeriodicSchedule#couponPeriodDayCount}, on the convention's period day count, the market's coupon day
+     * count by default, and the market convention's period length), with the final-period basis of the convention's
+     * final-period compounding, if any; otherwise
+     * the market's default yield basis, as before F-006. A yield basis given is used as given. With the discount
+     * time in coupon periods the quasi-coupon dates bound the final periods of the calculation
+     * ({@link DiscountBondYieldCalculations}). Every option whose style has no days of notice after trade of its own
+     * takes the market convention's.
+     *
+     * @param market                Market the bonds trades in.
+     * @param firstSettleDate       Date the bond can settle after issuance, its issue date.
+     * @param maturityDate          Date the bond matures and the final principal payment is made.
+     * @param calendar              Calendar used to define the business days for the market.
+     * @param yieldBasis            Basis used for computing the yield, or empty to take it from the market's
+     *                              convention.
+     * @param originalNotional      The original notional amount for the bond.
+     * @param offeringYield         Yield of the bond based upon it's offering price.
+     * @param offeringPrice         Price at offering.
+     * @param priceConvention       The convention used to quote the price of the bond.
+     * @param optionsArg            The embedded options for the bond.
+     * @param optionConventionArg   The convention used to determine how to handle embedded options during calculation.
+     * @throws NullPointerException if an argument is {@code null}.
+     */
+    protected ZeroCouponBond(final BondMarket market, final LocalDate firstSettleDate, final LocalDate maturityDate,
+                             final Calendar calendar, final Optional<InterestRateBasis> yieldBasis,
+                             final double originalNotional, final double offeringYield, final double offeringPrice,
+                             final PriceConvention priceConvention, final List<EmbeddedOption> optionsArg,
+                             final OptionConvention optionConventionArg) {
+        this(market, firstSettleDate, maturityDate, calendar, originalNotional, offeringYield, offeringPrice,
+                priceConvention, optionConventionArg,
+                zeroTerms(market, firstSettleDate, maturityDate, yieldBasis, optionsArg));
+    }
+
+    private ZeroCouponBond(final BondMarket market, final LocalDate firstSettleDate, final LocalDate maturityDate,
+                           final Calendar calendar, final double originalNotional, final double offeringYield,
+                           final double offeringPrice, final PriceConvention priceConvention,
+                           final OptionConvention optionConventionArg, final ZeroTerms terms) {
+        super(market, firstSettleDate, maturityDate, calendar, terms.yieldBasis(), originalNotional,
                 offeringYield, offeringPrice, priceConvention);
-        Preconditions.notNull(optionsArg, optionConventionArg);
+        Preconditions.notNull(optionConventionArg);
 
         this.cashflows = CashflowSchedule.of(
             Collections.singletonList(new FullPrincipalPayment(maturityDate)), originalNotional
             );
 
-        this.options = optionsArg;
+        this.options = terms.options();
+        this.givenOptions = terms.givenOptions();
         this.optionConvention = optionConventionArg;
+        this.periodDates = terms.periodDates();
+        this.yieldBasisGiven = terms.yieldBasisGiven();
     }
 
     /**
@@ -87,7 +154,88 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
         Preconditions.notNull(convention);
         this.cashflows = other.cashflows;
         this.options = other.options;
+        this.givenOptions = other.givenOptions;
         this.optionConvention = convention;
+        this.periodDates = other.periodDates;
+        this.yieldBasisGiven = other.yieldBasisGiven;
+    }
+
+    /** What a zero is built from its market's convention: its yield basis, quasi-coupon dates and options. */
+    private record ZeroTerms(InterestRateBasis yieldBasis, List<LocalDate> periodDates, List<EmbeddedOption> options,
+            List<EmbeddedOption> givenOptions, boolean yieldBasisGiven) {
+    }
+
+    // Each choice here is made from the zero-coupon convention's parameters and the bond's own dates when it is built;
+    // the calculation that later uses the result does not know what kind of bond it is (F-006 design 3.6).
+    private static ZeroTerms zeroTerms(final BondMarket market, final LocalDate firstSettleDate,
+            final LocalDate maturityDate, final Optional<InterestRateBasis> givenYieldBasis,
+            final List<EmbeddedOption> options) {
+        Objects.requireNonNull(market, "market");
+        Objects.requireNonNull(firstSettleDate, "firstSettleDate");
+        Objects.requireNonNull(maturityDate, "maturityDate");
+        Objects.requireNonNull(givenYieldBasis, "yieldBasis");
+        Objects.requireNonNull(options, "options");
+        final MarketConvention convention = market.getMarketConvention();
+        final ZeroCouponConvention zero = convention.getZeroCouponConvention();
+        final Frequency frequency = zero.getFrequency();
+
+        final boolean couponPeriods = zero.getDiscountTime() == MarketConvention.DiscountTime.COUPON_PERIODS;
+        final DayCount periodDayCount = zero.getPeriodDayCount()
+                .orElseGet(() -> market.getDefaultCouponRateBasis().getDayCount());
+        final Optional<CouponPeriodDayCount> quasiPeriods = couponPeriods
+                ? Optional.of(PeriodicSchedule.builder()
+                        .setEffectiveDate(firstSettleDate)
+                        .setTerminationDate(maturityDate)
+                        .setPeriod(frequency)
+                        .setRollConvention(market.getDefaultRollConvention())
+                        .build()
+                        .couponPeriodDayCount(periodDayCount, convention.getPeriodLength()))
+                : Optional.empty();
+        final List<LocalDate> periodDates = quasiPeriods
+                .map(periods -> quasiCouponDates(periods, firstSettleDate, maturityDate))
+                .orElse(List.of());
+
+        // The original term is fixed when the bond is built, so its basis is the same for every settlement date.
+        final Optional<YieldBasisRule> shortTermBasis = zero.getShortTermLimit()
+                .filter(limit -> !maturityDate.isAfter(firstSettleDate.plus(limit)))
+                .flatMap(limit -> zero.getShortTermBasis());
+        final Compounding compounding = zero.getCompounding()
+                .orElseGet(() -> market.getDefaultYieldBasis().getCompounding());
+        final InterestRateBasis yieldBasis = givenYieldBasis.orElseGet(() -> {
+            if (shortTermBasis.isPresent()) {
+                return shortTermBasis.get().basisFor(firstSettleDate, periodDayCount, frequency);
+            }
+            return quasiPeriods
+                    .map(periods -> new InterestRateBasis(periods, compounding, frequency,
+                            zero.getFinalPeriodCompounding()
+                                    .map(last -> new InterestRateBasis(periods, last, frequency))
+                                    .orElse(null)))
+                    .orElseGet(market::getDefaultYieldBasis);
+        });
+
+        final int noticeAfterTradeDays = convention.getNoticeAfterTradeDays();
+        final List<EmbeddedOption> withNotice = options.stream()
+                .map(option -> withMarketNoticeAfterTrade(option, noticeAfterTradeDays))
+                .toList();
+        return new ZeroTerms(yieldBasis, periodDates, withNotice, List.copyOf(options), givenYieldBasis.isPresent());
+    }
+
+    // The quasi-coupon dates from the last on or before the issue date to the first on or after maturity, in order.
+    private static List<LocalDate> quasiCouponDates(final CouponPeriodDayCount periods, final LocalDate issueDate,
+            final LocalDate maturityDate) {
+        long first = 0;
+        while (periods.couponDate(first).isAfter(issueDate)) {
+            first--;
+        }
+        long last = first;
+        while (periods.couponDate(last).isBefore(maturityDate)) {
+            last++;
+        }
+        final List<LocalDate> dates = new ArrayList<>();
+        for (long k = first; k <= last; k++) {
+            dates.add(periods.couponDate(k));
+        }
+        return List.copyOf(dates);
     }
 
     /**
@@ -96,6 +244,16 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
     @Override
     public Bond withOptionConvention(final OptionConvention convention) {
         return new ZeroCouponBond(this, convention);
+    }
+
+    /**
+     * The bond's quasi-coupon dates, which bound the final periods of its yield basis's final-period basis: empty
+     * unless its market's zero-coupon convention measures time in coupon periods (F-006 design section 3.6).
+     *
+     * @return the quasi-coupon dates, in increasing order.
+     */
+    public final List<LocalDate> getPeriodDates() {
+        return periodDates;
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -107,13 +265,9 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final double presentValueFromYield(final YieldQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.presentValue(this, formula.get(), quote.getValue());
-        }
         return DiscountBondYieldCalculations.presentValueFromYield(getMaturityDate(), getOriginalNotional(),
-                quote.getValue(),
-                getYieldBasis(), quote.getSettleDate(), options, optionConvention);
+                quote.getValue(), yieldBasisOf(quote), quote.getTradeDate(), quote.getSettleDate(), periodDates,
+                options, optionConvention);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -125,12 +279,9 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final double priceFromYield(final YieldQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.price(this, formula.get(), quote.getValue());
-        }
         return DiscountBondYieldCalculations.priceFromYield(getMaturityDate(), getOriginalNotional(), quote.getValue(),
-                getYieldBasis(), quote.getSettleDate(), options, getOptionConvention());
+                yieldBasisOf(quote), quote.getTradeDate(), quote.getSettleDate(), periodDates, options,
+                getOptionConvention());
     }
 
     /**
@@ -138,13 +289,9 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     @Override
     public final YieldAnalysis priceAnalysisFromYield(final YieldQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.analysis(this, formula.get(), quote.getValue(), quote.getSettleDate());
-        }
         return DiscountBondYieldCalculations.priceFromYieldAnalysis(getMaturityDate(), getOriginalNotional(),
-                quote.getValue(),
-                getYieldBasis(), quote.getSettleDate(), options, getOptionConvention());
+                quote.getValue(), yieldBasisOf(quote), quote.getTradeDate(), quote.getSettleDate(), periodDates,
+                options, getOptionConvention());
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -153,32 +300,68 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
 
     /**
      * {@inheritDoc}.
+     * The yield is solved, where it must be, with the market convention's solver configuration, and a closed-form
+     * yield is bounded by it; a convention that sets none solves with the default and bounds no closed form.
      */
     @Override
-    public final double yieldFromPrice(final PriceQuote quote, final Scenario scneario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.yieldFromPrice(this, formula.get(), quote.getValue());
-        }
-        return DiscountBondYieldCalculations.yieldFromPrice(getMaturityDate(), getOriginalNotional(), quote.getValue(),
-                getYieldBasis(), quote.getSettleDate(), options, getOptionConvention(),
-                BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
+    public final double yieldFromPrice(final PriceQuote quote, final Scenario scenario) {
+        return marketYieldSolverConfig()
+                .map(config -> yieldFromPrice(quote, scenario, config))
+                .orElseGet(() -> DiscountBondYieldCalculations.yieldFromPrice(getMaturityDate(),
+                        getOriginalNotional(), quote.getValue(), getYieldBasis(), quote.getTradeDate(),
+                        quote.getSettleDate(), periodDates, options, getOptionConvention()));
     }
 
     /**
      * {@inheritDoc}.
      */
     @Override
+    public final double yieldFromPrice(final PriceQuote quote, final Scenario scenario,
+            final SolverConfig solverConfig) {
+        return DiscountBondYieldCalculations.yieldFromPrice(getMaturityDate(), getOriginalNotional(), quote.getValue(),
+                getYieldBasis(), quote.getTradeDate(), quote.getSettleDate(), periodDates, options,
+                getOptionConvention(), solverConfig);
+    }
+
+    /**
+     * {@inheritDoc}.
+     */
+    @Override
+    public final double yieldFromPrice(final PriceQuote quote, final InterestRateBasis basis,
+            final Scenario scenario) {
+        final InterestRateBasis given = Objects.requireNonNull(basis, "basis");
+        return marketYieldSolverConfig()
+                .map(config -> DiscountBondYieldCalculations.yieldFromPrice(getMaturityDate(), getOriginalNotional(),
+                        quote.getValue(), given, quote.getTradeDate(), quote.getSettleDate(), periodDates, options,
+                        getOptionConvention(), config))
+                .orElseGet(() -> DiscountBondYieldCalculations.yieldFromPrice(getMaturityDate(),
+                        getOriginalNotional(), quote.getValue(), given, quote.getTradeDate(), quote.getSettleDate(),
+                        periodDates, options, getOptionConvention()));
+    }
+
+    /**
+     * {@inheritDoc}.
+     * The yield is solved, where it must be, with the market convention's solver configuration, and a closed-form
+     * yield is bounded by it; a convention that sets none solves with the default and bounds no closed form.
+     */
+    @Override
     public final YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        final Optional<MarketYields.Formula> formula = formula(quote.getTradeDate(), quote.getSettleDate());
-        if (formula.isPresent()) {
-            return MarketYields.analysis(this, formula.get(),
-                    MarketYields.yieldFromPrice(this, formula.get(), quote.getValue()), quote.getSettleDate());
-        }
+        return marketYieldSolverConfig()
+                .map(config -> yieldAnalysisFromPrice(quote, scenario, config))
+                .orElseGet(() -> DiscountBondYieldCalculations.yieldFromPriceAnalysis(getMaturityDate(),
+                        getOriginalNotional(), quote.getValue(), getYieldBasis(), quote.getTradeDate(),
+                        quote.getSettleDate(), periodDates, options, getOptionConvention()));
+    }
+
+    /**
+     * {@inheritDoc}.
+     */
+    @Override
+    public final YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario,
+            final SolverConfig solverConfig) {
         return DiscountBondYieldCalculations.yieldFromPriceAnalysis(getMaturityDate(), getOriginalNotional(),
-                quote.getValue(),
-                getYieldBasis(), quote.getSettleDate(), options, getOptionConvention(),
-                BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
+                quote.getValue(), getYieldBasis(), quote.getTradeDate(), quote.getSettleDate(), periodDates, options,
+                getOptionConvention(), solverConfig);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -193,15 +376,6 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
     @Override
     public double accruedInterest(final LocalDate settleDate, final Scenario scenario) {
         return 0.0;
-    }
-
-    /// The bond's prices by its market's convention (F-006): a Treasury bill's investment rate (R-15), or a zero on
-    /// the semiannual grid of its convention (R-21), to the lower of call and maturity.
-    private Optional<MarketYields.Formula> formula(final LocalDate tradeDate, final LocalDate settleDate) {
-        return MarketYields.conventionOf(this).map(convention -> MarketYields.isBill(convention, this)
-                ? MarketYields.bill(this, settleDate)
-                : MarketYields.coupon(this, convention, CouponTerms.zeroCoupon(getFirstSettleDate(),
-                        getMaturityDate()), tradeDate, settleDate));
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -318,8 +492,29 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
          */
         protected AbstractBuilder(final I bond) {
             super(bond);
-            this.options = new ArrayList<>(bond.getOptions());
+            // The options as the caller gave them, so that the copy takes its market's days of notice after trade
+            // when it is built.
+            this.options = new ArrayList<>(((ZeroCouponBond) bond).givenOptions);
             this.optionConventionOption = Optional.of(bond.getOptionConvention());
+            // A basis the bond took from its market's convention is the market's again, so that the copy takes it
+            // from the convention when it is built.
+            if (!((ZeroCouponBond) bond).yieldBasisGiven) {
+                setYieldBasisFromMarket(bond.getMarket().getDefaultYieldBasis());
+            }
+        }
+
+        /**
+         * {@inheritDoc}
+         * <p>
+         * The bond also takes the market's default option convention ({@link BondMarket#getDefaultOptionConvention()},
+         * F-006 design section 4), as it takes the market's yield basis; a convention set after the market is the
+         * bond's.
+         */
+        @Override
+        public B setMarket(final BondMarket market) {
+            super.setMarket(market);
+            optionConventionOption = Optional.of(market.getDefaultOptionConvention());
+            return self();
         }
 
         /**
@@ -423,7 +618,11 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
             DayCount yieldDayCount = getYieldDayCount().orElse(defaultYieldBasis.getDayCount());
             Frequency yieldFrequency = getYieldFrequency().orElse(defaultYieldBasis.getFrequency());
             Compounding yieldCompounding = getYieldCompounding().orElse(defaultYieldBasis.getCompounding());
-            InterestRateBasis yieldBasis = new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency);
+            // A yield basis the caller set is used as given; any other is taken from the market's convention.
+            Optional<InterestRateBasis> yieldBasis = isYieldBasisGiven()
+                    ? Optional.of(new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency,
+                            getYieldFinalPeriodBasis().orElse(null)))
+                    : Optional.empty();
 
             Calendar calendar = getHolidayCalendar().orElse(market.getDefaultCalendar());
             double offeringYield = getOfferingYield().orElseThrow(()

@@ -5,7 +5,6 @@ import java.util.Optional;
 
 import com.soliscode.common.core.builder.NestedAdder;
 import com.soliscode.common.core.builder.NestedBuilder;
-import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.time.Dates;
 
@@ -18,15 +17,36 @@ import com.soliscode.quant.time.Dates;
 public abstract class AbstractOptionStyle implements OptionStyle {
 
     private final int noticeDays;
+    private final int noticeAfterTradeDays;
 
     /**
-     * Fields constructor for subclasses of `AbstractOptionStyle`.
+     * Fields constructor for subclasses of `AbstractOptionStyle`, with no days of notice after trade.
      *
      * @param noticeDaysArg the number of days of notice required before the option can be exercised.
      */
     protected AbstractOptionStyle(final int noticeDaysArg) {
-        Preconditions.notNegative(noticeDaysArg);
-        this.noticeDays = noticeDaysArg;
+        this(noticeDaysArg, 0);
+    }
+
+    /**
+     * Fields constructor for subclasses of `AbstractOptionStyle`.
+     *
+     * @param noticeDaysArg           the number of days of notice required before the option can be exercised.
+     * @param noticeAfterTradeDaysArg the number of days after the trade date before notice can first be given (F-006
+     *                                requirements D-6).
+     * @throws IllegalArgumentException if `noticeDaysArg` or `noticeAfterTradeDaysArg` is negative.
+     */
+    protected AbstractOptionStyle(final int noticeDaysArg, final int noticeAfterTradeDaysArg) {
+        this.noticeDays = nonNegative(noticeDaysArg, "noticeDays");
+        this.noticeAfterTradeDays = nonNegative(noticeAfterTradeDaysArg, "noticeAfterTradeDays");
+    }
+
+    /// Refuses a negative number of days, naming the argument.
+    static int nonNegative(final int days, final String name) {
+        if (days < 0) {
+            throw new IllegalArgumentException(name + " must not be negative: " + days);
+        }
+        return days;
     }
 
     /**
@@ -35,7 +55,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
      */
     @Override
     public int hashCode() {
-        return Integer.hashCode(noticeDays);
+        return Integer.hashCode(noticeDays) + 31 * noticeAfterTradeDays;
     }
 
     /**
@@ -52,7 +72,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
         if (!(obj instanceof AbstractOptionStyle other)) {
             return false;
         }
-        return noticeDays == other.noticeDays;
+        return noticeDays == other.noticeDays && noticeAfterTradeDays == other.noticeAfterTradeDays;
     }
 
     /**
@@ -67,16 +87,27 @@ public abstract class AbstractOptionStyle implements OptionStyle {
      * {@inheritDoc}
      */
     @Override
-    public LocalDate getEarliestExerciseDate(final LocalDate tradeDate) {
-        return Dates.max(getInitialExerciseDate(), tradeDate.plusDays(noticeDays));
+    public int getNoticeAfterTradeDays() {
+        return noticeAfterTradeDays;
     }
 
     /**
      * {@inheritDoc}
+     * It is the later of the initial exercise date and the trade date plus the days of notice after trade plus the
+     * notice days.
+     */
+    @Override
+    public LocalDate getEarliestExerciseDate(final LocalDate tradeDate) {
+        return Dates.max(getInitialExerciseDate(), tradeDate.plusDays((long) noticeAfterTradeDays + noticeDays));
+    }
+
+    /**
+     * {@inheritDoc}
+     * It is the expiration date less the notice days and the days of notice after trade.
      */
     @Override
     public LocalDate getLastNoticeDate() {
-        return getExpirationDate().minusDays(noticeDays);
+        return getExpirationDate().minusDays((long) noticeDays + noticeAfterTradeDays);
     }
 
     /**
@@ -94,6 +125,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
             extends NestedBuilder<P, B, C> {
 
         private Optional<Integer> noticeDaysOption;
+        private int noticeAfterTradeDays;
 
         /**
          * Constructor for subclasses of {@code OptionStyle.Builder}.
@@ -114,6 +146,28 @@ public abstract class AbstractOptionStyle implements OptionStyle {
         public final B setNoticeDays(final int noticeDays) {
             noticeDaysOption = Optional.of(noticeDays);
             return self();
+        }
+
+        /**
+         * Sets the days of notice after trade: the number of days after the trade date before notice of exercise can
+         * first be given (F-006 requirements D-6). It is zero unless set.
+         *
+         * @param noticeAfterTradeDaysArg the days of notice after trade.
+         * @return An instance of the builder.
+         * @throws IllegalArgumentException if `noticeAfterTradeDaysArg` is negative.
+         */
+        public final B setNoticeAfterTradeDays(final int noticeAfterTradeDaysArg) {
+            this.noticeAfterTradeDays = nonNegative(noticeAfterTradeDaysArg, "noticeAfterTradeDays");
+            return self();
+        }
+
+        /**
+         * Gets the days of notice after trade set into the builder, zero if none was set.
+         *
+         * @return the days of notice after trade.
+         */
+        protected int getNoticeAfterTradeDays() {
+            return noticeAfterTradeDays;
         }
 
         /**

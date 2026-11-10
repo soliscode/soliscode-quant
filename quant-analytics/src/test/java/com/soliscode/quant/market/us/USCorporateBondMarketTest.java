@@ -18,9 +18,8 @@ package com.soliscode.quant.market.us;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.calc.convention.MsrbConvention;
-import com.soliscode.quant.calc.convention.StreetConvention;
 import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
@@ -32,7 +31,8 @@ import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// The U.S. corporate and agency markets' defaults (F-006 design section 3), and each US market's yield convention.
+/// The U.S. corporate and agency markets' defaults (F-006 design section 4), and which market convention each US
+/// market has. The conventions' values are tested in `MarketConventionTest`.
 @DisplayName("Tests for the U.S. corporate and agency bond markets")
 class USCorporateBondMarketTest {
 
@@ -51,7 +51,7 @@ class USCorporateBondMarketTest {
         assertThat(market.getDefaultRollConvention()).isEqualTo(RollConventions.DEFAULT);
         assertThat(market.getDefaultOptionConvention()).isEqualTo(OptionConventions.ONLY_OPTIMAL_CALLS);
         assertThat(market.getDefaultPriceConvention()).isEqualTo(PriceConvention.CLEAN_PRICE);
-        assertThat(market.getYieldConvention()).contains(StreetConvention.US_CORPORATE);
+        assertThat(market.getMarketConvention()).isEqualTo(USCorporateBondMarket.MARKET_CONVENTION);
     }
 
     @Test
@@ -60,17 +60,21 @@ class USCorporateBondMarketTest {
         final BondMarket agency = Markets.US_AGENCY_BOND_MARKET;
 
         assertThat(agency.getName()).isEqualTo("U.S. Agency Bond Market");
-        assertThat(agency.getYieldConvention()).contains(StreetConvention.US_CORPORATE);
+        assertThat(agency.getMarketConvention()).isEqualTo(USCorporateBondMarket.MARKET_CONVENTION);
         assertThat(agency.getDefaultYieldBasis()).isEqualTo(InterestRateBases.US_CORPORATE_BOND);
         assertThat(agency).isNotEqualTo(Markets.US_CORPORATE_BOND_MARKET);
         assertThat(agency).isEqualTo(new USAgencyBondMarket());
     }
 
     @Test
-    @DisplayName("Each US market names its yield convention; the default market has none")
+    @DisplayName("Each US market has its own market convention; the default market has the default one")
     void testConventions() {
-        assertThat(Markets.US_TREASURY_BOND_MARKET.getYieldConvention()).contains(StreetConvention.US_TREASURY);
-        assertThat(Markets.US_MUNICIPAL_BOND_MARKET.getYieldConvention()).contains(MsrbConvention.INSTANCE);
-        assertThat(Markets.DEFAULT_BOND_MARKET.getYieldConvention()).isEmpty();
+        assertThat(Markets.US_TREASURY_BOND_MARKET.getMarketConvention())
+            .isEqualTo(USTreasuryBondMarket.MARKET_CONVENTION);
+        assertThat(Markets.US_MUNICIPAL_BOND_MARKET.getMarketConvention())
+            .isEqualTo(USMunicipalBondMarket.MARKET_CONVENTION);
+        assertThat(Markets.DEFAULT_BOND_MARKET.getMarketConvention()).isEqualTo(MarketConvention.DEFAULT);
+        assertThat(USTreasuryBondMarket.MARKET_CONVENTION).isNotEqualTo(USMunicipalBondMarket.MARKET_CONVENTION)
+            .isNotEqualTo(USCorporateBondMarket.MARKET_CONVENTION).isNotEqualTo(MarketConvention.DEFAULT);
     }
 }

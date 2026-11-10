@@ -20,6 +20,7 @@ import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
 import com.soliscode.quant.market.quote.SpreadQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
+import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.RatePath;
@@ -187,6 +188,10 @@ public interface Bond  extends Instrument<BondMarket> {
      * Any embedded options that exist will be considered when calculating the present value based upon the
      * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
      * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
+     *
+     * ## The basis of the yield
+     * A quote that names the basis of its yield ({@link YieldQuote#getBasis()}) is priced in that basis; any other in
+     * the bond's yield basis (F-006 design section 3.6).
      *
      * @param quote     The yield quote for the instrument in the market.
      * @param scenario  The market scenario to use.
@@ -403,6 +408,50 @@ public interface Bond  extends Instrument<BondMarket> {
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     YieldAnalysis yieldAnalysisFromPrice(PriceQuote quote, Scenario scenario);
+
+    /**
+     * Calculate the yield from the price for a trade date, as {@link #yieldFromPrice(PriceQuote, Scenario)} does,
+     * solved within the accuracy, evaluations and bounds of the caller's solver configuration in place of the
+     * market's ({@link com.soliscode.quant.market.MarketConvention#getYieldSolverConfig()}; F-006 design section
+     * 3.7). A price that no yield within the bounds gives is refused with the solver's
+     * {@code NoBracketingException}.
+     *
+     * @param quote        The quote for the instrument in the market.
+     * @param scenario     The market scenario to use.
+     * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
+     * @return The yield of the bond at the time of the trade.
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    double yieldFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
+
+    /**
+     * Calculate the yield and its related measures from the price for a trade date, as
+     * {@link #yieldAnalysisFromPrice(PriceQuote, Scenario)} does, solved within the accuracy, evaluations and bounds
+     * of the caller's solver configuration in place of the market's (F-006 design section 3.7).
+     *
+     * @param quote        The quote for the instrument in the market.
+     * @param scenario     The market scenario to use.
+     * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
+     * @return The yield of the bond at the time of the trade.
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    YieldAnalysis yieldAnalysisFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
+
+    /**
+     * Calculate the yield from the price for a trade date stated in a basis other than the bond's own, such as a
+     * Treasury bill's discount rate (simple discount on Actual/360, 31 CFR Part 356, Appendix B, Section VI.C) or its
+     * money-market yield (simple interest on Actual/360, Section I.C) (F-006 design section 3.6). The yield is the
+     * rate in that basis, with its final-period basis if it holds one, that gives the price, with the bond's cash
+     * flows, options and market convention otherwise as {@link #yieldFromPrice(PriceQuote, Scenario)} uses them.
+     *
+     * @param quote    The quote for the instrument in the market.
+     * @param basis    The basis the yield is stated in.
+     * @param scenario The market scenario to use.
+     * @return The yield of the bond, in the basis, at the time of the trade.
+     * @throws NullPointerException if {@code basis} is {@code null}.
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    double yieldFromPrice(PriceQuote quote, InterestRateBasis basis, Scenario scenario);
 
     // ----------------------------------------------------------------------------------------------------------------
     // Calculations: Z-Spread

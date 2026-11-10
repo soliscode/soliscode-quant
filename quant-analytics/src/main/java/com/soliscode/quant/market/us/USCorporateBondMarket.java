@@ -15,32 +15,61 @@
  */
 package com.soliscode.quant.market.us;
 
-import java.util.Optional;
-
-import com.soliscode.quant.calc.convention.StreetConvention;
-import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.market.AbstractMarket;
 import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.YieldBasisRule;
+import com.soliscode.quant.market.ZeroCouponConvention;
+import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
+import com.soliscode.quant.time.daycount.DayCounts;
 
-/// The market for U.S. corporate bonds (F-006, task #29).
+/// The market for U.S. corporate bonds (F-006).
 ///
 /// Its defaults: the SIFMA calendar; settlement one business day after the trade (SEC Rule 15c6-1, as amended in
 /// 2024); coupons and yields on 30/360 semiannual (FINRA Rule 11620(b)); 30 days' call notice, as the municipal
 /// market's (a default: a bond's call states its own); payments on the following business day; the end-of-month
 /// roll; only optimal calls; clean prices; and the street convention of *Standard Securities Calculation Methods*
-/// ([StreetConvention#US_CORPORATE]) for price and yield.
+/// for price and yield ([#MARKET_CONVENTION]).
 public class USCorporateBondMarket extends AbstractMarket implements BondMarket {
+
+    /// The street convention for corporates and agencies (F-006 design section 4): time in coupon periods with E the
+    /// nominal 360/M days (FINRA Rule 11620(b)), 30/360 PSA for bonds paying on month ends (TBMA *Standard Formulas*
+    /// SF E.1), simple interest over the final period (SSCM), accrual by the fraction of the coupon period, discounting
+    /// to the scheduled date, no days of notice after trade, zeros on SSCM's periodic convention in half-years counted
+    /// back from maturity with simple interest over the final one, interest-at-maturity bonds accruing and yielding
+    /// simple interest from the issue date (MSRB Rule G-33(b)(i)(A)'s formula, the one source F-006 has for such
+    /// bonds), and a yield solver of 1e-12, 200 evaluations, yields from &minus;50% to 100% (F-006 design section 3.7).
+    public static final MarketConvention MARKET_CONVENTION = MarketConvention.builder()
+        .setDiscountTime(MarketConvention.DiscountTime.COUPON_PERIODS)
+        .setPeriodLength(CouponPeriodDayCount.PeriodLength.NOMINAL)
+        .setMonthEndDayCount(DayCounts.THIRTY_360_PSA)
+        .setFinalPeriodCompounding(CompoundingMethod.SIMPLE)
+        .setAccrualByCouponPeriodFraction()
+        .setDiscountTo(MarketConvention.DiscountTo.SCHEDULED_DATE)
+        .setNoticeAfterTradeDays(0)
+        .setInterestAtMaturityBasis(YieldBasisRule.fromIssueDate(CompoundingMethod.SIMPLE))
+        .setInterestAtMaturityAccrualCompounding(CompoundingMethod.SIMPLE)
+        .setZeroCouponConvention(ZeroCouponConvention.builder()
+            .setDiscountTime(MarketConvention.DiscountTime.COUPON_PERIODS)
+            .setFrequency(Frequency.SEMIANNUAL)
+            .setCompounding(CompoundingMethod.PERIODIC)
+            .setFinalPeriodCompounding(CompoundingMethod.SIMPLE)
+            .build())
+        .setYieldSolverConfig(USMarketConventions.YIELD_SOLVER_CONFIG)
+        .build();
 
     /// The days of call notice the market assumes.
     public static final int DEFAULT_CALL_NOTICE_DAYS = 30;
@@ -104,8 +133,11 @@ public class USCorporateBondMarket extends AbstractMarket implements BondMarket 
         return PriceConvention.CLEAN_PRICE;
     }
 
+    /// The street convention, [#MARKET_CONVENTION].
+    ///
+    /// @return the market convention
     @Override
-    public final Optional<YieldConvention> getYieldConvention() {
-        return Optional.of(StreetConvention.US_CORPORATE);
+    public final MarketConvention getMarketConvention() {
+        return MARKET_CONVENTION;
     }
 }

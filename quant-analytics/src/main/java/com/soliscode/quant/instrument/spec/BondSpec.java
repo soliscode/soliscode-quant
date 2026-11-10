@@ -21,7 +21,9 @@ public abstract class BondSpec<B extends Bond.Builder<B, I>, I extends Bond>
     }
 
     /// Sets the market and its defaults in the builder: the holiday calendar, the yield basis and the price
-    /// convention. It also sets the first settlement date to today and the original notional to
+    /// convention. The yield basis is the market's default, which the builder's `setMarket` sets as the market's, not
+    /// the caller's, so that the bond takes its yield basis from its market's convention (F-006 design section 4). It
+    /// also sets the first settlement date to today and the original notional to
     /// [#DEFAULT_ORIGINAL_NOTIONAL].
     ///
     /// @param builder The builder to set the values in.
@@ -29,7 +31,6 @@ public abstract class BondSpec<B extends Bond.Builder<B, I>, I extends Bond>
     @Override
     protected void setDefaultsFromMarket(final B builder, final BondMarket market) {
         super.setDefaultsFromMarket(builder, market);
-        builder.setYieldBasis(market.getDefaultYieldBasis());
         builder.setFirstSettleDate(LocalDate.now(ZoneId.systemDefault()));
         builder.setOriginalNotional(DEFAULT_ORIGINAL_NOTIONAL);
         builder.setPriceConvention(market.getDefaultPriceConvention());

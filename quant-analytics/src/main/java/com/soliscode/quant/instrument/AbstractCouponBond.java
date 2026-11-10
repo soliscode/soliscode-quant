@@ -124,6 +124,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
         private Optional<RollConvention> rollConventionOption = Optional.empty();
         private Optional<LocalDate> firstRegularDateOption = Optional.empty();
         private Optional<LocalDate> lastRegularDateOption = Optional.empty();
+        private boolean couponDayCountGiven;
 
         /**
          * Create a builder with no field values set. Some mandatory fields must be set in order
@@ -147,6 +148,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
             this.rollConventionOption = other.rollConventionOption;
             this.firstRegularDateOption = other.firstRegularDateOption;
             this.lastRegularDateOption = other.lastRegularDateOption;
+            this.couponDayCountGiven = other.couponDayCountGiven;
         }
 
         /**
@@ -165,6 +167,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
             this.rollConventionOption = Optional.of(other.getRollConvention());
             this.firstRegularDateOption = other.getFirstRegularDate();
             this.lastRegularDateOption = other.getLastRegularDate();
+            this.couponDayCountGiven = true;
         }
 
         /**
@@ -175,7 +178,33 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
             this.couponDayCountOption = Optional.of(couponRateBasis.getDayCount());
             this.couponCompoundingOption = Optional.of(couponRateBasis.getCompounding());
             this.couponFrequencyOption = Optional.of(couponRateBasis.getFrequency());
+            this.couponDayCountGiven = true;
             return self();
+        }
+
+        /**
+         * Sets the coupon rate basis to a market's default, so that {@link #isCouponDayCountGiven()} is {@code false}:
+         * a bond paying on month ends then takes its market's month-end day count in place of the coupon day count
+         * for its coupon periods (F-006 design section 3.1).
+         *
+         * @param couponRateBasis the market's default coupon rate basis.
+         */
+        protected final void setCouponRateBasisFromMarket(final InterestRateBasis couponRateBasis) {
+            this.couponDayCountOption = Optional.of(couponRateBasis.getDayCount());
+            this.couponCompoundingOption = Optional.of(couponRateBasis.getCompounding());
+            this.couponFrequencyOption = Optional.of(couponRateBasis.getFrequency());
+            this.couponDayCountGiven = false;
+        }
+
+        /**
+         * Whether the caller set the coupon day count since the market's defaults were set. A caller's coupon day
+         * count is the inner day count of the bond's coupon periods; only the market's may give way to its month-end
+         * day count (F-006 design sections 3.1 and 4).
+         *
+         * @return {@code true} if the caller set the coupon day count.
+         */
+        public boolean isCouponDayCountGiven() {
+            return couponDayCountGiven;
         }
 
         /**
@@ -184,6 +213,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
         @Override
         public final B setCouponDayCount(final DayCount dayCount) {
             this.couponDayCountOption = Optional.of(dayCount);
+            this.couponDayCountGiven = true;
             return self();
         }
 
@@ -324,6 +354,7 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
             super.setMarket(market);
             setDateAdjustment(market.getDefaultDateAdjustment());
             setRollConvention(market.getDefaultRollConvention());
+            setCouponRateBasisFromMarket(market.getDefaultCouponRateBasis());
             return self();
         }
     }

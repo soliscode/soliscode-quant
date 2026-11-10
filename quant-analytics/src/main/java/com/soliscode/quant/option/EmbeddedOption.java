@@ -3,6 +3,7 @@ package com.soliscode.quant.option;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -39,6 +40,14 @@ import com.soliscode.quant.option.style.OptionStyle;
  * @since 1.0.0
   */
 public abstract class EmbeddedOption {
+
+    /// The order of the evaluations in a walk: by date, and on one date the issuer's options before the holder's
+    /// (F-006 design section 3.5). The walk goes backward, so on a date it values the holder's choice first and the
+    /// issuer then decides on the value left to it: the call is decided first, since the issuer's notice precedes
+    /// the holder's election.
+    private static final Comparator<EmbeddedOptionEval> WALK_ORDER = Comparator
+            .comparing(EmbeddedOptionEval::getDate)
+            .thenComparing(e -> e.getOption().isHolderOption());
 
     private final OptionStyle exerciseStyle;
     private final boolean isDefeased;
@@ -217,6 +226,35 @@ public abstract class EmbeddedOption {
         return exerciseStyle.getNoticeDays();
     }
 
+    /// Whether the option is a certain redemption rather than a choice: a redemption on its date at its price that
+    /// takes place whatever the option convention says, such as a pre-refunding ([EmbeddedPrerefunding],
+    /// G-15(c)(iv)(E)) or a mandatory tender ([EmbeddedMandatoryTender], G-15(c)(iv)(C)). The yield walk includes a
+    /// certain redemption under every option convention and exercises it on its date (F-006 design section 3.5); an
+    /// earlier option that is not defeased can still be exercised before it (requirements D-5).
+    ///
+    /// @return `true` for a certain redemption, `false` for an option that is a choice (the default)
+    public boolean isCertain() {
+        return false;
+    }
+
+    /// Gets a copy of this option whose exercise style has the given days of notice after trade (F-006 requirements
+    /// D-6), every other field the same; the bond gives its market's days to its options this way when it is built.
+    ///
+    /// @param noticeAfterTradeDays the days after the trade date before notice can first be given
+    /// @return the option with those days; this option if its style already has them
+    /// @throws IllegalArgumentException if `noticeAfterTradeDays` is negative
+    public EmbeddedOption withNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        final OptionStyle style = exerciseStyle.withNoticeAfterTradeDays(noticeAfterTradeDays);
+        return style.equals(exerciseStyle) ? this : withExerciseStyle(style);
+    }
+
+    /// Gets a copy of this option with another exercise style, every other field the same. A subclass overrides it
+    /// to return its own type.
+    ///
+    /// @param exerciseStyleArg the exercise style of the copy
+    /// @return the copy
+    protected abstract EmbeddedOption withExerciseStyle(OptionStyle exerciseStyleArg);
+
     /**
      * Determines if the call has been defeased. Defeased calls can no longer be exercised.
      *
@@ -368,7 +406,9 @@ public abstract class EmbeddedOption {
 
     /**
      * Get all the remaining evaluations for the options based upon the option convention and returns them in order
-     * of increasing dates.
+     * of increasing dates. A certain redemption ({@link #isCertain()}) is included whatever the convention says. On
+     * one date the issuer's options come before the holder's, the order the walk's backward pass needs for the call
+     * to be decided first (F-006 design section 3.5).
      *
      * @param options the options.
      * @param tradeDate the date the bond is traded.
@@ -377,13 +417,13 @@ public abstract class EmbeddedOption {
      */
     public static List<EmbeddedOptionEval> remainingEvaluations(final List<EmbeddedOption> options,
             final LocalDate tradeDate, final OptionConvention convention) {
-        List<EmbeddedOptionEval> evals =options.stream()
-                .filter(opt -> opt.isRemaining(tradeDate) && convention.includeOption(opt, options))
+        return options.stream()
+                .filter(opt -> opt.isRemaining(tradeDate)
+                        && (opt.isCertain() || convention.includeOption(opt, options)))
                 .flatMap(opt -> opt.getExerciseDates(tradeDate).stream()
                         .map(d -> new EmbeddedOptionEval(d, opt)))
-                .sorted()
+                .sorted(WALK_ORDER)
                 .collect(Collectors.toList());
-        return evals;
     }
 
     /**

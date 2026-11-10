@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.ZeroCouponBond;
@@ -23,7 +24,7 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
 
     MunicipalZeroCouponBond(final BondMarket market, final LocalDate firstSettlementDate,
             final LocalDate maturityDate, final Calendar calendar,
-            final InterestRateBasis yieldBasis, final double notional, final double offeringYield,
+            final Optional<InterestRateBasis> yieldBasis, final double notional, final double offeringYield,
             final double offeringPrice, final PriceConvention priceConvention, final List<EmbeddedOption> options,
             final OptionConvention optionStrategy) {
 
@@ -74,7 +75,12 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
             DayCount yieldDayCount = getYieldDayCount().orElse(market.getDefaultYieldBasis().getDayCount());
             Frequency yieldFrequency = getYieldFrequency().orElse(market.getDefaultYieldBasis().getFrequency());
             Compounding yieldCompounding = getYieldCompounding().orElse(market.getDefaultYieldBasis().getCompounding());
-            InterestRateBasis yieldBasis = new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency);
+            // A yield basis the caller set is used as given; any other is taken from the market's zero-coupon
+            // convention (F-006 requirements R-18).
+            Optional<InterestRateBasis> yieldBasis = isYieldBasisGiven()
+                ? Optional.of(new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency,
+                    getYieldFinalPeriodBasis().orElse(null)))
+                : Optional.empty();
 
             double offeringYield = getOfferingYield().orElseThrow(() ->
                 new IncompleteBuilderException("Missing offering yield"));

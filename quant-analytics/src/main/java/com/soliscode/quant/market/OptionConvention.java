@@ -3,6 +3,7 @@ package com.soliscode.quant.market;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import com.soliscode.common.core.util.Preconditions;
@@ -35,7 +36,8 @@ public interface OptionConvention {
 
     /**
      * Gets the exercise strategy that should be used when valuing the option based upon the market
-     * convention.
+     * convention. A convention built by {@link Builder} looks the strategy up by the nearest type registered for the
+     * option in its class hierarchy ({@link CustomOptionConvention}).
      *
      * @param option the option to get the exercise strategy for.
      * @return the option exercise strategy.
@@ -44,14 +46,15 @@ public interface OptionConvention {
 
     /**
      * Gets all the options that should be considered based upon the market convention for a list of
-     * embedded options.
+     * embedded options: those it includes, and every certain redemption ({@link EmbeddedOption#isCertain()})
+     * whatever it says, less those defeased.
      *
      * @param options the list of all embedded options for the instrument.
      * @return The options that should be considered.
      */
     default List<EmbeddedOption> includedOptions(final List<EmbeddedOption> options) {
         List<EmbeddedOption> remaining = options.stream()
-                .filter(opt -> includeOption(opt, options) && !opt.isDefeased())
+                .filter(opt -> (opt.isCertain() || includeOption(opt, options)) && !opt.isDefeased())
                 .collect(Collectors.toList());
         return remaining;
     }
@@ -124,7 +127,8 @@ public interface OptionConvention {
 
         /**
          * Sets the option exercise strategy for a specific option type. into the builder. Successive calls to this
-         * method with the same option type will override the previously set value.
+         * method with the same option type will override the previously set value. A subclass of the type takes
+         * this strategy too, unless a type nearer to it in its class hierarchy is set.
          * <p>
          * The following example will set an optimal call strategy for full call options and ignore all other options:
          * ```java
@@ -141,7 +145,8 @@ public interface OptionConvention {
          */
         public final <T extends EmbeddedOption> Builder setStrategy(final Class<T> optionType,
                 final ExerciseStrategy strategy) {
-            strategyByOption.put(optionType, strategy);
+            strategyByOption.put(Objects.requireNonNull(optionType, "optionType"),
+                    Objects.requireNonNull(strategy, "strategy"));
             return self();
         }
 
@@ -152,7 +157,7 @@ public interface OptionConvention {
          * @return An instance of the builder.
          */
         public final Builder setFullCallStrategy(final ExerciseStrategy strategy) {
-            strategyByOption.put(EmbeddedFullCallOption.class, strategy);
+            strategyByOption.put(EmbeddedFullCallOption.class, Objects.requireNonNull(strategy, "strategy"));
             return self();
         }
 
@@ -163,7 +168,7 @@ public interface OptionConvention {
          * @return An instance of the builder.
          */
         public final Builder setPartialCallStrategy(final ExerciseStrategy strategy) {
-            strategyByOption.put(EmbeddedPartialCallOption.class, strategy);
+            strategyByOption.put(EmbeddedPartialCallOption.class, Objects.requireNonNull(strategy, "strategy"));
             return self();
         }
 
@@ -174,7 +179,7 @@ public interface OptionConvention {
          * @return An instance of the builder.
          */
         public final Builder setPutStrategy(final ExerciseStrategy strategy) {
-            strategyByOption.put(EmbeddedPutOption.class, strategy);
+            strategyByOption.put(EmbeddedPutOption.class, Objects.requireNonNull(strategy, "strategy"));
             return self();
         }
 

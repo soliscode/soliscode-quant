@@ -3,13 +3,17 @@ package com.soliscode.quant.cashflows;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Objects;
 
-import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.Scenario;
 
 /**
  * A partial principal payment.
+ * <p>
+ * The payment has a scheduled date beside its payment date (F-006 design section 3.4): the date it is due before a
+ * business-day adjustment moves its payment. A market that discounts to the scheduled date uses it; without one it is
+ * the payment date.
  *
  * @author evanbergstrom
  * @since 1.0.0
@@ -17,6 +21,7 @@ import com.soliscode.quant.model.Scenario;
 public class PartialPrincipalPayment implements PrincipalPayment {
 
     private final LocalDate date;
+    private final LocalDate scheduledDate;
     private final double cashAmount;
     private final double notionalAmount;
 
@@ -30,8 +35,22 @@ public class PartialPrincipalPayment implements PrincipalPayment {
      */
     public PartialPrincipalPayment(final LocalDate dateArg, final double cashAmountArg,
         final double notionalAmountArg) {
-        Preconditions.notNull(dateArg);
-        this.date = dateArg;
+        this(dateArg, dateArg, cashAmountArg, notionalAmountArg);
+    }
+
+    /**
+     * Fields constructor for a payment whose payment date differs from its scheduled date.
+     *
+     * @param dateArg           The date the payment is made, adjusted to a business day.
+     * @param scheduledDateArg  The date the payment is scheduled for.
+     * @param cashAmountArg     The amount of cash that will be paid.
+     * @param notionalAmountArg The notional amount of the instrument that will be paid off.
+     * @throws NullPointerException if either date is {@code null}.
+     */
+    public PartialPrincipalPayment(final LocalDate dateArg, final LocalDate scheduledDateArg,
+        final double cashAmountArg, final double notionalAmountArg) {
+        this.date = Objects.requireNonNull(dateArg, "date");
+        this.scheduledDate = Objects.requireNonNull(scheduledDateArg, "scheduledDate");
         this.cashAmount = cashAmountArg;
         this.notionalAmount = notionalAmountArg;
     }
@@ -54,6 +73,15 @@ public class PartialPrincipalPayment implements PrincipalPayment {
     @Override
     public final LocalDate getDate() {
         return date;
+    }
+
+    /**
+     * {@inheritDoc}
+     * It is the date given as scheduled, or the payment date if none was.
+     */
+    @Override
+    public final LocalDate getScheduledDate() {
+        return scheduledDate;
     }
 
     /**

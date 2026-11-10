@@ -76,6 +76,14 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected EmbeddedPartialCallOption withExerciseStyle(final OptionStyle exerciseStyleArg) {
+        return new EmbeddedPartialCallOption(getPrice(), notionalAmount, exerciseStyleArg, isDefeased());
+    }
+
+    /**
      * Gets a string representation of a {@code EmbeddedPartialCallOption} object.
      * @return a string representation of the object.
      */

@@ -1,6 +1,8 @@
 package com.soliscode.quant.cashflows;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.quant.rate.FixedRate;
@@ -12,6 +14,11 @@ import com.soliscode.quant.time.daycount.DayCount;
 /**
  * The implementation base class for cashflow classes that implement the
  * {@link FixedRate} and {@link FloatingRate} interfaces.
+ * <p>
+ * A coupon has two day counts (F-006 design section 3.3): the day count of its amount, its accrual rate's basis's,
+ * and its accrual day count, by which its accrued interest at a date is counted. The accrual day count defaults to
+ * the amount's. A market may give another: the coupon-period measure for the street convention, so that accrued
+ * interest is (A/E)&middot;(R/M), or 30/360 for municipals, so that it is R &times; days / 360 (MSRB Rule G-33(a)).
  *
  * @param <R> The subclass of {@link InterestRate} to use to represent the interest accrual rate.
  * @author evanbergstrom
@@ -21,6 +28,9 @@ import com.soliscode.quant.time.daycount.DayCount;
  */
 public abstract class AbstractCoupon<R extends InterestRate> implements InterestPayment {
 
+    /** A remainder of days past whole months from which a period's length rounds up to the next month. */
+    private static final int HALF_MONTH_DAYS = 15;
+
     private final R accrualRate;
     private final LocalDate startDate;
     private final LocalDate endDate;
@@ -29,6 +39,10 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
     private final LocalDate refEndDate;
     private final Optional<LocalDate> exCouponDate;
     private final double periodFraction;
+    private final DayCount accrualDayCount;
+    private final boolean ownAccrualDayCount;
+    private final boolean regular;
+    private final long periodMonths;
 
     /**
      * The fields constructor for the `AbstractCoupon` class. This version allows the use of a
@@ -44,6 +58,31 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
      */
     protected AbstractCoupon(final R accrualRateArg, final SchedulePeriod period,
         final Optional<LocalDate> exCouponDateArg) {
+        this(accrualRateArg, period, exCouponDateArg, accrualRateArg.getBasis().getDayCount(), false);
+    }
+
+    /**
+     * The fields constructor for a coupon of a schedule period with an accrual day count of its own, by which its
+     * accrued interest is counted; otherwise as {@link #AbstractCoupon(InterestRate, SchedulePeriod, Optional)}.
+     *
+     * @param accrualRateArg     The interest accrual rate for the coupon payment.
+     * @param period             The period over which the interest accrues.
+     * @param exCouponDateArg    The ex-coupon date for the coupon payment if one exists.
+     * @param accrualDayCountArg The day count by which the coupon's accrued interest is counted.
+     * @throws NullPointerException if {@code accrualDayCountArg} is {@code null}.
+     */
+    protected AbstractCoupon(final R accrualRateArg, final SchedulePeriod period,
+        final Optional<LocalDate> exCouponDateArg, final DayCount accrualDayCountArg) {
+        this(accrualRateArg, period, exCouponDateArg, Objects.requireNonNull(accrualDayCountArg, "accrualDayCount"),
+            true);
+    }
+
+    private AbstractCoupon(final R accrualRateArg, final SchedulePeriod period,
+        final Optional<LocalDate> exCouponDateArg, final DayCount accrualDayCountArg, final boolean ownArg) {
+        this.accrualDayCount = accrualDayCountArg;
+        this.ownAccrualDayCount = ownArg;
+        this.regular = period.isRegular();
+        this.periodMonths = roundedMonths(period.getStartDate(), period.getEndDate());
         this.accrualRate = accrualRateArg;
         this.startDate = period.getStartDate();
         this.endDate = period.getEndDate();
@@ -66,6 +105,34 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
      */
     protected AbstractCoupon(final R accrualRateArg, final LocalDate startDateArg, final LocalDate endDateArg,
             final Optional<LocalDate> exCouponDateArg) {
+        this(accrualRateArg, startDateArg, endDateArg, exCouponDateArg, accrualRateArg.getBasis().getDayCount(),
+            false);
+    }
+
+    /**
+     * The fields constructor for a coupon of a date range with an accrual day count of its own, by which its accrued
+     * interest is counted; otherwise as {@link #AbstractCoupon(InterestRate, LocalDate, LocalDate, Optional)}. The
+     * coupon is not a regular coupon period of a schedule.
+     *
+     * @param accrualRateArg     The interest accrual rate for the coupon payment.
+     * @param startDateArg       The date that the interest starts accruing.
+     * @param endDateArg         The date that the interest stops accruing.
+     * @param exCouponDateArg    The ex-coupon date for the coupon payment if one exists.
+     * @param accrualDayCountArg The day count by which the coupon's accrued interest is counted.
+     * @throws NullPointerException if {@code accrualDayCountArg} is {@code null}.
+     */
+    protected AbstractCoupon(final R accrualRateArg, final LocalDate startDateArg, final LocalDate endDateArg,
+            final Optional<LocalDate> exCouponDateArg, final DayCount accrualDayCountArg) {
+        this(accrualRateArg, startDateArg, endDateArg, exCouponDateArg,
+            Objects.requireNonNull(accrualDayCountArg, "accrualDayCount"), true);
+    }
+
+    private AbstractCoupon(final R accrualRateArg, final LocalDate startDateArg, final LocalDate endDateArg,
+            final Optional<LocalDate> exCouponDateArg, final DayCount accrualDayCountArg, final boolean ownArg) {
+        this.accrualDayCount = accrualDayCountArg;
+        this.ownAccrualDayCount = ownArg;
+        this.regular = false;
+        this.periodMonths = 0;
         this.accrualRate = accrualRateArg;
         this.startDate = startDateArg;
         this.endDate = endDateArg;
@@ -134,6 +201,56 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
     }
 
     /**
+     * Gets the day count by which the coupon's accrued interest is counted: the one it was given, or the day count of
+     * its accrual rate's basis.
+     *
+     * @return The accrual day count.
+     */
+    public final DayCount getAccrualDayCount() {
+        return accrualDayCount;
+    }
+
+    /**
+     * Whether the coupon was given an accrual day count of its own, rather than taking its amount's.
+     *
+     * @return {@code true} if an accrual day count was given.
+     */
+    protected final boolean hasOwnAccrualDayCount() {
+        return ownAccrualDayCount;
+    }
+
+    /**
+     * Whether the coupon is a regular period of its schedule; a coupon of a date range is not.
+     *
+     * @return {@code true} for a regular period.
+     */
+    protected final boolean isRegular() {
+        return regular;
+    }
+
+    /**
+     * The length of the coupon's period in whole months, rounded to the nearest month (a remainder of 15 days or more
+     * rounds up), so that a regular period's months give the coupon frequency M = 12 / months. It is zero for a
+     * coupon of a date range, and for a period shorter than half a month.
+     *
+     * @return The months.
+     */
+    protected final long getPeriodMonths() {
+        return periodMonths;
+    }
+
+    /**
+     * The year fraction by the accrual day count from the accrual start date to a date, measured against the
+     * coupon's reference period.
+     *
+     * @param date The date.
+     * @return The year fraction.
+     */
+    protected final double accrualFraction(final LocalDate date) {
+        return accrualDayCount.yearFraction(startDate, date, refStartDate, refEndDate, endDate);
+    }
+
+    /**
      * Gets the year fraction for the time between the start and end date of the coupon period.
      *
      * @return The year fraction for the coupon period.
@@ -158,5 +275,11 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
         }
         DayCount dayCount = getAccrualRate().getBasis().getDayCount();
         return dayCount.yearFraction(startDate, settleDate, refStartDate, refEndDate, endDate) / periodFraction;
+    }
+
+    private static long roundedMonths(final LocalDate start, final LocalDate end) {
+        final long months = ChronoUnit.MONTHS.between(start, end);
+        final long remainder = ChronoUnit.DAYS.between(start.plusMonths(months), end);
+        return months + (remainder >= HALF_MONTH_DAYS ? 1 : 0);
     }
 }

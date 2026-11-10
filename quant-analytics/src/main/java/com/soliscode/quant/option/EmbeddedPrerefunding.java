@@ -20,13 +20,16 @@ import java.util.Objects;
 
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.style.EuropeanOptionStyle;
+import com.soliscode.quant.option.style.OptionStyle;
 
 /// A pre-refunding (F-006 R-23): the issuer has set aside funds to redeem the whole bond on a set date at a set
 /// price, so the redemption is certain. MSRB Rule G-15(a)(i)(A)(5)(c)(iv)(E) prices a pre-refunded or escrowed
 /// bond to that date and price alone.
 ///
-/// It is a full call that is always exercised, on its one date. A call the issuer has defeased
-/// ([EmbeddedOption#isDefeased]) is the opposite: one that will never be exercised.
+/// It is a certain redemption ([EmbeddedOption#isCertain]): a full call exercised on its one date under every option
+/// convention, `OptionConventions.ALL_NEVER` included. A call the issuer has not defeased can still be exercised
+/// before it (F-006 requirements D-5). A call the issuer has defeased ([EmbeddedOption#isDefeased]) is the opposite:
+/// one that will never be exercised. Its date is set, so it takes no days of notice after trade.
 public final class EmbeddedPrerefunding extends EmbeddedFullCallOption {
 
     /// A pre-refunding on a date at a price.
@@ -59,6 +62,36 @@ public final class EmbeddedPrerefunding extends EmbeddedFullCallOption {
     public String toString() {
         return EmbeddedPrerefunding.class.getSimpleName() + " [price=" + getPrice() + ", redemptionDate="
                 + getRedemptionDate() + "]";
+    }
+
+    /// Always: the redemption is certain.
+    ///
+    /// @return `true`
+    @Override
+    public boolean isCertain() {
+        return true;
+    }
+
+    /// This pre-refunding itself: its date is set, so no notice is to be given.
+    ///
+    /// @param noticeAfterTradeDays the days of notice after trade, which do not apply
+    /// @return this pre-refunding
+    /// @throws IllegalArgumentException if `noticeAfterTradeDays` is negative
+    @Override
+    public EmbeddedPrerefunding withNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        if (noticeAfterTradeDays < 0) {
+            throw new IllegalArgumentException("noticeAfterTradeDays must not be negative: " + noticeAfterTradeDays);
+        }
+        return this;
+    }
+
+    /// This pre-refunding itself: its date and style are set when it is made.
+    ///
+    /// @param exerciseStyleArg the exercise style, which does not apply
+    /// @return this pre-refunding
+    @Override
+    protected EmbeddedPrerefunding withExerciseStyle(final OptionStyle exerciseStyleArg) {
+        return this;
     }
 
     /// Always: the redemption is certain.

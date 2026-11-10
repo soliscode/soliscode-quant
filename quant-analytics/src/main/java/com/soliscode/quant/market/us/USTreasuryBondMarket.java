@@ -1,23 +1,27 @@
 package com.soliscode.quant.market.us;
 
-import java.util.Optional;
+import java.time.Period;
 
-import com.soliscode.quant.calc.convention.StreetConvention;
-import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.market.AbstractMarket;
 import com.soliscode.quant.market.BondMarket;
+import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.YieldBasisRule;
+import com.soliscode.quant.market.ZeroCouponConvention;
+import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.Calendars;
 import com.soliscode.quant.time.daycount.ActualActualICMADayCount;
+import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
 
 /**
  * The market where U.S. government-issued bonds, specifically treasury bonds, are bought and sold. Treasury bonds
@@ -28,6 +32,34 @@ import com.soliscode.quant.time.daycount.ActualActualICMADayCount;
  * @since 1.0.0
  */
 public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
+
+    /// The street convention for Treasuries (F-006 design section 4): time in coupon periods of actual days, E the
+    /// period's actual length (31 CFR Part 356, Appendix B, "r" and "s"), simple interest over the final period (SSCM),
+    /// accrual by the fraction of the coupon period (Appendix B, Section I.D.2), discounting to the scheduled date, no
+    /// days of notice after trade, and a yield solver of 1e-12, 200 evaluations, yields from &minus;50% to 100% (F-006
+    /// design section 3.7).
+    /// Zeros of an original term of one year or less (bills) take Appendix B Section VI's basis; other zeros SSCM's
+    /// periodic convention in half-years counted back from maturity, with simple interest over the final one.
+    /// Interest-at-maturity bonds accrue simple interest and yield simple interest from the issue date: MSRB Rule
+    /// G-33(b)(i)(A)'s formula, the one source F-006 has for such bonds, read as every US market's.
+    public static final MarketConvention MARKET_CONVENTION = MarketConvention.builder()
+        .setDiscountTime(MarketConvention.DiscountTime.COUPON_PERIODS)
+        .setPeriodLength(CouponPeriodDayCount.PeriodLength.COUNTED)
+        .setFinalPeriodCompounding(CompoundingMethod.SIMPLE)
+        .setAccrualByCouponPeriodFraction()
+        .setDiscountTo(MarketConvention.DiscountTo.SCHEDULED_DATE)
+        .setNoticeAfterTradeDays(0)
+        .setInterestAtMaturityBasis(YieldBasisRule.fromIssueDate(CompoundingMethod.SIMPLE))
+        .setInterestAtMaturityAccrualCompounding(CompoundingMethod.SIMPLE)
+        .setZeroCouponConvention(ZeroCouponConvention.builder()
+            .setDiscountTime(MarketConvention.DiscountTime.COUPON_PERIODS)
+            .setFrequency(Frequency.SEMIANNUAL)
+            .setCompounding(CompoundingMethod.PERIODIC)
+            .setFinalPeriodCompounding(CompoundingMethod.SIMPLE)
+            .setShortTerm(Period.ofYears(1), YieldBasisRule.actualOverY(CompoundingMethod.SIMPLE_FRACTION))
+            .build())
+        .setYieldSolverConfig(USMarketConventions.YIELD_SOLVER_CONFIG)
+        .build();
 
     private static final String NAME = "U.S. Treasury Market";
 
@@ -176,10 +208,10 @@ public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
     /**
      * {@inheritDoc}
      * <p>
-     * F-006: the street convention with actual days (31 CFR Part 356, Appendix B, "r" and "s").
+     * The street convention with actual days, {@link #MARKET_CONVENTION}.
      */
     @Override
-    public Optional<YieldConvention> getYieldConvention() {
-        return Optional.of(StreetConvention.US_TREASURY);
+    public MarketConvention getMarketConvention() {
+        return MARKET_CONVENTION;
     }
 }

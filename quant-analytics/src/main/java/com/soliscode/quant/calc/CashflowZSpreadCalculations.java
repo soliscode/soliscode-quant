@@ -3,12 +3,14 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
+import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.market.OptionConvention;
@@ -337,11 +339,12 @@ public final class CashflowZSpreadCalculations {
             final LocalDate tradeDate, final LocalDate settleDate, final double zSpread, final ZeroRateCurve zeroCurve,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario) {
 
-        PVAnalysis<Double> pva = CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate,
-                settleDate,
-                options, optionConvention, scenario, (currentDate,
-                        futureDate) -> zeroCurve.discountFactor(currentDate, futureDate, zSpread));
-        return pva;
+        // A curve discounts every stream alike: the same function serves as the final-period one (F-006 design
+        // section 2), and discounting directly from settlement equals discounting in steps along the curve.
+        final BiFunction<LocalDate, LocalDate, Double> discount = (currentDate, futureDate) ->
+                zeroCurve.discountFactor(currentDate, futureDate, zSpread);
+        return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate,
+                options, optionConvention, scenario, discount, discount, Cashflow::getDate, zeroCurve.getDayCount());
     }
 
     private static PVAnalysis<DerivativeStructure> presentValueFromZSpreadToOptionExercise(
@@ -349,10 +352,11 @@ public final class CashflowZSpreadCalculations {
             final DerivativeStructure zSpread, final ZeroRateCurve zeroCurve, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
 
-        PVAnalysis<DerivativeStructure> pva = CashflowPresentValueCalculations.presentValueFromCashflows(cashflows,
-                tradeDate, settleDate, options, optionConvention, scenario, zSpread.createConstant(0.0),
-                 (currentDate, futureDate) -> zeroCurve.discountFactor(currentDate, futureDate, zSpread));
-        return pva;
+        final BiFunction<LocalDate, LocalDate, DerivativeStructure> discount = (currentDate, futureDate) ->
+                zeroCurve.discountFactor(currentDate, futureDate, zSpread);
+        return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate,
+                options, optionConvention, scenario, zSpread.createConstant(0.0), discount, discount,
+                Cashflow::getDate, zeroCurve.getDayCount());
     }
 
     private static double solveForZSpread(final double presentValue, final SolverConfig solverConfig,

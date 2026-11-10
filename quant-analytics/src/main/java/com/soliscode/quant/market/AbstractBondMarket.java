@@ -1,11 +1,7 @@
 package com.soliscode.quant.market;
 
 import java.util.Objects;
-import java.util.Optional;
 
-import org.jspecify.annotations.Nullable;
-
-import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.time.adjust.DateAdjustment;
@@ -28,8 +24,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     private final RollConvention defaultRollConvention;
     private final OptionConvention defaultOptionConvention;
     private final PriceConvention defaultPriceConvention;
-    @Nullable
-    private final YieldConvention yieldConvention;
+    private final MarketConvention marketConvention;
 
     /// Fields constructor for `CustomBondMarket` objects. Consider using the builder
     /// [BondMarket.Builder] instead of calling this constructor.
@@ -88,10 +83,10 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
         this.defaultRollConvention = defaultRollConventionArg;
         this.defaultOptionConvention = defaultOptionConventionArg;
         this.defaultPriceConvention = defaultPriceConventionArg;
-        this.yieldConvention = null;
+        this.marketConvention = MarketConvention.DEFAULT;
     }
 
-    /// The fields constructor with a payment calendar and a yield convention (F-006).
+    /// The fields constructor with a payment calendar and a market convention (F-006 design section 4).
     ///
     /// @param name                       the name of the market
     /// @param defaultCalendarArg         the default holiday calendar
@@ -104,8 +99,8 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
     /// @param defaultRollConventionArg   the roll convention of schedules
     /// @param defaultOptionConventionArg the convention for embedded options
     /// @param defaultPriceConventionArg  the convention for prices
-    /// @param yieldConventionArg         the market's yield convention, or `null` for day-count discounting
-    /// @throws NullPointerException if a calendar is `null`
+    /// @param marketConventionArg        the market's convention
+    /// @throws NullPointerException if a calendar or `marketConventionArg` is `null`
     /// @throws IllegalArgumentException if `defaultSettleDelayArg` is negative
     public AbstractBondMarket(final String name, final Calendar defaultCalendarArg,
             final Calendar defaultPaymentCalendarArg,
@@ -113,7 +108,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
             final InterestRateBasis defaultCouponRateBasisArg, final int defaultCallNoticeDaysArg,
             final DateAdjustment dateAdjustmentArg, final RollConvention defaultRollConventionArg,
             final OptionConvention defaultOptionConventionArg, final PriceConvention defaultPriceConventionArg,
-            @Nullable final YieldConvention yieldConventionArg) {
+            final MarketConvention marketConventionArg) {
         super(name);
         this.defaultCalendar = Objects.requireNonNull(defaultCalendarArg, "defaultCalendar");
         this.defaultPaymentCalendar = Objects.requireNonNull(defaultPaymentCalendarArg, "defaultPaymentCalendar");
@@ -125,7 +120,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
         this.defaultRollConvention = defaultRollConventionArg;
         this.defaultOptionConvention = defaultOptionConventionArg;
         this.defaultPriceConvention = defaultPriceConventionArg;
-        this.yieldConvention = yieldConventionArg;
+        this.marketConvention = Objects.requireNonNull(marketConventionArg, "marketConvention");
     }
 
     /// Provides a hash code for this object.
@@ -137,7 +132,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
         result = prime * result + Objects.hash(defaultCalendar, defaultPaymentCalendar, defaultSettleDelay,
                 defaultYieldBasis,
                 defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
-                defaultOptionConvention, defaultPriceConvention, yieldConvention);
+                defaultOptionConvention, defaultPriceConvention, marketConvention);
         return result;
     }
 
@@ -164,7 +159,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
                 && Objects.equals(defaultRollConvention, other.defaultRollConvention)
                 && Objects.equals(defaultOptionConvention, other.defaultOptionConvention)
                 && defaultPriceConvention == other.defaultPriceConvention
-                && Objects.equals(yieldConvention, other.yieldConvention);
+                && Objects.equals(marketConvention, other.marketConvention);
     }
 
     /// Only another `AbstractBondMarket` may equal a bond market: its [#equals(Object)] and [#hashCode()] compare the
@@ -187,7 +182,7 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
                 + ", defaultCouponRateBasis=" + defaultCouponRateBasis + ", defaultCallNoticeDays="
                 + defaultCallNoticeDays + ", dateAdjustment=" + dateAdjustment + ", defaultRollConvention="
                 + defaultRollConvention + ", defaultOptionConvention=" + defaultOptionConvention
-                + ", defaultPriceConvention=" + defaultPriceConvention + ", yieldConvention=" + yieldConvention + "]";
+                + ", defaultPriceConvention=" + defaultPriceConvention + ", marketConvention=" + marketConvention + "]";
     }
 
     /// {@inheritDoc}
@@ -252,8 +247,8 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
 
     /// {@inheritDoc}
     @Override
-    public Optional<YieldConvention> getYieldConvention() {
-        return Optional.ofNullable(yieldConvention);
+    public MarketConvention getMarketConvention() {
+        return marketConvention;
     }
 
     // A market settles a whole number of business days after the trade (Market#getSettleDate), never before it.

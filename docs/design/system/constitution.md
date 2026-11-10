@@ -57,11 +57,11 @@ The features, each designed in its task (the folders and labels in [features/REA
 | F-003 | Curves and the zero-OAS fit | 1, 2, 5 | #36 | Designed |
 | F-004 | Option models: Hull-White trinomial and a corrected BDT | 1, 2 | #37 | Designed |
 | F-005 | Portfolio analytics | 4 | #38 | Designed |
-| F-006 | Market yield conventions: each US market's price↔yield formulas, bill yields, the lower of call and maturity | Section 6 | #29 | Built |
+| F-006 | Market yield conventions: each US market's convention as the parameters of the one price↔yield calculation, bill yields, the lower of call and maturity | Section 6 | #43 (first built in #29) | Built (#43) |
 
 The instruments added to the scope (the user's decision, #23): floating-rate notes, amortizing and sinking-fund bonds, and interest-rate swaps, each built on F-002's parts (#35). F-003's curve instruments (deposits, FRAs, futures, OIS and swaps) are in scope as inputs to a curve (#36).
 
-Built in a task of its own: price↔yield to each market's convention (F-006, #29, section 6). Designed in tasks of their own: Hipparchus in place of Commons Math 3 (#30), and the benchmark module and gate (#31).
+Built in a task of its own: price↔yield to each market's convention (F-006, #43, section 6; #29 built an earlier version, a second calculation engine, which #43 replaced). Designed in tasks of their own: Hipparchus in place of Commons Math 3 (#30), and the benchmark module and gate (#31).
 
 ### 4.3 Not goals
 - Instruments other than bonds (with or without embedded options, fixed or floating, bullet, amortizing or with a sinking fund), interest-rate swaps, and F-003's curve instruments as curve inputs, until a task asks for them.
@@ -78,15 +78,15 @@ Built in a task of its own: price↔yield to each market's convention (F-006, #2
 
 ## 6. Quality requirements
 
-The user's two requirements (#23). The first is built (F-006, #29); the second is not met today, and the tasks named build it.
+The user's two requirements (#23). The first is built (F-006, #43); the second is not met today, and the tasks named build it.
 
-- **Price↔yield follows market convention.** Price from yield and yield from price match each market's convention, tested against the worked examples its source publishes, each example cited; where a source publishes none (MSRB Rule G-33, and SSCM's formulas as G-33 and Microsoft state them), against its formula worked step by step in the test, with no market data in the tests (the user's decisions, #29):
-  - US Treasury notes and bonds: at auction, the Treasury's formulas, 31 CFR Part 356, Appendix B; in the secondary market, the street convention of J. Mayle, *Standard Securities Calculation Methods: Fixed Income Securities Formulas for Price, Yield and Accrued Interest* (SSCM), Volume 1, 3rd edition, Securities Industry Association (now SIFMA), 1993, whose formulas F-006 takes from MSRB Rule G-33 and Microsoft's published Excel formulas, the book not being to hand;
+- **Price↔yield follows market convention.** Price from yield and yield from price match each market's convention, tested against the worked examples its source publishes, each example cited; where a source publishes none (MSRB Rule G-33, and SSCM's formulas as G-33 states them), against its formula worked step by step in the test, outside the code, with no market data in the tests (the user's decisions, #29). Excel's functions are not a source, and the figures of #29's tests are not authoritative (the user's decision D-9, #43):
+  - US Treasury notes and bonds: the secondary market's street convention, of J. Mayle, *Standard Securities Calculation Methods: Fixed Income Securities Formulas for Price, Yield and Accrued Interest* (SSCM), Volume 1, 3rd edition, Securities Industry Association (now SIFMA), 1993: its periodic formula as MSRB Rule G-33(b) states it, and its rules for odd coupon periods as the user gave them (#43), the book not being to hand; actual days, by 31 CFR Part 356, Appendix B. The auction formulas of Appendix B Section II are not carried (the user's decision D-10, #43);
   - US Treasury bills: the Treasury's formulas, 31 CFR Part 356, Appendix B, for the bank-discount rate and the investment rate (bond-equivalent yield), including bills of more than 182 days; the money-market yield on the actual/360 simple-interest basis Appendix B Section I.C names;
-  - US corporates and agencies: SSCM, with yield to call and yield to worst, and the 30/360 of FINRA Rule 11620(b) (with TBMA SF E.1's end-of-February rule for end-of-month bonds);
+  - US corporates and agencies: SSCM, with the 30/360 of FINRA Rule 11620(b) (with TBMA SF E.1's end-of-February rule for end-of-month bonds); yield to call and to worst come from the bond's options and option convention, not from the market's convention;
   - US municipals: the formulas of MSRB Rule G-33, with price and yield to the lower of the call and maturity dates as MSRB Rule G-15(a) requires.
 
-  A bond type added later supports its own market's convention, tested against that market's source. Built: F-006 ([features/006-market-yield-conventions](../features/006-market-yield-conventions/requirements.md)), #29, on the day counts and schedules of #26 and #27.
+  Each market's convention is a value of parameters (`market.MarketConvention`), which the library's one cash-flow calculation, and the zero-coupon calculation, take; no calculation knows what kind of bond or market it has. A bond type or market added later supports its own market's convention through those parameters, tested against that market's source. Built: F-006 ([features/006-market-yield-conventions](../features/006-market-yield-conventions/requirements.md)), #43, on the day counts and schedules of #26 and #27; #29 built an earlier version with a second calculation engine, which #43 removed.
 - **Bonds with embedded options get every analytic.** Every measure works for a bond with embedded options, curve building included: the curve is fitted by weighted least squares on OAS across all its input bonds, callables among them, and each bond's leftover OAS is reported. Today no bond is priced with its options (#24). Designed: F-001 (#34), F-003 (#36), F-004 (#37).
 
 The rules every change keeps:
@@ -133,5 +133,5 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 | Goal 3: the FRN, the amortizing and sinking-fund bond, the swap and a worked example use only the engine's exported API, shown by a check that can fail, the example running as a test | Not yet: designed in F-002 (#35) |
 | Goal 4: portfolio figures equal the sum or weighted average of the positions', mixed currencies refused, results identical whatever the thread count | Not yet: designed in F-005 (#38) |
 | Goal 5: a fitted Treasury curve within tolerance of a published curve, a SOFR curve that reprices its inputs and key-rate durations that sum to effective duration, each to a stated tolerance, leftover OAS reported | Not yet: designed in F-003 (#36) |
-| Section 6: price↔yield matches each market's published worked examples | Built: F-006, #29 (Appendix B's worked examples to the six places printed; each other rule against its formula worked step by step) |
+| Section 6: price↔yield matches each market's published worked examples | Built: F-006, #43 (Appendix B's worked examples to the places printed; each other rule against its formula worked step by step) |
 | Section 6: every analytic works for bonds with embedded options | Not yet: #24, then F-001, F-003 and F-004 |

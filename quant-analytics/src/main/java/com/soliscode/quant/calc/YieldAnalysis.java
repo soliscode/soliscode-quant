@@ -19,6 +19,7 @@ public class YieldAnalysis implements BondAnalysis {
     private final double yield;
     private final LocalDate settleDate;
     private final LocalDate priceToDate;
+    private final double redemptionPrice;
     private final double accruedInterest;
 
     /**
@@ -28,10 +29,11 @@ public class YieldAnalysis implements BondAnalysis {
      * @param yieldArg          The yield of the bond at the settle date.
      * @param settleDateArg     The settlement date.
      * @param priceToDateArg    The final redemption date the bond was priced to.
+     * @param redemptionPriceArg The price of that redemption, for the bond's original notional.
      * @param accruedInterestArg   The accrued interest at the settlement date.
      */
     public YieldAnalysis(final DerivativeStructure pvDArg, final double priceArg, final double yieldArg,
-            final LocalDate settleDateArg, final LocalDate priceToDateArg,
+            final LocalDate settleDateArg, final LocalDate priceToDateArg, final double redemptionPriceArg,
             final double accruedInterestArg) {
         Preconditions.notNull(pvDArg, settleDateArg, priceToDateArg);
         this.pvD = pvDArg;
@@ -39,6 +41,7 @@ public class YieldAnalysis implements BondAnalysis {
         this.yield = yieldArg;
         this.settleDate = settleDateArg;
         this.priceToDate = priceToDateArg;
+        this.redemptionPrice = redemptionPriceArg;
         this.accruedInterest = accruedInterestArg;
     }
 
@@ -102,6 +105,19 @@ public class YieldAnalysis implements BondAnalysis {
      */
     public LocalDate getPriceToDate() {
         return priceToDate;
+    }
+
+    /**
+     * Returns the price of the redemption the bond was priced to, on {@link #getPriceToDate()} (F-006 requirements
+     * R-19: the date and price used are shown). It is in the units of a call's
+     * price, for the bond's original notional: the maturity value at maturity (par, the original notional, for a
+     * bond redeemed at par), the call price for a call, the put price for a put, the price of a pre-refunding or a
+     * mandatory tender. It is zero when the bond has no redemption left to price to.
+     *
+     * @return The redemption price.
+     */
+    public double getRedemptionPrice() {
+        return redemptionPrice;
     }
 
     /**

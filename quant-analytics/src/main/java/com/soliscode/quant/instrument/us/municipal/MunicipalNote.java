@@ -2,6 +2,7 @@ package com.soliscode.quant.instrument.us.municipal;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.InterestAtMaturityBond;
@@ -33,14 +34,15 @@ public class MunicipalNote extends InterestAtMaturityBond {
      * @param accrualRate           Interest accrual rate expressed as a decimal (e.g. 5% = 0.05).
      * @param notional              Notional amount (face value) of the bond.
      * @param calendar              Calendar used to define the business days for the market.
-     * @param yieldBasis            Basis used for computing the yield.
+     * @param yieldBasis            Basis used for computing the yield, or empty to take it from the market's
+     *                              convention.
      * @param offeringYield         Yield of the bond based upon it;s offering price.
      * @param offeringPrice         Price at issuance.
      * @param priceConvention       The convention used to quote the price of the bond.
      */
     protected MunicipalNote(final BondMarket market, final LocalDate firstSettleDate, final LocalDate maturityDate,
             final FixedRate accrualRate, final double notional,
-            final Calendar calendar, final InterestRateBasis yieldBasis, final double offeringYield,
+            final Calendar calendar, final Optional<InterestRateBasis> yieldBasis, final double offeringYield,
             final double offeringPrice, final PriceConvention priceConvention) {
         super(market, firstSettleDate, maturityDate, accrualRate, notional, calendar, yieldBasis,
                 offeringYield, offeringPrice, priceConvention);
@@ -127,7 +129,10 @@ public class MunicipalNote extends InterestAtMaturityBond {
                     new IncompleteBuilderException("Missing annual coupon rate"));
 
             Frequency frequency = getAccrualFrequency().orElse(market.getDefaultCouponRateBasis().getFrequency());
-            Compounding compounding = getCompounding().orElse(market.getDefaultCouponRateBasis().getCompounding());
+            // An accrual compounding the caller did not give is the market convention's (G-33(b)(i)(A): simple).
+            Compounding compounding = getCompounding().orElseGet(() -> market.getMarketConvention()
+                    .getInterestAtMaturityAccrualCompounding()
+                    .orElse(market.getDefaultCouponRateBasis().getCompounding()));
             DayCount dayCounter = getDayCount().orElse(market.getDefaultCouponRateBasis().getDayCount());
             FixedRate accrualRate = new FixedRate(annualRate,
                 new InterestRateBasis(dayCounter, compounding, frequency));
@@ -137,7 +142,12 @@ public class MunicipalNote extends InterestAtMaturityBond {
             DayCount yieldDayCount = getDayCount().orElse(market.getDefaultYieldBasis().getDayCount());
             Frequency yieldFrequency = getYieldFrequency().orElse(market.getDefaultYieldBasis().getFrequency());
             Compounding yieldCompounding = getYieldCompounding().orElse(market.getDefaultYieldBasis().getCompounding());
-            InterestRateBasis yieldBasis = new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency);
+            // A yield basis the caller set is used as given; any other is taken from the market's convention: under
+            // MSRB Rule G-33(b)(i)(A), simple interest on the issuer's day count from the issue date (F-006 R-15).
+            Optional<InterestRateBasis> yieldBasis = isYieldBasisGiven()
+                ? Optional.of(new InterestRateBasis(yieldDayCount, yieldCompounding, yieldFrequency,
+                    getYieldFinalPeriodBasis().orElse(null)))
+                : Optional.empty();
 
             double offeringYield = getOfferingYield().orElse(annualRate);
             double offeringPrice = getOfferingPrice().orElse(originalNotional);

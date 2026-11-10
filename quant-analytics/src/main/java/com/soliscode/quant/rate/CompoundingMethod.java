@@ -24,7 +24,18 @@ public final class CompoundingMethod {
     /// @see ContinuousCompounding
     public static final ContinuousCompounding CONTINUOUS = new ContinuousCompounding();
 
-    /// A list of all the standard compounding methods
+    /// The static value for compounding that is periodic over whole periods and simple over the fraction left, the
+    /// Treasury bill investment rate's (31 CFR Part 356, Appendix B, Section VI.D). It is not in [#VALUES].
+    /// @see SimpleFractionCompounding
+    public static final SimpleFractionCompounding SIMPLE_FRACTION = new SimpleFractionCompounding();
+
+    /// The static value for simple discount, discount factor 1 &minus; d&middot;t (31 CFR Part 356, Appendix B,
+    /// Section VI.A; MSRB Rule G-33(c)). It is not in [#VALUES].
+    /// @see SimpleDiscountCompounding
+    public static final SimpleDiscountCompounding SIMPLE_DISCOUNT = new SimpleDiscountCompounding();
+
+    /// A list of the three general compounding methods: simple, periodic and continuous. The market-specific
+    /// [#SIMPLE_FRACTION] and [#SIMPLE_DISCOUNT] are not in it.
     public static final List<Compounding> VALUES = Arrays.asList(SIMPLE, PERIODIC, CONTINUOUS);
 
     private CompoundingMethod() {

@@ -82,6 +82,14 @@ public class EmbeddedPutOption extends EmbeddedOption {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected EmbeddedPutOption withExerciseStyle(final OptionStyle exerciseStyleArg) {
+        return new EmbeddedPutOption(price, exerciseStyleArg, isDefeased());
+    }
+
+    /**
      * Gets a string representation of a {@code EmbeddedFullCallOption} object.
      * @return a string representation of the object.
      */

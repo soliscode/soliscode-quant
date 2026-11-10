@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.soliscode.quant.calc.convention.YieldConvention;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
@@ -121,14 +120,14 @@ public interface BondMarket extends Market {
     PriceConvention getDefaultPriceConvention();
 
     /**
-     * Returns the market's formula for price from yield and yield from price (F-006, task #29). A bond in the market
-     * whose yield basis is the market's default prices and yields by it; with none, bonds discount each cash flow by
-     * the yield basis.
+     * Returns the parameters of the market's price, yield and accrued-interest convention (F-006 design section 4),
+     * which its bonds take when they are built. A market with no convention of its own has
+     * {@link MarketConvention#DEFAULT}, the calculation as it was before F-006.
      *
-     * @return the market's yield convention, or empty
+     * @return the market convention
      */
-    default Optional<YieldConvention> getYieldConvention() {
-        return Optional.empty();
+    default MarketConvention getMarketConvention() {
+        return MarketConvention.DEFAULT;
     }
 
     /**
@@ -177,8 +176,7 @@ public interface BondMarket extends Market {
         private Optional<RollConvention> defaultRollConventionOption;
         private Optional<PriceConvention> defaultPriceConventionOption;
         private Optional<OptionConvention> defaultOptionConventionOption;
-        private Optional<YieldConvention> yieldConventionOption;
-        private boolean yieldConventionSet;
+        private Optional<MarketConvention> marketConventionOption;
 
         /**
          * Default constructor for {@code BondMarket.Builder} objects.
@@ -195,7 +193,7 @@ public interface BondMarket extends Market {
             this.defaultRollConventionOption = Optional.empty();
             this.defaultPriceConventionOption = Optional.empty();
             this.defaultOptionConventionOption = Optional.empty();
-            this.yieldConventionOption = Optional.empty();
+            this.marketConventionOption = Optional.empty();
         }
 
         /**
@@ -216,8 +214,7 @@ public interface BondMarket extends Market {
             this.defaultRollConventionOption = other.defaultRollConventionOption;
             this.defaultPriceConventionOption = other.defaultPriceConventionOption;
             this.defaultOptionConventionOption = other.defaultOptionConventionOption;
-            this.yieldConventionOption = other.yieldConventionOption;
-            this.yieldConventionSet = other.yieldConventionSet;
+            this.marketConventionOption = other.marketConventionOption;
         }
 
         /**
@@ -236,7 +233,7 @@ public interface BondMarket extends Market {
             this.defaultRollConventionOption = Optional.of(market.getDefaultRollConvention());
             this.defaultPriceConventionOption = Optional.of(market.getDefaultPriceConvention());
             this.defaultOptionConventionOption = Optional.of(market.getDefaultOptionConvention());
-            this.yieldConventionOption = market.getYieldConvention();
+            this.marketConventionOption = Optional.of(market.getMarketConvention());
         }
 
         /**
@@ -311,7 +308,6 @@ public interface BondMarket extends Market {
          * @throws NullPointerException if the {@code basis} argument is null.
          */
         public Builder setBasis(final InterestRateBasis basis) {
-            clearConventionIfChanged(basis);
             defaultYieldBasisOption = Optional.of(basis);
             defaultCouponRateBasisOption = Optional.of(basis);
             return self();
@@ -327,7 +323,6 @@ public interface BondMarket extends Market {
          * @throws NullPointerException if the {@code yieldBasis} argument is null.
          */
         public Builder setDefaultYieldBasis(final InterestRateBasis yieldBasis) {
-            clearConventionIfChanged(yieldBasis);
             defaultYieldBasisOption = Optional.of(yieldBasis);
             return self();
         }
@@ -431,29 +426,21 @@ public interface BondMarket extends Market {
 
             return new CustomBondMarket(name, calendar, paymentCalendar, settlementDateOffset, yieldBasis, couponBasis,
                     callNoticeDays, dateAdjustment, rollConvention, optionConvention, priceConvention,
-                    yieldConventionOption.orElse(null));
+                    marketConventionOption.orElse(MarketConvention.DEFAULT));
         }
 
         /**
-         * Sets the market's yield convention (F-006). A builder made from a market keeps the market's convention
-         * until a different yield basis is set, which clears it; a convention set here is never cleared.
+         * Sets the market's convention (F-006 design section 4). If it is not set, a builder made from a market keeps
+         * that market's convention, whatever bases are set after, since none of its parameters depends on the yield
+         * basis; a new builder's is {@link MarketConvention#DEFAULT}.
          *
-         * @param yieldConvention the yield convention
+         * @param marketConvention the market convention
          * @return this builder
-         * @throws NullPointerException if {@code yieldConvention} is {@code null}
+         * @throws NullPointerException if {@code marketConvention} is {@code null}
          */
-        public Builder setYieldConvention(final YieldConvention yieldConvention) {
-            yieldConventionOption = Optional.of(Objects.requireNonNull(yieldConvention, "yieldConvention"));
-            yieldConventionSet = true;
+        public Builder setMarketConvention(final MarketConvention marketConvention) {
+            marketConventionOption = Optional.of(Objects.requireNonNull(marketConvention, "marketConvention"));
             return self();
-        }
-
-        /// Clears a convention inherited from a market when the yield basis changes from the market's: the convention
-        /// is the market's formula for its own basis (F-006 R-25).
-        private void clearConventionIfChanged(final InterestRateBasis yieldBasis) {
-            if (!yieldConventionSet && defaultYieldBasisOption.map(basis -> !basis.equals(yieldBasis)).orElse(false)) {
-                yieldConventionOption = Optional.empty();
-            }
         }
 
         /**

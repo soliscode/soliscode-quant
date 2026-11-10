@@ -86,6 +86,17 @@ public interface DayCount {
     }
 
     /**
+     * Whether the day count counts thirty-day months in a 360-day year, as the 30/360 family does (2006 ISDA
+     * Definitions, Section 4.16(f) to (h); FINRA Rule 11620(b); MSRB Rule G-33(e)). A coupon period of such a count
+     * may be given a fixed length of 360/M days ({@link CouponPeriodDayCount.PeriodLength#NOMINAL}).
+     *
+     * @return {@code true} for a 30/360 count; this default returns {@code false}.
+     */
+    default boolean isThirty360() {
+        return false;
+    }
+
+    /**
      * Finds the date that is a year fraction away from a starting date, by this day count: the date {@code d} whose
      * {@code yearFraction(date, d)} is nearest to {@code yearFraction}, and of those equally near, the one fewest
      * days from {@code date}. A negative year fraction moves backward. Under conventions that count whole days, many

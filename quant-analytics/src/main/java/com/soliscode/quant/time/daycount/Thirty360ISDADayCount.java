@@ -64,6 +64,16 @@ public final class Thirty360ISDADayCount extends AbstractDayCount {
     }
 
     /**
+     * A 30/360 count: thirty-day months and a 360-day year.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean isThirty360() {
+        return true;
+    }
+
+    /**
      * {@inheritDoc}
      * <p>
      * The number of days in a year will always be 360.
