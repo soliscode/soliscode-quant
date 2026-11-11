@@ -1,6 +1,10 @@
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 
 import com.soliscode.common.collection.series.ArraySeries;
 import com.soliscode.quant.cashflows.Cashflow;
@@ -35,7 +39,7 @@ public final class CashflowCalculations {
                 .select(FixedInterestPayment.class)
                 .filter(cp -> cp.isInPeriod(settleDate))
                 .map(cp -> {
-                    final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(),
+                    final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,
                         Scenario.empty());
                     return cp.accruedInterest(settleDate, notionalAtAccrualStart);
                 })
@@ -60,7 +64,7 @@ public final class CashflowCalculations {
                 .select(FloatingInterestPayment.class)
                 .filter(cp -> cp.isInPeriod(settleDate))
                 .map(cp -> {
-                    final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(),
+                    final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,
                             Scenario.empty());
                     return cp.accruedInterest(settleDate, benchmarkRatePath, notionalAtAccrualStart);
                 })
@@ -84,7 +88,7 @@ public final class CashflowCalculations {
                 .select(InterestPayment.class)
                 .filter(cp -> cp.isInPeriod(settleDate))
                 .map(cp -> {
-                    final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(),
+                    final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,
                             scenario);
                     return cp.accruedInterest(scenario, settleDate, notionalAtAccrualStart);
                 })
@@ -92,8 +96,10 @@ public final class CashflowCalculations {
                 .orElse(0.0);
     }
 
-    /// Calculates the current notional amount based upon the origin notional for the instrument and any
-    /// principal payments that have been made prior to or on the settlement date.
+    /// Calculates the notional outstanding on a date: the original notional of the instrument less the principal
+    /// payments scheduled before the date. A principal payment scheduled on the date itself is not counted, so on a
+    /// principal payment's date this is the notional before it. This is
+    /// [#remainingNotional(CashflowSchedule, LocalDate, boolean, Scenario)] with `inclusive` `false`.
     ///
     /// @param cashflows   The cashflows for the instrument.
     /// @param settleDate  The settlement date to compute the notional amount for.
@@ -104,13 +110,43 @@ public final class CashflowCalculations {
     public static double remainingNotional(final CashflowSchedule cashflows,
                                            final LocalDate settleDate,
                                            final Scenario scenario) {
+        return remainingNotional(cashflows, settleDate, false, scenario);
+    }
 
-        double remainingNotional = cashflows.getOriginalNotional();
+    /// Calculates the notional outstanding on a date: the original notional of the instrument less the principal
+    /// payments that have occurred by the date. A payment is judged by its scheduled date, as
+    /// [Cashflow#hasOccurred(LocalDate, boolean)] judges it, not by its payment date: a payment scheduled before the
+    /// date and paid after it, moved by a business-day adjustment, has been made. Whether a payment scheduled on the
+    /// date itself is counted is the caller's choice: `inclusive` counts it, as the notional a coupon accrues on from
+    /// that date needs; without it the result is the notional before it. The payments made are applied in the order
+    /// of their scheduled dates, which a business-day adjustment can make differ from the schedule's payment-date
+    /// order.
+    ///
+    /// @param cashflows   The cashflows for the instrument.
+    /// @param date        The date to compute the notional amount for.
+    /// @param inclusive   `true` to count the principal payments scheduled on the date, `false` to count only those
+    ///                    scheduled before it.
+    /// @param scenario    The market scenario to use.
+    /// @throws NullPointerException if any of the parameters are `null`.
+    /// @return The notional amount outstanding on the date.
+    /// @complexity _linear time_ based on the number of cashflows, plus a sort of the principal payments made.
+    public static double remainingNotional(final CashflowSchedule cashflows, final LocalDate date,
+            final boolean inclusive, final Scenario scenario) {
+        Objects.requireNonNull(date, "date");
+        Objects.requireNonNull(scenario, "scenario");
+        // The payments are applied in the order they are scheduled: a business-day adjustment can pay one after a
+        // later-scheduled one, and the schedule is in payment-date order. The sort is stable, so payments scheduled
+        // on the same date keep the schedule's order.
+        final List<Cashflow> made = new ArrayList<>();
         for (final Cashflow cf : cashflows) {
-            if (cf.isPrincipal() && cf.getDate().isBefore(settleDate)) {
-                final double principalAmount = cf.getNotionalAmount(scenario, remainingNotional);
-                remainingNotional -= principalAmount;
+            if (cf.isPrincipal() && cf.hasOccurred(date, inclusive)) {
+                made.add(cf);
             }
+        }
+        made.sort(Comparator.comparing(Cashflow::getScheduledDate));
+        double remainingNotional = cashflows.getOriginalNotional();
+        for (final Cashflow cf : made) {
+            remainingNotional -= cf.getNotionalAmount(scenario, remainingNotional);
         }
         return remainingNotional;
     }

@@ -619,10 +619,13 @@ public interface Bond  extends Instrument<BondMarket> {
     // ----------------------------------------------------------------------------------------------------------------
 
     /**
-     * Returns the notional amount of the bond on a given settlement date. For bonds that amortize, this value will
-     * decrease over time between the original settlement date and the maturity date. Prior to the original settlement
-     * date, this value will be zero, and after the maturity date it will be the same as the value on the maturity date
-     * (as if the bond was converted to cash).
+     * Returns the notional amount of the bond on a given settlement date: the original notional less the principal
+     * payments scheduled before the date, each judged by its scheduled date, not its payment date
+     * ({@code CashflowCalculations.remainingNotional}). For bonds that amortize, this value will decrease over time
+     * between the original settlement date and the maturity date. On the date of a principal payment it is the
+     * notional before that payment, so on the maturity date it is the notional redeemed at maturity, and after the
+     * maturity date it is zero. Before the first principal payment, the original settlement date included, it is the
+     * original notional.
      *
      * @param settleDate The settlement date to get the notional for.
      * @param scenario  The market scenario to use.
