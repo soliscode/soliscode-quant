@@ -448,7 +448,7 @@ public final class CashflowPresentValueCalculations {
     /// The cashflows the buyer receives: from the first still pending after the settlement date, judged exclusively
     /// (a coupon scheduled on the settlement date has been paid to the seller), with the notional outstanding at
     /// settlement.
-    private static CashflowSchedule receivable(final CashflowSchedule cashflows, final LocalDate settleDate,
+    static CashflowSchedule receivable(final CashflowSchedule cashflows, final LocalDate settleDate,
             final Scenario scenario) {
         for (int i = 0; i < cashflows.size(); i++) {
             if (cashflows.get(i).isPending(settleDate, false)) {

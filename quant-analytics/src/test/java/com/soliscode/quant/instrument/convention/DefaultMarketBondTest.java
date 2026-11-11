@@ -36,10 +36,13 @@ import com.soliscode.quant.rate.InterestRateBases;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /// A market with no convention of its own prices as it did before F-006 (design section 4: `MarketConvention`'s
-/// default "reproduces the calculation as it was before this feature"). The figures are worked by hand under the
-/// pre-feature rules, with Python's `decimal` at 40 digits: each coupon pays the rate times its period's Actual/Actual
-/// (ISDA) fraction, accrues by the same day count, and is discounted to its payment date by the yield basis's own day
-/// count, (1 + Y/2)^(-2t), t the Actual/Actual (ISDA) years from settlement.
+/// default "reproduces the calculation as it was before this feature"), with coupons as they were before #26 (design
+/// section 10.1): the default market's coupon basis, `InterestRateBases.DEFAULT`, is `PERIODIC` semiannual on
+/// Actual/Actual (ISDA), and a fixed coupon follows its basis's compounding, as in the imported code. The figures are
+/// worked by hand with Python's `decimal` at 40 digits: each coupon pays 100 &middot; (1.025^(2f) &minus; 1), f its
+/// period's Actual/Actual (ISDA) fraction, accrues as a straight line over the period by the same day count, and is
+/// discounted to its payment date by the yield basis's own day count, (1 + Y/2)^(-2t), t the Actual/Actual (ISDA)
+/// years from settlement.
 @DisplayName("The default market prices as before F-006")
 class DefaultMarketBondTest {
 
@@ -50,14 +53,14 @@ class DefaultMarketBondTest {
     void defaultMarketPriceAndYield() {
         // A 5% bond, 15 January 2025 to 15 January 2028, semiannual, settled 2 March 2026. The default market makes
         // no business-day adjustment, so each coupon is paid on its date (15 January 2028 is a Saturday). The
-        // coupons from settlement, 5 x Actual/Actual (ISDA) fraction of their periods:
-        //   15 July 2026     5 * 181/365                    = 2.4794520547945205
-        //   15 January 2027  5 * (169/365 + 15/365)          = 2.5205479452054795
-        //   15 July 2027     5 * 181/365                    = 2.4794520547945205
-        //   15 January 2028  5 * (169/365 + 15/366)          = 2.5200239538887641
-        // Accrued from 15 January 2026, 5 * 46/365 = 0.6301369863013699. At 4%, P = sum of each coupon times
-        // 1.02^(-2t), t the Actual/Actual (ISDA) years from 2 March 2026 to its date, plus 100 * 1.02^(-2t) at
-        // maturity, less the accrued = 101.78354633860379.
+        // coupons from settlement, 100 * (1.025^(2f) - 1), f the Actual/Actual (ISDA) fraction of their periods:
+        //   15 July 2026     f = 181/365                    2.4791994303702253
+        //   15 January 2027  f = 169/365 + 15/365           2.5208047915957866
+        //   15 July 2027     f = 181/365                    2.4791994303702253
+        //   15 January 2028  f = 169/365 + 15/366           2.5202741979959642
+        // Accrued from 15 January 2026, the straight line 2.4791994303702253 * 46/181 = 0.6300727834090075. At 4%,
+        // P = sum of each coupon times 1.02^(-2t), t the Actual/Actual (ISDA) years from 2 March 2026 to its date,
+        // plus 100 * 1.02^(-2t) at maturity, less the accrued = 101.78360275961107.
         final FixedCouponBond bond = FixedCouponBond.builder()
             .setMarket(DEFAULT)
             .setFirstSettleDate(LocalDate.of(2025, 1, 15))
@@ -65,14 +68,14 @@ class DefaultMarketBondTest {
             .setAnnualRate(0.05)
             .build();
         final LocalDate settle = LocalDate.of(2026, 3, 2);
-        assertEquals(2.5200239538887641, bond.getCashflows().get(5).getCashAmount(Scenario.empty(), 100.0), 1e-12);
-        assertEquals(0.6301369863013699, bond.accruedInterest(settle, Scenario.empty()), 1e-12);
+        assertEquals(2.5202741979959642, bond.getCashflows().get(5).getCashAmount(Scenario.empty(), 100.0), 1e-12);
+        assertEquals(0.6300727834090075, bond.accruedInterest(settle, Scenario.empty()), 1e-12);
         // The double arithmetic of a few discount factors, far finer than any printed figure.
-        assertEquals(101.78354633860379, bond.priceFromYield(new YieldQuote(0.04, settle.minusDays(1), settle,
+        assertEquals(101.78360275961107, bond.priceFromYield(new YieldQuote(0.04, settle.minusDays(1), settle,
             DEFAULT), Scenario.empty()), 1e-10);
         // The yield back from that price, within the accuracy of the default market's solver, 1e-5
         // (BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG, unchanged by F-006).
-        assertEquals(0.04, bond.yieldFromPrice(new PriceQuote(101.78354633860379, settle.minusDays(1), settle,
+        assertEquals(0.04, bond.yieldFromPrice(new PriceQuote(101.78360275961107, settle.minusDays(1), settle,
             DEFAULT), Scenario.empty()), 1e-5);
     }
 

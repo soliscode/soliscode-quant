@@ -22,7 +22,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EmbeddedMandatoryTender;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedPrerefunding;
 
@@ -115,9 +117,98 @@ class OptionStyleNoticeAfterTradeTest {
         assertThat(afterTrade).isInstanceOf(EmbeddedFullCallOption.class);
         assertEquals(101.0, ((EmbeddedFullCallOption) afterTrade).getPrice(), 0.0);
         assertEquals(1, afterTrade.getExerciseStyle().getNoticeAfterTradeDays());
-        assertSame(call, call.withNoticeAfterTradeDays(0));
+        assertSame(afterTrade, afterTrade.withNoticeAfterTradeDays(1));
+        // Giving 0 to a style with none given is a setting of its own (F-006 design 10.5): a copy, given; the
+        // market's 0 leaves the style as it was.
+        final EmbeddedOption givenZero = call.withNoticeAfterTradeDays(0);
+        assertNotEquals(call, givenZero);
+        assertThat(givenZero.getExerciseStyle().isNoticeAfterTradeDaysGiven()).isTrue();
+        assertSame(call, call.withMarketNoticeAfterTradeDays(0));
         final EmbeddedPrerefunding prerefunding = new EmbeddedPrerefunding(LocalDate.of(2027, 1, 15), 100.0);
         assertSame(prerefunding, prerefunding.withNoticeAfterTradeDays(1));
+        assertSame(prerefunding, prerefunding.withMarketNoticeAfterTradeDays(1));
+        final EmbeddedMandatoryTender tender = new EmbeddedMandatoryTender(LocalDate.of(2027, 1, 15), 100.0);
+        assertSame(tender, tender.withMarketNoticeAfterTradeDays(1));
+    }
+
+    @Test
+    @DisplayName("given and unset days after trade differ in equality and hash code")
+    void givenAndUnsetEquality() {
+        final LocalDate expiry = LocalDate.of(2027, 1, 15);
+        final EuropeanOptionStyle unset = new EuropeanOptionStyle(expiry, 30);
+        final EuropeanOptionStyle givenZero = new EuropeanOptionStyle(expiry, 30, 0);
+        assertThat(unset.isNoticeAfterTradeDaysGiven()).isFalse();
+        assertThat(givenZero.isNoticeAfterTradeDaysGiven()).isTrue();
+        assertEquals(unset.getNoticeAfterTradeDays(), givenZero.getNoticeAfterTradeDays());
+        assertNotEquals(unset, givenZero);
+        assertNotEquals(unset.hashCode(), givenZero.hashCode());
+        assertEquals(givenZero, unset.withNoticeAfterTradeDays(0));
+        assertEquals(givenZero.hashCode(), unset.withNoticeAfterTradeDays(0).hashCode());
+        // The market's days are set, not given: a given 0 with the market's 0 is the unset style again.
+        assertEquals(unset, givenZero.withMarketNoticeAfterTradeDays(0));
+        assertEquals(unset.hashCode(), givenZero.withMarketNoticeAfterTradeDays(0).hashCode());
+        final OptionStyle market = unset.withMarketNoticeAfterTradeDays(1);
+        assertEquals(1, market.getNoticeAfterTradeDays());
+        assertThat(market.isNoticeAfterTradeDaysGiven()).isFalse();
+        assertNotEquals(new EuropeanOptionStyle(expiry, 30, 1), market);
+        assertNotEquals(new AmericanOptionStyle(TRADE, TRADE.plusYears(1), 5),
+            new AmericanOptionStyle(TRADE, TRADE.plusYears(1), 5, 0));
+        assertNotEquals(new BermudanOptionStyle(List.of(TRADE), 5), new BermudanOptionStyle(List.of(TRADE), 5, 0));
+        assertThrows(IllegalArgumentException.class, () -> unset.withMarketNoticeAfterTradeDays(-1));
+    }
+
+    /// A 3% municipal bond, callable at any time from 2020 with 30 days' notice, its three calls' styles: one whose
+    /// constructor gives 0 days after trade, one whose builder sets 0, and one that gives none.
+    private static FixedCouponBond municipalCallable() {
+        return FixedCouponBond.builder()
+            .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
+            .setMaturityDate(LocalDate.of(2030, 5, 1))
+            .setFirstSettleDate(LocalDate.of(2015, 5, 1))
+            .setAnnualRate(0.03)
+            .addOption(new EmbeddedFullCallOption(100.0,
+                new AmericanOptionStyle(LocalDate.of(2020, 5, 1), LocalDate.of(2030, 5, 1), 30, 0), false))
+            .addFullCallOption()
+                .setAmericanOptionStyle()
+                    .setInitialExerciseDate(LocalDate.of(2020, 5, 1))
+                    .setNoticeDays(30)
+                    .setNoticeAfterTradeDays(0)
+                    .done()
+                .done()
+            .addOption(new EmbeddedFullCallOption(100.0,
+                new AmericanOptionStyle(LocalDate.of(2020, 5, 1), LocalDate.of(2030, 5, 1), 30), false))
+            .build();
+    }
+
+    @Test
+    @DisplayName("in the municipal market, 0 days after trade given keep the trade date plus the notice")
+    void municipalGivenZero() {
+        // The municipal market gives notice one day after trade (G-15(a)(i)(A)(5)(c)(iv)(B)). Trade 2 March 2026,
+        // notice 30 days: given 0, the earliest call is 2 March + 30 = 1 April; given none, the market's 1 makes it
+        // 2 March + 1 + 30 = 2 April.
+        final List<EmbeddedOption> options = municipalCallable().getOptions();
+        assertEquals(LocalDate.of(2026, 4, 1), options.get(0).getExerciseStyle().getEarliestExerciseDate(TRADE));
+        assertEquals(LocalDate.of(2026, 4, 1), options.get(1).getExerciseStyle().getEarliestExerciseDate(TRADE));
+        assertEquals(LocalDate.of(2026, 4, 2), options.get(2).getExerciseStyle().getEarliestExerciseDate(TRADE));
+        assertThat(options.get(2).getExerciseStyle().isNoticeAfterTradeDaysGiven()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a built bond's options reused in the Treasury market take its 0 where none were given")
+    void reusedInTreasuryMarket() {
+        // The Treasury market has no day after trade: the call given none, which took the municipal market's 1,
+        // takes the Treasury's 0 (earliest call 2 March + 30 = 1 April); the calls given 0 keep it.
+        final FixedCouponBond.Builder treasury = FixedCouponBond.builder()
+            .setMarket(Markets.US_TREASURY_BOND_MARKET)
+            .setMaturityDate(LocalDate.of(2030, 5, 1))
+            .setFirstSettleDate(LocalDate.of(2015, 5, 1))
+            .setAnnualRate(0.03);
+        municipalCallable().getOptions().forEach(treasury::addOption);
+        final List<EmbeddedOption> options = treasury.build().getOptions();
+        for (final EmbeddedOption option : options) {
+            assertEquals(0, option.getExerciseStyle().getNoticeAfterTradeDays());
+            assertEquals(LocalDate.of(2026, 4, 1), option.getExerciseStyle().getEarliestExerciseDate(TRADE));
+        }
+        assertThat(options.get(2).getExerciseStyle().isNoticeAfterTradeDaysGiven()).isFalse();
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.Symbols;
+import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.schedule.RollConventions;
 import com.soliscode.quant.time.adjust.DateAdjustments;
@@ -54,7 +55,14 @@ public class USMunicipalBondMarketTest {
 
     @Test
     public void testGetDefaultCouponRateBasis() {
-        assertThat(market.getDefaultCouponRateBasis()).isEqualTo(InterestRateBases.US_MUNI_BOND);
+        // The coupon basis is the yield basis's day count and frequency with SIMPLE compounding (F-006 design 10.1;
+        // ICMA Rule 251.1, SSCM and MSRB Rule G-33's coupon of 100 R/M); the yield basis stays PERIODIC.
+        assertThat(market.getDefaultCouponRateBasis()).isEqualTo(InterestRateBases.US_MUNI_COUPON);
+        assertThat(market.getDefaultCouponRateBasis().getCompounding()).isEqualTo(CompoundingMethod.SIMPLE);
+        assertThat(market.getDefaultCouponRateBasis().getDayCount())
+            .isEqualTo(InterestRateBases.US_MUNI_BOND.getDayCount());
+        assertThat(market.getDefaultCouponRateBasis().getFrequency())
+            .isEqualTo(InterestRateBases.US_MUNI_BOND.getFrequency());
     }
 
     @Test

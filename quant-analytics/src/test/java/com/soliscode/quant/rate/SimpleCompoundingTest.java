@@ -64,4 +64,19 @@ class SimpleCompoundingTest implements RateDataProvider {
             compounding.impliedRate(1.0, 0.0, Frequency.SEMIANNUAL);
         });
     }
+
+    @Test
+    @DisplayName("the simple accrual factor is exactly r t, not (1 + r t) - 1")
+    void accrualFactorIsExactlyRateTimesYears() {
+        // F-006 design section 10.1: simple interest is r t. In doubles (1 + 0.05 x 0.1) - 1 is 0.004999999999999893,
+        // r t is 0.005000000000000001; the override returns the product itself, so the tolerance is zero.
+        assertEquals(0.05 * 0.1, compounding.accrualFactor(0.05, 0.1, Frequency.SEMIANNUAL), 0.0);
+        assertEquals(0.004999999999999893, compounding.compoundFactor(0.05, 0.1, Frequency.SEMIANNUAL) - 1.0, 0.0);
+        // the Algebra form: the value r t and its derivatives with respect to r, t and 0
+        final DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.05);
+        final DerivativeStructure accrual = compounding.accrualFactor(rate, 0.1, Frequency.SEMIANNUAL);
+        assertEquals(0.05 * 0.1, accrual.getValue(), 0.0);
+        assertEquals(0.1, accrual.getPartialDerivative(1), 0.0);
+        assertEquals(0.0, accrual.getPartialDerivative(2), 0.0);
+    }
 }

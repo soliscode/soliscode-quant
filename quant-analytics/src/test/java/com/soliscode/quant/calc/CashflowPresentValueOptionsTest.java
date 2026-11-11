@@ -67,7 +67,11 @@ class CashflowPresentValueOptionsTest {
 
     private static final InterestRateBasis PERIODIC = new InterestRateBasis(DayCounts.THIRTY_360_ISDA,
             CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
-    private static final FixedRate COUPON = new FixedRate(0.05, PERIODIC);
+    /// The coupons accrue on a `SIMPLE` basis, so each regular one pays exactly 100 × 0.05 × 180/360 = 2.5, the
+    /// figure the expected values are worked with: a fixed coupon follows its basis's compounding (F-006 design
+    /// section 10.1), and on the `PERIODIC` basis (1.025)^1 − 1 is 0.025 only to within rounding, which would break
+    /// the exact tie of [#tieReportsTheLaterDate()].
+    private static final FixedRate COUPON = new FixedRate(0.05, PERIODIC.withCompounding(CompoundingMethod.SIMPLE));
 
     private static final LocalDate C0 = LocalDate.of(2025, 1, 15);
     private static final LocalDate C1 = LocalDate.of(2025, 7, 15);

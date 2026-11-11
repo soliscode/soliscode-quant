@@ -348,6 +348,10 @@ public abstract class AbstractCouponBond extends AbstractBond implements CouponB
 
         /**
          * {@inheritDoc}
+         * <p>
+         * The bond takes the market's default date adjustment, roll convention and coupon rate basis. It resets the
+         * roll convention: one set before it, or copied from a bond, is replaced by the market's default. Set the roll
+         * convention after {@code setMarket} (the user's decision, #44; F-006 design 10.6).
          */
         @Override
         public B setMarket(final BondMarket market) {

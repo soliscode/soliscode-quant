@@ -107,4 +107,22 @@ class DayCountsTest {
             .isThrownBy(() -> DayCounts.ACTUAL_360.addYearFraction(date(2023, 1, 1), 1e12))
             .withMessageContaining("yearFraction");
     }
+
+    /// Baseline's split of a year fraction (#44, L14), worked by hand: whole years, then whole twelfths of what is
+    /// left, then the rest times 365, rounded up. 1.5 is 1 year and 6 months; 0.1 is 0 years, floor(1.2) = 1 month and
+    /// ceil((0.1 - 1/12) * 365) = ceil(6.083) = 7 days; 2.6 is 2 years, floor(7.2) = 7 months and
+    /// ceil((0.6 - 7/12) * 365) = ceil(6.083) = 7 days; 10/365 is 10 days. The same for every day count, which the
+    /// split ignores.
+    @Test
+    @DisplayName("yearFractionToYearsMonthsAndDays splits a year fraction the same way under every day count")
+    void yearFractionToYearsMonthsAndDays() {
+        for (final DayCount dayCount : DayCounts.VALUES) {
+            assertThat(dayCount.yearFractionToYearsMonthsAndDays(1.5)).as(dayCount.name()).containsExactly(1, 6, 0);
+            assertThat(dayCount.yearFractionToYearsMonthsAndDays(0.1)).as(dayCount.name()).containsExactly(0, 1, 7);
+            assertThat(dayCount.yearFractionToYearsMonthsAndDays(2.6)).as(dayCount.name()).containsExactly(2, 7, 7);
+            assertThat(dayCount.yearFractionToYearsMonthsAndDays(10.0 / 365)).as(dayCount.name())
+                .containsExactly(0, 0, 10);
+            assertThat(dayCount.yearFractionToYearsMonthsAndDays(3.0)).as(dayCount.name()).containsExactly(3, 0, 0);
+        }
+    }
 }

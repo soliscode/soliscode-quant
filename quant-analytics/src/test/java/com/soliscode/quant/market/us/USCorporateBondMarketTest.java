@@ -23,6 +23,7 @@ import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.schedule.RollConventions;
 import com.soliscode.quant.time.adjust.DateAdjustments;
@@ -45,7 +46,14 @@ class USCorporateBondMarketTest {
         assertThat(market.getDefaultSettleDelay()).isEqualTo(1);
         assertThat(market.getDefaultYieldBasis()).isEqualTo(InterestRateBases.US_CORPORATE_BOND);
         assertThat(market.getDefaultYieldBasis().getDayCount()).isEqualTo(DayCounts.THIRTY_360_ISDA);
-        assertThat(market.getDefaultCouponRateBasis()).isEqualTo(InterestRateBases.US_CORPORATE_BOND);
+        // The coupon basis is the yield basis's day count and frequency with SIMPLE compounding (F-006 design 10.1;
+        // ICMA Rule 251.1, SSCM and MSRB Rule G-33's coupon of 100 R/M); the yield basis stays PERIODIC.
+        assertThat(market.getDefaultCouponRateBasis()).isEqualTo(InterestRateBases.US_CORPORATE_COUPON);
+        assertThat(market.getDefaultCouponRateBasis().getCompounding()).isEqualTo(CompoundingMethod.SIMPLE);
+        assertThat(market.getDefaultCouponRateBasis().getDayCount())
+            .isEqualTo(InterestRateBases.US_CORPORATE_BOND.getDayCount());
+        assertThat(market.getDefaultCouponRateBasis().getFrequency())
+            .isEqualTo(InterestRateBases.US_CORPORATE_BOND.getFrequency());
         assertThat(market.getDefaultCallNoticeDays()).isEqualTo(30);
         assertThat(market.getDefaultDateAdjustment()).isEqualTo(DateAdjustments.FOLLOWING);
         assertThat(market.getDefaultRollConvention()).isEqualTo(RollConventions.DEFAULT);

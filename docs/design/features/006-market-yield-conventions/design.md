@@ -2,7 +2,7 @@
 
 How each rule of [requirements.md](requirements.md) is carried by the parts of the library's calculation, so that the calculation knows nothing about the kind of bond or market. Paths are under `quant-analytics/src/main/java/com/soliscode/quant/`.
 
-Status: Built (#43). Section 8 lists what of the earlier version on `main`, built by #29, this replaces. Where the design left a choice open, the build's readings are marked *Built reading*.
+Status: Built (#43); section 10 Built (#44). Section 8 lists what of the earlier version on `main`, built by #29, this replaces. Where the design left a choice open, the build's readings are marked *Built reading*.
 
 ## 1. The calculation, as it stood
 
@@ -54,6 +54,8 @@ The calculation uses it per stream (section 2): a stream whose final period hold
 
 ### 3.3 Coupons and interest payments
 
+Section 10 amends this section: the coupon basis's compounding (10.1) and a coupon day count the caller sets (10.2).
+
 - **Amount.** A regular coupon pays exactly 100·R/M (R-07): its fraction is one coupon period over M. An odd coupon pays R × the coupon's accrual fraction over its period: prorated by the coupon-period measure under SSCM (R-03 to R-06), and R × days / 360 under G-33 (R-17, the 1982 letter).
 - **Accrual day count.** A coupon gets an accrual day count beside the day count of its amount, set from the market's accrual parameter (section 4): the coupon-period measure for the street convention, so accrued interest is (A/E)·(R/M); 30/360 ISDA over 360 for municipals, so it is R × days / 360 (R-13), which differs from (A/E)·(R/M) where a period's 30/360 length is not 180. `AbstractCoupon` uses one day count for both today; it takes the accrual day count as an argument, defaulting to the amount's.
 - **Accrued interest at a redemption** (R-06). A stream whose redemption date u falls strictly between two coupon dates pays that coupon's accrued interest to u with the redemption: the walk adds the coupon's `accruedInterest(u)` at u, and leaves out the rest of that coupon. A redemption on a coupon date adds none: that date's coupon is paid in full in the stream.
@@ -100,9 +102,9 @@ G-33(d) (R-20) is a separate step on decimals (`BigDecimal`), applied by a calle
 
 ## 4. The markets
 
-A market's defaults are the values its bonds take when they are built (requirements R-22). Its option convention and notice days are the defaults for its bonds' own option conventions and styles, not part of the calculation (requirements D-5). Every value is set by `BondMarket.Builder` and `CustomBondMarket.Builder`, so another market is configuration alone. The defaults a market has today (calendars, settlement, roll, price convention, coupon and yield bases, call notice days, option convention) stay; these are added:
+A market's defaults are the values its bonds take when they are built (requirements R-22). Section 10 amends the table: the US markets' coupon bases (10.1), a caller's coupon day count (10.2) and periods that are not whole months (10.3). Its option convention and notice days are the defaults for its bonds' own option conventions and styles, not part of the calculation (requirements D-5). Every value is set by `BondMarket.Builder` and `CustomBondMarket.Builder`, so another market is configuration alone. The defaults a market has today (calendars, settlement, roll, price convention, coupon and yield bases, call notice days, option convention) stay; these are added:
 
-The parameters are one immutable value, `MarketConvention`, with a builder, which a market holds and `BondMarket.Builder` and `CustomBondMarket.Builder` set. Its default reproduces the calculation as it was before this feature: the discount time as the yield basis's year fraction, no final-period basis, accrual as the coupon, discounting to the payment date, no days of notice after trade, interest-at-maturity bonds on the market's yield and coupon bases, zeros on the market's yield basis, and no yield `SolverConfig` of its own (`BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG` in a solve, no bounds on a closed-form yield, 3.7). So a market with no convention of its own (`DefaultBondMarket`, a market built from scratch) prices as it did. The first parameter in the table is the **discount time** (`DiscountTime`), the time to a payment: the yield basis's year fraction (`YEAR_FRACTION`) or a number of the bond's coupon periods (`COUPON_PERIODS`, the coupon-period measure of 3.1); the US markets take coupon periods.
+The parameters are one immutable value, `MarketConvention`, with a builder, which a market holds and `BondMarket.Builder` and `CustomBondMarket.Builder` set. Its default reproduces the calculation as it was before this feature (for coupons, as before #26, section 10.1): the discount time as the yield basis's year fraction, no final-period basis, accrual as the coupon, discounting to the payment date, no days of notice after trade, interest-at-maturity bonds on the market's yield and coupon bases, zeros on the market's yield basis, and no yield `SolverConfig` of its own (`BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG` in a solve, no bounds on a closed-form yield, 3.7). So a market with no convention of its own (`DefaultBondMarket`, a market built from scratch) prices as it did. The first parameter in the table is the **discount time** (`DiscountTime`), the time to a payment: the yield basis's year fraction (`YEAR_FRACTION`) or a number of the bond's coupon periods (`COUPON_PERIODS`, the coupon-period measure of 3.1); the US markets take coupon periods.
 
 | Parameter | US Treasury | US corporate, US agency | US municipal |
 |-----------|-------------|-------------------------|--------------|
@@ -154,3 +156,135 @@ Removed: `instrument/MarketYields.java`; the package `calc/convention` (`YieldCo
 1. **Municipal short first period:** the prorated coupon the bond pays is priced, with A and E counted in the short period from the dated date (R-17). G-33(b)'s formula applies to it with that coupon.
 2. **Zeros:** the calculations match the market convention. Treasury bills (a Treasury zero of an original term of one year or less) use Appendix B VI (3.6); every other zero (Treasury STRIPS, corporate and agency zeros) uses SSCM's periodic convention with a zero coupon, on half-year quasi-coupon periods counted back from maturity, with the final-period basis. The original term is fixed when the bond is built, so each zero has one basis for every settlement date to maturity (requirements D-3); the Treasury market's zero-coupon basis parameter holds both, and a zero takes one when it is built.
 3. **Municipal zeros:** semiannual compounding, time in half-year quasi-coupon periods counted back from maturity, a call between them ending a short final period. A municipal discounted security (G-33(c)) is a zero of the municipal market given the G-33(c) basis by the caller.
+
+
+## 10. The caller's settings over the convention (requirements D-12, #44)
+
+Built (#44). The user's decisions of 2026-11-10 on #44's audit restore choices that a caller had in the imported code (`7e499bf`) and that sections 3 and 4 took away. The decisions are recorded on #44. Each is made when the bond is built, from the bond's own settings, so the calculation stays parameterized. Where 10 and an earlier section differ, 10 holds; sections 3.3 and 4 and requirements R-07, R-09, R-13 and R-17 point here.
+
+### 10.1 The coupon rate basis's compounding (audit L8)
+
+The coupon rate basis, which coupons accrue on, and the yield basis, which yields are quoted on, are separate. `setCouponRateBasis`, `setCouponDayCount` and `setCouponCompounding` set the first, `setYieldBasis` the second, and `setBasis` both to one value. A fixed coupon's amount follows its coupon rate basis's compounding, as in the imported code. With f the coupon's fraction by its amount rule (3.3), it pays notional × `accrualFactor(R, f)`:
+- **Amount rules and f:**
+  - `COUPON_PERIODS`: f is 1/M for a regular period, and the accrual fraction for an odd one.
+  - `DAY_COUNT`: f is the period's fraction by the coupon day count.
+- **Under `SIMPLE`:** `accrualFactor(R, f)` = R·f, today's figures, exactly. `SimpleCompounding` overrides `accrualFactor` (its `double` and `Algebra` forms) to return R·t, not (1 + R·t) − 1, which differs in the last places.
+- **Under `PERIODIC` at the coupon frequency:** a coupon pays (1 + R/M)^(Mf) − 1, the imported coupon. That is R/M where f = 1/M exactly (`COUPON_PERIODS`' regular periods, Actual/Actual (ICMA), a 30/360 period of 180 days), and differs wherever f ≠ 1/M. On `DAY_COUNT` with Actual/Actual (ISDA), f is days/365 or days/366, so every coupon compounds, regular ones too: a 5% coupon over 181 days pays 100·(1.025^(2·181/365) − 1) ≈ 2.479199 in place of 2.479452.
+
+The accrued interest is a straight line over the period, as the imported coupon's was (`getCashAmount × accruedPeriodFraction`). With no accrual day count of its own it is the amount times the share of the period accrued, as now. With one, it is the simple accrual R·f_acc(d) scaled by the compounded amount over the simple one, `accrualFactor(R, f)` / (R·f). So it reaches the amount at the period's end where f_acc(end) = f, and under `SIMPLE` the factor is 1, today's G-33(a) and (A/E)(R/M) figures. With R·f = 0 the factor is 1. There is no test of the kind of compounding: the factor is one formula. `AmountRule.COMPOUNDED`, a single interest-at-maturity payment, is unchanged (3.3).
+
+**The markets' coupon bases.** Each US market's default coupon rate basis is `InterestRateBases.US_TREASURY_BOND`, `US_CORPORATE_BOND` or `US_MUNI_BOND` today, all `PERIODIC`: the same values as their yield bases. Their coupons accrue without compounding: "annual coupon rate × number of days accrued / number of days in year" (ICMA Rule 251.1), SSCM's and G-33's 100·R/M and prorated odd coupons. So the markets get coupon bases of their own, on the same day counts and frequency, with `SIMPLE` compounding: `InterestRateBases.US_TREASURY_COUPON`, `US_CORPORATE_COUPON` and `US_MUNI_COUPON`. Their yield bases keep `PERIODIC`.
+
+`DefaultBondMarket` keeps `InterestRateBases.DEFAULT` (Actual/Actual (ISDA), `PERIODIC`, semiannual) as its coupon basis, as in the imported code. So every one of its coupons compounds again, as in the imported code before #26 (ICMA Rule 251.1's simple coupon). Section 4's "its default reproduces the calculation as it was before this feature" holds for coupons as they were before #26. A caller who gives a coupon rate basis with another compounding gets compounded coupons: `setBasis(US_TREASURY_BOND)` gives a Treasury bond a `PERIODIC` coupon basis, so a short first coupon pays (1 + R/2)^(2f) − 1. The `setBasis` Javadoc, whose example is that call, says so. The same holds for a market: `BondMarket.withBasis(b)` and `BondMarket.Builder.setBasis` set the coupon and yield bases to one value, so a US market derived with a `PERIODIC` basis (`US_TREASURY_BOND_MARKET.withBasis(...)`, or one built by configuration, R-22) pays compounded coupons, unlike the market it came from. Their Javadoc says so, and a market wanting simple coupons sets the coupon basis apart (`setDefaultCouponRateBasis`). An interest-at-maturity bond's accrual compounding is the convention's first (3.3, `SIMPLE` for the US markets), so it does not change.
+
+### 10.2 A coupon day count the caller sets (audit L4)
+
+`AbstractCouponBond.Builder.isCouponDayCountGiven()` says whether the caller set the coupon day count since the market's defaults were set: `setCouponDayCount`, `setCouponRateBasis` or `setBasis`, as since #43. A copied bond keeps it (`FixedCouponBond.Builder(FixedCouponBond)`). Today it only decides the month-end inner day count (3.1). With it set, `FixedCouponBond` builds its coupons on that day count, whatever the convention's accrual and discount-time parameters:
+- **Amount:** `FixedCoupon.AmountRule.DAY_COUNT`, f by the coupon day count against its reference period (ICMA Rule 251.1), under 10.1's compounding. It replaces `COUPON_PERIODS`' exact R/M.
+  - Actual/Actual (ICMA) gives f = 1/M on a regular period.
+  - 30/360 gives 180/360 on most semiannual periods, but not all: under 30/360 ISDA a period from the end of February counts 178 or 183 days (3.3), and then pays R·178/360 or R·183/360. That is the user's decision: the day count the caller sets is the one the coupon is counted by.
+- **Accrual:** the coupon day count, as the coupon's accrual day count, so the accrued interest reaches the amount at the period's end. It replaces `COUPON_PERIOD_FRACTION`'s (A/E)·(R/M) and `ACCRUAL_DAY_COUNT`'s convention day count (municipal 30/360 over 360).
+- **Discount time:** unchanged. The coupon-period measure already counts on the caller's day count (3.1), and the yield basis is the convention's.
+
+A bond with no coupon day count set keeps sections 3.3 and 4.
+
+### 10.3 Periods that are not 1 to 12 whole months (audit N1)
+
+`PeriodicSchedule.couponPeriodDayCount` measures time only in periods of 1 to 12 whole months. A `FixedCouponBond` paying weekly or daily (its period comes from a `Frequency`) cannot be measured in coupon periods. So where its market's convention asks for `COUPON_PERIODS` discount time or `COUPON_PERIOD_FRACTION` accrual, the bond takes the year-fraction path instead, as under `MarketConvention.DEFAULT`:
+- the discount time is the yield basis's year fraction;
+- the yield basis is the market's default yield basis, or the caller's, with no final-period basis, so R-09's frequency M does not apply;
+- the amount is `DAY_COUNT`;
+- the accrual is the coupon day count's, or the convention's own day count under `ACCRUAL_DAY_COUNT`.
+
+The choice is made from the schedule's period, a property of the bond, when the bond is built.
+
+The Treasury market's coupon day count, Actual/Actual (ICMA), still refuses a reference period under half a month (the user's decision, #44). Its message now says that such a coupon needs a day count that needs no coupon frequency, such as Actual/Actual (ISDA), and the bond refuses when it is built, not when it is first priced. It computes each coupon's amount once in its constructor, so the coupon's refusal surfaces there.
+
+### 10.4 One payment left: the closed-form yield (audit N2)
+
+`InterestAtMaturityBondYieldCalculations` gave an exact, unbounded yield. Through the cash-flow present value, the yield is solved within a `SolverConfig`'s bounds, by default −10% to 20% to 1e-5. `CashflowYieldCalculations.yieldFromPresentValue` therefore inverts the basis directly when every one of these holds:
+- **Cash flows:** every cash flow the walk keeps after settlement (the strict cut-off of section 2, not `ListCashflowSchedule.remaining`, #46) has the same date discounted to, T.
+- **Options:** no option has an exercise date in the walk: `EmbeddedOption.remainingEvaluations` under the option convention from the trade date gives none in (s, T], T included, the test the zero-coupon calculation makes (`DiscountBondYieldCalculations`, 3.6). An option exercisable on T would otherwise be decided under the trial discount functions.
+- **The basis:** read from the walk, not decided again. The present value with the bond's discount function set to one and the final-period one to zero gives A_b; the other way round gives A_f. Exactly one of them is non-zero, the payment's amount A, and it names the stream's basis.
+- **Sign:** A > 0 and PV > 0.
+- **Time:** the basis's year fraction from s to T is positive. Under 30/360 a settlement on the 30th with T on the 31st gives none.
+
+Then y = basis.impliedRate(A / PV, s, T), `InterestRateBasis.impliedRate` being the inverse of its `compoundFactor` (`discountFactor` = 1 / `compoundFactor`).
+- **Any condition failing:** both A_b and A_f non-zero, a present value of zero or less, or no time to T. The yield is solved as before, so a present value of zero or less is refused by the solver with `NoBracketingException`, as now.
+- **The order of checks:** "no cash flow after settlement gives 0" (`CashflowYieldCalculations.java:553`) comes first, so a settlement on T still gives 0.
+
+**Bounds.** The closed-form yield is checked against a `SolverConfig`'s bounds only where one is given, as for zeros (3.7). One outside them is refused with `NoBracketingException`.
+- **The mechanism:** `CashflowYieldCalculations` gains `yieldFromPrice`, `yieldAnalysisFromPrice` and `yieldFromPresentValue` overloads with no `SolverConfig`, meaning none given. They solve with `BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG`, and return a closed-form yield whatever it is. The overloads that take one treat it as given.
+- **The bonds:** each passes the caller's or the market convention's `SolverConfig` (`marketYieldSolverConfig()`) where there is one. Otherwise it calls the overloads without one, in place of `yieldSolverConfig()`.
+
+This keys on the cash flows, not the kind of bond. So it also makes exact the yield of an option-free coupon bond in its final period. The duration and convexity of `yieldAnalysisFromPrice` come from the present value at that yield, as now.
+
+### 10.5 Notice after trade set to zero (audit L7)
+
+An option style's days of notice after trade are the caller's setting where they set them (R-21), and the market's notice fills only a style with none (3.5). Today a zero reads as none.
+
+**The flag.** `OptionStyle` gains `isNoticeAfterTradeDaysGiven()`, a default method that answers `getNoticeAfterTradeDays() != 0`, today's reading, for other implementations. `AbstractOptionStyle` holds the flag:
+- **Set (true):** by the public constructors that take `noticeAfterTradeDays` (`new EuropeanOptionStyle(d, 30, 0)` is given 0), by the builders' `setNoticeAfterTradeDays`, and by `withNoticeAfterTradeDays`.
+- **Unset (false):** by the constructors and builders that take none.
+- **Carried:** the builders' `build()` and the copies pass it through a constructor that takes it.
+
+**The market's fill.** `OptionStyle` and `EmbeddedOption` gain `withMarketNoticeAfterTradeDays(int)`. `EmbeddedPrerefunding` and `EmbeddedMandatoryTender` override it as they override `withNoticeAfterTradeDays`, returning themselves, so a certain redemption still takes no days of notice after trade (3.5). It sets the days and leaves the flag false, so a built bond's options keep "not given" and take another market's days when reused there. `AbstractBond.withMarketNoticeAfterTrade` calls it, and only for a style whose flag is false. Its default in `OptionStyle` is `withNoticeAfterTradeDays`.
+
+**Equality.** Two styles that differ only in the flag are not equal, since a bond treats them differently; `hashCode` includes it.
+
+### 10.6 `setMarket` resets the option convention and roll (audit N3)
+
+Kept, by the user's decision (#44). The builders' `setMarket` sets the market's default option convention and roll convention over any set before it, or copied from a bond. A caller who wants their own sets them after `setMarket`. The builders' Javadoc says so, and `RELEASES.md` records it. The imported code's `setMarket` reset the coupon basis the same way.
+
+### 10.7 Tests
+
+Expected figures are worked by hand from the cited rule, with tolerances stated.
+- **10.1:**
+  - each US market's default coupon basis is `SIMPLE`, and the US convention figures are unchanged. `USTreasuryBondMarketTest`, `USMunicipalBondMarketTest` and `USCorporateBondMarketTest`, which assert the coupon basis is the yield constant, are changed to the new constants;
+  - the default market's coupons compound. `DefaultMarketBondTest` (its coupon of 5 × the ISDA fraction, its price, and its "prices as before F-006") and `FixedCouponTest`'s `PERIODIC` Actual/365L stub are reworked to the compounded formula, worked by hand. The default-market curve bootstrap, lattice and OAS tests (`CurveBootstrapCalcTest`, `RateLatticeTest`, `OptionFreeOASAnalysisTest`) are checked; any whose figures move is reworked from an independent figure. `FixedCoupon`'s class Javadoc example is corrected;
+  - a Treasury bond with a short first coupon given `setCouponRateBasis(US_TREASURY_BOND)` pays 100·((1 + R/2)^(2f) − 1), and its accrued interest at settlement in that stub is that amount × A / (the stub's days), the straight line over the stub;
+  - a default-market bond's odd coupon compounds, as in the imported code;
+  - a `CONTINUOUS` coupon basis pays 100·(e^(R·f) − 1).
+- **10.2:**
+  - a municipal and a Treasury bond with Actual/365 Fixed set, their amounts and accrued interest worked from ICMA Rule 251.1, and the same bonds with nothing set keeping the convention's figures;
+  - a municipal bond with 30/360 ISDA set and a period from 28 February.
+  - `ConventionSettingsBondTest`'s test of a caller's Actual/365 ("a regular coupon still pays exactly 3") and design section 7's "a bond whose coupon day count is not its market's" are reworked to 10.2's figures.
+- **10.3:**
+  - a weekly and a daily `FixedCouponBond` in the Treasury market (Actual/Actual (ISDA) set) and in the municipal market: they build, and their prices are worked on the year-fraction path;
+  - without the day count set, the Treasury bond is refused when built, and the message names the remedy.
+- **10.4:**
+  - an `InterestAtMaturityBond` in the default market at −20% and at 50%, its price worked by hand and its yield from that price within 1e-12;
+  - a coupon bond in its final period, against G-33(b)(i)(B)(1)'s closed form;
+  - a price outside a given `SolverConfig`'s bounds refused;
+  - a present value of zero refused by the solver;
+  - settlement on T giving 0;
+  - a 30/360 year fraction of zero falling back to the solver;
+  - an option in the walk falling back to the solver.
+- **10.5:**
+  - in the municipal market, a callable whose style's constructor gives 0 days of notice after trade, and one whose builder sets 0, keep trade + notice, against one that sets none;
+  - a built bond's options reused in the Treasury market take its 0;
+  - the equality and hash code of given and unset styles.
+
+### 10.8 Public API and results that change
+
+- **Added:**
+  - `InterestRateBases.US_TREASURY_COUPON`, `US_CORPORATE_COUPON` and `US_MUNI_COUPON`;
+  - `CashflowYieldCalculations`' overloads without a `SolverConfig`;
+  - `OptionStyle.isNoticeAfterTradeDaysGiven()` and `withMarketNoticeAfterTradeDays(int)`, and `EmbeddedOption.withMarketNoticeAfterTradeDays(int)`;
+  - `AbstractOptionStyle`'s constructor with the flag;
+  - the schedule items on #44: `PeriodicSchedule` open, with a protected constructor, `generatePeriods()` and `adjust(LocalDate)`; `DayCount.yearFractionToYearsMonthsAndDays(double)`; the holiday classes and `BondSpecs` open, `BondSpecs` with a protected constructor.
+- **Changed:**
+  - the US markets' `getDefaultCouponRateBasis()`, now `SIMPLE`;
+  - `SimpleCompounding.accrualFactor`, exactly R·t;
+  - `CouponPeriodDayCount.withOwnLengthFirstPeriod`, which takes the first period's end as well (the schedule design, L11);
+  - `FixedCoupon`'s amount and accrual under a compounded basis;
+  - `OptionStyle` equality;
+  - the bonds' yield path with no `SolverConfig` given.
+- **Results:**
+  - a coupon basis with compounding: every default-market coupon whose fraction is not 1/M; any bond's `setBasis` or `setCouponRateBasis`, and any market's `withBasis` or `setBasis`, with a compounding;
+  - a caller's coupon day count in a US market;
+  - weekly and daily bonds in coupon-period markets, which now build;
+  - the one-payment yield, now exact and unbounded with no `SolverConfig` given;
+  - an explicit 0 of notice after trade.
+
+  Each goes in `RELEASES.md`.

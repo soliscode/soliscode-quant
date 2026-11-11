@@ -62,12 +62,18 @@ import org.jspecify.annotations.Nullable;
 /// [ShortFirstPeriod#QUASI_COUPON_PERIOD], the default, measures a short first period, from the dated date to the
 /// first coupon, as part of the quasi-coupon period that ends at the first coupon (SSCM: "Discount it using the
 /// fractional period DSC/E"). [ShortFirstPeriod#OWN_LENGTH] measures it in its own length
-/// ([#withOwnLengthFirstPeriod(LocalDate)]): a date d before the first coupon c, with d0 the dated date, has the
-/// position pos(c) &minus; 1 + A/E, A the days from d0 to d and E the days from d0 to c, both by the inner day count.
-/// That is MSRB Rule G-33(b) applied to the short first period, with "A" counted "from the beginning of the interest
-/// payment period" and "E" "the number of days in the interest payment period in which the settlement date falls",
-/// the period beginning on the dated date (F-006 requirements R-17, the user's decision of 2026-11-10). From the first
-/// coupon on, the positions are the grid's.
+/// ([#withOwnLengthFirstPeriod(LocalDate, LocalDate)]): a date d before the end F of the first period, with d0 the
+/// dated date, has the position pos(F) &minus; 1 + A/E, A the days from d0 to d and E the days from d0 to F, both by
+/// the inner day count, and pos(F) the grid's position of F. That is MSRB Rule G-33(b) applied to the short first
+/// period, with "A" counted "from the beginning of the interest payment period" and "E" "the number of days in the
+/// interest payment period in which the settlement date falls", the period beginning on the dated date (F-006
+/// requirements R-17, the user's decision of 2026-11-10). From F on, the positions are the grid's.
+///
+/// Where F is a coupon date of the grid, the first after d0, pos(F) is its index and the first period counts as one
+/// whole period. Where F is off the grid (an explicit first regular date that the regular dates do not reach, the
+/// schedule design of #44), pos(F) is fractional, and the position is still continuous at F: the first period counts
+/// as one period, ending where the grid puts F. No source defines a coupon date off the grid; this is the reading of
+/// R-17 the design takes.
 ///
 /// With actual days and E counted this is Actual/Actual (ICMA) measured against the bond's own coupon periods, which
 /// [ActualActualICMADayCount] gives only with a reference period.
@@ -92,7 +98,7 @@ public final class CouponPeriodDayCount extends AbstractDayCount {
     private final DayCount innerDayCount;
     private final PeriodLength periodLength;
     private final boolean nominalLength;
-    private final @Nullable LocalDate firstPeriodStart;
+    private final @Nullable FirstPeriod firstPeriod;
 
     /// The number of days E in the coupon period, which the days accrued are a share of.
     public enum PeriodLength {
@@ -137,7 +143,7 @@ public final class CouponPeriodDayCount extends AbstractDayCount {
 
     private CouponPeriodDayCount(final LocalDate anchorArg, final int monthsArg, final int rollDayArg,
             final DayCount innerDayCountArg, final PeriodLength periodLengthArg,
-            final @Nullable LocalDate firstPeriodStartArg) {
+            final @Nullable FirstPeriod firstPeriodArg) {
         super(name(monthsArg, innerDayCountArg, periodLengthArg));
         this.anchor = Objects.requireNonNull(anchorArg, "anchor");
         this.innerDayCount = Objects.requireNonNull(innerDayCountArg, "innerDayCount");
@@ -154,25 +160,34 @@ public final class CouponPeriodDayCount extends AbstractDayCount {
         this.months = monthsArg;
         this.rollDay = rollDayArg;
         this.nominalLength = periodLengthArg == PeriodLength.NOMINAL && innerDayCountArg.isThirty360();
-        this.firstPeriodStart = firstPeriodStartArg;
+        this.firstPeriod = firstPeriodArg;
     }
 
     /// This day count with a short first period measured in its own length ([ShortFirstPeriod#OWN_LENGTH]), from the
-    /// dated date to the first coupon date after it on the grid.
+    /// dated date to the period's end, as the class description says: the first coupon date after the dated date on
+    /// the grid, or an explicit first regular date off it.
     ///
-    /// @param datedDate the dated date, where the first period begins
+    /// @param datedDate      the dated date, where the first period begins
+    /// @param firstPeriodEnd the end of the first period
     /// @return the day count with the first period measured from the dated date
-    /// @throws NullPointerException if `datedDate` is `null`
-    public CouponPeriodDayCount withOwnLengthFirstPeriod(final LocalDate datedDate) {
+    /// @throws NullPointerException if `datedDate` or `firstPeriodEnd` is `null`
+    /// @throws IllegalArgumentException if `firstPeriodEnd` is not after `datedDate`
+    public CouponPeriodDayCount withOwnLengthFirstPeriod(final LocalDate datedDate, final LocalDate firstPeriodEnd) {
+        Objects.requireNonNull(datedDate, "datedDate");
+        Objects.requireNonNull(firstPeriodEnd, "firstPeriodEnd");
+        if (!firstPeriodEnd.isAfter(datedDate)) {
+            throw new IllegalArgumentException("firstPeriodEnd " + firstPeriodEnd + " must be after datedDate "
+                + datedDate);
+        }
         return new CouponPeriodDayCount(anchor, months, rollDay, innerDayCount, periodLength,
-            Objects.requireNonNull(datedDate, "datedDate"));
+            new FirstPeriod(datedDate, firstPeriodEnd));
     }
 
     /// The dated date from which a short first period is measured in its own length, if it is.
     ///
     /// @return the dated date, or empty when the first period is measured in its quasi-coupon period
     public Optional<LocalDate> getOwnLengthFirstPeriodStart() {
-        return Optional.ofNullable(firstPeriodStart);
+        return Optional.ofNullable(firstPeriod).map(FirstPeriod::start);
     }
 
     private static String name(final int months, final DayCount inner, final PeriodLength periodLength) {
@@ -196,14 +211,16 @@ public final class CouponPeriodDayCount extends AbstractDayCount {
     /// @throws NullPointerException if `date` is `null`
     public double position(final LocalDate date) {
         Objects.requireNonNull(date, "date");
-        if (firstPeriodStart != null) {
-            final long first = index(firstPeriodStart) + 1;
-            final LocalDate firstCoupon = couponDate(first);
-            if (date.isBefore(firstCoupon)) {
-                final double days = innerDayCount.daysBetween(firstPeriodStart, date);
-                return first - 1 + days / innerDayCount.daysBetween(firstPeriodStart, firstCoupon);
-            }
+        if (firstPeriod != null && date.isBefore(firstPeriod.end())) {
+            final double days = innerDayCount.daysBetween(firstPeriod.start(), date);
+            return gridPosition(firstPeriod.end()) - 1
+                + days / innerDayCount.daysBetween(firstPeriod.start(), firstPeriod.end());
         }
+        return gridPosition(date);
+    }
+
+    // The position on the grid, k + A/E, with no own-length first period.
+    private double gridPosition(final LocalDate date) {
         final long k = index(date);
         final LocalDate start = couponDate(k);
         final double days = innerDayCount.daysBetween(start, date);
@@ -297,7 +314,7 @@ public final class CouponPeriodDayCount extends AbstractDayCount {
     }
 
     /// Two coupon-period day counts are equal when they have the same anchor, months, roll day, inner day count,
-    /// period-length rule and own-length first period, if any.
+    /// period-length rule and own-length first period (its start and end), if any.
     ///
     /// @param obj the object to compare with
     /// @return `true` if `obj` is an equal coupon-period day count
@@ -306,7 +323,7 @@ public final class CouponPeriodDayCount extends AbstractDayCount {
         return obj instanceof CouponPeriodDayCount other && anchor.equals(other.anchor) && months == other.months
             && rollDay == other.rollDay && innerDayCount.equals(other.innerDayCount)
             && periodLength == other.periodLength
-            && Objects.equals(firstPeriodStart, other.firstPeriodStart);
+            && Objects.equals(firstPeriod, other.firstPeriod);
     }
 
     /// The hash code of the fields [#equals(Object)] compares.
@@ -314,7 +331,7 @@ public final class CouponPeriodDayCount extends AbstractDayCount {
     /// @return the hash code
     @Override
     public int hashCode() {
-        return Objects.hash(anchor, months, rollDay, innerDayCount, periodLength, firstPeriodStart);
+        return Objects.hash(anchor, months, rollDay, innerDayCount, periodLength, firstPeriod);
     }
 
     /// The name, with the anchor and roll day.
@@ -323,6 +340,13 @@ public final class CouponPeriodDayCount extends AbstractDayCount {
     @Override
     public String toString() {
         return name() + " from " + anchor + " on day " + rollDay
-            + (firstPeriodStart == null ? "" : ", first period from " + firstPeriodStart);
+            + (firstPeriod == null ? "" : ", first period from " + firstPeriod.start() + " to " + firstPeriod.end());
+    }
+
+    /// A first period measured in its own length.
+    ///
+    /// @param start the dated date, where it begins
+    /// @param end   where it ends
+    private record FirstPeriod(LocalDate start, LocalDate end) {
     }
 }

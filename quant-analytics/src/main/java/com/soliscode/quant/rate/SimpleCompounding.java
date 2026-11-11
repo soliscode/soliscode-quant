@@ -84,6 +84,35 @@ public class SimpleCompounding implements Compounding {
     /**
      * {@inheritDoc}
      * <p>
+     * For simple compounding the interest accrued is exactly r&middot;t, the annual rate times the time in years,
+     * rather than (1 + r&middot;t) &minus; 1, which differs from it in the last places (F-006 design section 10.1).
+     * </p>
+     *
+     * @param frequency The frequency parameter is not used.
+     */
+    @Override
+    public double accrualFactor(final double annualRate, final double years, final Frequency frequency) {
+        return annualRate * years;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * For simple compounding the interest accrued is exactly r&middot;t, the annual rate times the time in years,
+     * rather than (1 + r&middot;t) &minus; 1 (F-006 design section 10.1).
+     * </p>
+     *
+     * @param frequency The frequency parameter is not used.
+     */
+    @Override
+    public <N> N accrualFactor(final N annualRate, final double years, final Frequency frequency) {
+        final Algebra<N> alg = Algebras.of(annualRate);
+        return alg.multiply(annualRate, years);
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
      * For simple compounding, the discount factor formula is:
      * </p>
      * \(D=1/r t\)

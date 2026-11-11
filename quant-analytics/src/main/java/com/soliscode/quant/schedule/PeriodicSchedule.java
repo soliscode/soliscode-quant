@@ -35,17 +35,32 @@ import static com.soliscode.quant.time.Dates.isLastDayOfMonth;
  *   <li>The {@link StubConvention} picks the anchor: the end of the regular periods for {@link StubConvention#NONE}
  *   and the initial stubs, which are generated backward from it, and their start for the final stubs, generated
  *   forward. Each regular date is a whole number of periods from the anchor, so a date clipped to a short month does
- *   not carry the clipped day on.</li>
+ *   not carry the clipped day on: regular date k is {@code anchor.plus(period.multipliedBy(k))}, k periods from the
+ *   anchor rather than one period from the date before it. A period that mixes months and days ({@code P1M15D})
+ *   adds the months, then the days: from 15 January 2025 its dates run 2 March, then 14 April.</li>
  *   <li>For periods in months or years, the {@link RollConvention} then moves each regular date within its month:
  *   {@link RollConventions#END_OF_MONTH} to the month's last day when the anchor is a month end,
  *   {@link RollConventions#dayOfMonth(int)} to its roll day. The anchor must be on the day its convention gives.
- *   Periods in days or weeks are not rolled.</li>
+ *   Periods in days or weeks are not rolled, and nor are periods that mix months and days: a roll convention set with
+ *   one is accepted and has no effect, as in the imported code.</li>
  *   <li>If the regular dates do not reach the far end exactly, the period left over is a stub at that end: short, or
- *   joined to the regular period next to it if the convention is long. This is allowed only where the convention puts
- *   its stub and that end has no explicit regular date. Going forward, a far end that the roll carries a date past is
+ *   joined to the regular period next to it if the convention is long. This is allowed under every convention but
+ *   {@link StubConvention#NONE}, which refuses it. Going forward, a far end that the roll carries a date past is
  *   still regular if it is a whole number of periods from the anchor before the roll (28 February 2018 to 28 February
  *   2024, every 2 years, end of month: the roll gives 29 February 2024, past the end). Going backward a roll never
  *   carries a date past the far end, since it only moves a date later in its month.</li>
+ *   <li>An explicit regular date at the far end that the regular dates do not reach (off the grid) gets the stub
+ *   left over beside it, so that end has two stubs. Going backward to an explicit first regular date F: the explicit
+ *   stub, from the effective date to F, is measured against F &minus; period to F, and the stub left
+ *   over, from F to the first regular date the dates reach, against the regular period the dates overshot F by.
+ *   Going forward to an explicit last regular date L: the stub left over, from the last regular date reached to L,
+ *   is measured against the period the dates overshot L by, and the explicit stub, from L to the termination date,
+ *   against L to L + period. F &minus; period and L + period are rolled only where F or L is on the roll
+ *   convention's day (a month end under {@link RollConventions#END_OF_MONTH}); under a day-of-month roll whose day
+ *   F or L is not on, they are one period from it, unrolled. These are the reference periods of the imported code's
+ *   {@code BackwardPeriodicSchedule} and {@code ForwardPeriodicSchedule}. No source defines a coupon date off the
+ *   grid; {@link #couponPeriodDayCount(DayCount, CouponPeriodDayCount.PeriodLength,
+ *   CouponPeriodDayCount.ShortFirstPeriod)} measures the stubs as its description says.</li>
  *   <li>Last, each date is adjusted to a business day by the schedule's {@link DateAdjustment} and {@link Calendar}.
  *   Interest accrues between the unadjusted dates; payments are made on the adjusted ones
  *   ({@link SchedulePeriod#getAdjustedEndDate()}).</li>
@@ -57,12 +72,20 @@ import static com.soliscode.quant.time.Dates.isLastDayOfMonth;
  * on a non-business day on the next business day, without additional interest (31 CFR 356.30(a)), so they accrue on
  * the unadjusted dates.</p>
  *
+ * <h2>Subclasses</h2>
+ * <p>The class may be extended to generate the periods another way. A subclass passes the builder's values to the
+ * {@linkplain #PeriodicSchedule(LocalDate, LocalDate, Period, Calendar, DateAdjustment, RollConvention,
+ * StubConvention, Optional, Optional) protected constructor}, which validates them as the builder does and then calls
+ * {@link #generatePeriods()}; a subclass overrides that method, and may use {@link #adjust(LocalDate)} in it.
+ * {@link #getPeriods()} and {@link #getDates()} are final, and the constructor refuses periods that are not in order
+ * and contiguous. A subclass must be immutable, as every schedule is.</p>
+ *
  * <p>Instances are immutable.</p>
  *
  * @author evanbergstrom
  * @since 1.0.0
  */
-public final class PeriodicSchedule implements Schedule {
+public class PeriodicSchedule implements Schedule {
 
     private static final int MONTHS_IN_YEAR = 12;
 
@@ -80,7 +103,25 @@ public final class PeriodicSchedule implements Schedule {
     private final LocalDate regularStartDate;
     private final LocalDate regularEndDate;
 
-    private PeriodicSchedule(final LocalDate effectiveDateArg, final LocalDate terminationDateArg,
+    /**
+     * Creates a schedule from the builder's values, for a subclass; {@link #builder()} builds this class. The values
+     * are validated as {@link Builder#build()} says, then {@link #generatePeriods()} generates the periods.
+     *
+     * @param effectiveDateArg    the effective date, where the first period starts.
+     * @param terminationDateArg  the termination date, where the last period ends.
+     * @param periodArg           the length of a regular period.
+     * @param calendarArg         the holiday calendar of the business-day adjustment.
+     * @param dateAdjustmentArg   the business-day adjustment.
+     * @param rollConventionArg   the roll convention of the regular dates.
+     * @param stubConventionArg   the stub convention.
+     * @param firstRegularDateArg the explicit first regular date, if there is one.
+     * @param lastRegularDateArg  the explicit last regular date, if there is one.
+     * @throws NullPointerException if an argument is {@code null}, or {@link #generatePeriods()} returns
+     *     {@code null} or a list holding one.
+     * @throws IllegalArgumentException if the values do not make a schedule, as {@link Builder#build()} says, or
+     *     {@link #generatePeriods()} returns no periods, or periods that are not in order and contiguous.
+     */
+    protected PeriodicSchedule(final LocalDate effectiveDateArg, final LocalDate terminationDateArg,
             final Period periodArg, final Calendar calendarArg, final DateAdjustment dateAdjustmentArg,
             final RollConvention rollConventionArg, final StubConvention stubConventionArg,
             final Optional<LocalDate> firstRegularDateArg, final Optional<LocalDate> lastRegularDateArg) {
@@ -94,12 +135,15 @@ public final class PeriodicSchedule implements Schedule {
         this.firstRegularDate = Objects.requireNonNull(firstRegularDateArg, "firstRegularDate");
         this.lastRegularDate = Objects.requireNonNull(lastRegularDateArg, "lastRegularDate");
         validate(effectiveDateArg, terminationDateArg, periodArg, firstRegularDateArg, lastRegularDateArg);
-        final Generated generated = generatePeriods(effectiveDateArg, terminationDateArg, periodArg, calendarArg,
-            dateAdjustmentArg, rollConventionArg, stubConventionArg, firstRegularDateArg, lastRegularDateArg);
-        this.periods = Collections.unmodifiableList(generated.periods());
-        this.regularStartDate = generated.regularStart();
-        this.regularEndDate = generated.regularEnd();
-        this.dates = periods.stream().map(SchedulePeriod::getEndDate).toList();
+        final List<SchedulePeriod> generated = checked(generatePeriods());
+        this.periods = generated;
+        this.dates = generated.stream().map(SchedulePeriod::getEndDate).toList();
+        final LocalDate anchor = anchor(stubConventionArg, effectiveDateArg, terminationDateArg, firstRegularDateArg,
+            lastRegularDateArg);
+        this.regularStartDate = firstRegularDateArg.orElseGet(() -> generated.stream()
+            .filter(SchedulePeriod::isRegular).findFirst().map(SchedulePeriod::getStartDate).orElse(anchor));
+        this.regularEndDate = lastRegularDateArg.orElseGet(() -> generated.reversed().stream()
+            .filter(SchedulePeriod::isRegular).findFirst().map(SchedulePeriod::getEndDate).orElse(anchor));
     }
 
     /**
@@ -117,10 +161,8 @@ public final class PeriodicSchedule implements Schedule {
             throw new IllegalArgumentException("terminationDate " + terminationDate + " must be after effectiveDate "
                 + effectiveDate);
         }
-        final boolean monthsAndDays = period.toTotalMonths() != 0 && period.get(ChronoUnit.DAYS) != 0;
-        if (period.isNegative() || period.isZero() || monthsAndDays) {
-            throw new IllegalArgumentException("period " + period
-                + " must be a positive whole number of months (or years), or of days (or weeks)");
+        if (period.isNegative() || period.isZero()) {
+            throw new IllegalArgumentException("period " + period + " must be positive");
         }
         firstRegularDate.ifPresent(first -> {
             if (first.isBefore(effectiveDate) || first.isAfter(terminationDate)) {
@@ -142,9 +184,39 @@ public final class PeriodicSchedule implements Schedule {
     }
 
     /**
+     * The anchor the regular dates are generated from: the end of the regular periods for the backward stub
+     * conventions, their start for the others.
+     */
+    private static LocalDate anchor(final StubConvention stub, final LocalDate effective, final LocalDate termination,
+            final Optional<LocalDate> first, final Optional<LocalDate> last) {
+        return stub.isBackward() ? last.orElse(termination) : first.orElse(effective);
+    }
+
+    /**
+     * The periods a subclass generated, copied unmodifiable, refused if there are none or they are not in order and
+     * contiguous.
+     */
+    private static List<SchedulePeriod> checked(final List<SchedulePeriod> generated) {
+        final List<SchedulePeriod> copy = List.copyOf(Objects.requireNonNull(generated, "generatePeriods"));
+        if (copy.isEmpty()) {
+            throw new IllegalArgumentException("generatePeriods returned no periods");
+        }
+        for (int i = 0; i + 1 < copy.size(); i++) {
+            final LocalDate end = copy.get(i).getEndDate();
+            final LocalDate nextStart = copy.get(i + 1).getStartDate();
+            if (!end.equals(nextStart)) {
+                throw new IllegalArgumentException("generatePeriods returned periods that are not in order and "
+                    + "contiguous: period " + i + " ends on " + end + " and period " + (i + 1) + " starts on "
+                    + nextStart);
+            }
+        }
+        return copy;
+    }
+
+    /**
      * Generates the periods, in order, by the steps in the class description.
      */
-    private static Generated generatePeriods(final LocalDate effective, final LocalDate termination,
+    private static List<SchedulePeriod> generate(final LocalDate effective, final LocalDate termination,
             final Period period, final Calendar calendar, final DateAdjustment adjustment,
             final RollConvention roll, final StubConvention stub, final Optional<LocalDate> first,
             final Optional<LocalDate> last) {
@@ -193,14 +265,14 @@ public final class PeriodicSchedule implements Schedule {
         // The boundary dates in chronological order, and the stub left over, if any.
         @Nullable SchedulePeriod implicitStub = null;
         if (overshoot != null) {
-            if (farIsExplicit || !stub.allowsStub()) {
+            if (!stub.allowsStub()) {
                 throw new IllegalArgumentException("the regular periods from " + regularStart + " to " + regularEnd
-                    + " are not a whole number of " + period + (stub.allowsStub()
-                        ? "; " + (backward ? "firstRegularDate" : "lastRegularDate") + " must be a regular date"
-                        : "; stubConvention is NONE"));
+                    + " are not a whole number of " + period + "; stubConvention is NONE");
             }
             implicitStub = implicitStub(generated, overshoot, far, backward, stub.isLong(), calendar, adjustment);
         }
+        // An explicit far end off the grid: its stub is measured against one period from it (offGridReference).
+        final boolean farOffGrid = overshoot != null && farIsExplicit;
         if (backward) {
             Collections.reverse(generated);
         }
@@ -209,7 +281,8 @@ public final class PeriodicSchedule implements Schedule {
         final long firstIndex = backward ? index : 0;
         final long lastIndex = backward ? 0 : index;
         if (first.isPresent() && effective.isBefore(first.get())) {
-            final LocalDate refStart = regular.at(firstIndex - 1);
+            final LocalDate refStart = backward && farOffGrid
+                ? offGridReference(first.get(), period, roll, -1) : regular.at(firstIndex - 1);
             result.add(period(effective, first.get(), refStart, first.get(),
                 PeriodLength.basedOnStartDate(refStart, effective), calendar, adjustment));
         }
@@ -225,11 +298,26 @@ public final class PeriodicSchedule implements Schedule {
             result.add(implicitStub);
         }
         if (last.isPresent() && last.get().isBefore(termination)) {
-            final LocalDate refEnd = regular.at(lastIndex + 1);
+            final LocalDate refEnd = !backward && farOffGrid
+                ? offGridReference(last.get(), period, roll, 1) : regular.at(lastIndex + 1);
             result.add(period(last.get(), termination, last.get(), refEnd,
                 PeriodLength.basedOnEndDate(refEnd, termination), calendar, adjustment));
         }
-        return new Generated(result, generated.getFirst(), generated.getLast());
+        return result;
+    }
+
+    /**
+     * The far end of the reference period of an explicit stub beside an explicit regular date off the grid: one period
+     * before the date ({@code k = -1}) or after it ({@code k = 1}), as the imported code's {@code moveBackward} and
+     * {@code moveForward} gave it. It is rolled only where the date is on the roll convention's day (the roll leaves
+     * it as it is, as {@link RollConventions#END_OF_MONTH} leaves a month end), so that a {@code dayOfMonth} roll whose
+     * day the date is not on does not stretch or shrink the period.
+     */
+    private static LocalDate offGridReference(final LocalDate date, final Period period, final RollConvention roll,
+            final int k) {
+        final RollConvention onItsDay = roll.adjust(date, isLastDayOfMonth(date)).equals(date)
+            ? roll : RollConventions.NONE;
+        return new RegularDates(date, period, onItsDay).at(k);
     }
 
     /**
@@ -257,6 +345,40 @@ public final class PeriodicSchedule implements Schedule {
             final DateAdjustment adjustment) {
         return new SchedulePeriod(start, end, adjustment.adjust(start, calendar), adjustment.adjust(end, calendar),
             refStart, refEnd, length);
+    }
+
+    /**
+     * Generates the schedule's periods, in order and contiguous, by the steps in the class description. A subclass
+     * overrides it to generate them another way.
+     *
+     * <p>It is called once, by the constructor, after the constructor's arguments are validated and set but before a
+     * subclass's own fields are, so a subclass's implementation may use only the getters of those arguments:
+     * {@link #getEffectiveDate()}, {@link #getTerminationDate()}, {@link #getPeriod()}, {@link #getCalendar()},
+     * {@link #getDateAdjustment()}, {@link #getRollConvention()}, {@link #getStubConvention()},
+     * {@link #getFirstRegularDateOption()} and {@link #getLastRegularDateOption()}, and {@link #adjust(LocalDate)}.
+     * {@link #getPeriods()}, {@link #getDates()}, {@link #getFirstRegularDate()}, {@link #getLastRegularDate()} and
+     * the coupon-period day counts are not set yet.</p>
+     *
+     * @return the periods; the constructor refuses an empty list, or one whose periods are not in order and
+     *     contiguous.
+     * @throws IllegalArgumentException if the values do not make a schedule, as {@link Builder#build()} says.
+     */
+    protected List<SchedulePeriod> generatePeriods() {
+        return generate(effectiveDate, terminationDate, period, calendar, dateAdjustment, rollConvention,
+            stubConvention, firstRegularDate, lastRegularDate);
+    }
+
+    /**
+     * Adjusts a date to a business day by the schedule's {@link DateAdjustment} and {@link Calendar}, for a subclass's
+     * {@link #generatePeriods()}. It does not roll the date: a subclass that rolls one does so with
+     * {@code getRollConvention().adjust(...)} first, as the imported code's two-argument {@code adjust} did.
+     *
+     * @param date the unadjusted date.
+     * @return the date adjusted to a business day.
+     * @throws NullPointerException if {@code date} is {@code null}.
+     */
+    protected final LocalDate adjust(final LocalDate date) {
+        return dateAdjustment.adjust(Objects.requireNonNull(date, "date"), calendar);
     }
 
     /**
@@ -324,9 +446,11 @@ public final class PeriodicSchedule implements Schedule {
     }
 
     /**
-     * Returns the first regular date for the schedule: the unadjusted start of the regular periods, which is the end of
-     * an initial stub, or the effective date if there is none. If the date was set explicitly, it is that date. A
-     * schedule with no regular period has the same first and last regular dates.
+     * Returns the first regular date for the schedule: the explicit first regular date if one was set; otherwise the
+     * unadjusted start of the first regular period, which is the end of an initial stub, or the effective date if
+     * there is none; with no regular period, the anchor the dates are generated from (the termination date, or the
+     * explicit last regular date, for the backward stub conventions, the effective date for the others). A subclass
+     * may override it.
      * @return The first regular date.
      */
     public LocalDate getFirstRegularDate() {
@@ -342,9 +466,10 @@ public final class PeriodicSchedule implements Schedule {
     }
 
     /**
-     * Returns the last regular date for the schedule: the unadjusted end of the regular periods, which is the start of
-     * a final stub, or the termination date if there is none. If the date was set explicitly, it is that date. A
-     * schedule with no regular period has the same first and last regular dates.
+     * Returns the last regular date for the schedule: the explicit last regular date if one was set; otherwise the
+     * unadjusted end of the last regular period, which is the start of a final stub, or the termination date if there
+     * is none; with no regular period, the anchor the dates are generated from, as for
+     * {@link #getFirstRegularDate()}. A subclass may override it.
      * @return The last regular date.
      */
     public LocalDate getLastRegularDate() {
@@ -356,7 +481,7 @@ public final class PeriodicSchedule implements Schedule {
      * @return The list of dates for the schedule.
      */
     @Override
-    public List<LocalDate> getDates() {
+    public final List<LocalDate> getDates() {
         return dates;
     }
 
@@ -366,7 +491,7 @@ public final class PeriodicSchedule implements Schedule {
      * @see SchedulePeriod
      */
     @Override
-    public List<SchedulePeriod> getPeriods() {
+    public final List<SchedulePeriod> getPeriods() {
         return periods;
     }
 
@@ -376,13 +501,15 @@ public final class PeriodicSchedule implements Schedule {
      * on the dates the schedule's roll convention gives them. Its grid is anchored where the schedule's regular dates
      * are generated from (the last regular date for the backward stub conventions, the first for the others), and
      * its roll day is the latest day of the month the regular dates fall on, so a date clipped to the end of a short
-     * month does not carry the clipped day on and an end-of-month schedule stays on month ends.
+     * month does not carry the clipped day on and an end-of-month schedule stays on month ends. An explicit regular
+     * date off the grid, and the stub left over beside it, are measured on the grid.
      *
      * @param innerDayCount the day count that counts the days in and of each period.
      * @param length how the length of each period is found.
      * @return the coupon-period day count.
      * @throws NullPointerException if an argument is {@code null}.
-     * @throws IllegalArgumentException if the schedule's period is not a whole number of months from 1 to 12.
+     * @throws IllegalArgumentException if the schedule's period is not a whole number of months from 1 to 12; a
+     *     period that mixes months and days is refused.
      */
     public CouponPeriodDayCount couponPeriodDayCount(final DayCount innerDayCount,
             final CouponPeriodDayCount.PeriodLength length) {
@@ -391,7 +518,8 @@ public final class PeriodicSchedule implements Schedule {
             throw new IllegalArgumentException("the schedule's period " + period
                 + " must be a whole number of months from 1 to 12 to measure time in coupon periods");
         }
-        final LocalDate anchor = stubConvention.isBackward() ? regularEndDate : regularStartDate;
+        final LocalDate anchor = anchor(stubConvention, effectiveDate, terminationDate, firstRegularDate,
+            lastRegularDate);
         final RegularDates regular = new RegularDates(anchor, period, rollConvention);
         int rollDay = 1;
         // Four years either way holds every month's length, 29 February among them, for any period of months.
@@ -405,9 +533,15 @@ public final class PeriodicSchedule implements Schedule {
     /**
      * The day count of {@link #couponPeriodDayCount(DayCount, CouponPeriodDayCount.PeriodLength)}, with a short first
      * period measured as {@code shortFirstPeriod} says (F-006 design section 3.1): in the quasi-coupon period that
-     * ends at the first coupon, or in its own length from the schedule's effective date, the dated date
-     * ({@link CouponPeriodDayCount#withOwnLengthFirstPeriod(LocalDate)}). A first period that is not short is
-     * measured on the grid either way.
+     * ends at the first coupon, or in its own length from the schedule's effective date, the dated date, to the
+     * period's end ({@link CouponPeriodDayCount#withOwnLengthFirstPeriod(LocalDate, LocalDate)}). A first period that
+     * is not short is measured on the grid either way.
+     *
+     * <p>Where an explicit first regular date F is off the grid (see the class description), the short explicit stub
+     * from the dated date to F is the first period: in its own length A and E are counted from the dated date to F,
+     * and the position is continuous at F (pos(d) = pos(F) &minus; 1 + A/E, E the days from the dated date to F).
+     * The stub left over after F is measured on the grid either way, as SSCM's odd period (F-006 requirements R-04
+     * and R-05). No source defines a coupon date off the grid; this is the reading of R-17 the design takes.</p>
      *
      * @param innerDayCount the day count that counts the days in and of each period.
      * @param length how the length of each period is found.
@@ -423,7 +557,8 @@ public final class PeriodicSchedule implements Schedule {
         final CouponPeriodDayCount grid = couponPeriodDayCount(innerDayCount, length);
         final SchedulePeriod first = periods.getFirst();
         return shortFirstPeriod == CouponPeriodDayCount.ShortFirstPeriod.OWN_LENGTH
-            && first.getLength() == PeriodLength.SHORT ? grid.withOwnLengthFirstPeriod(first.getStartDate()) : grid;
+            && first.getLength() == PeriodLength.SHORT
+            ? grid.withOwnLengthFirstPeriod(first.getStartDate(), first.getEndDate()) : grid;
     }
 
     @Override
@@ -433,34 +568,29 @@ public final class PeriodicSchedule implements Schedule {
     }
 
     /**
-     * The generated periods, and the unadjusted start and end of the regular periods: the ends of the stubs, or the
-     * effective and termination dates where there are none. With no regular period, the two are the same date.
-     *
-     * @param periods the periods, in order.
-     * @param regularStart the start of the regular periods.
-     * @param regularEnd the end of the regular periods.
-     */
-    private record Generated(List<SchedulePeriod> periods, LocalDate regularStart, LocalDate regularEnd) {
-    }
-
-    /**
      * The regular dates a whole number of periods from the anchor: {@code at(k)} is {@code k} periods after it, or
-     * before it for a negative {@code k}, rolled by the roll convention for periods in months.
+     * before it for a negative {@code k}, rolled by the roll convention for periods in months. A period that mixes
+     * months and days is {@code anchor.plus(period.multipliedBy(k))}, months then days, and is not rolled.
      *
      * @param anchor the anchor date.
-     * @param period the period, in months or in days.
+     * @param period the period.
      * @param roll the roll convention.
      */
     private record RegularDates(LocalDate anchor, Period period, RollConvention roll) {
 
         LocalDate unrolled(final long k) {
             final long months = period.toTotalMonths();
-            return months != 0 ? anchor.plusMonths(months * k) : anchor.plusDays(period.get(ChronoUnit.DAYS) * k);
+            final long days = period.get(ChronoUnit.DAYS);
+            if (months != 0 && days != 0) {
+                return anchor.plus(period.multipliedBy(Math.toIntExact(k)));
+            }
+            return months != 0 ? anchor.plusMonths(months * k) : anchor.plusDays(days * k);
         }
 
         LocalDate at(final long k) {
             final LocalDate date = unrolled(k);
-            return period.toTotalMonths() != 0 ? roll.adjust(date, isLastDayOfMonth(anchor)) : date;
+            return period.toTotalMonths() != 0 && period.get(ChronoUnit.DAYS) == 0
+                ? roll.adjust(date, isLastDayOfMonth(anchor)) : date;
         }
     }
 
@@ -531,10 +661,9 @@ public final class PeriodicSchedule implements Schedule {
          * @return A new schedule.
          * @throws IncompleteBuilderException if the effective date, termination date or period is not set.
          * @throws IllegalArgumentException if the fields do not make a schedule, as {@link PeriodicSchedule} describes:
-         *     the termination date is not after the effective date, the period is not a positive whole number of
-         *     months or of days, a regular date is outside the schedule or the first is after the last, the anchor is
-         *     not on the roll convention's day, or a period is left over where no stub may be. The message names the
-         *     argument.
+         *     the termination date is not after the effective date, the period is not positive, a regular date is
+         *     outside the schedule or the first is after the last, the anchor is not on the roll convention's day, or
+         *     a period is left over under {@link StubConvention#NONE}. The message names the argument.
          */
         @Override
         public PeriodicSchedule build() {

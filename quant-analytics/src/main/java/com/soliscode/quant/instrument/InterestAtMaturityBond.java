@@ -198,11 +198,17 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
 
     /**
      * {@inheritDoc}
-     * The yield is solved with the market convention's solver configuration.
+     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
+     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
+     * closed form (F-006 design 10.4).
      */
     @Override
     public double yieldFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return yieldFromPrice(quote, scenario, yieldSolverConfig());
+        return marketYieldSolverConfig()
+                .map(config -> yieldFromPrice(quote, scenario, config))
+                .orElseGet(() -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
+                        quote.getSettleDate(), quote.getValue(), getYieldBasis(), getOptions(), getOptionConvention(),
+                        getPriceConvention(), scenario, discountTo()));
     }
 
     /**
@@ -220,18 +226,29 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
      */
     @Override
     public double yieldFromPrice(final PriceQuote quote, final InterestRateBasis basis, final Scenario scenario) {
-        return CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), Objects.requireNonNull(basis, "basis"), getOptions(), getOptionConvention(),
-                getPriceConvention(), scenario, yieldSolverConfig(), discountTo());
+        final InterestRateBasis given = Objects.requireNonNull(basis, "basis");
+        return marketYieldSolverConfig()
+                .map(config -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
+                        quote.getSettleDate(), quote.getValue(), given, getOptions(), getOptionConvention(),
+                        getPriceConvention(), scenario, config, discountTo()))
+                .orElseGet(() -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
+                        quote.getSettleDate(), quote.getValue(), given, getOptions(), getOptionConvention(),
+                        getPriceConvention(), scenario, discountTo()));
     }
 
     /**
      * {@inheritDoc}
-     * The yield is solved with the market convention's solver configuration.
+     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
+     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
+     * closed form (F-006 design 10.4).
      */
     @Override
     public YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return yieldAnalysisFromPrice(quote, scenario, yieldSolverConfig());
+        return marketYieldSolverConfig()
+                .map(config -> yieldAnalysisFromPrice(quote, scenario, config))
+                .orElseGet(() -> CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, quote.getTradeDate(),
+                        quote.getSettleDate(), quote.getValue(), getYieldBasis(), getOptions(), getOptionConvention(),
+                        getPriceConvention(), scenario, discountTo()));
     }
 
     /**

@@ -18,18 +18,21 @@ public abstract class AbstractOptionStyle implements OptionStyle {
 
     private final int noticeDays;
     private final int noticeAfterTradeDays;
+    private final boolean noticeAfterTradeDaysGiven;
 
     /**
-     * Fields constructor for subclasses of `AbstractOptionStyle`, with no days of notice after trade.
+     * Fields constructor for subclasses of `AbstractOptionStyle`, with no days of notice after trade: none are given,
+     * so the bond gives the style its market's (F-006 design 10.5).
      *
      * @param noticeDaysArg the number of days of notice required before the option can be exercised.
      */
     protected AbstractOptionStyle(final int noticeDaysArg) {
-        this(noticeDaysArg, 0);
+        this(noticeDaysArg, 0, false);
     }
 
     /**
-     * Fields constructor for subclasses of `AbstractOptionStyle`.
+     * Fields constructor for subclasses of `AbstractOptionStyle`, with days of notice after trade given: they are
+     * the caller's setting, zero included, and the bond keeps them over its market's (F-006 design 10.5).
      *
      * @param noticeDaysArg           the number of days of notice required before the option can be exercised.
      * @param noticeAfterTradeDaysArg the number of days after the trade date before notice can first be given (F-006
@@ -37,8 +40,25 @@ public abstract class AbstractOptionStyle implements OptionStyle {
      * @throws IllegalArgumentException if `noticeDaysArg` or `noticeAfterTradeDaysArg` is negative.
      */
     protected AbstractOptionStyle(final int noticeDaysArg, final int noticeAfterTradeDaysArg) {
+        this(noticeDaysArg, noticeAfterTradeDaysArg, true);
+    }
+
+    /**
+     * Fields constructor for subclasses of `AbstractOptionStyle`, saying whether the days of notice after trade are
+     * given (F-006 design 10.5): given, they are the caller's setting, zero included, and the bond keeps them; not
+     * given, the bond gives the style its market's days.
+     *
+     * @param noticeDaysArg                the number of days of notice required before the option can be exercised.
+     * @param noticeAfterTradeDaysArg      the number of days after the trade date before notice can first be given
+     *                                     (F-006 requirements D-6).
+     * @param noticeAfterTradeDaysGivenArg whether the days of notice after trade are given.
+     * @throws IllegalArgumentException if `noticeDaysArg` or `noticeAfterTradeDaysArg` is negative.
+     */
+    protected AbstractOptionStyle(final int noticeDaysArg, final int noticeAfterTradeDaysArg,
+            final boolean noticeAfterTradeDaysGivenArg) {
         this.noticeDays = nonNegative(noticeDaysArg, "noticeDays");
         this.noticeAfterTradeDays = nonNegative(noticeAfterTradeDaysArg, "noticeAfterTradeDays");
+        this.noticeAfterTradeDaysGiven = noticeAfterTradeDaysGivenArg;
     }
 
     /// Refuses a negative number of days, naming the argument.
@@ -55,7 +75,8 @@ public abstract class AbstractOptionStyle implements OptionStyle {
      */
     @Override
     public int hashCode() {
-        return Integer.hashCode(noticeDays) + 31 * noticeAfterTradeDays;
+        return Integer.hashCode(noticeDays) + 31 * noticeAfterTradeDays
+                + 961 * Boolean.hashCode(noticeAfterTradeDaysGiven);
     }
 
     /**
@@ -72,7 +93,8 @@ public abstract class AbstractOptionStyle implements OptionStyle {
         if (!(obj instanceof AbstractOptionStyle other)) {
             return false;
         }
-        return noticeDays == other.noticeDays && noticeAfterTradeDays == other.noticeAfterTradeDays;
+        return noticeDays == other.noticeDays && noticeAfterTradeDays == other.noticeAfterTradeDays
+                && noticeAfterTradeDaysGiven == other.noticeAfterTradeDaysGiven;
     }
 
     /**
@@ -89,6 +111,17 @@ public abstract class AbstractOptionStyle implements OptionStyle {
     @Override
     public int getNoticeAfterTradeDays() {
         return noticeAfterTradeDays;
+    }
+
+    /**
+     * {@inheritDoc}
+     * It is held by the style: set by the constructors and the builders' setter that take days of notice after
+     * trade, and by {@link #withNoticeAfterTradeDays}; unset where none are given and by
+     * {@link #withMarketNoticeAfterTradeDays}.
+     */
+    @Override
+    public boolean isNoticeAfterTradeDaysGiven() {
+        return noticeAfterTradeDaysGiven;
     }
 
     /**
@@ -126,6 +159,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
 
         private Optional<Integer> noticeDaysOption;
         private int noticeAfterTradeDays;
+        private boolean noticeAfterTradeDaysGiven;
 
         /**
          * Constructor for subclasses of {@code OptionStyle.Builder}.
@@ -150,7 +184,8 @@ public abstract class AbstractOptionStyle implements OptionStyle {
 
         /**
          * Sets the days of notice after trade: the number of days after the trade date before notice of exercise can
-         * first be given (F-006 requirements D-6). It is zero unless set.
+         * first be given (F-006 requirements D-6). It is zero unless set. Set, zero included, the days are given:
+         * the bond keeps them over its market's (F-006 design 10.5).
          *
          * @param noticeAfterTradeDaysArg the days of notice after trade.
          * @return An instance of the builder.
@@ -158,6 +193,7 @@ public abstract class AbstractOptionStyle implements OptionStyle {
          */
         public final B setNoticeAfterTradeDays(final int noticeAfterTradeDaysArg) {
             this.noticeAfterTradeDays = nonNegative(noticeAfterTradeDaysArg, "noticeAfterTradeDays");
+            this.noticeAfterTradeDaysGiven = true;
             return self();
         }
 
@@ -168,6 +204,15 @@ public abstract class AbstractOptionStyle implements OptionStyle {
          */
         protected int getNoticeAfterTradeDays() {
             return noticeAfterTradeDays;
+        }
+
+        /**
+         * Whether the days of notice after trade were set into the builder (F-006 design 10.5).
+         *
+         * @return `true` if they were set, zero included; `false` if not.
+         */
+        protected boolean isNoticeAfterTradeDaysGiven() {
+            return noticeAfterTradeDaysGiven;
         }
 
         /**

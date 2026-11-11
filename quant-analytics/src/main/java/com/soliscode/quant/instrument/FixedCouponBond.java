@@ -1,6 +1,8 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.time.Period;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -113,6 +115,9 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
     /** The roll day of a schedule whose coupon dates all fall on month ends. */
     private static final int MONTH_END_ROLL_DAY = 31;
 
+    /** The months in a year, the longest coupon period that can be measured in coupon periods. */
+    private static final int MONTHS_IN_YEAR = 12;
+
     private final CashflowSchedule cashflows;
     private final FixedRate couponRate;
     private final List<EmbeddedOption> options;
@@ -180,9 +185,19 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      * market's default yield basis, and its coupons pay by {@link FixedCoupon.AmountRule#DAY_COUNT}, as before F-006.
      * <p>
      * Whatever the discount time, the coupons accrue by the convention's accrual
-     * ({@link MarketConvention#getAccrual()}), the principal carries its scheduled date beside its payment date, and
-     * every option whose style has no days of notice after trade of its own takes the convention's
-     * ({@link EmbeddedOption#withNoticeAfterTradeDays(int)}). A yield basis
+     * ({@link MarketConvention#getAccrual()}). A coupon day count the caller set ({@code couponDayCountGivenArg})
+     * counts the coupons' amounts, by {@link FixedCoupon.AmountRule#DAY_COUNT} against their reference periods
+     * (ICMA Rule 251.1), and their accrual, whatever the convention's accrual and discount time (F-006 design
+     * section 10.2); the discount time is the convention's. A schedule whose period is not a whole number of months
+     * from 1 to 12, such as a weekly or daily one, cannot be measured in coupon periods: where the convention asks
+     * for coupon periods or the fraction of the coupon period, the bond takes the year-fraction path, the market's
+     * default yield basis (or the one given) with no final-period basis, {@link FixedCoupon.AmountRule#DAY_COUNT},
+     * and accrual by the coupon day count, or by the convention's under
+     * {@link MarketConvention.Accrual#ACCRUAL_DAY_COUNT} (design section 10.3).
+     * <p>
+     * The principal carries its scheduled date beside its payment date, and
+     * every option whose style was given no days of notice after trade takes the convention's
+     * ({@link EmbeddedOption#withMarketNoticeAfterTradeDays(int)}; F-006 design section 10.5). A yield basis
      * given is used as given, with the final-period basis it holds, if any.
      *
      * @param market                Market the bonds trades in.
@@ -204,10 +219,11 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      * @param optionsArg            The embedded options for the bond.
      * @param optionConventionArg   The convention used to determine how to handle embedded options during calculation.
      * @param couponDayCountGivenArg {@code true} if the coupon rate's day count is the caller's, which is then the
-     *                              inner day count whatever the dates; {@code false} if it is the market's.
+     *                              inner day count whatever the dates and counts the coupons' amounts and
+     *                              accrual; {@code false} if it is the market's.
      * @throws NullPointerException if an argument is {@code null}.
-     * @throws IllegalArgumentException if the convention measures time in coupon periods and the coupon period is
-     *                              not a whole number of months from 1 to 12.
+     * @throws IllegalArgumentException if the coupon day count cannot measure a coupon's period, such as
+     *                              Actual/Actual (ICMA) a period shorter than half a month.
      */
     public FixedCouponBond(final BondMarket market, final LocalDate firstSettleDate,
                            final LocalDate maturityDate, final Calendar calendar,
@@ -298,19 +314,26 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
                 .setLastRegularDate(lastRegularDate)
                 .build();
 
-        final boolean couponPeriods = convention.getDiscountTime() == MarketConvention.DiscountTime.COUPON_PERIODS;
-        final Optional<CouponPeriodDayCount> periodDayCount =
-                couponPeriods || convention.getAccrual() == MarketConvention.Accrual.COUPON_PERIOD_FRACTION
-                ? Optional.of(couponPeriodDayCount(schedule, couponRate.getBasis().getDayCount(), convention,
-                        couponDayCountGiven))
+        // A schedule whose period is not 1 to 12 whole months, such as a weekly or daily one, cannot be measured in
+        // coupon periods, so it takes the year-fraction path whatever the convention asks (F-006 design 10.3).
+        final boolean wholeMonths = inWholeMonths(schedule.getPeriod());
+        final boolean couponPeriods = wholeMonths
+                && convention.getDiscountTime() == MarketConvention.DiscountTime.COUPON_PERIODS;
+        final boolean periodFraction = wholeMonths
+                && convention.getAccrual() == MarketConvention.Accrual.COUPON_PERIOD_FRACTION;
+        final DayCount couponDayCount = couponRate.getBasis().getDayCount();
+        final Optional<CouponPeriodDayCount> periodDayCount = couponPeriods || periodFraction
+                ? Optional.of(couponPeriodDayCount(schedule, couponDayCount, convention, couponDayCountGiven))
                 : Optional.empty();
-        final Optional<DayCount> accrualDayCount = switch (convention.getAccrual()) {
-            case COUPON_DAY_COUNT ->
-                couponPeriods ? Optional.of(couponRate.getBasis().getDayCount()) : Optional.empty();
-            case COUPON_PERIOD_FRACTION -> periodDayCount.map(DayCount.class::cast);
-            case ACCRUAL_DAY_COUNT -> convention.getAccrualDayCount();
-        };
-        final FixedCoupon.AmountRule amountRule = couponPeriods
+        // A coupon day count the caller set counts the coupon's amount and accrual whatever the convention's accrual
+        // and discount time (F-006 design 10.2, ICMA Rule 251.1); the discount time is the convention's.
+        final Optional<DayCount> accrualDayCount = couponDayCountGiven ? Optional.of(couponDayCount)
+                : switch (convention.getAccrual()) {
+                    case COUPON_DAY_COUNT -> couponPeriods ? Optional.of(couponDayCount) : Optional.empty();
+                    case COUPON_PERIOD_FRACTION -> periodDayCount.map(DayCount.class::cast);
+                    case ACCRUAL_DAY_COUNT -> convention.getAccrualDayCount();
+                };
+        final FixedCoupon.AmountRule amountRule = couponPeriods && !couponDayCountGiven
                 ? FixedCoupon.AmountRule.COUPON_PERIODS : FixedCoupon.AmountRule.DAY_COUNT;
 
         final List<SchedulePeriod> periods = schedule.getPeriods();
@@ -335,6 +358,13 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
                 .toList();
         return new Terms(yieldBasis, couponRate, cashflows, withNotice, List.copyOf(options),
                 givenYieldBasis.isPresent(), couponDayCountGiven);
+    }
+
+    // Whether a schedule's period is a whole number of months from 1 to 12, so that time can be measured in its coupon
+    // periods (PeriodicSchedule#couponPeriodDayCount).
+    private static boolean inWholeMonths(final Period period) {
+        final long months = period.toTotalMonths();
+        return months >= 1 && months <= MONTHS_IN_YEAR && period.get(ChronoUnit.DAYS) == 0;
     }
 
     // The schedule's coupon-period day count on the coupon day count; for a bond paying on month ends whose coupon
@@ -417,12 +447,17 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
 
     /**
      * {@inheritDoc}
-     * <p>
-     * The yield is solved with the market convention's solver configuration.
+     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
+     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
+     * closed form (F-006 design 10.4).
      */
     @Override
     public final double yieldFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return yieldFromPrice(quote, scenario, yieldSolverConfig());
+        return marketYieldSolverConfig()
+                .map(config -> yieldFromPrice(quote, scenario, config))
+                .orElseGet(() -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
+                        quote.getSettleDate(), quote.getValue(), getYieldBasis(), options, optionConvention,
+                        getPriceConvention(), scenario, discountTo()));
     }
 
     /**
@@ -442,19 +477,29 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
     @Override
     public final double yieldFromPrice(final PriceQuote quote, final InterestRateBasis basis,
             final Scenario scenario) {
-        return CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), Objects.requireNonNull(basis, "basis"), options, optionConvention,
-                getPriceConvention(), scenario, yieldSolverConfig(), discountTo());
+        final InterestRateBasis given = Objects.requireNonNull(basis, "basis");
+        return marketYieldSolverConfig()
+                .map(config -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
+                        quote.getSettleDate(), quote.getValue(), given, options, optionConvention,
+                        getPriceConvention(), scenario, config, discountTo()))
+                .orElseGet(() -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
+                        quote.getSettleDate(), quote.getValue(), given, options, optionConvention,
+                        getPriceConvention(), scenario, discountTo()));
     }
 
     /**
      * {@inheritDoc}
-     * <p>
-     * The yield is solved with the market convention's solver configuration.
+     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
+     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
+     * closed form (F-006 design 10.4).
      */
     @Override
     public final YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return yieldAnalysisFromPrice(quote, scenario, yieldSolverConfig());
+        return marketYieldSolverConfig()
+                .map(config -> yieldAnalysisFromPrice(quote, scenario, config))
+                .orElseGet(() -> CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, quote.getTradeDate(),
+                        quote.getSettleDate(), quote.getValue(), getYieldBasis(), options, optionConvention,
+                        getPriceConvention(), scenario, discountTo()));
     }
 
     /**
@@ -726,6 +771,10 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
          * <p>
          * The bond also takes the market's default option convention ({@link BondMarket#getDefaultOptionConvention()},
          * F-006 design section 4), as it takes the market's bases; a convention set after the market is the bond's.
+         * <p>
+         * It resets the option convention and the roll convention: one set before it, or copied from a bond, is
+         * replaced by the market's default. Set them after {@code setMarket} (the user's decision, #44; F-006 design
+         * 10.6).
          */
         @Override
         public Builder setMarket(final BondMarket market) {

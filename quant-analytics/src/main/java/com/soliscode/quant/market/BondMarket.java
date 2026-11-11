@@ -131,7 +131,14 @@ public interface BondMarket extends Market {
     }
 
     /**
-     * Creates a new market based upon this one but with a different interest rate basis.
+     * Creates a new market based upon this one but with a different interest rate basis, as both its default yield
+     * basis and its default coupon rate basis ({@link Builder#setBasis(InterestRateBasis)}).
+     * <p>
+     * A fixed coupon follows its coupon rate basis's compounding (F-006 design section 10.1), so a market derived
+     * with a compounded basis pays compounded coupons, unlike a US market it came from, whose coupon basis is
+     * {@code SIMPLE}: {@code US_TREASURY_BOND_MARKET.withBasis(InterestRateBases.US_TREASURY_BOND)} gives a
+     * {@code PERIODIC} coupon basis, so a short first coupon pays (1 + R/2)<sup>2f</sup> &minus; 1. A market wanting
+     * simple coupons sets the coupon basis apart ({@link Builder#setDefaultCouponRateBasis(InterestRateBasis)}).
      *
      * @param basis the interest rate basis for the new market.
      * @return A new instance of {@code BondMarket}
@@ -302,6 +309,13 @@ public interface BondMarket extends Market {
          * Sets the default yield basis and the default coupon rate basis into the builder. Most bond have the same
          * interest rate basis for both the yield convention and the interest payment calculation. This method allows
          * both to be set at the same time.
+         * <p>
+         * A fixed coupon follows its coupon rate basis's compounding (F-006 design section 10.1), so a basis with
+         * compounding, such as {@link InterestRateBases#US_TREASURY_BOND} ({@code PERIODIC}), gives the market's
+         * bonds compounded coupons: a short first coupon pays (1 + R/2)<sup>2f</sup> &minus; 1, f its fraction. The
+         * US markets' own coupon bases are {@code SIMPLE} ({@link InterestRateBases#US_TREASURY_COUPON} and the
+         * others). A market wanting simple coupons with a compounded yield basis sets the coupon basis apart, with
+         * {@link #setDefaultCouponRateBasis(InterestRateBasis)}.
          *
          * @param basis the rate basis to set.
          * @return An instance of the builder.

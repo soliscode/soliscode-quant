@@ -98,7 +98,7 @@ The rules every change keeps:
 - **Invalid input refused.** A public method refuses invalid arguments with an exception that names the argument, and does not return a wrong answer. `Objects.requireNonNull(x, "x")` names it. `Preconditions` does not yet: its messages say "value: -1 cannot be negative". Until it takes a name, give the check an explicit message.
 - **Analytics shown against an independent source.** A calculation gives the result its published convention defines, to a stated precision, and its tests show it against figures from an independent source.
 - **Collection contracts kept.** Every collection keeps the contract of the `java.util` interface it implements, shown by the contract tests of soliscode-test.
-- **Public API recorded.** Before the first release, 0.1.1, public API may be broken freely by a task or feature design that calls for the break (the user's decision, #23); after it, a break is the user's decision. Either way each break is recorded in `RELEASES.md` ([java-conventions.md](../reference/java-conventions.md), "Public API").
+- **Public API recorded.** Before the first release, 0.1.1, public API may be broken freely by a task or feature design that calls for the break (the user's decision, #23); after it, a break is the user's decision. Removing or narrowing a capability, a choice a caller had, is the user's decision before 0.1.1 too (the user's decision, 2026-11-09, #44). Either way each break is recorded in `RELEASES.md` ([java-conventions.md](../reference/java-conventions.md), "Public API").
 - **Tests.** Every public behaviour has a test. A bug fix comes with a test that failed before it.
 
 ## 7. Static-analysis gates

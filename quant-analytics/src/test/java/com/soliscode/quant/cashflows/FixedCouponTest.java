@@ -66,7 +66,7 @@ public class FixedCouponTest {
     public void testTreasuryAccrual() {
         // 31 CFR Part 356, Appendix B, Section I.D.2: the semiannual coupon times the days accrued over the days in
         // the full half-year. 2003-11-01 to 2004-02-01 is 92 of the 182 days to 2004-05-01.
-        final FixedCoupon coupon = new FixedCoupon(new FixedRate(0.05, InterestRateBases.US_TREASURY_BOND),
+        final FixedCoupon coupon = new FixedCoupon(new FixedRate(0.05, InterestRateBases.US_TREASURY_COUPON),
             new SchedulePeriod(LocalDate.of(2003, 11, 1), LocalDate.of(2004, 5, 1), LocalDate.of(2003, 11, 1),
                 LocalDate.of(2004, 5, 1), PeriodLength.REGULAR));
         assertEquals(2.5, coupon.getCashAmount(100.0), 1e-12);
@@ -86,11 +86,14 @@ public class FixedCouponTest {
                 LocalDate.of(2024, 4, 15), PeriodLength.REGULAR));
         final double share = coupon.accruedInterest(LocalDate.of(2023, 12, 15), 100.0) / coupon.getCashAmount(100.0);
         assertEquals(61.0 / 183, share, 1e-12);
-        // A long final stub paid 2024-03-15 against the regular period to 2023-12-15: 274 / 366, the payment year.
+        // A long final stub paid 2024-03-15 against the regular period to 2023-12-15: f = 274 / 366, the payment
+        // year. The basis is PERIODIC semiannual, and the coupon follows its compounding (F-006 design 10.1):
+        // 100 x (1.025^(2 x 274/366) - 1) = 3.766339795911638664... (Python decimal, 40 digits), not the simple
+        // 100 x 0.05 x 274/366 = 3.743169. Tolerance 1e-12 per 100.
         final FixedCoupon stub = new FixedCoupon(new FixedRate(0.05, basis),
             new SchedulePeriod(LocalDate.of(2023, 6, 15), LocalDate.of(2024, 3, 15), LocalDate.of(2023, 6, 15),
                 LocalDate.of(2023, 12, 15), PeriodLength.LONG));
-        assertEquals(100.0 * 0.05 * 274 / 366, stub.getCashAmount(100.0), 1e-12);
+        assertEquals(3.766339795911638664, stub.getCashAmount(100.0), 1e-12);
     }
 
     @Test
@@ -99,7 +102,7 @@ public class FixedCouponTest {
         // ISDA, EMU and Market Conventions (1998), the long first period: 2002-08-15 to 2003-07-15, semiannual,
         // regular period 2003-01-15 to 2003-07-15. The period's year fraction is 153 / (184 * 2) + 181 / (181 * 2);
         // by 2002-10-15, 61 of the 184 days of the first quasi-period have accrued: 61 / (184 * 2).
-        final FixedCoupon coupon = new FixedCoupon(new FixedRate(0.05, InterestRateBases.US_TREASURY_BOND),
+        final FixedCoupon coupon = new FixedCoupon(new FixedRate(0.05, InterestRateBases.US_TREASURY_COUPON),
             new SchedulePeriod(LocalDate.of(2002, 8, 15), LocalDate.of(2003, 7, 15), LocalDate.of(2003, 1, 15),
                 LocalDate.of(2003, 7, 15), PeriodLength.LONG));
         final double period = 153.0 / (184 * 2) + 181.0 / (181 * 2);
@@ -118,7 +121,7 @@ public class FixedCouponTest {
     /// 2025, a Sunday, and is paid on Tuesday 2 September, after Labor Day, "without additional interest" (31 CFR
     /// 356.30(a)).
     private static FixedCoupon couponPaidAfterItsPeriod() {
-        return new FixedCoupon(new FixedRate(0.05, InterestRateBases.US_TREASURY_BOND),
+        return new FixedCoupon(new FixedRate(0.05, InterestRateBases.US_TREASURY_COUPON),
             new SchedulePeriod(LocalDate.of(2025, 2, 28), LocalDate.of(2025, 8, 31), LocalDate.of(2025, 2, 28),
                 LocalDate.of(2025, 9, 2), LocalDate.of(2025, 2, 28), LocalDate.of(2025, 8, 31),
                 PeriodLength.REGULAR));

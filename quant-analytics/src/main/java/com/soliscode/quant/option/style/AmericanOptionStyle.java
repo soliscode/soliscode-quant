@@ -36,7 +36,7 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
      */
     public AmericanOptionStyle(final LocalDate initialExerciseDateArg, final LocalDate expirationDateArg,
             final int noticeDays) {
-        this(initialExerciseDateArg, expirationDateArg, noticeDays, 0);
+        this(initialExerciseDateArg, expirationDateArg, noticeDays, 0, false);
     }
 
     /**
@@ -50,7 +50,16 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
      */
     public AmericanOptionStyle(final LocalDate initialExerciseDateArg, final LocalDate expirationDateArg,
             final int noticeDays, final int noticeAfterTradeDays) {
-        super(noticeDays, noticeAfterTradeDays);
+        this(initialExerciseDateArg, expirationDateArg, noticeDays, noticeAfterTradeDays, true);
+    }
+
+    /**
+     * Creates an instance of `AmericanOptionStyle`, saying whether the days of notice after trade are given (F-006
+     * design 10.5).
+     */
+    private AmericanOptionStyle(final LocalDate initialExerciseDateArg, final LocalDate expirationDateArg,
+            final int noticeDays, final int noticeAfterTradeDays, final boolean noticeAfterTradeDaysGiven) {
+        super(noticeDays, noticeAfterTradeDays, noticeAfterTradeDaysGiven);
         Preconditions.notNull(initialExerciseDateArg, expirationDateArg);
         this.initialExerciseDate = initialExerciseDateArg;
         this.expirationDate = expirationDateArg;
@@ -93,7 +102,8 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
     @Override
     public String toString() {
         return "AmericanOptionStyle [initialExerciseDate=" + initialExerciseDate + ", expirationDate=" + expirationDate
-                + ", noticeDays=" + getNoticeDays() + ", noticeAfterTradeDays=" + getNoticeAfterTradeDays() + "]";
+                + ", noticeDays=" + getNoticeDays() + ", noticeAfterTradeDays=" + getNoticeAfterTradeDays()
+                + (isNoticeAfterTradeDaysGiven() ? " (given)" : "") + "]";
     }
 
     /**
@@ -114,11 +124,23 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
 
     /**
      * {@inheritDoc}
+     * The days are given (F-006 design 10.5).
      */
     @Override
     public AmericanOptionStyle withNoticeAfterTradeDays(final int noticeAfterTradeDays) {
-        return noticeAfterTradeDays == getNoticeAfterTradeDays() ? this
-                : new AmericanOptionStyle(initialExerciseDate, expirationDate, getNoticeDays(), noticeAfterTradeDays);
+        return noticeAfterTradeDays == getNoticeAfterTradeDays() && isNoticeAfterTradeDaysGiven() ? this
+                : new AmericanOptionStyle(initialExerciseDate, expirationDate, getNoticeDays(), noticeAfterTradeDays,
+                        true);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public AmericanOptionStyle withMarketNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        return noticeAfterTradeDays == getNoticeAfterTradeDays() && !isNoticeAfterTradeDaysGiven() ? this
+                : new AmericanOptionStyle(initialExerciseDate, expirationDate, getNoticeDays(), noticeAfterTradeDays,
+                        false);
     }
 
     /**
@@ -262,7 +284,8 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
 
             int noticeDays = getNoticeDays().orElseGet(market::getDefaultCallNoticeDays);
 
-            return new AmericanOptionStyle(initialExerciseDate, expirationDate, noticeDays, getNoticeAfterTradeDays());
+            return new AmericanOptionStyle(initialExerciseDate, expirationDate, noticeDays, getNoticeAfterTradeDays(),
+                    isNoticeAfterTradeDaysGiven());
         }
     }
 }

@@ -52,6 +52,7 @@ The rules:
 - **The task's title and opening paragraph say what it is.** If a later section seems to say otherwise, ask.
 - **A blocked task** (`workflow::blocked`) is not started without the user's word. Say what blocks it.
 - **Decisions that are the user's go to the user**, with a recommended option first. That includes a new compile-scope dependency, a change to public API that breaks callers once 0.1.1 is released, and a gate rule that doesn't fit the code. Before 0.1.1, public API may break freely where the task or its feature design calls for it, each break recorded in `RELEASES.md`, except a change of accessor style, which stays the user's (the user's decision, #23; `java-conventions.md`, "Public API").
+- **Removing or narrowing a capability is the user's decision**, before 0.1.1 too, like a breaking API change: anything a caller could do or choose before (an option convention or exercise strategy, a schedule, day-count or compounding choice, a builder setting, a calculation path) that the change takes away, ignores or overrides. A task's design, a feature requirement or a reviewer's finding is not enough. Fix the bug and keep the choice; if they can't both stay, put it to the user with a recommendation, and record the decision on the issue and in `RELEASES.md`. Consolidating types is fine when every choice survives under the new names.
 - **GitLab work items are the only work tracker.** A task is an issue. A step of a task worth tracking on its own (a review round, a decision, a measurement to redo) is a child task under it, never a list in a document. Work on a task may file child tasks under it for its own steps without asking; a new task waits for the user's ask.
 
 ## Context
@@ -136,6 +137,7 @@ A task for `common-core`, `common-collection` or soliscode-test is filed in [sol
 
 ## Design constraints
 
+- **Calculations are parameterized, not specialized.** Given a bond's cash flows, option schedule and market convention, a calculation does not know what kind of bond it is or which convention it has: each part of the convention is a parameter of the one calculation. Never weaken the design to pass a test.
 - **A module depends only on what `architecture.md` section 2 allows.** No main source set depends on soliscode-test.
 - **Nothing depends on a path or project outside this repository** but the released SolisCode libraries: `com.soliscode` artifacts of soliscode-parent, soliscode-common and soliscode-test, at a released version in `~/.m2`, never a snapshot. Third-party dependencies come from Maven Central.
 - **A financial convention cites its source** (an ISDA definition, a SIFMA recommendation, a statute), in the Javadoc of the type that implements it or in its test.

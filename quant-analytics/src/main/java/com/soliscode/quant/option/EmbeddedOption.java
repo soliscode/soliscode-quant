@@ -248,6 +248,18 @@ public abstract class EmbeddedOption {
         return style.equals(exerciseStyle) ? this : withExerciseStyle(style);
     }
 
+    /// Gets a copy of this option whose exercise style has its market's days of notice after trade, not given (F-006
+    /// design 10.5), every other field the same: the bond gives its market's days this way when it is built, to an
+    /// option whose style has none given, and the option takes another market's days when reused there.
+    ///
+    /// @param noticeAfterTradeDays the market's days after the trade date before notice can first be given
+    /// @return the option with those days, not given; this option if its style already has them, not given
+    /// @throws IllegalArgumentException if `noticeAfterTradeDays` is negative
+    public EmbeddedOption withMarketNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        final OptionStyle style = exerciseStyle.withMarketNoticeAfterTradeDays(noticeAfterTradeDays);
+        return style.equals(exerciseStyle) ? this : withExerciseStyle(style);
+    }
+
     /// Gets a copy of this option with another exercise style, every other field the same. A subclass overrides it
     /// to return its own type.
     ///

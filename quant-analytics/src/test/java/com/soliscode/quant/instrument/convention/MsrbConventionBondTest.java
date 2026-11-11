@@ -144,6 +144,32 @@ class MsrbConventionBondTest {
     }
 
     @Test
+    @DisplayName("R-17: a first regular date off the grid makes two short coupons, the first in its own length")
+    void firstRegularDateOffTheGrid() {
+        // Dated 10 June 2025, first regular date 15 August 2025, due 1 December 2030 (#44, L11): back from 1 December
+        // the coupon dates are 1 June and 1 December, so 15 August is off the grid and the days to 1 December are a
+        // second short stub. The coupons are their days of 30/360 interest: 10 June to 15 August is 30*2 + 5 = 65
+        // days, 5 * 65/360; 15 August to 1 December is 30*4 + (1 - 15) = 106 days, 5 * 106/360. Accrued at 20 July
+        // from the dated date by G-33(a), 40 days: 5 * 40/360.
+        final FixedCouponBond bond = municipal(LocalDate.of(2025, 6, 10), LocalDate.of(2030, 12, 1))
+            .setFirstRegularDate(LocalDate.of(2025, 8, 15))
+            .build();
+        final LocalDate settle = LocalDate.of(2025, 7, 20);
+        assertEquals(LocalDate.of(2025, 8, 15), bond.getCashflows().getFirst().getDate());
+        assertEquals(0.9027777777777778, bond.getCashflows().getFirst().getCashAmount(Scenario.empty(), 100.0),
+            PRICE_TOLERANCE);
+        assertEquals(1.4722222222222223, bond.getCashflows().get(1).getCashAmount(Scenario.empty(), 100.0),
+            PRICE_TOLERANCE);
+        assertEquals(0.5555555555555556, bond.accruedInterest(settle, Scenario.empty()), PRICE_TOLERANCE);
+        // The first period in its own length (R-17's reading, the schedule design): A = 40, E = 65, so the first
+        // coupon is 25/65 periods away. The stub left over is measured on the grid: 15 August is 74 days into the
+        // 180-day period 1 June to 1 December, so 1 December is 106/180 periods after it. At 4.5%,
+        // P = 5 * 65/360 v^(25/65) + 5 * 106/360 v^(25/65 + 106/180) + sum_{k=1..10} 2.5 v^(25/65 + 106/180 + k)
+        // + 100 v^(25/65 + 106/180 + 10) - 5 * 40/360 = 101.806447267042058.
+        assertPriceAndYield(bond, settle, 0.045, 101.80644726704206);
+    }
+
+    @Test
     @DisplayName("R-17: an odd last period by SSCM on 30/360, settled in it and before it")
     void oddLastPeriod() {
         // From 1 June 2025, last regular coupon 1 June 2029, due 15 October 2029: the odd coupon is 134 days of

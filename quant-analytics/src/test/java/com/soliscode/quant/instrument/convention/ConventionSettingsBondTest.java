@@ -450,12 +450,16 @@ class ConventionSettingsBondTest {
     // ---------------------------------------------------------------------------------------------------------------
 
     @Test
-    @DisplayName("a corporate bond given Actual/365 as its coupon day count counts E in actual days")
+    @DisplayName("a corporate bond given Actual/365 as its coupon day count counts E and its coupons in actual days")
     void couponDayCountNotTheMarkets() {
         // The 6% corporate bond of 15 March 2025 to 15 March 2030 with an Actual/365 coupon day count: E = 360/M
         // applies only to a 30/360 count (design 3.1), so E is the period's 184 actual days, A = 98 at 21 June 2027.
-        // A regular coupon still pays exactly 3 (R-07). At 5.5%, P = sum_{k=0..5} 3 v^(86/184 + k) + 100 v^(5 +
-        // 86/184) - 3 * 98/184 = 101.24302573244241, accrued 3 * 98/184 = 1.5978260869565217.
+        // The caller's day count counts the coupons and their accrual (design 10.2, ICMA Rule 251.1, the market's
+        // SIMPLE coupon basis of 10.1): each coupon pays 6 x days/365, so the coupon of 15 March to 15 September
+        // 2027 pays 6 x 184/365 = 3.0246575342..., and the coupons left pay 6 x (184, 182, 184, 181, 184, 181)/365;
+        // accrued is 6 x 98/365 = 1.6109589041... The discount time is unchanged: at 5.5%, v = 1/1.0275,
+        // P = sum_{k=0..5} c_k v^(86/184 + k) + 100 v^(5 + 86/184) - 6 x 98/365 = 101.2475431764741175 (Python
+        // decimal, 40 digits).
         final FixedCouponBond bond = FixedCouponBond.builder()
             .setMarket(CORPORATE)
             .setFirstSettleDate(LocalDate.of(2025, 3, 15))
@@ -466,9 +470,10 @@ class ConventionSettingsBondTest {
         final LocalDate settle = LocalDate.of(2027, 6, 21);
         assertEquals(DayCounts.ACTUAL_365_FIXED,
             ((CouponPeriodDayCount) bond.getYieldBasis().getDayCount()).getInnerDayCount());
-        assertEquals(3.0, bond.getCashflows().get(4).getCashAmount(Scenario.empty(), 100.0), PRICE_TOLERANCE);
-        assertEquals(1.5978260869565217, bond.accruedInterest(settle, Scenario.empty()), PRICE_TOLERANCE);
-        assertEquals(101.24302573244241, bond.priceFromYield(yieldQuote(0.055, settle, CORPORATE), Scenario.empty()),
+        assertEquals(3.024657534246575342, bond.getCashflows().get(4).getCashAmount(Scenario.empty(), 100.0),
+            PRICE_TOLERANCE);
+        assertEquals(1.610958904109589041, bond.accruedInterest(settle, Scenario.empty()), PRICE_TOLERANCE);
+        assertEquals(101.2475431764741175, bond.priceFromYield(yieldQuote(0.055, settle, CORPORATE), Scenario.empty()),
             PRICE_TOLERANCE);
     }
 

@@ -134,9 +134,14 @@ public interface CouponBond extends Bond {
          * is equivalent to setting the coupon basis and yield basis separately:
          * ```java
          *      builder
-         *          .setCouponBasis(InterestRateBases.US_TREASURY_BOND)
+         *          .setCouponRateBasis(InterestRateBases.US_TREASURY_BOND)
          *          .setYieldBasis(InterestRateBases.US_TREASURY_BOND)
          * ```
+         * A fixed coupon follows its coupon rate basis's compounding (F-006 design section 10.1), so that call gives a
+         * Treasury bond a {@code PERIODIC} coupon basis, not its market's {@code SIMPLE} one
+         * ({@code InterestRateBases.US_TREASURY_COUPON}): a regular coupon still pays R/2, but a short first coupon
+         * of fraction f pays (1 + R/2)<sup>2f</sup> &minus; 1. To keep simple coupons and quote the yield on another
+         * basis, set the yield basis alone ({@code setYieldBasis}).
          * @param couponRateBasis The interest rate basis used to calculate the coupon interest payments.
          * @return An instance of the builder.
          */

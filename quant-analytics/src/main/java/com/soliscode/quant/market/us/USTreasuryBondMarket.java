@@ -132,13 +132,15 @@ public class USTreasuryBondMarket extends AbstractMarket implements BondMarket {
      * {@inheritDoc}
      * <p>
      * Interest on U.S. Treasury bonds is most often calculated on a semi-annual basis using the Actual/Actual (ICMA)
-     * day count convention (see {@link ActualActualICMADayCount}).
+     * day count convention (see {@link ActualActualICMADayCount}), with no compounding inside a coupon period:
+     * "annual coupon rate x number of days accrued/number of days in year" (ICMA Rule 251.1), and a regular coupon of
+     * 100&middot;R/M (SSCM; 31 CFR Part 356, Appendix B). F-006 design section 10.1.
      *
-     * @return the interest rate basis {@link InterestRateBases#US_TREASURY_BOND}.
+     * @return the interest rate basis {@link InterestRateBases#US_TREASURY_COUPON}.
      */
     @Override
     public InterestRateBasis getDefaultCouponRateBasis() {
-        return InterestRateBases.US_TREASURY_BOND;
+        return InterestRateBases.US_TREASURY_COUPON;
     }
 
     /**

@@ -252,6 +252,10 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
 
     /**
      * Gets the year fraction for the time between the start and end date of the coupon period.
+     * <p>
+     * A subclass may override it to give its own fraction. {@link FixedCoupon}'s constructors read it to find the
+     * coupon's amount, so an override runs during construction, before the subclass's own fields are set: it may use
+     * only what this class's constructor has set.
      *
      * @return The year fraction for the coupon period.
      */

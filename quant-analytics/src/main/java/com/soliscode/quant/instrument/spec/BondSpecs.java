@@ -3,12 +3,15 @@ package com.soliscode.quant.instrument.spec;
 import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
 
 /// The bond specifications provided by the library.
-public final class BondSpecs {
+///
+/// The class is not final, and its constructor is protected, so a library that adds specifications of its own may
+/// extend it: a subclass declares its own constants beside these, and is not instantiated either.
+public class BondSpecs {
     /// The fixed coupon bond specification for the default bond market.
     public static final FixedCouponBondSpec DEFAULT_FIXED_COUPON_BOND = DefaultFixedCouponBondSpec.getInstance();
     /// The fixed coupon bond specification for the U.S. municipal bond market.
     public static final FixedCouponBondSpec MUNICIPAL_FIXED_COUPON_BOND = MunicipalFixedCouponBondSpec.getInstance();
 
-    // Holds constants only, so it is not instantiated.
-    private BondSpecs() { }
+    /// Creates the holder for a subclass. The class holds constants only, so it is not instantiated itself.
+    protected BondSpecs() { }
 }

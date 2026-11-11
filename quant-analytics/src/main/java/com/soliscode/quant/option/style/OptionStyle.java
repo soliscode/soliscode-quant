@@ -57,6 +57,30 @@ public interface OptionStyle {
     OptionStyle withNoticeAfterTradeDays(int noticeAfterTradeDays);
 
     /**
+     * Whether the days of notice after trade are given: the caller's setting, zero included, which a bond keeps over
+     * its market's (F-006 requirements R-21, design 10.5). A style whose days are not given takes the market's when
+     * the bond is built. By default a style gives its days where they are not zero.
+     *
+     * @return `true` if the days of notice after trade are given, `false` if the market's are to be used.
+     */
+    default boolean isNoticeAfterTradeDaysGiven() {
+        return getNoticeAfterTradeDays() != 0;
+    }
+
+    /**
+     * Gets a copy of this style with the market's days of notice after trade, every other field the same: the days
+     * are set and not given (F-006 design 10.5), so the style takes another market's days when it is reused there.
+     * By default it is {@link #withNoticeAfterTradeDays}.
+     *
+     * @param noticeAfterTradeDays the market's days after the trade date before notice can first be given.
+     * @return the style with those days, not given; this style if it already has them, not given.
+     * @throws IllegalArgumentException if `noticeAfterTradeDays` is negative.
+     */
+    default OptionStyle withMarketNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        return withNoticeAfterTradeDays(noticeAfterTradeDays);
+    }
+
+    /**
      * Gets the dates on which the option can be exercised after the trade date. If an exercise date is equal to the
      * trade date, it will not be included. all the exercise date will be after the trade date, and after any
      * required notice period as defined by the {@link #getNoticeDays()} method.

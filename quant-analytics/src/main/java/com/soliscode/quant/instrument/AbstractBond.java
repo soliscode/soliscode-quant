@@ -619,8 +619,9 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
 
     /**
      * An option with its market's days of notice after trade (F-006 requirements D-6), given to it when the bond is
-     * built: an option whose style carries none of its own takes the market's; one whose style the caller gave some
-     * keeps them, as the caller's setting (requirements R-21).
+     * built: an option whose style has none given takes the market's, still not given, so it takes another market's
+     * when reused there; one whose style the caller gave some, zero included, keeps them, as the caller's setting
+     * (requirements R-21, design 10.5).
      *
      * @param option the option.
      * @param noticeAfterTradeDays the market convention's days of notice after trade.
@@ -628,8 +629,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     protected static EmbeddedOption withMarketNoticeAfterTrade(final EmbeddedOption option,
             final int noticeAfterTradeDays) {
-        return option.getExerciseStyle().getNoticeAfterTradeDays() == 0
-            ? option.withNoticeAfterTradeDays(noticeAfterTradeDays) : option;
+        return option.getExerciseStyle().isNoticeAfterTradeDaysGiven()
+            ? option : option.withMarketNoticeAfterTradeDays(noticeAfterTradeDays);
     }
 
     private static LocalDate settleDate(final LocalDate tradeDate, final LocalDate firstSettleDate,

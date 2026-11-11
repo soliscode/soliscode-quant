@@ -97,8 +97,8 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      * final-period compounding, if any; otherwise
      * the market's default yield basis, as before F-006. A yield basis given is used as given. With the discount
      * time in coupon periods the quasi-coupon dates bound the final periods of the calculation
-     * ({@link DiscountBondYieldCalculations}). Every option whose style has no days of notice after trade of its own
-     * takes the market convention's.
+     * ({@link DiscountBondYieldCalculations}). Every option whose style was given no days of notice after trade
+     * takes the market convention's ({@link EmbeddedOption#withMarketNoticeAfterTradeDays(int)}).
      *
      * @param market                Market the bonds trades in.
      * @param firstSettleDate       Date the bond can settle after issuance, its issue date.
@@ -509,6 +509,9 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
          * The bond also takes the market's default option convention ({@link BondMarket#getDefaultOptionConvention()},
          * F-006 design section 4), as it takes the market's yield basis; a convention set after the market is the
          * bond's.
+         * <p>
+         * It resets the option convention: one set before it, or copied from a bond, is replaced by the market's
+         * default. Set the option convention after {@code setMarket} (the user's decision, #44; F-006 design 10.6).
          */
         @Override
         public B setMarket(final BondMarket market) {

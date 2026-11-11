@@ -16,10 +16,13 @@ import static com.soliscode.quant.time.Dates.isDayOfWeekInMonth;
  * celebrated on the third Monday of February.
  * <p>Source: the Uniform Monday Holiday Act, Pub. L. 90-363 (82 Stat. 250, 1968), which moved it to the third
  * Monday in February from January 1, 1971; now 5 U.S.C. &sect; 6103(a).</p>
+ *
+ * <p>The class is not final: a subclass may change the rule. Equality is by class, so a subclass is not equal
+ * to this holiday, and a calendar that holds it is not equal to one that holds the statute's.</p>
  * @author evanbergstrom
  * @since 1.0.0
  */
-public final class WashingtonsBirthday implements Holiday {
+public class WashingtonsBirthday implements Holiday {
 
     /** The first year of this rule, by the statute the class description cites. */
     private static final int START_YEAR = 1971;
@@ -74,13 +77,15 @@ public final class WashingtonsBirthday implements Holiday {
     }
 
     /**
-     * The holiday is a rule with no state, so every instance is equal.
+     * The holiday is a rule with no state, so every instance of the same class is equal. A subclass is a
+     * different rule, so it is not equal to this class or to another subclass.
      * @param obj the object to compare
-     * @return {@code true} if {@code obj} is a {@code WashingtonsBirthday}
+     * @return {@code true} if {@code obj} is of exactly this object's class
      */
     @Override
+    @SuppressWarnings("EqualsGetClass") // a subclass is another rule, so equality is by class (#44)
     public boolean equals(final @Nullable Object obj) {
-        return obj instanceof WashingtonsBirthday;
+        return obj != null && getClass() == obj.getClass();
     }
 
     /**

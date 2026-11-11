@@ -208,15 +208,60 @@ class CouponPeriodDayCountTest {
         assertThat(quasi.getOwnLengthFirstPeriodStart()).isEmpty();
         assertThat(quasi.yearFraction(date(2025, 8, 20), date(2025, 12, 1))).isCloseTo(101.0 / 360,
             within(TOLERANCE));
-        assertThat(own).isNotEqualTo(quasi).isEqualTo(quasi.withOwnLengthFirstPeriod(date(2025, 6, 10)));
-        assertThat(own.hashCode()).isEqualTo(quasi.withOwnLengthFirstPeriod(date(2025, 6, 10)).hashCode());
-        assertThat(own.toString()).contains("first period from 2025-06-10");
+        final CouponPeriodDayCount byHand = quasi.withOwnLengthFirstPeriod(date(2025, 6, 10), date(2025, 12, 1));
+        assertThat(own).isNotEqualTo(quasi).isEqualTo(byHand);
+        assertThat(own.hashCode()).isEqualTo(byHand.hashCode());
+        assertThat(own.toString()).contains("first period from 2025-06-10 to 2025-12-01");
 
         // A long first period is not short, so its own length does not apply: it is measured on the grid
         final PeriodicSchedule longFirst = schedule(date(2025, 3, 10), date(2030, 12, 1))
             .setFirstRegularDate(date(2025, 12, 1)).build();
         assertThat(longFirst.couponPeriodDayCount(DayCounts.THIRTY_360_ISDA, CouponPeriodDayCount.PeriodLength.COUNTED,
             CouponPeriodDayCount.ShortFirstPeriod.OWN_LENGTH).getOwnLengthFirstPeriodStart()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A short first period ending off the grid, in its own length, is continuous at its end")
+    void shortFirstPeriodOwnLengthOffTheGrid() {
+        // The schedule design of #44 (L11 with OWN_LENGTH): dated 10 June 2025, an explicit first regular date
+        // F = 15 August 2025 off the 1 June / 1 December grid, 30/360 by G-33(e), E counted. Before F the position is
+        // pos(F) - 1 + A/E, E = days(10 June, 15 August) = 30*2 + 5 = 65; pos(F) is the grid's, 15 August being
+        // 30*2 + 14 = 74 days into the 180-day period 1 June to 1 December 2025.
+        final PeriodicSchedule schedule = schedule(date(2025, 6, 10), date(2030, 12, 1))
+            .setFirstRegularDate(date(2025, 8, 15)).build();
+        final CouponPeriodDayCount own = schedule.couponPeriodDayCount(DayCounts.THIRTY_360_ISDA,
+            CouponPeriodDayCount.PeriodLength.COUNTED, CouponPeriodDayCount.ShortFirstPeriod.OWN_LENGTH);
+        assertThat(own.getOwnLengthFirstPeriodStart()).contains(date(2025, 6, 10));
+        assertThat(own.toString()).contains("first period from 2025-06-10 to 2025-08-15");
+
+        // At 20 July A = 30 + 10 = 40, so F is (65 - 40)/65 = 25/65 periods away, a year fraction of 25/130
+        assertThat(own.yearFraction(date(2025, 7, 20), date(2025, 8, 15))).isCloseTo(25.0 / 130,
+            within(TOLERANCE));
+        // the whole first period is one period, ending where the grid puts F
+        assertThat(own.yearFraction(date(2025, 6, 10), date(2025, 8, 15))).isCloseTo(0.5, within(TOLERANCE));
+        // continuous at F: the day before is 1/65 of a period, the day after 1/180, on the grid
+        assertThat(own.yearFraction(date(2025, 8, 14), date(2025, 8, 15))).isCloseTo(1.0 / 130,
+            within(TOLERANCE));
+        assertThat(own.yearFraction(date(2025, 8, 15), date(2025, 8, 16))).isCloseTo(1.0 / 360,
+            within(TOLERANCE));
+        // the stub left over, 15 August to 1 December, is measured on the grid: 180 - 74 = 106 days of 180
+        assertThat(own.yearFraction(date(2025, 8, 15), date(2025, 12, 1))).isCloseTo(106.0 / 360,
+            within(TOLERANCE));
+        // so from 20 July to 1 December: 25/65 + 106/180 periods
+        assertThat(own.yearFraction(date(2025, 7, 20), date(2025, 12, 1)))
+            .isCloseTo((25.0 / 65 + 106.0 / 180) / 2, within(TOLERANCE));
+
+        // On the grid instead (QUASI_COUPON_PERIOD): 20 July is 30 + 19 = 49 days into the period, 15 August 74, so
+        // 25 days of 180
+        final CouponPeriodDayCount quasi = schedule.couponPeriodDayCount(DayCounts.THIRTY_360_ISDA,
+            CouponPeriodDayCount.PeriodLength.COUNTED, CouponPeriodDayCount.ShortFirstPeriod.QUASI_COUPON_PERIOD);
+        assertThat(quasi.yearFraction(date(2025, 7, 20), date(2025, 8, 15))).isCloseTo(25.0 / 360,
+            within(TOLERANCE));
+        assertThat(own).isEqualTo(quasi.withOwnLengthFirstPeriod(date(2025, 6, 10), date(2025, 8, 15)))
+            .isNotEqualTo(quasi.withOwnLengthFirstPeriod(date(2025, 6, 10), date(2025, 12, 1)));
+        assertThatIllegalArgumentException()
+            .isThrownBy(() -> quasi.withOwnLengthFirstPeriod(date(2025, 6, 10), date(2025, 6, 10)))
+            .withMessageContaining("firstPeriodEnd");
     }
 
     @Test

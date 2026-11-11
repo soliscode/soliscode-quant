@@ -126,13 +126,15 @@ public class USMunicipalBondMarket extends AbstractMarket implements BondMarket 
      * {@inheritDoc}
      * <p>
      * Interest payments in the U.S. municipal market are most often calculated on a semi-annual basis using an 30/360
-     * day count convention (see {@link Thirty360ISDADayCount}).
+     * day count convention (see {@link Thirty360ISDADayCount}), with no compounding inside a coupon period: a coupon
+     * pays 100&middot;R/M and accrues as "Rate &times; Par &times; days / days in year" (MSRB Rule G-33(a) and
+     * (b)(i)(B)). F-006 design section 10.1.
      *
-     * @return the interest rate basis {@link InterestRateBases#US_MUNI_BOND}.
+     * @return the interest rate basis {@link InterestRateBases#US_MUNI_COUPON}.
      */
     @Override
     public final InterestRateBasis getDefaultCouponRateBasis() {
-        return InterestRateBases.US_MUNI_BOND;
+        return InterestRateBases.US_MUNI_COUPON;
     }
 
     /**

@@ -88,6 +88,16 @@ public final class EmbeddedMandatoryTender extends EmbeddedFullCallOption {
         return this;
     }
 
+    /// This mandatory tender itself: its date is set, so the market's notice does not apply (F-006 design 10.5).
+    ///
+    /// @param noticeAfterTradeDays the market's days of notice after trade, which do not apply
+    /// @return this mandatory tender
+    /// @throws IllegalArgumentException if `noticeAfterTradeDays` is negative
+    @Override
+    public EmbeddedMandatoryTender withMarketNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        return withNoticeAfterTradeDays(noticeAfterTradeDays);
+    }
+
     /// This mandatory tender itself: its date and style are set when it is made.
     ///
     /// @param exerciseStyleArg the exercise style, which does not apply

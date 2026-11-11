@@ -34,7 +34,7 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
      * @param noticeDays The number of days of notice that must be given before option exercise.
      */
     public BermudanOptionStyle(final List<LocalDate> exerciseDatesArg, final int noticeDays) {
-        this(exerciseDatesArg, noticeDays, 0);
+        this(exerciseDatesArg, noticeDays, 0, false);
     }
 
     /**
@@ -47,7 +47,16 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
      */
     public BermudanOptionStyle(final List<LocalDate> exerciseDatesArg, final int noticeDays,
             final int noticeAfterTradeDays) {
-        super(noticeDays, noticeAfterTradeDays);
+        this(exerciseDatesArg, noticeDays, noticeAfterTradeDays, true);
+    }
+
+    /**
+     * Creates an instance of `BermudanOptionStyle`, saying whether the days of notice after trade are given (F-006
+     * design 10.5).
+     */
+    private BermudanOptionStyle(final List<LocalDate> exerciseDatesArg, final int noticeDays,
+            final int noticeAfterTradeDays, final boolean noticeAfterTradeDaysGiven) {
+        super(noticeDays, noticeAfterTradeDays, noticeAfterTradeDaysGiven);
         Preconditions.notEmpty(exerciseDatesArg);
         this.exerciseDates = exerciseDatesArg;
     }
@@ -88,7 +97,8 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
     @Override
     public String toString() {
         return "BermudanOptionStyle [exerciseDates=" + exerciseDates + ", noticeDays=" + getNoticeDays()
-                + ", noticeAfterTradeDays=" + getNoticeAfterTradeDays() + "]";
+                + ", noticeAfterTradeDays=" + getNoticeAfterTradeDays()
+                + (isNoticeAfterTradeDaysGiven() ? " (given)" : "") + "]";
     }
 
     /**
@@ -109,11 +119,21 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
 
     /**
      * {@inheritDoc}
+     * The days are given (F-006 design 10.5).
      */
     @Override
     public BermudanOptionStyle withNoticeAfterTradeDays(final int noticeAfterTradeDays) {
-        return noticeAfterTradeDays == getNoticeAfterTradeDays() ? this
-                : new BermudanOptionStyle(exerciseDates, getNoticeDays(), noticeAfterTradeDays);
+        return noticeAfterTradeDays == getNoticeAfterTradeDays() && isNoticeAfterTradeDaysGiven() ? this
+                : new BermudanOptionStyle(exerciseDates, getNoticeDays(), noticeAfterTradeDays, true);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public BermudanOptionStyle withMarketNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        return noticeAfterTradeDays == getNoticeAfterTradeDays() && !isNoticeAfterTradeDaysGiven() ? this
+                : new BermudanOptionStyle(exerciseDates, getNoticeDays(), noticeAfterTradeDays, false);
     }
 
     /**
@@ -193,7 +213,8 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
             BondMarket market = getAdder().getParent().getMarket().orElse(Markets.DEFAULT_BOND_MARKET);
             int noticeDays = getNoticeDays().orElseGet(() -> market.getDefaultCallNoticeDays());
 
-            return new BermudanOptionStyle(List.copyOf(exerciseDates), noticeDays, getNoticeAfterTradeDays());
+            return new BermudanOptionStyle(List.copyOf(exerciseDates), noticeDays, getNoticeAfterTradeDays(),
+                    isNoticeAfterTradeDaysGiven());
         }
     }
 

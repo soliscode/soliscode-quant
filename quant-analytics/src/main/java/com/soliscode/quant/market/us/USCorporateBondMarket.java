@@ -103,9 +103,16 @@ public class USCorporateBondMarket extends AbstractMarket implements BondMarket 
         return InterestRateBases.US_CORPORATE_BOND;
     }
 
+    /// {@inheritDoc}
+    ///
+    /// Corporate and agency coupons accrue on 30/360, semiannually, with no compounding inside a coupon period: a
+    /// regular coupon pays 100&middot;R/M and an odd one is prorated (SSCM; FINRA Rule 11620(b); ICMA Rule 251.1's
+    /// "annual coupon rate x number of days accrued/number of days in year"). F-006 design section 10.1.
+    ///
+    /// @return the interest rate basis [InterestRateBases#US_CORPORATE_COUPON].
     @Override
     public final InterestRateBasis getDefaultCouponRateBasis() {
-        return InterestRateBases.US_CORPORATE_BOND;
+        return InterestRateBases.US_CORPORATE_COUPON;
     }
 
     @Override

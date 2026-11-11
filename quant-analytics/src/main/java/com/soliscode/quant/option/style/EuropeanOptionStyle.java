@@ -34,7 +34,7 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
      * @param noticeDays The number of days of notice before exercising the option.
      */
     public EuropeanOptionStyle(final LocalDate expirationDateArg, final int noticeDays) {
-        this(expirationDateArg, noticeDays, 0);
+        this(expirationDateArg, noticeDays, 0, false);
     }
 
     /**
@@ -47,7 +47,16 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
      */
     public EuropeanOptionStyle(final LocalDate expirationDateArg, final int noticeDays,
             final int noticeAfterTradeDays) {
-        super(noticeDays, noticeAfterTradeDays);
+        this(expirationDateArg, noticeDays, noticeAfterTradeDays, true);
+    }
+
+    /**
+     * Creates an instance of `EuropeanOptionStyle`, saying whether the days of notice after trade are given (F-006
+     * design 10.5).
+     */
+    private EuropeanOptionStyle(final LocalDate expirationDateArg, final int noticeDays,
+            final int noticeAfterTradeDays, final boolean noticeAfterTradeDaysGiven) {
+        super(noticeDays, noticeAfterTradeDays, noticeAfterTradeDaysGiven);
         Preconditions.notNull(expirationDateArg);
         this.expirationDate = expirationDateArg;
     }
@@ -88,16 +97,27 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
     @Override
     public String toString() {
         return "EuropeanOptionStyle [expirationDate=" + expirationDate + ", noticeDays=" + getNoticeDays()
-                + ", noticeAfterTradeDays=" + getNoticeAfterTradeDays() + "]";
+                + ", noticeAfterTradeDays=" + getNoticeAfterTradeDays()
+                + (isNoticeAfterTradeDaysGiven() ? " (given)" : "") + "]";
+    }
+
+    /**
+     * {@inheritDoc}
+     * The days are given (F-006 design 10.5).
+     */
+    @Override
+    public EuropeanOptionStyle withNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        return noticeAfterTradeDays == getNoticeAfterTradeDays() && isNoticeAfterTradeDaysGiven() ? this
+                : new EuropeanOptionStyle(expirationDate, getNoticeDays(), noticeAfterTradeDays, true);
     }
 
     /**
      * {@inheritDoc}
      */
     @Override
-    public EuropeanOptionStyle withNoticeAfterTradeDays(final int noticeAfterTradeDays) {
-        return noticeAfterTradeDays == getNoticeAfterTradeDays() ? this
-                : new EuropeanOptionStyle(expirationDate, getNoticeDays(), noticeAfterTradeDays);
+    public EuropeanOptionStyle withMarketNoticeAfterTradeDays(final int noticeAfterTradeDays) {
+        return noticeAfterTradeDays == getNoticeAfterTradeDays() && !isNoticeAfterTradeDaysGiven() ? this
+                : new EuropeanOptionStyle(expirationDate, getNoticeDays(), noticeAfterTradeDays, false);
     }
 
     /**
@@ -203,7 +223,8 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
             BondMarket market = getAdder().getParent().getMarket().orElse(Markets.DEFAULT_BOND_MARKET);
             int noticeDays = getNoticeDays().orElseGet(market::getDefaultCallNoticeDays);
 
-            return new EuropeanOptionStyle(expirationDate, noticeDays, getNoticeAfterTradeDays());
+            return new EuropeanOptionStyle(expirationDate, noticeDays, getNoticeAfterTradeDays(),
+                    isNoticeAfterTradeDaysGiven());
         }
     }
 }

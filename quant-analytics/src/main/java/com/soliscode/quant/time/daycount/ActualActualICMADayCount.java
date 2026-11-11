@@ -139,7 +139,8 @@ public final class ActualActualICMADayCount extends AbstractDayCount {
         final long months = roundedMonths(refPeriodStart, refPeriodEnd);
         if (months < 1) {
             throw new IllegalArgumentException("the reference period " + refPeriodStart + " to " + refPeriodEnd
-                + " is shorter than half a month, so it gives no coupon frequency");
+                + " is shorter than half a month, so it gives no coupon frequency; a coupon period that short needs"
+                + " a coupon day count that needs no coupon frequency, such as Actual/Actual (ISDA)");
         }
         return Math.toIntExact(months);
     }

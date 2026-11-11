@@ -2,6 +2,9 @@ package com.soliscode.quant.time.daycount;
 
 import java.time.LocalDate;
 
+import static java.lang.Math.ceil;
+import static java.lang.Math.floor;
+
 /**
  * Interface for classes that implement day count convention.
  * <p>
@@ -94,6 +97,27 @@ public interface DayCount {
      */
     default boolean isThirty360() {
         return false;
+    }
+
+    /**
+     * Calculate the number of years, months, and days represented by a year fraction. For some day count
+     * convention and time periods, there are multiple valid results, so this method may not be reflexive
+     * with the year fraction method.
+     * <p>
+     * The split ignores the day count: it takes the whole years, then the whole twelfths of a year left, then the
+     * rest as days of a 365-day year, rounded up. So 1.5 is one year, six months and no days, and 0.1 is no years, one
+     * month and 7 days (0.1 &minus; 1/12 = 1/60 of a year, 6.08 days, rounded up to 7). It is not the inverse of
+     * {@link #yearFraction(LocalDate, LocalDate)}; {@link #addYearFraction(LocalDate, double)} searches by the day
+     * count instead.
+     * @param yearFraction  The year fraction to convert.
+     * @return An array of long of length 3 containing the year, month, and day count.
+     */
+    default long[] yearFractionToYearsMonthsAndDays(final double yearFraction) {
+        long years = (long) floor(yearFraction);
+        long months = (long) floor((yearFraction - years) * 12);
+        long days = (int) ceil((yearFraction - years - (months * (1.0 / 12.0))) * 365.0);
+        long[] ymd = {years, months, days};
+        return ymd;
     }
 
     /**

@@ -15,6 +15,7 @@
  */
 package com.soliscode.quant.schedule;
 
+import java.lang.reflect.Modifier;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
@@ -33,11 +34,14 @@ import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
+import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -368,13 +372,29 @@ class PeriodicScheduleTest {
             assertThat(unadjusted(schedule)).containsExactly(date(2026, 8, 28), date(2026, 8, 30), date(2027, 2, 28));
         }
 
+        /// Worked by hand: back from 28 February 2027, end of month, the regular dates are 31 August and 28
+        /// February, so an explicit first regular date of 28 August 2025 is off the grid (#44, L11). The dates
+        /// overshoot it to 28 February 2025, leaving a short stub 28 to 31 August measured against 28 February to
+        /// 31 August 2025; the explicit stub, 28 February to 28 August 2025, is measured against 28 August less six
+        /// months, rolled from 28 August (not a month end, so not rolled), which is the stub itself.
         @Test
-        @DisplayName("refuses an explicit first regular date on the unrolled day")
+        @DisplayName("makes two stubs before an explicit first regular date on the unrolled day")
         void testExplicitDateOnTheUnrolledDay() {
-            assertThatIllegalArgumentException()
-                .isThrownBy(() -> builder(date(2025, 2, 28), date(2027, 2, 28), P6M)
-                    .setFirstRegularDate(date(2025, 8, 28)).build())
-                .withMessageContaining("firstRegularDate");
+            PeriodicSchedule schedule = builder(date(2025, 2, 28), date(2027, 2, 28), P6M)
+                .setFirstRegularDate(date(2025, 8, 28)).build();
+
+            assertThat(schedule.getPeriods()).containsExactly(
+                new SchedulePeriod(date(2025, 2, 28), date(2025, 8, 28), date(2025, 2, 28), date(2025, 8, 28),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2025, 8, 28), date(2025, 8, 31), date(2025, 2, 28), date(2025, 8, 31),
+                    PeriodLength.SHORT),
+                new SchedulePeriod(date(2025, 8, 31), date(2026, 2, 28), date(2025, 8, 31), date(2026, 2, 28),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2026, 2, 28), date(2026, 8, 31), date(2026, 2, 28), date(2026, 8, 31),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2026, 8, 31), date(2027, 2, 28), date(2026, 8, 31), date(2027, 2, 28),
+                    PeriodLength.REGULAR));
+            assertEquals(date(2025, 8, 28), schedule.getFirstRegularDate());
         }
     }
 
@@ -600,14 +620,14 @@ class PeriodicScheduleTest {
         }
 
         @Test
-        @DisplayName("a period that is zero, negative, or mixes months and days")
+        @DisplayName("a period that is zero or negative")
         void testBadPeriods() {
             assertThatIllegalArgumentException()
                 .isThrownBy(() -> builder(JUN_17, SEP_17, Frequency.AT_MATURITY.getPeriod()).build())
                 .withMessageContaining("period");
             assertThatIllegalArgumentException().isThrownBy(() -> builder(JUN_17, SEP_17, Period.ofMonths(-1)).build())
                 .withMessageContaining("period");
-            assertThatIllegalArgumentException().isThrownBy(() -> builder(JUN_17, SEP_17, Period.of(0, 1, 1)).build())
+            assertThatIllegalArgumentException().isThrownBy(() -> builder(JUN_17, SEP_17, Period.of(0, 1, -1)).build())
                 .withMessageContaining("period");
         }
 
@@ -660,18 +680,357 @@ class PeriodicScheduleTest {
         }
 
         @Test
-        @DisplayName("an explicit regular date that the regular periods do not reach")
+        @DisplayName("an explicit regular date that the regular periods do not reach, when the stub convention is NONE")
         void testUnalignedExplicitDate() {
-            // Backward from 17 September the regular dates are on the 17th, so 4 July is not one of them.
+            // Backward from 17 September the regular dates are on the 17th, so 4 July is not one of them. Under the
+            // other conventions the days left over make a second stub (OffGridTest); NONE allows no stub.
             assertThatIllegalArgumentException()
                 .isThrownBy(() -> builder(JUN_04, SEP_17, P1M).setRollConvention(NONE).setFirstRegularDate(JUL_04)
-                    .build())
-                .withMessageContaining("firstRegularDate");
-            // Forward from 4 June they are on the 4th, so 17 August is not one of them.
+                    .setStubConvention(StubConvention.NONE).build())
+                .withMessageContaining("stubConvention");
+            // Under SHORT_INITIAL the same dates build: 4 June to 4 July is the explicit stub, measured against 4
+            // June to 4 July (4 July less a month), and 4 to 17 July the stub left over, against 17 June to 17 July.
+            assertThat(builder(JUN_04, SEP_17, P1M).setRollConvention(NONE).setFirstRegularDate(JUL_04).build()
+                .getPeriods()).startsWith(
+                    new SchedulePeriod(JUN_04, JUL_04, JUN_04, JUL_04, PeriodLength.REGULAR),
+                    new SchedulePeriod(JUL_04, JUL_17, JUN_17, JUL_17, PeriodLength.SHORT));
+            // Forward from 4 June they are on the 4th, so 17 August is not one of them: 4 to 17 August is left over,
+            // against 4 August to 4 September, and 17 August to 17 September is the explicit stub.
+            assertThat(builder(JUN_04, SEP_17, P1M).setRollConvention(NONE)
+                .setStubConvention(StubConvention.SHORT_FINAL).setLastRegularDate(AUG_17).build().getPeriods())
+                .endsWith(
+                    new SchedulePeriod(AUG_04, AUG_17, AUG_04, SEP_04, PeriodLength.SHORT),
+                    new SchedulePeriod(AUG_17, SEP_17, AUG_17, SEP_17, PeriodLength.REGULAR));
+        }
+    }
+
+    /// The year fraction of a period by Actual/Actual (ICMA) against its reference period.
+    private static double icma(final SchedulePeriod period) {
+        return DayCounts.ACTUAL_ACTUAL_ICMA.yearFraction(period.getStartDate(), period.getEndDate(),
+            period.getRefStartDate(), period.getRefEndDate());
+    }
+
+    /// An explicit regular date at the far end that the regular dates do not reach (#44, L11): the days left over make
+    /// a second stub beside it, with the reference periods of the imported code's `BackwardPeriodicSchedule` and
+    /// `ForwardPeriodicSchedule`. Every date is worked by hand from the rule in [PeriodicSchedule]'s description, and
+    /// every coupon is 5% of 100 times its Actual/Actual (ICMA) fraction, the days of the stub over twice the days of
+    /// its semiannual reference period (ICMA Rule 251), counted by hand.
+    @Nested
+    @DisplayName("with an explicit regular date off the grid")
+    class OffGridTest {
+
+        private static final double COUPON = 100 * 0.05;
+        private static final double TOLERANCE = 1e-14;
+
+        private static final LocalDate EFFECTIVE = date(2025, 1, 10);
+        private static final LocalDate TERMINATION = date(2027, 6, 15);
+        private static final LocalDate FIRST = date(2025, 3, 1);
+
+        /// Backward from 15 June 2027 the regular dates are on the 15th of June and December, and overshoot 1 March
+        /// 2025 to 15 December 2024. The explicit stub, 10 January to 1 March 2025, is measured against 1 September
+        /// 2024 to 1 March 2025 (1 March less six months), 181 days, and holds 50 (21 + 28 + 1): a coupon of
+        /// 5 * 50/362. The stub left over, 1 March to 15 June 2025, is measured against 15 December 2024 to 15 June
+        /// 2025, 182 days (16 + 31 + 28 + 31 + 30 + 31 + 15), and holds 106 (31 + 30 + 31 + 14): 5 * 106/364.
+        @Test
+        @DisplayName("going backward, a short stub left over after the explicit stub")
+        void testBackwardShort() {
+            PeriodicSchedule schedule = builder(EFFECTIVE, TERMINATION, P6M).setFirstRegularDate(FIRST).build();
+
+            assertThat(schedule.getPeriods()).containsExactly(
+                new SchedulePeriod(EFFECTIVE, FIRST, date(2024, 9, 1), FIRST, PeriodLength.SHORT),
+                new SchedulePeriod(FIRST, date(2025, 6, 15), date(2024, 12, 15), date(2025, 6, 15),
+                    PeriodLength.SHORT),
+                new SchedulePeriod(date(2025, 6, 15), date(2025, 12, 15), date(2025, 6, 15), date(2025, 12, 15),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2025, 12, 15), date(2026, 6, 15), date(2025, 12, 15), date(2026, 6, 15),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2026, 6, 15), date(2026, 12, 15), date(2026, 6, 15), date(2026, 12, 15),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2026, 12, 15), TERMINATION, date(2026, 12, 15), TERMINATION,
+                    PeriodLength.REGULAR));
+            assertThat(COUPON * icma(schedule.getPeriods().get(0))).isCloseTo(5.0 * 50 / 362, within(TOLERANCE));
+            assertThat(COUPON * icma(schedule.getPeriods().get(1))).isCloseTo(5.0 * 106 / 364, within(TOLERANCE));
+            assertEquals(FIRST, schedule.getFirstRegularDate());
+            assertEquals(TERMINATION, schedule.getLastRegularDate());
+        }
+
+        /// The same with a day-of-month roll on the 15th, which 1 March is not on (#44, code review): the explicit
+        /// stub is still measured against 1 September 2024 to 1 March 2025, one period before F unrolled, 181 days,
+        /// not against a date rolled to 15 September (167 days), so its coupon is still 5 * 50/362. The regular dates
+        /// and the stub left over are those of the end-of-month case, since the 15th is their day either way.
+        @Test
+        @DisplayName("going backward with a day-of-month roll that F is not on, the explicit stub is one period long")
+        void testBackwardDayOfMonthRoll() {
+            PeriodicSchedule schedule = builder(EFFECTIVE, TERMINATION, P6M).setFirstRegularDate(FIRST)
+                .setRollConvention(RollConventions.dayOfMonth(15)).build();
+
+            assertThat(schedule.getPeriods()).startsWith(
+                new SchedulePeriod(EFFECTIVE, FIRST, date(2024, 9, 1), FIRST, PeriodLength.SHORT),
+                new SchedulePeriod(FIRST, date(2025, 6, 15), date(2024, 12, 15), date(2025, 6, 15),
+                    PeriodLength.SHORT));
+            assertThat(COUPON * icma(schedule.getPeriods().get(0))).isCloseTo(5.0 * 50 / 362, within(TOLERANCE));
+        }
+
+        /// Forward from 15 January 2025 on a day-of-month roll on the 15th, with an explicit last regular date of
+        /// 1 October 2026, which is not on the 15th: the explicit stub, 1 October 2026 to 15 June 2027, is measured
+        /// against 1 October 2026 to 1 April 2027, one period after L unrolled, not against 15 April 2027.
+        @Test
+        @DisplayName("going forward with a day-of-month roll that L is not on, the explicit stub is one period long")
+        void testForwardDayOfMonthRoll() {
+            LocalDate start = date(2025, 1, 15);
+            LocalDate last = date(2026, 10, 1);
+            PeriodicSchedule schedule = builder(start, TERMINATION, P6M).setLastRegularDate(last)
+                .setStubConvention(StubConvention.SHORT_FINAL).setRollConvention(RollConventions.dayOfMonth(15))
+                .build();
+
+            SchedulePeriod explicit = schedule.getPeriods().getLast();
+            assertEquals(last, explicit.getStartDate());
+            assertEquals(TERMINATION, explicit.getEndDate());
+            assertEquals(last, explicit.getRefStartDate());
+            assertEquals(date(2027, 4, 1), explicit.getRefEndDate());
+        }
+
+        /// The same under a long initial stub: the period left over is joined to the regular period after it, so it
+        /// runs 1 March to 15 December 2025, measured against 15 June to 15 December 2025. Its fraction is the 106
+        /// days of 182 in the quasi-coupon period before 15 June, then one whole period: (106/182 + 1)/2.
+        @Test
+        @DisplayName("going backward, a long stub left over after the explicit stub")
+        void testBackwardLong() {
+            PeriodicSchedule schedule = builder(EFFECTIVE, TERMINATION, P6M).setFirstRegularDate(FIRST)
+                .setStubConvention(StubConvention.LONG_INITIAL).build();
+
+            assertThat(schedule.getPeriods()).startsWith(
+                new SchedulePeriod(EFFECTIVE, FIRST, date(2024, 9, 1), FIRST, PeriodLength.SHORT),
+                new SchedulePeriod(FIRST, date(2025, 12, 15), date(2025, 6, 15), date(2025, 12, 15),
+                    PeriodLength.LONG),
+                new SchedulePeriod(date(2025, 12, 15), date(2026, 6, 15), date(2025, 12, 15), date(2026, 6, 15),
+                    PeriodLength.REGULAR));
+            assertThat(schedule.getPeriods()).hasSize(5);
+            assertThat(COUPON * icma(schedule.getPeriods().get(0))).isCloseTo(5.0 * 50 / 362, within(TOLERANCE));
+            assertThat(COUPON * icma(schedule.getPeriods().get(1))).isCloseTo(5.0 * (106.0 / 182 + 1) / 2,
+                within(TOLERANCE));
+        }
+
+        /// Forward from 15 January 2025 the regular dates are on the 15th of January and July, and overshoot 1
+        /// October 2026 to 15 January 2027. The stub left over, 15 July to 1 October 2026, is measured against 15 July
+        /// 2026 to 15 January 2027, 184 days (16 + 31 + 30 + 31 + 30 + 31 + 15), and holds 78 (16 + 31 + 30 + 1): 5 *
+        /// 78/368. The explicit stub, 1 October to 20 December 2026, is measured against 1 October 2026 to 1 April
+        /// 2027 (1 October plus six months), 182 days, and holds 80 (31 + 30 + 19): 5 * 80/364.
+        @Test
+        @DisplayName("going forward, a short stub left over before the explicit stub")
+        void testForwardShort() {
+            PeriodicSchedule schedule = builder(date(2025, 1, 15), date(2026, 12, 20), P6M)
+                .setStubConvention(StubConvention.SHORT_FINAL).setLastRegularDate(date(2026, 10, 1)).build();
+
+            assertThat(schedule.getPeriods()).containsExactly(
+                new SchedulePeriod(date(2025, 1, 15), date(2025, 7, 15), date(2025, 1, 15), date(2025, 7, 15),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2025, 7, 15), date(2026, 1, 15), date(2025, 7, 15), date(2026, 1, 15),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2026, 1, 15), date(2026, 7, 15), date(2026, 1, 15), date(2026, 7, 15),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2026, 7, 15), date(2026, 10, 1), date(2026, 7, 15), date(2027, 1, 15),
+                    PeriodLength.SHORT),
+                new SchedulePeriod(date(2026, 10, 1), date(2026, 12, 20), date(2026, 10, 1), date(2027, 4, 1),
+                    PeriodLength.SHORT));
+            assertThat(COUPON * icma(schedule.getPeriods().get(3))).isCloseTo(5.0 * 78 / 368, within(TOLERANCE));
+            assertThat(COUPON * icma(schedule.getPeriods().get(4))).isCloseTo(5.0 * 80 / 364, within(TOLERANCE));
+            assertEquals(date(2025, 1, 15), schedule.getFirstRegularDate());
+            assertEquals(date(2026, 10, 1), schedule.getLastRegularDate());
+        }
+
+        /// The same under a long final stub: the period left over is joined to the regular period before it, so it
+        /// runs 15 January to 1 October 2026, measured against 15 January to 15 July 2026. Its fraction is one whole
+        /// period, then the 78 days of 184 in the quasi-coupon period after 15 July: (1 + 78/184)/2.
+        @Test
+        @DisplayName("going forward, a long stub left over before the explicit stub")
+        void testForwardLong() {
+            PeriodicSchedule schedule = builder(date(2025, 1, 15), date(2026, 12, 20), P6M)
+                .setStubConvention(StubConvention.LONG_FINAL).setLastRegularDate(date(2026, 10, 1)).build();
+
+            assertThat(schedule.getPeriods()).endsWith(
+                new SchedulePeriod(date(2025, 7, 15), date(2026, 1, 15), date(2025, 7, 15), date(2026, 1, 15),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2026, 1, 15), date(2026, 10, 1), date(2026, 1, 15), date(2026, 7, 15),
+                    PeriodLength.LONG),
+                new SchedulePeriod(date(2026, 10, 1), date(2026, 12, 20), date(2026, 10, 1), date(2027, 4, 1),
+                    PeriodLength.SHORT));
+            assertThat(schedule.getPeriods()).hasSize(4);
+            assertThat(COUPON * icma(schedule.getPeriods().get(2))).isCloseTo(5.0 * (1 + 78.0 / 184) / 2,
+                within(TOLERANCE));
+        }
+
+        @Test
+        @DisplayName("refused when the stub convention is NONE")
+        void testNoneRefuses() {
             assertThatIllegalArgumentException()
-                .isThrownBy(() -> builder(JUN_04, SEP_17, P1M).setRollConvention(NONE)
-                    .setStubConvention(StubConvention.SHORT_FINAL).setLastRegularDate(AUG_17).build())
-                .withMessageContaining("lastRegularDate");
+                .isThrownBy(() -> builder(EFFECTIVE, TERMINATION, P6M).setFirstRegularDate(FIRST)
+                    .setStubConvention(StubConvention.NONE).build())
+                .withMessageContaining("stubConvention");
+        }
+    }
+
+    /// Periods that mix months and days (#44, L10): regular date k is `anchor.plus(period.multipliedBy(k))`, the
+    /// months then the days, worked by hand. They are not rolled.
+    @Nested
+    @DisplayName("with a period mixing months and days")
+    class MixedPeriodTest {
+
+        private static final Period P1M15D = Period.of(0, 1, 15);
+
+        /// From 15 January 2025: one period is 15 February plus 15 days, 2 March; two are 15 March plus 30 days, 14
+        /// April (not 2 March plus a period, 17 April); three are 15 April plus 45 days, 30 May, past 1 May, so 14
+        /// April to 1 May is a short final stub measured against 14 April to 30 May.
+        @Test
+        @DisplayName("generates the dates k periods from the anchor going forward")
+        void testForward() {
+            PeriodicSchedule schedule = builder(date(2025, 1, 15), date(2025, 5, 1), P1M15D)
+                .setStubConvention(StubConvention.SHORT_FINAL).build();
+
+            assertThat(schedule.getPeriods()).containsExactly(
+                new SchedulePeriod(date(2025, 1, 15), date(2025, 3, 2), date(2025, 1, 15), date(2025, 3, 2),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2025, 3, 2), date(2025, 4, 14), date(2025, 3, 2), date(2025, 4, 14),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2025, 4, 14), date(2025, 5, 1), date(2025, 4, 14), date(2025, 5, 30),
+                    PeriodLength.SHORT));
+        }
+
+        /// Back from 14 April 2025: one period is 14 March less 15 days, 27 February; two are 14 February less 30
+        /// days, 15 January; three are 14 January less 45 days, 30 November 2024, before 1 January, so 1 to 15
+        /// January is a short initial stub measured against 30 November 2024 to 15 January 2025.
+        @Test
+        @DisplayName("generates the dates k periods from the anchor going backward")
+        void testBackward() {
+            PeriodicSchedule schedule = builder(date(2025, 1, 1), date(2025, 4, 14), P1M15D).build();
+
+            assertThat(schedule.getPeriods()).containsExactly(
+                new SchedulePeriod(date(2025, 1, 1), date(2025, 1, 15), date(2024, 11, 30), date(2025, 1, 15),
+                    PeriodLength.SHORT),
+                new SchedulePeriod(date(2025, 1, 15), date(2025, 2, 27), date(2025, 1, 15), date(2025, 2, 27),
+                    PeriodLength.REGULAR),
+                new SchedulePeriod(date(2025, 2, 27), date(2025, 4, 14), date(2025, 2, 27), date(2025, 4, 14),
+                    PeriodLength.REGULAR));
+        }
+
+        /// A roll convention set with a mixed period is accepted and has no effect. From 31 January 2025, a month end:
+        /// one period is 28 February plus 15 days, 15 March, and two are 31 March plus 30 days, 30 April, whether the
+        /// roll is none, end of month or day 20.
+        @Test
+        @DisplayName("accepts a roll convention and does not roll")
+        void testRollIgnored() {
+            List<LocalDate> expected = List.of(date(2025, 1, 31), date(2025, 3, 15), date(2025, 4, 30));
+            for (final RollConvention roll : List.of(NONE, EOM, RollConventions.dayOfMonth(20))) {
+                PeriodicSchedule schedule = builder(date(2025, 1, 31), date(2025, 4, 30), P1M15D)
+                    .setStubConvention(StubConvention.SHORT_FINAL).setRollConvention(roll).build();
+                assertThat(unadjusted(schedule)).as(roll.getName()).containsExactlyElementsOf(expected);
+                assertThat(schedule.getRollConvention()).isEqualTo(roll);
+            }
+        }
+
+        @Test
+        @DisplayName("refuses to measure time in coupon periods")
+        void testCouponPeriodDayCountRefuses() {
+            PeriodicSchedule schedule = builder(date(2025, 1, 15), date(2025, 4, 14), P1M15D)
+                .setStubConvention(StubConvention.SHORT_FINAL).build();
+
+            assertThatIllegalArgumentException()
+                .isThrownBy(() -> schedule.couponPeriodDayCount(DayCounts.ACTUAL_ACTUAL_ICMA,
+                    CouponPeriodDayCount.PeriodLength.COUNTED))
+                .withMessageContaining("period P1M15D");
+        }
+    }
+
+    /// A subclass that generates two periods: one period from the effective date, then a stub to the termination
+    /// date measured against a whole period, paid on the weekends-only calendar by Following. The dates are worked by
+    /// hand: Saturday 4 January 2025 is paid on Monday 6 January, Friday 4 April 2025 on itself, Sunday 1 June 2025
+    /// on Monday 2 June (weekdays from Python's `datetime`).
+    private static final class TwoPeriodSchedule extends PeriodicSchedule {
+
+        TwoPeriodSchedule(final LocalDate start, final LocalDate end) {
+            super(start, end, P3M, Calendars.WEEKENDS_ONLY, DateAdjustments.FOLLOWING, RollConventions.NONE,
+                StubConvention.SHORT_INITIAL, Optional.empty(), Optional.empty());
+        }
+
+        @Override
+        protected List<SchedulePeriod> generatePeriods() {
+            LocalDate middle = getEffectiveDate().plus(getPeriod());
+            LocalDate refEnd = middle.plus(getPeriod());
+            return List.of(
+                new SchedulePeriod(getEffectiveDate(), middle, adjust(getEffectiveDate()), adjust(middle),
+                    getEffectiveDate(), middle, PeriodLength.REGULAR),
+                new SchedulePeriod(middle, getTerminationDate(), adjust(middle), adjust(getTerminationDate()),
+                    middle, refEnd, PeriodLength.basedOnEndDate(refEnd, getTerminationDate())));
+        }
+    }
+
+    /// A subclass that generates the periods it is given, to show what the constructor refuses.
+    private static final class GivenPeriodsSchedule extends PeriodicSchedule {
+
+        GivenPeriodsSchedule(final LocalDate start, final LocalDate end) {
+            super(start, end, P1M, Calendars.NONE, DateAdjustments.NONE, RollConventions.NONE,
+                StubConvention.SHORT_INITIAL, Optional.empty(), Optional.empty());
+        }
+
+        @Override
+        protected List<SchedulePeriod> generatePeriods() {
+            if (getTerminationDate().equals(JUL_17)) {
+                return List.of();
+            }
+            // a gap: 17 July to 17 August is missing
+            return List.of(new SchedulePeriod(JUN_17, JUL_17, JUN_17, JUL_17, PeriodLength.REGULAR),
+                new SchedulePeriod(AUG_17, SEP_17, AUG_17, SEP_17, PeriodLength.REGULAR));
+        }
+    }
+
+    /// `PeriodicSchedule` may be subclassed (#44, L9).
+    @Nested
+    @DisplayName("subclassed")
+    class SubclassTest {
+
+        @Test
+        @DisplayName("takes the periods the subclass generates, with its business-day adjustment")
+        void testSubclassGenerates() {
+            PeriodicSchedule schedule = new TwoPeriodSchedule(date(2025, 1, 4), date(2025, 6, 1));
+
+            assertThat(schedule.getPeriods()).containsExactly(
+                new SchedulePeriod(date(2025, 1, 4), date(2025, 4, 4), date(2025, 1, 6), date(2025, 4, 4),
+                    date(2025, 1, 4), date(2025, 4, 4), PeriodLength.REGULAR),
+                new SchedulePeriod(date(2025, 4, 4), date(2025, 6, 1), date(2025, 4, 4), date(2025, 6, 2),
+                    date(2025, 4, 4), date(2025, 7, 4), PeriodLength.SHORT));
+            assertThat(schedule.getDates()).containsExactly(date(2025, 4, 4), date(2025, 6, 1));
+            // no explicit regular dates: the start of the first regular period and the end of the last
+            assertEquals(date(2025, 1, 4), schedule.getFirstRegularDate());
+            assertEquals(date(2025, 4, 4), schedule.getLastRegularDate());
+            assertThatThrownBy(() -> schedule.getPeriods().clear()).isInstanceOf(UnsupportedOperationException.class);
+        }
+
+        @Test
+        @DisplayName("refuses no periods, or periods with a gap, naming generatePeriods")
+        void testSubclassRefused() {
+            assertThatIllegalArgumentException().isThrownBy(() -> new GivenPeriodsSchedule(JUN_17, JUL_17))
+                .withMessageContaining("generatePeriods");
+            assertThatIllegalArgumentException().isThrownBy(() -> new GivenPeriodsSchedule(JUN_17, SEP_17))
+                .withMessageContaining("generatePeriods").withMessageContaining("contiguous");
+            // the builder's values are validated before the periods are generated
+            assertThatIllegalArgumentException().isThrownBy(() -> new GivenPeriodsSchedule(SEP_17, JUN_17))
+                .withMessageContaining("terminationDate");
+        }
+
+        @Test
+        @DisplayName("keeps the periods and dates final, and generatePeriods open")
+        void testWhatASubclassMayOverride() throws NoSuchMethodException {
+            assertThat(Modifier.isFinal(PeriodicSchedule.class.getModifiers())).isFalse();
+            assertThat(Modifier.isFinal(
+                PeriodicSchedule.class.getMethod("getPeriods").getModifiers())).isTrue();
+            assertThat(Modifier.isFinal(
+                PeriodicSchedule.class.getMethod("getDates").getModifiers())).isTrue();
+            int generate = PeriodicSchedule.class.getDeclaredMethod("generatePeriods").getModifiers();
+            assertThat(Modifier.isProtected(generate)).isTrue();
+            assertThat(Modifier.isFinal(generate)).isFalse();
+            int adjust = PeriodicSchedule.class.getDeclaredMethod("adjust", LocalDate.class).getModifiers();
+            assertThat(Modifier.isProtected(adjust) && Modifier.isFinal(adjust))
+                .isTrue();
         }
     }
 }
