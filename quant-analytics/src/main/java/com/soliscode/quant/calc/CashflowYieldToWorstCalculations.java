@@ -1,6 +1,7 @@
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
@@ -9,7 +10,6 @@ import org.apache.commons.math3.exception.DimensionMismatchException;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
@@ -193,7 +193,7 @@ public final class CashflowYieldToWorstCalculations {
 
     /// A redemption the buyer may be redeemed on: the date it is paid, the date it is scheduled for (which the
     /// settlement cut-off and the cut-off of the cashflows before it judge by, F-006 design section 2), and its price
-    /// for the original notional.
+    /// for the original notional, which it pays in proportion for the notional left at it.
     private record Redemption(LocalDate date, LocalDate scheduledDate, double price) {
 
         /// A call: paid on its exercise date, at its price.
@@ -201,21 +201,25 @@ public final class CashflowYieldToWorstCalculations {
             return new Redemption(date, date, price);
         }
 
-        /// The final redemption, paid on its payment date and scheduled for its scheduled date.
+        /// The final redemption, paid on its payment date and scheduled for its scheduled date, at its cash per unit
+        /// of the notional it redeems times the original notional, as the cash-flow present value prices it.
         static Redemption atMaturity(final Cashflow maturity, final CashflowSchedule cashflows) {
-            return new Redemption(maturity.getDate(), maturity.getScheduledDate(),
-                    maturity.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional()));
-        }
-
-        /// The redemption as a cashflow of the full principal.
-        FullPrincipalPayment payment(final double originalNotional) {
-            return new FullPrincipalPayment(date, scheduledDate, price, originalNotional);
+            final double originalNotional = cashflows.getOriginalNotional();
+            final double redeemed = maturity.getNotionalAmount(Scenario.empty(), originalNotional);
+            final double price = redeemed > 0.0
+                    ? maturity.getCashAmount(Scenario.empty(), originalNotional) / redeemed * originalNotional
+                    : 0.0;
+            return new Redemption(maturity.getDate(), maturity.getScheduledDate(), price);
         }
 
         /// Whether the buyer receives it: it is scheduled after the settlement date.
         boolean isAfter(final LocalDate settleDate) {
             return scheduledDate.isAfter(settleDate);
         }
+    }
+
+    /// A payment to a redemption: the date it is discounted to and its cash.
+    private record Flow(LocalDate date, double amount) {
     }
 
     /// The exercise evaluations the buyer can be redeemed on: those after the settlement date, as in the cash-flow
@@ -227,47 +231,48 @@ public final class CashflowYieldToWorstCalculations {
                 .toList();
     }
 
-    /// The cashflows to a redemption that the buyer receives: those pending after the settlement date, judged
-    /// exclusively, scheduled by the redemption, and the redemption itself.
-    private static StreamEx<Cashflow> toRedemption(final CashflowSchedule cashflows, final LocalDate settleDate,
+    /// The payments to a redemption that the buyer receives, as the cash-flow present value values them: the
+    /// remaining cashflows ({@link CashflowSchedule#remaining}, from the notional at settlement) scheduled by the
+    /// redemption, each for the notional outstanding before it, and the redemption itself for the notional left at
+    /// it. The redemption takes the place of the principal payments scheduled on its date (the notional left at a
+    /// redemption is the notional before them, as at an exercise in the present value); a coupon on its date is paid.
+    private static List<Flow> toRedemption(final CashflowSchedule cashflows, final LocalDate settleDate,
             final Redemption redemption) {
-        return cashflows.stream()
-                .filter(cf -> cf.isPending(settleDate, false)
-                        && !cf.getScheduledDate().isAfter(redemption.scheduledDate()) && !cf.isFinalRedemption())
-                .append(redemption.payment(cashflows.getOriginalNotional()));
+        final Scenario scenario = Scenario.empty();
+        final CashflowSchedule remaining = cashflows.remaining(settleDate, scenario);
+        final List<Flow> flows = new ArrayList<>(remaining.size() + 1);
+        double notional = remaining.getOriginalNotional();
+        for (final Cashflow cf : remaining) {
+            final LocalDate scheduled = cf.getScheduledDate();
+            if (scheduled.isAfter(redemption.scheduledDate())
+                    || (cf.isPrincipal() && !scheduled.isBefore(redemption.scheduledDate()))) {
+                continue;
+            }
+            flows.add(new Flow(cf.getDate(), cf.getCashAmount(scenario, notional)));
+            if (cf.isPrincipal()) {
+                notional -= cf.getNotionalAmount(scenario, notional);
+            }
+        }
+        flows.add(new Flow(redemption.date(), redemption.price() / cashflows.getOriginalNotional() * notional));
+        return flows;
     }
 
-    private static double presentValueFromYieldToRedemption(final CashflowSchedule cashflows, final double yield,
-            final InterestRateBasis basis, final LocalDate settleDate, final Redemption redemption) {
-
-        if (!redemption.isAfter(settleDate)) {
-            return 0.0;
+    private static double presentValueFromYieldToRedemption(final List<Flow> flows, final double yield,
+            final InterestRateBasis basis, final LocalDate settleDate) {
+        double pv = 0.0;
+        for (final Flow flow : flows) {
+            pv += basis.discountFactor(yield, settleDate, flow.date()) * flow.amount();
         }
-
-        return toRedemption(cashflows, settleDate, redemption)
-                .map(cf -> {
-                    double cfAmount = cf.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional());
-                    return basis.discountFactor(yield, settleDate, cf.getDate()) * cfAmount;
-                })
-                .reduce(Double::sum)
-                .get();
+        return pv;
     }
 
-    private static DerivativeStructure presentValueFromYieldToRedemption(final CashflowSchedule cashflows,
-            final DerivativeStructure yield, final InterestRateBasis basis, final LocalDate settleDate,
-            final Redemption redemption) {
-
-        if (!redemption.isAfter(settleDate)) {
-            return new DerivativeStructure(yield.getFreeParameters(), yield.getOrder(), 0.0);
+    private static DerivativeStructure presentValueFromYieldToRedemption(final List<Flow> flows,
+            final DerivativeStructure yield, final InterestRateBasis basis, final LocalDate settleDate) {
+        DerivativeStructure pv = new DerivativeStructure(yield.getFreeParameters(), yield.getOrder(), 0.0);
+        for (final Flow flow : flows) {
+            pv = pv.add(basis.discountFactor(yield, settleDate, flow.date()).multiply(flow.amount()));
         }
-
-        return toRedemption(cashflows, settleDate, redemption)
-                .map(cf -> {
-                    double cfAmount = cf.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional());
-                    return basis.discountFactor(yield, settleDate, cf.getDate()).multiply(cfAmount);
-                })
-                .reduce(DerivativeStructure::add)
-                .get();
+        return pv;
     }
 
     private static double yieldToRedemptionFromPresentValue(final CashflowSchedule cashflows, final double presentValue,
@@ -277,16 +282,17 @@ public final class CashflowYieldToWorstCalculations {
         if (!redemption.isAfter(settleDate)) {
             return 0.0;
         } else {
+            final List<Flow> flows = toRedemption(cashflows, settleDate, redemption);
             return CashflowYieldCalculations.solveForYield(presentValue, solverConfig,
                 new UnivariateDifferentiableFunction() {
                 @Override
                 public double value(final double yield) {
-                    return presentValueFromYieldToRedemption(cashflows, yield, basis, settleDate, redemption);
+                    return presentValueFromYieldToRedemption(flows, yield, basis, settleDate);
                 }
 
                 @Override
                 public DerivativeStructure value(final DerivativeStructure yield) throws DimensionMismatchException {
-                    return presentValueFromYieldToRedemption(cashflows, yield, basis, settleDate, redemption);
+                    return presentValueFromYieldToRedemption(flows, yield, basis, settleDate);
                 }
             });
         }
@@ -296,7 +302,10 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate settleDate, final Redemption redemption,
             final PriceConvention priceConvention) {
 
-        double presentValue = presentValueFromYieldToRedemption(cashflows, yield, yieldBasis, settleDate, redemption);
+        double presentValue = redemption.isAfter(settleDate)
+                ? presentValueFromYieldToRedemption(toRedemption(cashflows, settleDate, redemption), yield, yieldBasis,
+                        settleDate)
+                : 0.0;
         double accrued = accruedInterest(cashflows, settleDate, Scenario.empty());
         return  priceConvention.priceFromPresentValue(presentValue, accrued);
     }
@@ -306,8 +315,10 @@ public final class CashflowYieldToWorstCalculations {
             final Redemption redemption, final PriceConvention priceConvention) {
 
         DerivativeStructure yieldD = new DerivativeStructure(1, 2, 0, yield);
-        DerivativeStructure pvD = presentValueFromYieldToRedemption(cashflows, yieldD, yieldBasis, settleDate,
-                redemption);
+        DerivativeStructure pvD = redemption.isAfter(settleDate)
+                ? presentValueFromYieldToRedemption(toRedemption(cashflows, settleDate, redemption), yieldD,
+                        yieldBasis, settleDate)
+                : new DerivativeStructure(yieldD.getFreeParameters(), yieldD.getOrder(), 0.0);
 
         double presentValue = pvD.getValue();
         double accrued = accruedInterest(cashflows, settleDate, Scenario.empty());
