@@ -790,7 +790,7 @@ public final class CashflowYieldCalculations {
         }
 
         // The cashflows the walk keeps: the strict cut-off at settlement.
-        final CashflowSchedule kept = CashflowPresentValueCalculations.receivable(cashflows, settleDate, scenario);
+        final CashflowSchedule kept = cashflows.remaining(settleDate, scenario);
         if (kept.isEmpty()) {
             return OptionalDouble.empty();
         }

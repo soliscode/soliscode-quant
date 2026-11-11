@@ -47,8 +47,10 @@ public interface CashflowSchedule extends List<Cashflow> {
     StreamEx<Cashflow> stream();
 
     /**
-     * Provides the remaining cashflows after the settlement date as a list. This will return a view on the
-     * cashflow schedule, not a copy.
+     * Provides the remaining cashflows after the settlement date as a list: those the buyer receives. Each cashflow is
+     * judged by its scheduled date ({@link Cashflow#getScheduledDate()}): one scheduled on or before the settlement
+     * date is the seller's, so it is not included, and the schedule's original notional is the notional left after
+     * the principal payments scheduled on or before the settlement date. The list is unmodifiable.
      * @param settleDate The settlement date.
      * @param scenario   The market scenario to use.
      * @return The remaining cashflows.

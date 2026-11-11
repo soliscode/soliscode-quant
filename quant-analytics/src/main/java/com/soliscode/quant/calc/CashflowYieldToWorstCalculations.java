@@ -65,18 +65,16 @@ public final class CashflowYieldToWorstCalculations {
             final PriceConvention priceConvention, final List<EmbeddedOption> options) {
 
         Cashflow maturity = cashflows.finalRedemption().get();
-        List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvaluations(options, tradeDate,
-                OptionConventions.ONLY_OPTIMAL_CALLS);
+        List<EmbeddedOptionEval> evals = redeemable(options, tradeDate, settleDate);
 
         return StreamEx.of(evals)
                 .map(eval -> {
                     EmbeddedFullCallOption call = (EmbeddedFullCallOption) eval.getOption();
-                    return priceFromYieldToRedemption(cashflows, yield, yieldBasis, settleDate, eval.getDate(),
-                            call.getPrice(), priceConvention);
+                    return priceFromYieldToRedemption(cashflows, yield, yieldBasis, settleDate,
+                            Redemption.byCall(eval.getDate(), call.getPrice()), priceConvention);
                 })
                 .append(priceFromYieldToRedemption(cashflows, yield, yieldBasis, settleDate,
-                            maturity.getDate(), maturity.getCashAmount(Scenario.empty(),
-                            cashflows.getOriginalNotional()), priceConvention))
+                            Redemption.atMaturity(maturity, cashflows), priceConvention))
                 .reduce((minPrice, nextPrice) -> (nextPrice < minPrice) ? nextPrice : minPrice)
                 .get();
     }
@@ -104,17 +102,16 @@ public final class CashflowYieldToWorstCalculations {
             final PriceConvention priceConvention, final List<EmbeddedOption> options) {
 
         Cashflow maturity = cashflows.finalRedemption().get();
-        List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvaluations(options, tradeDate,
-            OptionConventions.ONLY_OPTIMAL_CALLS);
+        List<EmbeddedOptionEval> evals = redeemable(options, tradeDate, settleDate);
 
         return StreamEx.of(evals)
                 .map(eval -> {
                     EmbeddedFullCallOption call = (EmbeddedFullCallOption) eval.getOption();
                     return priceFromYieldToRedemptionAnalysis(cashflows, yield, yieldBasis, settleDate,
-                        eval.getDate(), call.getPrice(), priceConvention);
+                        Redemption.byCall(eval.getDate(), call.getPrice()), priceConvention);
                 })
-                .append(priceFromYieldToRedemptionAnalysis(cashflows, yield, yieldBasis, settleDate, maturity.getDate(),
-                        maturity.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional()), priceConvention))
+                .append(priceFromYieldToRedemptionAnalysis(cashflows, yield, yieldBasis, settleDate,
+                        Redemption.atMaturity(maturity, cashflows), priceConvention))
                 .reduce((min, next) -> (next.getPrice() < min.getPrice()) ? next : min)
                 .get();
     }
@@ -140,17 +137,16 @@ public final class CashflowYieldToWorstCalculations {
 
         SolverConfig solverConfig = BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG;
         Cashflow maturity = cashflows.finalRedemption().get();
-        List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvaluations(options, tradeDate,
-            OptionConventions.ONLY_OPTIMAL_CALLS);
+        List<EmbeddedOptionEval> evals = redeemable(options, tradeDate, settleDate);
 
         return StreamEx.of(evals)
                 .map(eval -> {
                     EmbeddedFullCallOption call = (EmbeddedFullCallOption) eval.getOption();
                     return yieldToRedemptionFromPrice(cashflows, price, yieldBasis, settleDate,
-                            eval.getDate(), call.getPrice(), priceConvention, solverConfig);
+                            Redemption.byCall(eval.getDate(), call.getPrice()), priceConvention, solverConfig);
                 })
-                .append(yieldToRedemptionFromPrice(cashflows, price, yieldBasis, settleDate, maturity.getDate(),
-                            maturity.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional()), priceConvention,
+                .append(yieldToRedemptionFromPrice(cashflows, price, yieldBasis, settleDate,
+                            Redemption.atMaturity(maturity, cashflows), priceConvention,
                             solverConfig))
                 .reduce((min, next) -> (next < min) ? next : min).get();
     }
@@ -179,35 +175,76 @@ public final class CashflowYieldToWorstCalculations {
 
         SolverConfig solverConfig = BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG;
         Cashflow maturity = cashflows.finalRedemption().get();
-        List<EmbeddedOptionEval> evals = EmbeddedOption.remainingEvaluations(options, tradeDate,
-            OptionConventions.ONLY_OPTIMAL_CALLS);
+        List<EmbeddedOptionEval> evals = redeemable(options, tradeDate, settleDate);
 
         return StreamEx.of(evals)
                 .map(eval -> {
                     EmbeddedFullCallOption call = (EmbeddedFullCallOption) eval.getOption();
                     return yieldToRedemptionFromPriceAnalysis(cashflows, price, yieldBasis, settleDate,
-                        eval.getDate(), call.getPrice(), priceConvention, solverConfig);
+                        Redemption.byCall(eval.getDate(), call.getPrice()), priceConvention, solverConfig);
                 })
-                .append(yieldToRedemptionFromPriceAnalysis(cashflows, price, yieldBasis, settleDate, maturity.getDate(),
-                            maturity.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional()), priceConvention,
+                .append(yieldToRedemptionFromPriceAnalysis(cashflows, price, yieldBasis, settleDate,
+                            Redemption.atMaturity(maturity, cashflows), priceConvention,
                             solverConfig))
                 .reduce((min, next) -> (next.getYield() < min.getYield()) ? next : min).get();
     }
 
     // Internal Calculations
 
-    private static double presentValueFromYieldToRedemption(final CashflowSchedule cashflows, final double yield,
-            final InterestRateBasis basis, final LocalDate settleDate, final LocalDate redemptionDate,
-            final double redemptionPrice) {
+    /// A redemption the buyer may be redeemed on: the date it is paid, the date it is scheduled for (which the
+    /// settlement cut-off and the cut-off of the cashflows before it judge by, F-006 design section 2), and its price
+    /// for the original notional.
+    private record Redemption(LocalDate date, LocalDate scheduledDate, double price) {
 
-        if (settleDate.isAfter(redemptionDate)) {
+        /// A call: paid on its exercise date, at its price.
+        static Redemption byCall(final LocalDate date, final double price) {
+            return new Redemption(date, date, price);
+        }
+
+        /// The final redemption, paid on its payment date and scheduled for its scheduled date.
+        static Redemption atMaturity(final Cashflow maturity, final CashflowSchedule cashflows) {
+            return new Redemption(maturity.getDate(), maturity.getScheduledDate(),
+                    maturity.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional()));
+        }
+
+        /// The redemption as a cashflow of the full principal.
+        FullPrincipalPayment payment(final double originalNotional) {
+            return new FullPrincipalPayment(date, scheduledDate, price, originalNotional);
+        }
+
+        /// Whether the buyer receives it: it is scheduled after the settlement date.
+        boolean isAfter(final LocalDate settleDate) {
+            return scheduledDate.isAfter(settleDate);
+        }
+    }
+
+    /// The exercise evaluations the buyer can be redeemed on: those after the settlement date, as in the cash-flow
+    /// present value. An exercise on or before the settlement date is the seller's.
+    private static List<EmbeddedOptionEval> redeemable(final List<EmbeddedOption> options, final LocalDate tradeDate,
+            final LocalDate settleDate) {
+        return EmbeddedOption.remainingEvaluations(options, tradeDate, OptionConventions.ONLY_OPTIMAL_CALLS).stream()
+                .filter(eval -> eval.getDate().isAfter(settleDate))
+                .toList();
+    }
+
+    /// The cashflows to a redemption that the buyer receives: those pending after the settlement date, judged
+    /// exclusively, scheduled by the redemption, and the redemption itself.
+    private static StreamEx<Cashflow> toRedemption(final CashflowSchedule cashflows, final LocalDate settleDate,
+            final Redemption redemption) {
+        return cashflows.stream()
+                .filter(cf -> cf.isPending(settleDate, false)
+                        && !cf.getScheduledDate().isAfter(redemption.scheduledDate()) && !cf.isFinalRedemption())
+                .append(redemption.payment(cashflows.getOriginalNotional()));
+    }
+
+    private static double presentValueFromYieldToRedemption(final CashflowSchedule cashflows, final double yield,
+            final InterestRateBasis basis, final LocalDate settleDate, final Redemption redemption) {
+
+        if (!redemption.isAfter(settleDate)) {
             return 0.0;
         }
 
-        return cashflows.stream()
-                .filter(cf -> cf.isPending(settleDate) && !cf.getScheduledDate().isAfter(redemptionDate)
-                        && !cf.isFinalRedemption())
-                .append(new FullPrincipalPayment(redemptionDate, redemptionPrice, cashflows.getOriginalNotional()))
+        return toRedemption(cashflows, settleDate, redemption)
                 .map(cf -> {
                     double cfAmount = cf.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional());
                     return basis.discountFactor(yield, settleDate, cf.getDate()) * cfAmount;
@@ -218,16 +255,13 @@ public final class CashflowYieldToWorstCalculations {
 
     private static DerivativeStructure presentValueFromYieldToRedemption(final CashflowSchedule cashflows,
             final DerivativeStructure yield, final InterestRateBasis basis, final LocalDate settleDate,
-            final LocalDate redemptionDate, final double redemptionPrice) {
+            final Redemption redemption) {
 
-        if (settleDate.isAfter(redemptionDate)) {
+        if (!redemption.isAfter(settleDate)) {
             return new DerivativeStructure(yield.getFreeParameters(), yield.getOrder(), 0.0);
         }
 
-        return cashflows.stream()
-                .filter(cf -> cf.isPending(settleDate) && !cf.getScheduledDate().isAfter(redemptionDate)
-                        && !cf.isFinalRedemption())
-                .append(new FullPrincipalPayment(redemptionDate, redemptionPrice, cashflows.getOriginalNotional()))
+        return toRedemption(cashflows, settleDate, redemption)
                 .map(cf -> {
                     double cfAmount = cf.getCashAmount(Scenario.empty(), cashflows.getOriginalNotional());
                     return basis.discountFactor(yield, settleDate, cf.getDate()).multiply(cfAmount);
@@ -237,74 +271,69 @@ public final class CashflowYieldToWorstCalculations {
     }
 
     private static double yieldToRedemptionFromPresentValue(final CashflowSchedule cashflows, final double presentValue,
-            final InterestRateBasis basis, final LocalDate settleDate, final LocalDate redemptionDate,
-            final double redemptionAmount, final SolverConfig solverConfig) {
+            final InterestRateBasis basis, final LocalDate settleDate, final Redemption redemption,
+            final SolverConfig solverConfig) {
 
-        if (!settleDate.isBefore(redemptionDate)) {
+        if (!redemption.isAfter(settleDate)) {
             return 0.0;
         } else {
             return CashflowYieldCalculations.solveForYield(presentValue, solverConfig,
                 new UnivariateDifferentiableFunction() {
                 @Override
                 public double value(final double yield) {
-                    return presentValueFromYieldToRedemption(cashflows, yield, basis, settleDate, redemptionDate,
-                            redemptionAmount);
+                    return presentValueFromYieldToRedemption(cashflows, yield, basis, settleDate, redemption);
                 }
 
                 @Override
                 public DerivativeStructure value(final DerivativeStructure yield) throws DimensionMismatchException {
-                    return presentValueFromYieldToRedemption(cashflows, yield, basis, settleDate, redemptionDate,
-                            redemptionAmount);
+                    return presentValueFromYieldToRedemption(cashflows, yield, basis, settleDate, redemption);
                 }
             });
         }
     }
 
     private static double priceFromYieldToRedemption(final CashflowSchedule cashflows, final double yield,
-            final InterestRateBasis yieldBasis, final LocalDate settleDate, final LocalDate redemptionDate,
-            final Double redemptionPrice, final PriceConvention priceConvention) {
+            final InterestRateBasis yieldBasis, final LocalDate settleDate, final Redemption redemption,
+            final PriceConvention priceConvention) {
 
-        double presentValue = presentValueFromYieldToRedemption(cashflows, yield, yieldBasis, settleDate,
-                redemptionDate, redemptionPrice);
+        double presentValue = presentValueFromYieldToRedemption(cashflows, yield, yieldBasis, settleDate, redemption);
         double accrued = accruedInterest(cashflows, settleDate, Scenario.empty());
         return  priceConvention.priceFromPresentValue(presentValue, accrued);
     }
 
     private static YieldAnalysis priceFromYieldToRedemptionAnalysis(final CashflowSchedule cashflows,
             final double yield, final InterestRateBasis yieldBasis, final LocalDate settleDate,
-            final LocalDate redemptionDate, final Double redemptionPrice, final PriceConvention priceConvention) {
+            final Redemption redemption, final PriceConvention priceConvention) {
 
         DerivativeStructure yieldD = new DerivativeStructure(1, 2, 0, yield);
         DerivativeStructure pvD = presentValueFromYieldToRedemption(cashflows, yieldD, yieldBasis, settleDate,
-                redemptionDate, redemptionPrice);
+                redemption);
 
         double presentValue = pvD.getValue();
         double accrued = accruedInterest(cashflows, settleDate, Scenario.empty());
         double price = priceConvention.priceFromPresentValue(presentValue, accrued);
 
-        return new YieldAnalysis(pvD, price, yield, settleDate, redemptionDate, redemptionPrice, accrued);
+        return new YieldAnalysis(pvD, price, yield, settleDate, redemption.date(), redemption.price(), accrued);
     }
 
     private static double yieldToRedemptionFromPrice(final CashflowSchedule cashflows, final double price,
-            final InterestRateBasis yieldBasis, final LocalDate settleDate, final LocalDate redemptionDate,
-            final Double redemptionPrice, final PriceConvention priceConvention, final SolverConfig solverConfig) {
+            final InterestRateBasis yieldBasis, final LocalDate settleDate, final Redemption redemption,
+            final PriceConvention priceConvention, final SolverConfig solverConfig) {
 
         double pv = priceConvention.presentValueFromPrice(price, accruedInterest(cashflows, settleDate,
                 Scenario.empty()));
-        return yieldToRedemptionFromPresentValue(cashflows, pv, yieldBasis, settleDate, redemptionDate,
-                redemptionPrice, solverConfig);
+        return yieldToRedemptionFromPresentValue(cashflows, pv, yieldBasis, settleDate, redemption, solverConfig);
     }
 
     private static YieldAnalysis yieldToRedemptionFromPriceAnalysis(final CashflowSchedule cashflows,
             final double price, final InterestRateBasis yieldBasis, final LocalDate settleDate,
-            final LocalDate redemptionDate, final Double redemptionPrice, final PriceConvention priceConvention,
-            final SolverConfig solverConfig) {
+            final Redemption redemption, final PriceConvention priceConvention, final SolverConfig solverConfig) {
 
         double pv = priceConvention.presentValueFromPrice(price, accruedInterest(cashflows, settleDate,
                 Scenario.empty()));
-        double yield = yieldToRedemptionFromPresentValue(cashflows, pv, yieldBasis, settleDate, redemptionDate,
-                redemptionPrice, solverConfig);
-        return priceFromYieldToRedemptionAnalysis(cashflows, yield, yieldBasis, settleDate, redemptionDate,
-                redemptionPrice, priceConvention);
+        double yield = yieldToRedemptionFromPresentValue(cashflows, pv, yieldBasis, settleDate, redemption,
+                solverConfig);
+        return priceFromYieldToRedemptionAnalysis(cashflows, yield, yieldBasis, settleDate, redemption,
+                priceConvention);
     }
 }

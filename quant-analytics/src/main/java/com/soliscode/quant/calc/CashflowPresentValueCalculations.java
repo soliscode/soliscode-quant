@@ -315,7 +315,9 @@ public final class CashflowPresentValueCalculations {
             final BiFunction<LocalDate, LocalDate, N> finalPeriodDiscountFunction,
             final Function<Cashflow, LocalDate> discountTo, final DayCount lifeDayCount) {
 
-        final CashflowSchedule remaining = receivable(cashflows, settleDate, scenario);
+        // The cashflows the buyer receives (a cashflow scheduled on the settlement date is the seller's), with the
+        // notional left after the principal paid on or before it.
+        final CashflowSchedule remaining = cashflows.remaining(settleDate, scenario);
 
         // The maturity stream's redemption: the last principal payment, else the schedule's last day, else the
         // settle date.
@@ -335,7 +337,7 @@ public final class CashflowPresentValueCalculations {
         // The notional outstanding before each remaining cashflow, from the scheduled principal payments.
         final int size = remaining.size();
         final double[] notionalBefore = new double[size];
-        double running = CashflowCalculations.remainingNotional(cashflows, settleDate, scenario);
+        double running = remaining.getOriginalNotional();
         for (int i = 0; i < size; i++) {
             final Cashflow cf = remaining.get(i);
             notionalBefore[i] = running;
@@ -443,20 +445,6 @@ public final class CashflowPresentValueCalculations {
 
         final double averageLife = lifePrincipal > 0.0 ? lifeWeighted / lifePrincipal : 0.0;
         return new PVAnalysis<>(value, redemptionDate, redemptionPrice, averageLife);
-    }
-
-    /// The cashflows the buyer receives: from the first still pending after the settlement date, judged exclusively
-    /// (a coupon scheduled on the settlement date has been paid to the seller), with the notional outstanding at
-    /// settlement.
-    static CashflowSchedule receivable(final CashflowSchedule cashflows, final LocalDate settleDate,
-            final Scenario scenario) {
-        for (int i = 0; i < cashflows.size(); i++) {
-            if (cashflows.get(i).isPending(settleDate, false)) {
-                return CashflowSchedule.of(cashflows.subList(i, cashflows.size()),
-                        CashflowCalculations.remainingNotional(cashflows, settleDate, scenario));
-            }
-        }
-        return CashflowSchedule.empty();
     }
 
     /// The notional outstanding on a date: before the principal payments scheduled on it, after those scheduled

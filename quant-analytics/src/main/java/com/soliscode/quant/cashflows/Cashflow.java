@@ -92,7 +92,9 @@ public interface Cashflow extends Comparable<Cashflow> {
 
     /**
      * Determines if the cashflow has already occurred at the provided date. If a cashflow has already occurred, it is
-     * no longer pending.
+     * no longer pending. It is judged by the scheduled date, {@link #getScheduledDate()}, not the payment date: a
+     * principal payment scheduled for a Saturday and paid on the Friday before is still owed to the buyer of a trade
+     * settled on the Friday (F-006 design section 2).
      *
      * @param date      The date to check the status of the cashflow on.
      * @param inclusive A flag that indicated if cashflows on the date have occurred. If it is set to {@code true} they
@@ -100,9 +102,10 @@ public interface Cashflow extends Comparable<Cashflow> {
      * @return {@code true} if the cashflow has occurred, {@code false} if it has not.
      */
     default boolean hasOccurred(final LocalDate date, final boolean inclusive) {
-        if (date.isBefore(this.getDate())) {
+        final LocalDate scheduled = getScheduledDate();
+        if (date.isBefore(scheduled)) {
             return false;
-        } else if (date.isAfter(this.getDate())) {
+        } else if (date.isAfter(scheduled)) {
             return true;
         } else {
             return inclusive;

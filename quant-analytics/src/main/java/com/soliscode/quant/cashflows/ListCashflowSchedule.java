@@ -2,6 +2,7 @@ package com.soliscode.quant.cashflows;
 
 import java.time.LocalDate;
 import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -10,7 +11,6 @@ import java.util.stream.Collectors;
 
 import com.soliscode.common.collection.view.Views;
 import com.soliscode.common.core.util.Initializer;
-import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.calc.CashflowZSpreadCalculations;
@@ -120,25 +120,31 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
 
     /**
      * {@inheritDoc}
+     * The cut-off is the present value's ({@link CashflowPresentValueCalculations}): each cashflow still pending after
+     * the settlement date, judged exclusively by its scheduled date, with the notional left after the principal
+     * payments that are not.
      */
     @Override
     public final CashflowSchedule remaining(final LocalDate settleDate, final Scenario scenario) {
 
-        for (int i = 0; i < cashflows.size(); i++) {
-            Cashflow cf = cashflows.get(i);
-            if (cf.isPending(settleDate, true)) {
-                double remainingNotional = CashflowCalculations.remainingNotional(this, settleDate, scenario);
-                List<Cashflow> remainingCashflows = cashflows.subList(i, cashflows.size());
-                return new ListCashflowSchedule(remainingCashflows, remainingNotional);
+        double notional = originalNotional;
+        final List<Cashflow> pending = new ArrayList<>(cashflows.size());
+        for (final Cashflow cf : cashflows) {
+            if (cf.isPending(settleDate, false)) {
+                pending.add(cf);
+            } else if (cf.isPrincipal()) {
+                notional -= cf.getNotionalAmount(scenario, notional);
             }
         }
-        return CashflowSchedule.empty();
+        return pending.isEmpty() ? CashflowSchedule.empty()
+                : new ListCashflowSchedule(Collections.unmodifiableList(pending), notional);
     }
 
     /**
-     * Provides the remaining cashflows after the settlement date and until a redemption date. A cashflow representing
-     * a payment of the full remaining principal on the redemption date will be included. This method is helpful for
-     * getting the cashflows the will occur until an optional redemption.
+     * Provides the remaining cashflows after the settlement date and until a redemption date, with the cut-off of
+     * {@link #remaining(LocalDate, Scenario)}: a cashflow scheduled on the settlement date is the seller's. A cashflow
+     * representing a payment of the full remaining principal on the redemption date will be included. This method is
+     * helpful for getting the cashflows the will occur until an optional redemption.
      * @param settleDate        The settlement date.
      * @param redemptionDate    The date of the full redemption.
      * @param redemptionPrice   The price paid by the issuer to redeem the bond.
@@ -149,7 +155,7 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
             final double redemptionPrice, final double redemptionAmount) {
 
         List<Cashflow> remainingCashflows = stream()
-                .filter(cf -> cf.isPending(settleDate) && !cf.getScheduledDate().isAfter(redemptionDate)
+                .filter(cf -> cf.isPending(settleDate, false) && !cf.getScheduledDate().isAfter(redemptionDate)
                     && !cf.isFinalRedemption())
                 .append(new FullPrincipalPayment(redemptionDate, redemptionPrice, redemptionAmount))
                 .toList();
