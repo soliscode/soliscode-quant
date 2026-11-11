@@ -334,11 +334,13 @@ public final class CashflowPresentValueCalculations {
             return new PVAnalysis<>(zero, settleDate, 0.0, 0.0);
         }
 
-        // The notional outstanding before each remaining cashflow, from the scheduled principal payments.
+        // The notional outstanding before each remaining cashflow, from the principal payments that precede it in the
+        // order of their scheduled dates (#50).
         final int size = remaining.size();
+        final int[] order = CashflowCalculations.scheduledOrder(remaining);
         final double[] notionalBefore = new double[size];
         double running = remaining.getOriginalNotional();
-        for (int i = 0; i < size; i++) {
+        for (final int i : order) {
             final Cashflow cf = remaining.get(i);
             notionalBefore[i] = running;
             if (cf.isPrincipal()) {
@@ -382,7 +384,7 @@ public final class CashflowPresentValueCalculations {
                 }
             }
 
-            final double notionalLeft = notionalAt(remaining, notionalBefore, exerciseDate, notionalAfterAll);
+            final double notionalLeft = notionalAt(remaining, order, notionalBefore, exerciseDate, notionalAfterAll);
             if (notionalLeft <= 0.0) {
                 continue;
             }
@@ -448,10 +450,10 @@ public final class CashflowPresentValueCalculations {
     }
 
     /// The notional outstanding on a date: before the principal payments scheduled on it, after those scheduled
-    /// before it.
-    private static double notionalAt(final CashflowSchedule remaining, final double[] notionalBefore,
-            final LocalDate date, final double notionalAfterAll) {
-        for (int i = 0; i < remaining.size(); i++) {
+    /// before it. The cashflows are read in the order of their scheduled dates.
+    private static double notionalAt(final CashflowSchedule remaining, final int[] order,
+            final double[] notionalBefore, final LocalDate date, final double notionalAfterAll) {
+        for (final int i : order) {
             if (!remaining.get(i).getScheduledDate().isBefore(date)) {
                 return notionalBefore[i];
             }

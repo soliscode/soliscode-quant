@@ -242,7 +242,10 @@ public final class CashflowYieldToWorstCalculations {
         final CashflowSchedule remaining = cashflows.remaining(settleDate, scenario);
         final List<Flow> flows = new ArrayList<>(remaining.size() + 1);
         double notional = remaining.getOriginalNotional();
-        for (final Cashflow cf : remaining) {
+        // In the order of the scheduled dates, so each cashflow is on the notional after the principal scheduled
+        // before it (#50).
+        for (final int i : CashflowCalculations.scheduledOrder(remaining)) {
+            final Cashflow cf = remaining.get(i);
             final LocalDate scheduled = cf.getScheduledDate();
             if (scheduled.isAfter(redemption.scheduledDate())
                     || (cf.isPrincipal() && !scheduled.isBefore(redemption.scheduledDate()))) {

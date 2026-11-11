@@ -59,7 +59,8 @@ public interface CashflowSchedule extends List<Cashflow> {
 
 
     /**
-     * Returns the last principal payment in the cashflow schedule.
+     * Returns the last principal payment in the cashflow schedule: the one with the latest scheduled date
+     * ({@link Cashflow#getScheduledDate()}), the last in the schedule's order among those scheduled on that date.
      * @return the final principal payment;
      */
     Optional<PrincipalPayment> finalRedemption();

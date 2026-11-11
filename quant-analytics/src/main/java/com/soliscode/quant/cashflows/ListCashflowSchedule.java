@@ -5,11 +5,11 @@ import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import com.soliscode.common.collection.view.Views;
 import com.soliscode.common.core.util.Initializer;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
@@ -122,19 +122,28 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
      * {@inheritDoc}
      * The cut-off is the present value's ({@link CashflowPresentValueCalculations}): each cashflow still pending after
      * the settlement date, judged exclusively by its scheduled date, with the notional left after the principal
-     * payments that are not.
+     * payments that are not. Those payments are applied in the order of their scheduled dates, those scheduled on the
+     * same date in the schedule's order, as {@code CashflowCalculations.remainingNotional} applies them: a schedule is
+     * in payment-date order, and a business-day adjustment or a tie on the payment date can pay one after one
+     * scheduled later.
      */
     @Override
     public final CashflowSchedule remaining(final LocalDate settleDate, final Scenario scenario) {
 
-        double notional = originalNotional;
         final List<Cashflow> pending = new ArrayList<>(cashflows.size());
+        final List<Cashflow> made = new ArrayList<>();
         for (final Cashflow cf : cashflows) {
             if (cf.isPending(settleDate, false)) {
                 pending.add(cf);
             } else if (cf.isPrincipal()) {
-                notional -= cf.getNotionalAmount(scenario, notional);
+                made.add(cf);
             }
+        }
+        // The sort is stable, so payments scheduled on the same date keep the schedule's order.
+        made.sort(Comparator.comparing(Cashflow::getScheduledDate));
+        double notional = originalNotional;
+        for (final Cashflow cf : made) {
+            notional -= cf.getNotionalAmount(scenario, notional);
         }
         return pending.isEmpty() ? CashflowSchedule.empty()
                 : new ListCashflowSchedule(Collections.unmodifiableList(pending), notional);
@@ -176,17 +185,23 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
     }
 
      /**
-      * Determines the final redemption for bonds with certain cashflows.
+      * Determines the final redemption for bonds with certain cashflows: the principal payment with the latest
+      * scheduled date, the last in the schedule's order among those scheduled on that date. A schedule is in
+      * payment-date order, so the last principal payment in the list can be one scheduled earlier (T-0050).
       *
       * @return An {@code Optional} containing the final redemption cashflow if one exists, or {@code Optional.empty()}
-      *         if ti does not.
+      *         if it does not.
       */
      @Override
      public Optional<PrincipalPayment> finalRedemption() {
-        return Views.reverseList(this).stream()
-                .filter(cf -> cf instanceof PrincipalPayment)
-                .map(cf -> (PrincipalPayment) cf)
-                .findFirst();
+        PrincipalPayment last = null;
+        for (final Cashflow cf : cashflows) {
+            if (cf instanceof PrincipalPayment pp
+                    && (last == null || !pp.getScheduledDate().isBefore(last.getScheduledDate()))) {
+                last = pp;
+            }
+        }
+        return Optional.ofNullable(last);
      }
 
     /**

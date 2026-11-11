@@ -5,6 +5,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 import com.soliscode.common.collection.series.ArraySeries;
 import com.soliscode.quant.cashflows.Cashflow;
@@ -151,34 +154,62 @@ public final class CashflowCalculations {
         return remainingNotional;
     }
 
+    /// The indices of the cashflows in the order of their scheduled dates ([Cashflow#getScheduledDate]), with those
+    /// scheduled on the same date in the schedule's order. A schedule is in payment-date order, and a business-day
+    /// adjustment, a tie on the payment date or a caller's schedule can pay a cashflow after one scheduled later; a
+    /// walk over principal applies it in this order, as [#remainingNotional(CashflowSchedule, LocalDate, boolean,
+    /// Scenario)] does (#50).
+    ///
+    /// @param cashflows the cashflows.
+    /// @return the indices of the cashflows, in scheduled order.
+    static int[] scheduledOrder(final List<Cashflow> cashflows) {
+        // A sorted stream of an ordered source is stable.
+        return IntStream.range(0, cashflows.size()).boxed()
+                .sorted(Comparator.comparing(i -> cashflows.get(i).getScheduledDate()))
+                .mapToInt(Integer::intValue)
+                .toArray();
+    }
+
+    /// The notional path the OAS lattice reads: the notional outstanding from the settlement date, with an entry on
+    /// each principal payment's scheduled date for the notional after the payments scheduled on or before it, applied
+    /// in the order of their scheduled dates ([#scheduledOrder]). A date's value is the notional of its latest entry,
+    /// as [ArraySeries#get] reads it, so after the settlement date it is the inclusive
+    /// [#remainingNotional(CashflowSchedule, LocalDate, boolean, Scenario)] of the payments the path holds. Each date
+    /// has one entry.
     static ArraySeries<LocalDate, Double> remainingNotionalPath(final CashflowSchedule remainingCashflows,
                                                                 final LocalDate settleDate,
                                                                 final Scenario scenario) {
-        final ArraySeries<LocalDate, Double> notionalSeries = new ArraySeries<>();
+        final SortedMap<LocalDate, Double> byDate = new TreeMap<>();
         double notional = remainingCashflows.getOriginalNotional();
-        notionalSeries.add(settleDate, notional);
-        for (final Cashflow cf : remainingCashflows) {
+        byDate.put(settleDate, notional);
+        for (final int i : scheduledOrder(remainingCashflows)) {
+            final Cashflow cf = remainingCashflows.get(i);
             if (cf.isPrincipal()) {
                 notional -= cf.getNotionalAmount(scenario, notional);
-                notionalSeries.add(cf.getDate(), notional);
+                byDate.put(cf.getScheduledDate(), notional);
             }
         }
+        final ArraySeries<LocalDate, Double> notionalSeries = new ArraySeries<>();
+        byDate.forEach(notionalSeries::add);
         return notionalSeries;
     }
 
     /// Calculates the total amount of interest payments over the lifetime of the instrument. This method does not
-    /// consider the potential exercise of any options.
+    /// consider the potential exercise of any options. Each interest payment is on the notional outstanding after the
+    /// principal payments that precede it in the order of their scheduled dates, those scheduled on the same date in
+    /// the schedule's order.
     ///
     /// @param cashflows  The cashflows for the instrument.
     /// @param scenario    The market scenario to use.
     /// @return The total interest amount.
-    /// @complexity _linear time_ based on the number of cashflows.
+    /// @complexity _linear time_ based on the number of cashflows, plus a sort by scheduled date.
     public static double totalInterestPayment(final CashflowSchedule cashflows,
                                               final Scenario scenario) {
 
         double totalInterest = 0.0;
         double remainingNotional = cashflows.getOriginalNotional();
-        for (final Cashflow cf : cashflows) {
+        for (final int i : scheduledOrder(cashflows)) {
+            final Cashflow cf = cashflows.get(i);
             if (cf.isPrincipal()) {
                 final double cfNotionalAmount = cf.getNotionalAmount(scenario, remainingNotional);
                 remainingNotional -= cfNotionalAmount;
