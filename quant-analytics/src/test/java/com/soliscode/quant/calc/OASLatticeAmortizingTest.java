@@ -28,6 +28,7 @@ import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
@@ -56,7 +57,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /// Settled on 15 July 2025, the coupon on that date is the seller's, and the buyer receives 2.5 + 50 at 180 days,
 /// then 1.25 at 360 and 51.25 at 540 days, or to the call 51.75 at 360 days. Settled on 15 March 2026, after the
 /// repayment, the notional at settlement is 50 (#51's case): 1.25 at 120 days and 51.25 at 300, or to the call 51.75
-/// at 120 days. Prices are dirty. The tolerance, 1e-10 per 100, covers the rounding of a few powers and sums.
+/// at 120 days. Prices are dirty unless a test says clean. The accrued interest settled on 15 March 2026 is on the 50
+/// outstanding since the repayment: 50 × 5% / 2 × 60/180 = 0.41666..., by the same day count (ISDA 2006 section
+/// 4.16(f)); settled on 15 July 2025, a coupon date, it is zero. The tolerance, 1e-10 per 100, covers the rounding of
+/// a few powers and sums.
 @DisplayName("The OAS of an amortizing callable bond through the rate lattice")
 class OASLatticeAmortizingTest {
 
@@ -81,6 +85,15 @@ class OASLatticeAmortizingTest {
     private static final double MATURITY_AFTER_AT_6 = 50.01197765943993311225065426907619840737;
     /// 51.75 × 1.01^(-2/3): to the call at 2%, settled after the repayment.
     private static final double CALL_AFTER_AT_2 = 51.40784967653773867511675244522281626019;
+
+    /// 50 × 0.05 / 2 × 60/180: the accrued interest settled after the repayment, on the 50 outstanding.
+    private static final double ACCRUED_AFTER = 0.4166666666666666666666666666666666666667;
+    /// MATURITY_AFTER_AT_6 − ACCRUED_AFTER: the clean price to maturity at 6%, settled after the repayment.
+    private static final double CLEAN_MATURITY_AFTER_AT_6 = 49.59531099277326644558398760240953174069;
+    /// CALL_AFTER_AT_2 − ACCRUED_AFTER: the clean price to the call at 2%, settled after the repayment.
+    private static final double CLEAN_CALL_AFTER_AT_2 = 50.99118300987107200845008577855614959352;
+
+    private static final SolverConfig SOLVER = BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG;
 
     private static CashflowSchedule amortizing() {
         return CashflowSchedule.of(List.<Cashflow>of(new FixedCoupon(COUPON, C0, C1), new FixedCoupon(COUPON, C1, C2),
@@ -151,5 +164,49 @@ class OASLatticeAmortizingTest {
         final OASAnalysis toCall = analysis(C1, 0.02, callAt101(C3));
         assertEquals(0.75, toCall.getAverageLife(), 1e-12);
         assertEquals(1.0, toCall.getMaxLife(), 1e-12);
+    }
+
+    private static double cleanPrice(final LocalDate settle, final double rate,
+            final List<EmbeddedOption> options) {
+        return CashflowOASCalculations.priceFromOAS(amortizing(), settle, settle, 0.0, flat(settle, rate),
+                new ConstantFactorPath<>(0.0), options, OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty(),
+                PriceConvention.CLEAN_PRICE);
+    }
+
+    private static double oasFromCleanPrice(final LocalDate settle, final double rate, final double price,
+            final List<EmbeddedOption> options) {
+        return CashflowOASCalculations.oasFromPrice(amortizing(), settle, settle, price, flat(settle, rate),
+                new ConstantFactorPath<>(0.0), options, OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty(),
+                PriceConvention.CLEAN_PRICE, SOLVER);
+    }
+
+    @Test
+    @DisplayName("the clean price and the OAS from it take off the accrued interest on the notional outstanding")
+    void cleanPriceAndOASFromCleanPrice() {
+        // Settled after the repayment, the accrued interest is on the 50 outstanding, as the coupons are (#51).
+        assertEquals(ACCRUED_AFTER, CashflowCalculations.accruedInterest(amortizing(), AFTER, Scenario.empty()),
+                TOLERANCE);
+        assertEquals(ACCRUED_AFTER, analysis(AFTER, 0.06, callAt101(C3)).getAccruedInterest(), TOLERANCE);
+        assertEquals(CLEAN_MATURITY_AFTER_AT_6, cleanPrice(AFTER, 0.06, callAt101(C3)), TOLERANCE);
+        assertEquals(CLEAN_CALL_AFTER_AT_2, cleanPrice(AFTER, 0.02, callAt101(C3)), TOLERANCE);
+        assertEquals(CLEAN_MATURITY_AFTER_AT_6, cleanPrice(AFTER, 0.06, List.of()), TOLERANCE);
+        // The OAS of each hand clean price is the zero OAS it was worked at, to the solver's accuracy.
+        assertEquals(0.0, oasFromCleanPrice(AFTER, 0.06, CLEAN_MATURITY_AFTER_AT_6, callAt101(C3)),
+                SOLVER.getAccuracy());
+        assertEquals(0.0, oasFromCleanPrice(AFTER, 0.02, CLEAN_CALL_AFTER_AT_2, callAt101(C3)),
+                SOLVER.getAccuracy());
+        assertEquals(0.0, oasFromCleanPrice(AFTER, 0.06, CLEAN_MATURITY_AFTER_AT_6, List.of()), SOLVER.getAccuracy());
+        // The analysis from a clean price takes off the same accrued interest.
+        final OASAnalysis fromClean = CashflowOASCalculations.oasAnalysisFromPrice(amortizing(), AFTER, AFTER,
+                CLEAN_MATURITY_AFTER_AT_6, flat(AFTER, 0.06), new ConstantFactorPath<>(0.0), callAt101(C3),
+                OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty(), PriceConvention.CLEAN_PRICE, SOLVER);
+        assertEquals(0.0, fromClean.getOas(), SOLVER.getAccuracy());
+        assertEquals(ACCRUED_AFTER, fromClean.getAccruedInterest(), TOLERANCE);
+        // Settled before the repayment, on a coupon date, nothing has accrued: the clean price is the dirty price.
+        assertEquals(0.0, analysis(C1, 0.06, callAt101(C3)).getAccruedInterest(), TOLERANCE);
+        assertEquals(MATURITY_BEFORE_AT_6, cleanPrice(C1, 0.06, callAt101(C3)), TOLERANCE);
+        assertEquals(CALL_BEFORE_AT_2, cleanPrice(C1, 0.02, callAt101(C3)), TOLERANCE);
+        assertEquals(0.0, oasFromCleanPrice(C1, 0.06, MATURITY_BEFORE_AT_6, callAt101(C3)), SOLVER.getAccuracy());
+        assertEquals(0.0, oasFromCleanPrice(C1, 0.02, CALL_BEFORE_AT_2, callAt101(C3)), SOLVER.getAccuracy());
     }
 }
