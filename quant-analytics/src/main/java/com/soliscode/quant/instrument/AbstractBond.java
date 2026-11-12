@@ -520,11 +520,10 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double oasFromPrice(final PriceQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.requireFactor(getMarket().getDiscountCurveSymbol());
-        FactorPath<Double> volatilityPath = scenario.requireFactor(getMarket().getVolatilitySymbol());
+        final RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
         return CashflowOASCalculations.oasFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), zeroCurve, volatilityPath, getOptions(), getOptionConvention(), scenario,
-                getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
+                quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention(),
+                BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
     }
 
     /**
@@ -532,11 +531,10 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public OASAnalysis oasAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.requireFactor(getMarket().getDiscountCurveSymbol());
-        FactorPath<Double> volatilityPath = scenario.requireFactor(getMarket().getVolatilitySymbol());
+        final RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
         return CashflowOASCalculations.oasAnalysisFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), zeroCurve, volatilityPath, getOptions(), getOptionConvention(), scenario,
-                getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
+                quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention(),
+                BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
