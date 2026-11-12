@@ -82,7 +82,7 @@ Designed. The decisions the user made in the design review of 2026-11-03 (#23), 
 | Currency | USD only, but every cash flow, position and result carries a currency | Cash flows F-002 (#35), results F-001 (#34), positions F-005 (#38) |
 | Curve shapes | Knots with a choice of interpolation (monotone convex by default), and Nelson-Siegel-Svensson, behind one curve interface | F-003, #36 |
 | Curve fit | Weighted least squares on OAS across every input bond, callables included, priced on the F-004 model, reporting each bond's leftover OAS | F-003, #36 |
-| Option models | Hull-White on a trinomial tree (the default) and a corrected BDT tree, both behind one model interface. No Monte Carlo for now | F-004, #37 |
+| Option models | Hull-White on a trinomial tree (the default) and a corrected BDT tree, both behind one model interface. No Monte Carlo for now. F-007 (#24, Built) corrected the BDT lattice and its OAS walk first, which F-004 builds on or replaces | F-004, #37; F-007, #24 |
 | Volatility | A volatility term structure (short-rate volatility, and mean reversion for Hull-White) now; calibration to swaptions or caps later, through a seam F-004 leaves for it | F-004, #37 |
 | Portfolios | Positions and portfolios, one currency per portfolio, and a portfolio that mixes currencies is refused | F-005, #38 |
 

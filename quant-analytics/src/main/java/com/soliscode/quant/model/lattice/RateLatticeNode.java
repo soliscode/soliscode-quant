@@ -16,6 +16,7 @@ public class RateLatticeNode extends AbstractLatticeNode<Double, RateLatticeNode
     private double forwardRate;
     private double discount;
     private double spotDiscount;
+    private double statePrice;
 
     /**
      * The fields constructor for a {@code RateLatticeNode} objects.
@@ -113,7 +114,11 @@ public class RateLatticeNode extends AbstractLatticeNode<Double, RateLatticeNode
     }
 
     /**
-     * Get the spot discount factor for the node.
+     * Get the spot discount factor for the node: the expected discount factor from the lattice's root to the end of
+     * the node's step, given that the node is reached, which is the state price times the one-step discount over
+     * the weight (F-007 design section 2). A node of the last level has no step, and its spot discount is the
+     * expected discount factor to its own date, the state price over the weight. A node that cannot be reached
+     * (weight 0) has a spot discount of 0.
      *
      * @return the spot discount factor for the node.
      */
@@ -128,5 +133,26 @@ public class RateLatticeNode extends AbstractLatticeNode<Double, RateLatticeNode
      */
     void setSpotDiscount(final double spotDiscountArg) {
         this.spotDiscount = spotDiscountArg;
+    }
+
+    /**
+     * Gets the node's state price (Arrow-Debreu price): the value at the lattice's root of 1 paid at the node's date
+     * if, and only if, the node is reached (J. Hull, <i>Options, Futures, and Other Derivatives</i>, the chapters on
+     * interest-rate trees; F-007 design section 3). The state prices of a level sum to the discount factor from the
+     * root to the level's date.
+     *
+     * @return the state price of the node.
+     */
+    public double getStatePrice() {
+        return statePrice;
+    }
+
+    /**
+     * Sets the node's state price.
+     *
+     * @param statePriceArg the state price.
+     */
+    void setStatePrice(final double statePriceArg) {
+        this.statePrice = statePriceArg;
     }
 }

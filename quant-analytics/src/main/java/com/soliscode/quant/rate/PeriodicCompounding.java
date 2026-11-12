@@ -222,4 +222,13 @@ public class PeriodicCompounding implements Compounding {
             return (pow(compoundFactor, 1.0 / periods) - 1.0) * frequency.getTimesPerYear();
         }
     }
+
+    /// {@inheritDoc}
+    /// The domain is 1 + r/n &gt; 0, whatever the time: a factor (1 + r/n)^{nt} with a negative base is not a
+    /// discount, even where an even number of periods makes it positive.
+    @Override
+    public boolean allowsRate(final double annualRate, final double years, final Frequency frequency) {
+        return Double.isFinite(annualRate) && 1.0 + annualRate / frequency.getTimesPerYear() > 0.0
+                && Compounding.finiteDiscount(this, annualRate, years, frequency);
+    }
 }

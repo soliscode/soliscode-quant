@@ -440,7 +440,10 @@ public abstract class EmbeddedOption {
 
     /**
      * Get all the remaining evaluations for the options based upon the option convention and the dates on which the
-     * present value is evaluated by the model. The evaluations are returned in order of increasing dates.
+     * present value is evaluated by the model. As in {@link #remainingEvaluations}, a certain redemption
+     * ({@link #isCertain()}) is included whatever the convention says, and on one date the issuer's options come
+     * before the holder's (F-006 design section 3.5, F-007 requirements R-15). An American option is evaluated on
+     * each model date in its window, where {@link #remainingEvaluations} takes its earliest exercise date only.
      *
      * @param options the options.
      * @param tradeDate the date the bond is traded.
@@ -451,10 +454,11 @@ public abstract class EmbeddedOption {
     public static List<EmbeddedOptionEval> remainingEvaluationsForModel(final List<EmbeddedOption> options,
             final LocalDate tradeDate, final OptionConvention convention, final List<LocalDate> modelDates) {
         final List<EmbeddedOptionEval> evals = options.stream()
-                .filter(opt -> opt.isRemaining(tradeDate) && convention.includeOption(opt, options))
+                .filter(opt -> opt.isRemaining(tradeDate)
+                        && (opt.isCertain() || convention.includeOption(opt, options)))
                 .flatMap(opt -> opt.getEvaluationsForModel(tradeDate, modelDates).stream())
-                .sorted()
+                .sorted(WALK_ORDER)
                 .collect(Collectors.toList());
-            return evals;
+        return evals;
     }
 }

@@ -5,11 +5,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.SortedMap;
-import java.util.TreeMap;
 import java.util.stream.IntStream;
 
-import com.soliscode.common.collection.series.ArraySeries;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedInterestPayment;
@@ -170,28 +167,25 @@ public final class CashflowCalculations {
                 .toArray();
     }
 
-    /// The notional path the OAS lattice reads: the notional outstanding from the settlement date, with an entry on
-    /// each principal payment's scheduled date for the notional after the payments scheduled on or before it, applied
-    /// in the order of their scheduled dates ([#scheduledOrder]). A date's value is the notional of its latest entry,
-    /// as [ArraySeries#get] reads it, so after the settlement date it is the inclusive
-    /// [#remainingNotional(CashflowSchedule, LocalDate, boolean, Scenario)] of the payments the path holds. Each date
-    /// has one entry.
-    static ArraySeries<LocalDate, Double> remainingNotionalPath(final CashflowSchedule remainingCashflows,
-                                                                final LocalDate settleDate,
-                                                                final Scenario scenario) {
-        final SortedMap<LocalDate, Double> byDate = new TreeMap<>();
-        double notional = remainingCashflows.getOriginalNotional();
-        byDate.put(settleDate, notional);
-        for (final int i : scheduledOrder(remainingCashflows)) {
-            final Cashflow cf = remainingCashflows.get(i);
-            if (cf.isPrincipal()) {
-                notional -= cf.getNotionalAmount(scenario, notional);
-                byDate.put(cf.getScheduledDate(), notional);
+    /// The interest a stream redeemed on a date pays with its redemption price (F-006 design section 3.3, R-06),
+    /// which the present value with options and the OAS walk (F-007) both pay: the
+    /// coupon accrued to the date for the coupon whose accrual period holds it strictly inside, and the full coupon
+    /// whose accrual period ends on it.
+    static double interestAtRedemption(final CashflowSchedule remaining, final LocalDate date,
+            final double notional, final Scenario scenario) {
+        double interest = 0.0;
+        for (final Cashflow cf : remaining) {
+            if (cf instanceof InterestPayment ip) {
+                final LocalDate start = ip.getAccrualStartDate();
+                final LocalDate end = ip.getAccrualEndDate();
+                if (end.isEqual(date)) {
+                    interest += ip.getCashAmount(scenario, notional);
+                } else if (start.isBefore(date) && end.isAfter(date)) {
+                    interest += ip.accruedInterest(scenario, date, notional);
+                }
             }
         }
-        final ArraySeries<LocalDate, Double> notionalSeries = new ArraySeries<>();
-        byDate.forEach(notionalSeries::add);
-        return notionalSeries;
+        return interest;
     }
 
     /// Calculates the total amount of interest payments over the lifetime of the instrument. This method does not

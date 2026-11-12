@@ -124,4 +124,34 @@ public interface Compounding {
     /// @return The rate that is implied by the compounding factor.
 
     double impliedRate(double compoundFactor, double years, Frequency frequency);
+
+    /// Whether a rate is in this compounding's domain over a time: whether every discount factor at the rate, over
+    /// any time from zero up to `years`, is finite and positive. The rate lattice's calibration keeps to this domain,
+    /// and the OAS refuses a spread that leaves it (F-007 design sections 3 and 5). The default tests the rate and
+    /// the factor over `years`; the library's compoundings override it with their domains.
+    ///
+    /// @param annualRate The annual rate.
+    /// @param years      The longest time the rate applies over, in years.
+    /// @param frequency  The frequency at which the interest is compounded.
+    /// @return `true` if every discount factor at the rate up to `years` is finite and positive.
+    default boolean allowsRate(final double annualRate, final double years, final Frequency frequency) {
+        final double df = discountFactor(annualRate, years, frequency);
+        return Double.isFinite(annualRate) && Double.isFinite(df) && df > 0.0;
+    }
+
+    /// Whether a compounding's discount factor at a rate over a time is finite, the rate finite. Each library
+    /// compounding's [#allowsRate] tests it beside its domain, so that a rate in the domain whose factor overflows
+    /// over the time is refused too. A factor that underflows to 0 is allowed: it is right to the precision of a
+    /// double, the value it discounts being negligible, and the domain itself keeps the factor from being negative.
+    ///
+    /// @param compounding the compounding.
+    /// @param annualRate  the annual rate.
+    /// @param years       the time, in years.
+    /// @param frequency   the frequency at which the interest is compounded.
+    /// @return `true` if the rate is finite and the discount factor over the time is finite.
+    static boolean finiteDiscount(final Compounding compounding, final double annualRate, final double years,
+            final Frequency frequency) {
+        return Double.isFinite(annualRate)
+                && Double.isFinite(compounding.discountFactor(annualRate, years, frequency));
+    }
 }

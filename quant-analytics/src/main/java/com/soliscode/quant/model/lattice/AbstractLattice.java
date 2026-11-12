@@ -35,16 +35,23 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
     /**
      * Constructs a lattice from a list of dates and a day count convention. The lattice will be constructed with
      * on level for each date, and the day count convention will be used to compute the time in years to each
-     * level.
+     * level. The lattice keeps its own copy of the dates, so a change to the list given does not reach it.
      * @param levelDatesArg the dates to use for each level of the lattice.
      * @param dayCountArg the day count convention to use to convert the dates to time in years.
-     * @throws NullPointerException if the {@code levelDates} or {@code dayCount} arguments are null.
-     * @throws IllegalArgumentException if the levelDates list is empty.
+     * @throws NullPointerException if the {@code levelDates} or {@code dayCount} arguments are null, or a date is.
+     * @throws IllegalArgumentException if the levelDates list is empty, or its dates are not strictly increasing.
      */
     protected AbstractLattice(final List<LocalDate> levelDatesArg, final DayCount dayCountArg) {
         Preconditions.notNull(levelDatesArg, dayCountArg);
-        Preconditions.notEmpty(levelDatesArg);
-        this.levelDates = levelDatesArg;
+        final List<LocalDate> dates = List.copyOf(levelDatesArg);
+        Preconditions.notEmpty(dates);
+        for (int i = 1; i < dates.size(); i++) {
+            if (!dates.get(i).isAfter(dates.get(i - 1))) {
+                throw new IllegalArgumentException("levelDates: the dates must be strictly increasing, but "
+                        + dates.get(i) + " follows " + dates.get(i - 1));
+            }
+        }
+        this.levelDates = dates;
         this.dayCount = dayCountArg;
     }
 
@@ -186,7 +193,7 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
     }
 
     /**
-     * Gets the dates for all the levels of the lattice in order.
+     * Gets the dates for all the levels of the lattice in order. The list cannot be changed.
      * @return the level dates
      */
     public List<LocalDate> getLevelDates() {
@@ -217,13 +224,12 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
     }
 
     /**
-     * Gets the number of nodes in the lattice.
+     * Gets the number of nodes in the lattice: n(n + 1)/2 for n levels, the level k having k + 1 nodes.
      * @return the number of nodes in the lattice.
      */
     public int getNumberOfNodes() {
-        N[][] levels = levels();
-        N[] lastLevelNodes = levels[levels.length - 1];
-        return lastLevelNodes[lastLevelNodes.length - 1].getId();
+        final int n = levels().length;
+        return n * (n + 1) / 2;
     }
 
     /**

@@ -22,6 +22,7 @@ public abstract class AbstractLatticeNode<F, N extends AbstractLatticeNode<F, N>
     private final double timeInYears;
     private final List<N> children;
     private final int id;
+    private double firstBranchProbability = 0.5;
 
     /**
      * Fields constructor for a lattice node.
@@ -114,6 +115,34 @@ public abstract class AbstractLatticeNode<F, N extends AbstractLatticeNode<F, N>
     @Override
     public List<N> getChildren() {
         return children;
+    }
+
+    /**
+     * {@inheritDoc}
+     * The first branch's probability is the one its lattice set ({@link #setFirstBranchProbability}), 1/2 until it
+     * is set, and the second branch's is 1 minus it.
+     */
+    @Override
+    public double getBranchProbability(final int child) {
+        if (child < 0 || child >= children.size()) {
+            throw new IndexOutOfBoundsException("child: " + child + " is not a child of a node with "
+                    + children.size() + " children");
+        }
+        return child == 0 ? firstBranchProbability : 1.0 - firstBranchProbability;
+    }
+
+    /**
+     * Sets the probability of the branch to the first child, while the lattice is built. The second branch's is 1
+     * minus it.
+     *
+     * @param probability the probability of the branch to the first child, in [0, 1].
+     * @throws IllegalArgumentException if the probability is not finite or not in [0, 1].
+     */
+    protected void setFirstBranchProbability(final double probability) {
+        if (!(probability >= 0.0 && probability <= 1.0)) {
+            throw new IllegalArgumentException("probability: " + probability + " is not in [0, 1]");
+        }
+        this.firstBranchProbability = probability;
     }
 
     /**

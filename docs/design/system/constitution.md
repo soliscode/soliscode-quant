@@ -58,6 +58,7 @@ The features, each designed in its task (the folders and labels in [features/REA
 | F-004 | Option models: Hull-White trinomial and a corrected BDT | 1, 2 | #37 | Designed |
 | F-005 | Portfolio analytics | 4 | #38 | Designed |
 | F-006 | Market yield conventions: each US market's convention as the parameters of the one price↔yield calculation, bill yields, the lower of call and maturity | Section 6 | #43 (first built in #29) | Built (#43) |
+| F-007 | The OAS rate lattice: a BDT tree calibrated by state prices, rooted at settlement, and the OAS walk with the present value's exercise rules | 1, section 6 | #24 | Built (#24) |
 
 The instruments added to the scope (the user's decision, #23): floating-rate notes, amortizing and sinking-fund bonds, and interest-rate swaps, each built on F-002's parts (#35). F-003's curve instruments (deposits, FRAs, futures, OIS and swaps) are in scope as inputs to a curve (#36).
 
@@ -87,7 +88,7 @@ The user's two requirements (#23). The first is built (F-006, #43); the second i
   - US municipals: the formulas of MSRB Rule G-33, with price and yield to the lower of the call and maturity dates as MSRB Rule G-15(a) requires.
 
   Each market's convention is a value of parameters (`market.MarketConvention`), which the library's one cash-flow calculation, and the zero-coupon calculation, take; no calculation knows what kind of bond or market it has. A bond type or market added later supports its own market's convention through those parameters, tested against that market's source. Built: F-006 ([features/006-market-yield-conventions](../features/006-market-yield-conventions/requirements.md)), #43, on the day counts and schedules of #26 and #27; #29 built an earlier version with a second calculation engine, which #43 removed.
-- **Bonds with embedded options get every analytic.** Every measure works for a bond with embedded options, curve building included: the curve is fitted by weighted least squares on OAS across all its input bonds, callables among them, and each bond's leftover OAS is reported. Today no bond is priced with its options (#24). Designed: F-001 (#34), F-003 (#36), F-004 (#37).
+- **Bonds with embedded options get every analytic.** Every measure works for a bond with embedded options, curve building included: the curve is fitted by weighted least squares on OAS across all its input bonds, callables among them, and each bond's leftover OAS is reported. The analytics named for a method (`presentValueFromOAS` and its siblings) pass a bond's options, and the OAS prices them on the rate lattice (F-007, Built, #24), but the generic entry points price every bond as a z-spread (#52). Designed: F-001 (#34), F-003 (#36), F-004 (#37).
 
 The rules every change keeps:
 
@@ -134,4 +135,4 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 | Goal 4: portfolio figures equal the sum or weighted average of the positions', mixed currencies refused, results identical whatever the thread count | Not yet: designed in F-005 (#38) |
 | Goal 5: a fitted Treasury curve within tolerance of a published curve, a SOFR curve that reprices its inputs and key-rate durations that sum to effective duration, each to a stated tolerance, leftover OAS reported | Not yet: designed in F-003 (#36) |
 | Section 6: price↔yield matches each market's published worked examples | Built: F-006, #43 (Appendix B's worked examples to the places printed; each other rule against its formula worked step by step) |
-| Section 6: every analytic works for bonds with embedded options | Not yet: #24, then F-001, F-003 and F-004 |
+| Section 6: every analytic works for bonds with embedded options | Not yet: the OAS through the lattice is built (F-007, #24); then #52, F-001, F-003 and F-004 |

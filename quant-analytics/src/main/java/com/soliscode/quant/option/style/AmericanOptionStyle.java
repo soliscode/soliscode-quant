@@ -187,9 +187,11 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
 
     /**
      * {@inheritDoc}
-     * Because American options can be exercised at any time before they expire, the list of evaluations will
-     * include all the model dates after the initial exercise date (including the notice period) and before
-     * the expiration of the option.
+     * Because American options can be exercised at any time until they expire, the list of evaluations will
+     * include all the model dates from the earliest exercise date (including the notice period) to the expiration
+     * date, both included, and the earliest exercise date itself, as {@link #getExerciseDates} has it: an option
+     * whose earliest exercise date is its expiration date is evaluated on that date, and one whose earliest
+     * exercise date is after it is not evaluated (F-007 requirements R-15, #24).
      */
     @Override
     public List<EmbeddedOptionEval> getEvaluationsForModel(final EmbeddedOption option, final LocalDate tradeDate,
@@ -200,8 +202,11 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
         }
 
         final LocalDate earliestExerciseDate = getEarliestExerciseDate(tradeDate);
+        if (earliestExerciseDate.isAfter(expirationDate)) {
+            return Collections.emptyList();
+        }
         final List<EmbeddedOptionEval> evaluations = modelDates.stream()
-            .filter(d -> !d.isBefore(earliestExerciseDate) && d.isBefore(expirationDate))
+            .filter(d -> !d.isBefore(earliestExerciseDate) && !d.isAfter(expirationDate))
             .map(d -> new EmbeddedOptionEval(d, option))
             .collect(Collectors.toList());
 

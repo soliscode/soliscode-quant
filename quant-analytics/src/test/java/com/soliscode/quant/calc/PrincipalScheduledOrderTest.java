@@ -23,7 +23,6 @@ import java.util.function.BiFunction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.common.collection.series.ArraySeries;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
@@ -31,7 +30,9 @@ import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.style.EuropeanOptionStyle;
@@ -44,7 +45,6 @@ import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// Every walk over principal applies the principal payments in the order of their scheduled dates, as
 /// `CashflowCalculations.remainingNotional` does (#48), with payments scheduled on the same date in the schedule's
@@ -128,14 +128,21 @@ class PrincipalScheduledOrderTest {
         return CashflowCalculations.remainingNotional(cashflows, date, true, Scenario.empty());
     }
 
-    /// The notional path agrees with `remainingNotional` on every day from settlement to a week after the last
-    /// payment, and is never below zero.
-    private static void assertPathAgrees(final CashflowSchedule cashflows) {
-        final ArraySeries<LocalDate, Double> path = CashflowCalculations.remainingNotionalPath(cashflows, SETTLE,
-                Scenario.empty());
-        for (LocalDate d = SETTLE; !d.isAfter(MONDAY.plusWeeks(1)); d = d.plusDays(1)) {
-            assertEquals(remainingNotional(cashflows, d), path.get(d), TOLERANCE, "the path on " + d);
-            assertTrue(path.get(d) >= 0.0, "the path on " + d + " is not below zero");
+    /// The OAS lattice walk applies the principal as the present value does (F-007 R-12): on a flat 0% curve at zero
+    /// volatility the lattice does not discount, so its present value is the undiscounted present value, settled on
+    /// every day from settlement to the last payment. Until #24 this checked the notional path the lattice read,
+    /// which the walk no longer uses.
+    private static void assertOASAgrees(final CashflowSchedule cashflows) {
+        final ZeroRateCurve zero = new ZeroRateCurve.Builder()
+                .setBaseDate(SETTLE)
+                .setBasis(BASIS)
+                .addPoint(0.25, 0.0)
+                .addPoint(10.0, 0.0)
+                .build();
+        for (LocalDate d = SETTLE; d.isBefore(MONDAY); d = d.plusDays(1)) {
+            final double oasValue = CashflowOASCalculations.presentValueFromOAS(cashflows, d, d, 0.0, zero,
+                    new ConstantFactorPath<>(0.0), List.of(), OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty());
+            assertEquals(presentValue(cashflows, d), oasValue, TOLERANCE, "settled on " + d);
         }
     }
 
@@ -166,10 +173,10 @@ class PrincipalScheduledOrderTest {
     }
 
     @Test
-    @DisplayName("tied on the payment date in either order, the OAS notional path agrees with remainingNotional")
+    @DisplayName("tied on the payment date in either order, the OAS walk pays what the present value pays")
     void notionalPathOfATie() {
-        assertPathAgrees(tie(false));
-        assertPathAgrees(tie(true));
+        assertOASAgrees(tie(false));
+        assertOASAgrees(tie(true));
     }
 
     @Test
@@ -197,10 +204,10 @@ class PrincipalScheduledOrderTest {
     }
 
     @Test
-    @DisplayName("a repayment paid after a later-scheduled redemption: the OAS notional path agrees")
+    @DisplayName("a repayment paid after a later-scheduled redemption: the OAS walk pays what the present value pays")
     void notionalPathOfALatePartial() {
-        assertPathAgrees(latePartial());
-        assertPathAgrees(latePartialWithTrailingCoupon());
+        assertOASAgrees(latePartial());
+        assertOASAgrees(latePartialWithTrailingCoupon());
     }
 
     @Test
@@ -225,7 +232,7 @@ class PrincipalScheduledOrderTest {
             assertEquals(0.0, remaining.getOriginalNotional(), TOLERANCE, "redemption first " + redemptionFirst);
             assertEquals(0.0, remainingNotional(cashflows, SUNDAY), TOLERANCE);
             assertEquals(0.0, presentValue(cashflows, SUNDAY), TOLERANCE);
-            assertPathAgrees(cashflows);
+            assertOASAgrees(cashflows);
         }
     }
 

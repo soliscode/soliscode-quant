@@ -394,7 +394,8 @@ public final class CashflowPresentValueCalculations {
             final BiFunction<LocalDate, LocalDate, N> exerciseDiscount = streamDiscount(cashflows, exerciseDate,
                     settleDate, discountFunction, finalPeriodDiscountFunction);
             final N exerciseFactor = exerciseDiscount.apply(settleDate, exerciseDate);
-            final double interestAtExercise = interestAtRedemption(remaining, exerciseDate, notionalLeft, scenario);
+            final double interestAtExercise = CashflowCalculations.interestAtRedemption(remaining, exerciseDate,
+                    notionalLeft, scenario);
 
             // A certain redemption is exercised on its date under every convention (F-006 design section 3.5).
             final double valueAtExercise = algebra.asDouble(value) / algebra.asDouble(exerciseFactor)
@@ -468,26 +469,6 @@ public final class CashflowPresentValueCalculations {
         final double redeemed = redemption.getNotionalAmount(scenario, originalNotional);
         return redeemed > 0.0 ? redemption.getCashAmount(scenario, originalNotional) / redeemed * originalNotional
                 : 0.0;
-    }
-
-    /// The interest a stream redeemed on a date pays with its redemption price (F-006 design section 3.3, R-06): the
-    /// coupon accrued to the date for the coupon whose accrual period holds it strictly inside, and the full coupon
-    /// whose accrual period ends on it.
-    private static double interestAtRedemption(final CashflowSchedule remaining, final LocalDate date,
-            final double notional, final Scenario scenario) {
-        double interest = 0.0;
-        for (final Cashflow cf : remaining) {
-            if (cf instanceof InterestPayment ip) {
-                final LocalDate start = ip.getAccrualStartDate();
-                final LocalDate end = ip.getAccrualEndDate();
-                if (end.isEqual(date)) {
-                    interest += ip.getCashAmount(scenario, notional);
-                } else if (start.isBefore(date) && end.isAfter(date)) {
-                    interest += ip.accruedInterest(scenario, date, notional);
-                }
-            }
-        }
-        return interest;
     }
 
     /// The discount function of the stream redeemed on a date: the final-period function when settlement lies in the

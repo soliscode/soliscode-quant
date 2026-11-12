@@ -186,5 +186,13 @@ public class SimpleCompounding implements Compounding {
         return (compoundFactor - 1.0) / years;
     }
 
-
+    /**
+     * {@inheritDoc}
+     * The domain is 1 + r&middot;t &gt; 0 over the time t given; a shorter time keeps it positive.
+     */
+    @Override
+    public boolean allowsRate(final double annualRate, final double years, final Frequency frequency) {
+        return Double.isFinite(annualRate) && 1.0 + annualRate * Math.max(years, 0.0) > 0.0
+                && Compounding.finiteDiscount(this, annualRate, years, frequency);
+    }
 }

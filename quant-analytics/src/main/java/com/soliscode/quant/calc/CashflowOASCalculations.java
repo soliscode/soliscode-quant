@@ -1,20 +1,19 @@
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.TreeSet;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
 import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.apache.commons.math3.exception.DimensionMismatchException;
+import org.apache.commons.math3.exception.NoBracketingException;
+import org.jspecify.annotations.Nullable;
 
-import com.soliscode.common.collection.Compare;
-import com.soliscode.common.collection.list.ListOps;
-import com.soliscode.common.collection.list.MappedListCursor;
-import com.soliscode.common.collection.series.ArraySeries;
-import com.soliscode.common.collection.view.Views;
 import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.cashflows.CashflowCursor;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.market.OptionConvention;
@@ -27,12 +26,13 @@ import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-import com.soliscode.quant.model.lattice.LatticeVisitor;
 import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.model.lattice.RateLatticeNode;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
 import com.soliscode.quant.option.ExerciseStrategy;
+import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.time.daycount.DayCount;
 
 /// This class contains methods for performing OAS (option-adjusted spread) calculations given a set of cashflows.
 /// It contains methods for calculating OAS, price and present value depending on the starting parameter. The
@@ -72,6 +72,11 @@ public final class CashflowOASCalculations {
 
     private static final double INITIAL_OAS_GUESS = 0.0;
 
+    /// The most bisections that find the OAS nearest a solver's bound that the basis's domain allows. They stop when
+    /// the two ends are adjacent doubles, which takes at most about 2,100 halvings from a bound of
+    /// `Double.MAX_VALUE` in magnitude: 1,024 binary orders of magnitude down to 2^-1074, and 52 bits of mantissa.
+    private static final int ALLOWED_OAS_BISECTIONS = 2200;
+
     private CashflowOASCalculations() {
     }
 
@@ -92,6 +97,10 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @return the price for the cashflows based upon the oas, rate curve and volatilities.
+    /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
+    ///         requirements R-13a).
+    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of the lattice cannot be
+    ///         calibrated to the curve.
     /// @complexity _polynomial time_ based on the number of cashflow dates.
     public static double priceFromOAS(final CashflowSchedule cashflows,
                                       final LocalDate tradeDate,
@@ -104,7 +113,8 @@ public final class CashflowOASCalculations {
                                       final Scenario scenario,
                                       final PriceConvention priceConvention) {
 
-        RateLattice lattice = new RateLattice(cashflows.getCashflowDates(), zeroCurve, volatilityPath);
+        RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
+                volatilityPath);
         return priceFromOAS(cashflows, tradeDate, settleDate, oas, lattice, options, optionConvention, scenario,
                 priceConvention);
     }
@@ -123,6 +133,9 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @return the price for the cashflows based upon the oas and rate lattice.
+    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
+    ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
+    ///         (F-007 requirements R-11, R-13a).
     /// @complexity _polynomial time_ based on the number of lattice levels
     public static double priceFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
                                       final LocalDate settleDate, final double oas,
@@ -131,16 +144,9 @@ public final class CashflowOASCalculations {
                                       final Scenario scenario,
             final PriceConvention priceConvention) {
 
-        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
-                optionConvention, lattice.getLevelDates());
-
-        ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
+        final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
                 scenario);
-        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(cashflows,
-                optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
-        lattice.accept(visitor);
-
-        double presentValue = visitor.getPresentValue();
+        double presentValue = walk.value(oas).presentValue();
         double accrued = CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
         return priceConvention.priceFromPresentValue(presentValue, accrued);
     }
@@ -161,6 +167,10 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @return An analysis object containing the price and associated values.
+    /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
+    ///         requirements R-13a).
+    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of the lattice cannot be
+    ///         calibrated to the curve.
     /// @complexity _polynomial time_ based on the number of cashflow dates
     public static OASAnalysis priceAnalysisFromOAS(final CashflowSchedule cashflows,
                                                    final LocalDate tradeDate,
@@ -173,7 +183,8 @@ public final class CashflowOASCalculations {
                                                    final Scenario scenario,
                                                    final PriceConvention priceConvention) {
 
-        RateLattice lattice = new RateLattice(cashflows.getCashflowDates(), zeroCurve, volatilityPath);
+        RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
+                volatilityPath);
         return priceAnalysisFromOAS(cashflows, tradeDate, settleDate, oas, lattice, options, optionConvention,
                 scenario, priceConvention);
     }
@@ -193,26 +204,24 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @return An analysis object containing the price and associated values.
+    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
+    ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
+    ///         (F-007 requirements R-11, R-13a).
     /// @complexity _polynomial time_ based on the number of lattice levels
     public static OASAnalysis priceAnalysisFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double oas, final RateLattice lattice,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
             final PriceConvention priceConvention) {
 
-        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
-                optionConvention, lattice.getLevelDates());
-        ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
+        final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
                 scenario);
         DerivativeStructure oasD = new DerivativeStructure(1, 2, 0, oas);
-        PVRateLatticeVisitor<DerivativeStructure> visitor = new PVRateLatticeVisitor<>(cashflows,
-                optionEvals, optionConvention, lattice, oasD, scenario, notionalPath);
-        lattice.accept(visitor);
-
-        DerivativeStructure pvD = visitor.getPresentValue();
+        final WalkResult<DerivativeStructure> result = walk.value(oasD);
+        DerivativeStructure pvD = result.presentValue();
         double accrued = CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
         double price = priceConvention.priceFromPresentValue(pvD.getValue(), accrued);
-        double avgLife = visitor.getAverageLife();
-        double maxLife = visitor.getMaxLife();
+        double avgLife = result.averageLife();
+        double maxLife = result.maxLife();
         return new OASAnalysis(pvD, price, oas, accrued, avgLife, maxLife, tradeDate, settleDate,
                 lattice.getRateCurve(), lattice.getVolatility());
     }
@@ -235,6 +244,12 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
+    ///         requirements R-13a).
+    /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
+    ///         basis's domain, where they are narrower than the solver's bounds (the user's decision, #24).
+    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of the lattice cannot be
+    ///         calibrated to the curve.
     /// @complexity _polynomial time_ based on the number of cashflow dates. This method uses a numerical optimization
     ///             method that will require multiple iterations to converge.
     public static double oasFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
@@ -242,7 +257,8 @@ public final class CashflowOASCalculations {
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario,
             final PriceConvention priceConvention, final SolverConfig solverConfig) {
-        RateLattice lattice = new RateLattice(cashflows.getCashflowDates(), zeroCurve, volatilityPath);
+        RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
+                volatilityPath);
         return oasFromPrice(cashflows, tradeDate, settleDate, price, lattice, options, optionConvention, scenario,
                 priceConvention, solverConfig);
     }
@@ -262,6 +278,11 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
+    ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
+    ///         (F-007 requirements R-11, R-13a).
+    /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
+    ///         basis's domain, where they are narrower than the solver's bounds (the user's decision, #24).
     /// @complexity _polynomial time_ based on the number of lattice levels. This method uses a numerical optimization
     ///             method that will require multiple iterations to converge.
     public static double oasFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
@@ -291,12 +312,19 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
+    ///         requirements R-13a).
+    /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
+    ///         basis's domain, where they are narrower than the solver's bounds (the user's decision, #24).
+    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of the lattice cannot be
+    ///         calibrated to the curve.
     public static OASAnalysis oasAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final ZeroRateCurve zeroCurve,
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario,
             final PriceConvention priceConvention, final SolverConfig solverConfig) {
-        RateLattice lattice = new RateLattice(cashflows.getCashflowDates(), zeroCurve, volatilityPath);
+        RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
+                volatilityPath);
         return oasAnalysisFromPrice(cashflows, tradeDate, settleDate, price, lattice, options,
                 optionConvention, scenario, priceConvention, solverConfig);
     }
@@ -317,6 +345,11 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
+    ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
+    ///         (F-007 requirements R-11, R-13a).
+    /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
+    ///         basis's domain, where they are narrower than the solver's bounds (the user's decision, #24).
     public static OASAnalysis oasAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final RateLattice lattice,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
@@ -345,11 +378,18 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
+    ///         requirements R-13a).
+    /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
+    ///         basis's domain, where they are narrower than the solver's bounds (the user's decision, #24).
+    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of the lattice cannot be
+    ///         calibrated to the curve.
     public static double oasFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double presentValue, final ZeroRateCurve zeroCurve,
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario, final SolverConfig solverConfig) {
-        RateLattice lattice = new RateLattice(cashflows.getCashflowDates(), zeroCurve, volatilityPath);
+        RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
+                volatilityPath);
         return oasFromPresentValue(cashflows, tradeDate, settleDate, presentValue, lattice, options, optionConvention,
                 scenario, solverConfig);
     }
@@ -368,6 +408,11 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
+    ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
+    ///         (F-007 requirements R-11, R-13a).
+    /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
+    ///         basis's domain, where they are narrower than the solver's bounds (the user's decision, #24).
     public static double oasFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double presentValue, final RateLattice lattice,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
@@ -377,24 +422,41 @@ public final class CashflowOASCalculations {
         if (redemption.isEmpty() || !settleDate.isBefore(redemption.get().getDate())) {
             return 0.0;
         } else {
-            List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
-                optionConvention, lattice.getLevelDates());
-            ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows,
-                    settleDate,
-                    scenario);
-            return solveForOAS(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
+            final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options,
+                    optionConvention, scenario);
+            // The solve keeps to the OAS at which every node's rate is in the basis's domain (the user's decision,
+            // #24): on a deep negative-rate lattice the solver's lower bound may not be, and under simple
+            // discounting, whose domain is bounded above, its upper bound may not be.
+            final double lower = walk.allowedOAS(solverConfig.getMinValue());
+            final double upper = walk.allowedOAS(solverConfig.getMaxValue());
+            final UnivariateDifferentiableFunction pvFromOAS = new UnivariateDifferentiableFunction() {
                 @Override
                 public double value(final double oas) {
-                    return presentValueFromOAS(cashflows, oas, lattice, optionEvals, optionConvention,
-                        notionalPath, scenario);
+                    return walk.value(oas).presentValue();
                 }
 
                 @Override
                 public DerivativeStructure value(final DerivativeStructure oas) throws DimensionMismatchException {
-                    return presentValueFromOAS(cashflows, oas, lattice, optionEvals, optionConvention,
-                        notionalPath, scenario);
+                    return walk.value(oas).presentValue();
                 }
-            });
+            };
+            try {
+                return solveForOAS(presentValue, solverConfig, lower, upper, pvFromOAS);
+            } catch (final NoBracketingException e) {
+                // A bound moved into the domain refuses the price only on its own side: above the value at a raised
+                // lower bound, or below the value at a lowered upper one. Otherwise the solver's own exception says
+                // the price is out of the configured range. The value at a raised bound is finite when the rates
+                // that raise it carry no cash flow (a caller's lattice that runs past the last one, say).
+                if (lower > solverConfig.getMinValue() && walk.value(lower).presentValue() < presentValue) {
+                    throw new IllegalArgumentException("presentValue: " + presentValue + " needs an OAS below "
+                            + lower + ", the lowest at which every node's rate is in the rate basis's domain", e);
+                }
+                if (upper < solverConfig.getMaxValue() && walk.value(upper).presentValue() > presentValue) {
+                    throw new IllegalArgumentException("presentValue: " + presentValue + " needs an OAS above "
+                            + upper + ", the highest at which every node's rate is in the rate basis's domain", e);
+                }
+                throw e;
+            }
         }
     }
 
@@ -414,12 +476,17 @@ public final class CashflowOASCalculations {
     /// @param optionConvention  The convention for considering the options.
     /// @param scenario          The market scenario to use.
     /// @return the present value of the cashflows.
+    /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
+    ///         requirements R-13a).
+    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of the lattice cannot be
+    ///         calibrated to the curve.
     public static double presentValueFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double oas, final ZeroRateCurve zeroCurve,
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
 
-        RateLattice lattice = new RateLattice(cashflows.getCashflowDates(), zeroCurve, volatilityPath);
+        RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
+                volatilityPath);
         return presentValueFromOAS(cashflows, tradeDate, settleDate, oas, lattice, options, optionConvention, scenario);
     }
 
@@ -436,231 +503,428 @@ public final class CashflowOASCalculations {
     /// @param optionConvention  The convention for considering the options.
     /// @param scenario          The market scenario to use.
     /// @return the present value of the cashflows.
+    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
+    ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
+    ///         (F-007 requirements R-11, R-13a).
     public static double presentValueFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double oas, final RateLattice lattice, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
 
-        List<EmbeddedOptionEval> optionEvals = EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
-                optionConvention, lattice.getLevelDates());
-        ArraySeries<LocalDate, Double> notionalPath = CashflowCalculations.remainingNotionalPath(cashflows, settleDate,
+        final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
                 scenario);
-        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(cashflows,
-                optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
-        lattice.accept(visitor);
-
-        return visitor.getPresentValue();
+        return walk.value(oas).presentValue();
     }
 
     // ----------------------------------------------------------------------------------------------------------------
     // Calculations: Internal
     // ----------------------------------------------------------------------------------------------------------------
 
-    private static Double presentValueFromOAS(final CashflowSchedule cashflows, final Double oas,
-                                              final RateLattice lattice, final List<EmbeddedOptionEval> optionEvals,
-                                              final OptionConvention optionConvention,
-                                              final ArraySeries<LocalDate, Double> notionalPath,
-                                              final Scenario scenario) {
-
-        PVRateLatticeVisitor<Double> visitor = new PVRateLatticeVisitor<>(cashflows,
-                optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
-        lattice.accept(visitor);
-        return visitor.getPresentValue();
+    /// The lattice the library builds for an OAS (F-007 design section 4, requirements R-10): rooted at the
+    /// settlement date, with a level on each scheduled date of the cash flows the buyer receives
+    /// ([CashflowSchedule#remaining]) and on each exercise date in the walk, calibrated to the curve.
+    ///
+    /// @param cashflows         The cashflows of the instrument.
+    /// @param tradeDate         The trade date.
+    /// @param settleDate        The settlement date, the lattice's root.
+    /// @param options           The embedded options.
+    /// @param optionConvention  The convention for considering the options.
+    /// @param scenario          The market scenario to use.
+    /// @param zeroCurve         The rate curve the lattice is calibrated to.
+    /// @param volatilityPath    The volatilities of the lattice.
+    /// @return the lattice.
+    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level cannot be calibrated.
+    public static RateLattice lattice(final CashflowSchedule cashflows, final LocalDate tradeDate,
+            final LocalDate settleDate, final List<EmbeddedOption> options, final OptionConvention optionConvention,
+            final Scenario scenario, final ZeroRateCurve zeroCurve, final FactorPath<Double> volatilityPath) {
+        return new RateLattice(latticeDates(cashflows, tradeDate, settleDate, options, optionConvention, scenario),
+                zeroCurve, volatilityPath);
     }
 
-    private static DerivativeStructure presentValueFromOAS(final CashflowSchedule cashflows,
-                                                           final DerivativeStructure oas, final RateLattice lattice,
-                                                           final List<EmbeddedOptionEval> optionEvals,
-                                                           final OptionConvention optionConvention,
-                                                           final ArraySeries<LocalDate, Double> notionalPath,
-                                                           final Scenario scenario) {
-
-        PVRateLatticeVisitor<DerivativeStructure> visitor = new PVRateLatticeVisitor<>(cashflows,
-                optionEvals, optionConvention, lattice, oas, scenario, notionalPath);
-        lattice.accept(visitor);
-        return visitor.getPresentValue();
-    }
-
-    private static final class NodeValues<N> {
-        private final N pv;
-        private final double avgLife;
-        private final double maxLife;
-        private final Boolean visited;
-
-        NodeValues(final N zero) {
-            this.pv =  zero;
-            this.avgLife = 0.0;
-            this.maxLife = 0.0;
-            this.visited = false;
+    /// The dates of [#lattice]: the settlement date, the scheduled dates of the remaining cashflows, and the dates of
+    /// the evaluations in the walk, distinct and in order.
+    static List<LocalDate> latticeDates(final CashflowSchedule cashflows, final LocalDate tradeDate,
+            final LocalDate settleDate, final List<EmbeddedOption> options, final OptionConvention optionConvention,
+            final Scenario scenario) {
+        final CashflowSchedule remaining = cashflows.remaining(settleDate, scenario);
+        final TreeSet<LocalDate> dates = new TreeSet<>();
+        dates.add(settleDate);
+        for (final Cashflow cf : remaining) {
+            dates.add(cf.getScheduledDate());
         }
-
-        NodeValues(final N pvArg, final double avgLifeArg, final double maxLifeArg, final Boolean visitedArg) {
-            this.pv = pvArg;
-            this.avgLife = avgLifeArg;
-            this.maxLife = maxLifeArg;
-            this.visited = visitedArg;
-        }
-
-        N getPv() {
-            return pv;
-        }
-
-        double getMaxLife() {
-            return maxLife;
-        }
-
-        double getAvgLife() {
-            return avgLife;
-        }
-
-        Boolean isVisited() {
-            return visited;
-        }
-    }
-
-    private static final class PVRateLatticeVisitor<N> implements LatticeVisitor<Double, RateLatticeNode> {
-
-        private static final double NOTIONAL_TOLERANCE = 0.000001;
-
-        private final Algebra<N> alg;
-        private final CashflowSchedule cashflows;
-        private final MappedListCursor<EmbeddedOptionEval, LocalDate> optionEvalCursor;
-        private final OptionConvention optionConvention;
-        private final RateLattice lattice;
-        private final N oas;
-        private final Scenario scenario;
-        private final ArraySeries<LocalDate, Double> remainingNotional;
-        private final List<NodeValues<N>> nodeValues;
-        private final LocalDate lastCashflowDate;
-        private final CashflowCursor cashflowCursor;
-
-        PVRateLatticeVisitor(final CashflowSchedule cashflowsArg,
-                final List<EmbeddedOptionEval> optionEvals, final OptionConvention optionConventionArg,
-                final RateLattice latticeArg, final N oasArg, final Scenario scenarioArg,
-                final ArraySeries<LocalDate, Double> remainingNotionalArg) {
-            this.alg = Algebras.of(oasArg);
-            this.cashflows = cashflowsArg;
-            this.optionEvalCursor = MappedListCursor.fromEnd(optionEvals, EmbeddedOptionEval::getDate,
-                    Compare.naturalDateOrder());
-            this.optionConvention = optionConventionArg;
-            this.lattice = latticeArg;
-            this.oas = oasArg;
-            this.scenario = scenarioArg;
-            this.remainingNotional = remainingNotionalArg;
-            this.nodeValues = ListOps.generate(latticeArg.getNumberOfNodes(), () -> new NodeValues<>(alg.zero(oasArg)));
-            this.lastCashflowDate = cashflowsArg.maxDate().get();
-            this.cashflowCursor = CashflowCursor.fromEnd(cashflowsArg);
-        }
-
-        @Override
-        public boolean shouldVisit(final RateLatticeNode node) {
-            return !lastCashflowDate.isBefore(node.getDate()) && !nodeValues.get(node.getId()).isVisited();
-        }
-
-        @Override
-        public void visit(final RateLatticeNode node) {
-            N pv = alg.zero(oas);
-            LocalDate pvDate = node.getChildDate();
-
-            final boolean hasChildren = !node.hasChildren()
-                    || alg.asDouble(getTotalPresentValue(node.getChildren())) > 0.0;
-
-            double maxLife = node.getTimeInYears();
-            double avgLife = !hasChildren ? node.getTimeInYears() : 0.0;
-
-            N rate = alg.add(oas, node.getForwardRate());
-            //N df = lattice.getRateBasis().discountFactor(rate, node.getForwardTimeInYears());
-
-            if (hasChildren) {
-                for (final RateLatticeNode child : node.getChildren()) {
-                    NodeValues<N> childValues = nodeValues.get(child.getId());
-                    pv = alg.add(pv, alg.divide(childValues.getPv(), node.getChildren().size()));
-                    maxLife = Math.max(maxLife, childValues.getMaxLife());
-                    avgLife += childValues.getAvgLife() / node.getChildren().size();
+        final Optional<LocalDate> lastPayment = remaining.maxDate();
+        if (lastPayment.isPresent()) {
+            for (final EmbeddedOptionEval eval : EmbeddedOption.remainingEvaluationsForModel(options, tradeDate,
+                    optionConvention, List.copyOf(dates))) {
+                if (eval.getDate().isAfter(settleDate) && !eval.getDate().isAfter(lastPayment.get())) {
+                    dates.add(eval.getDate());
                 }
             }
+        }
+        return List.copyOf(dates);
+    }
 
-            List<EmbeddedOptionEval> evalsForLevel = optionEvalCursor.subList(node.getDate(), node.getChildDate());
-            for (final EmbeddedOptionEval optionEval : Views.reverseList(evalsForLevel)) {
-                final EmbeddedOption option = optionEval.getOption();
-                final LocalDate exerciseDate = optionEval.getDate();
-                final double originalNotional = cashflows.getOriginalNotional();
-                final double currentNotional = remainingNotional.get(exerciseDate);
+    /// The value of a walk: the present value at settlement, the average life and the maximum life.
+    ///
+    /// @param <N>          the numeric type of the present value.
+    /// @param presentValue the present value at settlement.
+    /// @param averageLife  the average life, in years.
+    /// @param maxLife      the maximum life, in years.
+    private record WalkResult<N>(N presentValue, double averageLife, double maxLife) {
+    }
 
-                // Discount the aggregated pv from the previous pv date to the exercise date.
-                pv = alg.multiply(pv, lattice.getRateBasis().discountFactor(rate, exerciseDate, pvDate));
+    /// A remaining cashflow, placed in the step of the lattice that holds its scheduled date.
+    ///
+    /// @param scheduled the scheduled date.
+    /// @param payment   the payment date.
+    /// @param time      the time from the lattice's root to the scheduled date.
+    /// @param amount    the cash amount, on the notional outstanding before it.
+    /// @param redeemed  the notional it redeems, 0 for one that is not principal.
+    /// @param lifeYears the years from settlement to the payment date, on the curve's day count.
+    private record Flow(LocalDate scheduled, LocalDate payment, double time, double amount, double redeemed,
+            double lifeYears) {
+    }
 
-                // Aggregate the discounted cashflows from the last previous pv to this exercise date.
-                final List<Cashflow> optCashflows = cashflowCursor.subList(exerciseDate, pvDate);
-                N cfPv = aggregateCashflows(optCashflows, rate, exerciseDate);
-                pv = alg.add(pv, cfPv);
+    /// An evaluation in the walk, with what does not depend on the node.
+    ///
+    /// @param date           the exercise date.
+    /// @param time           the time from the lattice's root to it.
+    /// @param option         the option.
+    /// @param strategy       the option's exercise strategy under the convention.
+    /// @param notionalLeft   the notional outstanding on the date.
+    /// @param interest       the interest the exercise pays beyond its price, a(u).
+    /// @param share          the share of the notional left that the exercise redeems, q.
+    /// @param payment        the exercise's payment, its cash amount plus q times a(u).
+    /// @param lifeYears      the years from settlement to the date, on the curve's day count.
+    private record Exercise(LocalDate date, double time, EmbeddedOption option, ExerciseStrategy strategy,
+            double notionalLeft, double interest, double share, double payment, double lifeYears) {
+    }
 
-                // Check if the option is exercised and if it is, aggregate the optional cashflow.
+    /// The walk of F-007 design section 5 over a lattice, prepared once for a schedule, its options and a lattice,
+    /// and valued at any OAS.
+    private static final class LatticeWalk {
+
+        private final RateLattice lattice;
+        private final ZeroRateCurve curve;
+        private final InterestRateBasis basis;
+        private final Scenario scenario;
+        private final double originalNotional;
+        private final double[] times;
+        private final List<List<Flow>> flows;
+        private final List<List<Exercise>> exercises;
+
+        LatticeWalk(final CashflowSchedule cashflows, final LocalDate tradeDate, final LocalDate settleDate,
+                final RateLattice latticeArg, final List<EmbeddedOption> options,
+                final OptionConvention optionConvention, final Scenario scenarioArg) {
+            this.lattice = latticeArg;
+            this.curve = latticeArg.getRateCurve();
+            this.basis = latticeArg.getRateBasis();
+            this.scenario = scenarioArg;
+            this.originalNotional = cashflows.getOriginalNotional();
+
+            final List<LocalDate> dates = latticeArg.getLevelDates();
+            final int levels = dates.size();
+            final LocalDate root = dates.getFirst();
+            final DayCount dayCount = latticeArg.getDayCount();
+            final DayCount lifeDayCount = curve.getDayCount();
+            this.times = new double[levels];
+            for (int k = 0; k < levels; k++) {
+                times[k] = latticeArg.getNode(k, 0).getTimeInYears();
+            }
+
+            // The buyer's cashflows (F-007 R-12), with the notional outstanding before each one.
+            final CashflowSchedule remaining = cashflows.remaining(settleDate, scenarioArg);
+            final int size = remaining.size();
+            final int[] order = CashflowCalculations.scheduledOrder(remaining);
+            final double[] notionalBefore = new double[size];
+            double running = remaining.getOriginalNotional();
+            for (final int i : order) {
+                notionalBefore[i] = running;
+                if (remaining.get(i).isPrincipal()) {
+                    running -= remaining.get(i).getNotionalAmount(scenarioArg, running);
+                }
+            }
+            final double notionalAfterAll = running;
+
+            // The evaluations in the walk (F-007 R-15), in the walk's order.
+            final Optional<LocalDate> lastPayment = remaining.maxDate();
+            final List<EmbeddedOptionEval> evals = lastPayment.isEmpty() ? List.of()
+                    : EmbeddedOption.remainingEvaluationsForModel(options, tradeDate, optionConvention, dates)
+                        .stream()
+                        .filter(e -> e.getDate().isAfter(settleDate) && !e.getDate().isAfter(lastPayment.get()))
+                        .toList();
+
+            // The checks of F-007 R-11.
+            LocalDate reach = settleDate;
+            for (final Cashflow cf : remaining) {
+                reach = cf.getScheduledDate().isAfter(reach) ? cf.getScheduledDate() : reach;
+            }
+            for (final EmbeddedOptionEval eval : evals) {
+                reach = eval.getDate().isAfter(reach) ? eval.getDate() : reach;
+            }
+            if (!root.isEqual(settleDate) || dates.getLast().isBefore(reach)) {
+                throw new IllegalArgumentException("lattice: starts on " + root + " and ends on " + dates.getLast()
+                        + "; it must start on the settlement date " + settleDate
+                        + " and reach the last cash flow or exercise date, " + reach);
+            }
+
+            this.flows = new ArrayList<>(levels);
+            this.exercises = new ArrayList<>(levels);
+            for (int k = 0; k < levels; k++) {
+                flows.add(new ArrayList<>());
+                exercises.add(new ArrayList<>());
+            }
+            for (int i = 0; i < size; i++) {
+                final Cashflow cf = remaining.get(i);
+                final LocalDate scheduled = cf.getScheduledDate();
+                final double redeemed = cf.isPrincipal() ? cf.getNotionalAmount(scenarioArg, notionalBefore[i]) : 0.0;
+                flows.get(step(dates, scheduled)).add(new Flow(scheduled, cf.getDate(),
+                        dayCount.yearFraction(root, scheduled), cf.getCashAmount(scenarioArg, notionalBefore[i]),
+                        redeemed, lifeDayCount.yearFraction(settleDate, cf.getDate())));
+            }
+            // Within a step the flows are taken from the latest scheduled date back.
+            for (final List<Flow> step : flows) {
+                step.sort(Comparator.comparing(Flow::scheduled).reversed());
+            }
+            for (final EmbeddedOptionEval eval : evals) {
+                final LocalDate date = eval.getDate();
+                final EmbeddedOption option = eval.getOption();
                 final ExerciseStrategy strategy = optionConvention.getStrategyForOption(option);
-                if (option.isExercised(alg.asDouble(pv), strategy, originalNotional, currentNotional, scenario)) {
-                    final Cashflow optCashflow = option.getCashflowOnExercise(exerciseDate, strategy,
-                            originalNotional, currentNotional, scenario);
-                    final double cfAmount = optCashflow.getCashAmount(scenario, currentNotional);
-                    if (optCashflow.isPrincipal()) {
-                        // Adjust the present value of future cashflows based upon the proportion of the notional
-                        // amount being redeemed by the exercise of the option before adding the cashflow from the
-                        // option.
-                        final double notionalFactor = (currentNotional - cfAmount) / currentNotional;
-                        pv = alg.multiply(pv, notionalFactor);
-                        if (notionalFactor - 1.0 < NOTIONAL_TOLERANCE) {
-                            maxLife = node.getTimeInYears();
-                            avgLife = node.getTimeInYears();
+                final double notionalLeft = notionalAt(remaining, order, notionalBefore, date, notionalAfterAll);
+                double interest = 0.0;
+                double share = 0.0;
+                double payment = 0.0;
+                if (notionalLeft > 0.0) {
+                    interest = CashflowCalculations.interestAtRedemption(remaining, date, notionalLeft, scenarioArg);
+                    final Cashflow onExercise = option.getCashflowOnExercise(date, strategy, originalNotional,
+                            notionalLeft, scenarioArg);
+                    final double redeemed = option.isFullRedemption() ? notionalLeft
+                            : onExercise.isPrincipal()
+                                ? Math.min(onExercise.getNotionalAmount(scenarioArg, notionalLeft), notionalLeft)
+                                : 0.0;
+                    share = redeemed / notionalLeft;
+                    payment = onExercise.getCashAmount(scenarioArg, notionalLeft) + share * interest;
+                }
+                // The walk goes backward: the last evaluation of a step is taken first.
+                exercises.get(step(dates, date)).addFirst(new Exercise(date, dayCount.yearFraction(root, date),
+                        option, strategy, notionalLeft, interest, share, payment,
+                        lifeDayCount.yearFraction(settleDate, date)));
+            }
+        }
+
+        /// The step that holds a date: the last level on or before it.
+        private static int step(final List<LocalDate> dates, final LocalDate date) {
+            int k = dates.size() - 1;
+            while (k > 0 && dates.get(k).isAfter(date)) {
+                k--;
+            }
+            return k;
+        }
+
+        /// The notional outstanding on a date: before the principal scheduled on it, after that scheduled before.
+        private static double notionalAt(final CashflowSchedule remaining, final int[] order,
+                final double[] notionalBefore, final LocalDate date, final double notionalAfterAll) {
+            for (final int i : order) {
+                if (!remaining.get(i).getScheduledDate().isBefore(date)) {
+                    return notionalBefore[i];
+                }
+            }
+            return notionalAfterAll;
+        }
+
+        /// The value of the walk at an OAS.
+        <N> WalkResult<N> value(final N oas) {
+            final Algebra<N> alg = Algebras.of(oas);
+            final N zero = alg.zero(oas);
+            checkRates(alg.asDouble(oas));
+            final int last = times.length - 1;
+
+            // D(s → p) at the OAS for each flow, which does not depend on the node.
+            final List<List<N>> gaps = new ArrayList<>(times.length);
+            for (final List<Flow> step : flows) {
+                final List<N> stepGaps = new ArrayList<>(step.size());
+                for (final Flow flow : step) {
+                    stepGaps.add(gap(alg, oas, flow));
+                }
+                gaps.add(stepGaps);
+            }
+
+            List<N> nextValues = List.of();
+            double[] nextL = new double[0];
+            double[] nextM = new double[0];
+            double[] nextX = new double[0];
+            for (int k = last; k >= 0; k--) {
+                final List<N> values = new ArrayList<>(k + 1);
+                final double[] lifeL = new double[k + 1];
+                final double[] lifeM = new double[k + 1];
+                final double[] lifeX = new double[k + 1];
+                final List<Flow> stepFlows = flows.get(k);
+                final List<N> stepGaps = gaps.get(k);
+                for (int j = 0; j <= k; j++) {
+                    final RateLatticeNode node = lattice.getNode(k, j);
+                    N v = zero;
+                    double l = 0.0;
+                    double m = 0.0;
+                    double x = 0.0;
+                    if (k < last) {
+                        for (int c = 0; c < 2; c++) {
+                            final double p = node.getBranchProbability(c);
+                            v = alg.add(v, alg.multiply(nextValues.get(j + c), p));
+                            l += p * nextL[j + c];
+                            m += p * nextM[j + c];
+                            if (nextM[j + c] > 0.0) {
+                                x = Math.max(x, nextX[j + c]);
+                            }
                         }
                     }
-                    pv = alg.add(pv, cfAmount);
+                    final N rate = alg.add(oas, node.getForwardRate());
+                    double previous = k < last ? times[k + 1] : times[last];
+                    int flowIndex = 0;
+                    for (final Exercise exercise : exercises.get(k)) {
+                        v = alg.multiply(v, basis.discountFactor(rate, previous - exercise.time()));
+                        while (flowIndex < stepFlows.size()
+                                && !stepFlows.get(flowIndex).scheduled().isBefore(exercise.date())) {
+                            final Flow flow = stepFlows.get(flowIndex);
+                            v = alg.add(v, alg.multiply(alg.multiply(stepGaps.get(flowIndex),
+                                    basis.discountFactor(rate, flow.time() - exercise.time())), flow.amount()));
+                            l += flow.redeemed() * flow.lifeYears();
+                            m += flow.redeemed();
+                            x = flow.redeemed() > 0.0 ? Math.max(x, flow.lifeYears()) : x;
+                            flowIndex++;
+                        }
+                        previous = exercise.time();
+                        final double notionalLeft = exercise.notionalLeft();
+                        if (notionalLeft <= 0.0) {
+                            continue;
+                        }
+                        final EmbeddedOption option = exercise.option();
+                        // A certain redemption is exercised on its date (F-006 design section 3.5).
+                        if (option.isCertain() || option.isExercised(alg.asDouble(v) - exercise.interest(),
+                                exercise.strategy(), originalNotional, notionalLeft, scenario)) {
+                            final double share = exercise.share();
+                            final double years = exercise.lifeYears();
+                            if (option.isFullRedemption() || share >= 1.0) {
+                                // A partial redemption of every unit left ends the stream as a full one does.
+                                v = alg.add(zero, exercise.payment());
+                                l = notionalLeft * years;
+                                m = notionalLeft;
+                                x = years;
+                            } else {
+                                v = alg.add(alg.multiply(v, 1.0 - share), exercise.payment());
+                                l = l * (1.0 - share) + share * notionalLeft * years;
+                                m = m * (1.0 - share) + share * notionalLeft;
+                                x = share > 0.0 ? Math.max(x, years) : x;
+                            }
+                        }
+                    }
+                    v = alg.multiply(v, basis.discountFactor(rate, previous - times[k]));
+                    for (; flowIndex < stepFlows.size(); flowIndex++) {
+                        final Flow flow = stepFlows.get(flowIndex);
+                        v = alg.add(v, alg.multiply(alg.multiply(stepGaps.get(flowIndex),
+                                basis.discountFactor(rate, flow.time() - times[k])), flow.amount()));
+                        l += flow.redeemed() * flow.lifeYears();
+                        m += flow.redeemed();
+                        x = flow.redeemed() > 0.0 ? Math.max(x, flow.lifeYears()) : x;
+                    }
+                    values.add(v);
+                    lifeL[j] = l;
+                    lifeM[j] = m;
+                    lifeX[j] = x;
                 }
-
-                // The previous pvDate is now this exercise date.
-                pvDate = exerciseDate;
+                nextValues = values;
+                nextL = lifeL;
+                nextM = lifeM;
+                nextX = lifeX;
             }
-
-            // Aggregate remaining cashflows.
-            final List<Cashflow> remainingCashflows = cashflowCursor.subList(node.getDate(), pvDate);
-            N cfPv = aggregateCashflows(remainingCashflows, rate, node.getDate());
-            pv = alg.add(pv, cfPv);
-
-            nodeValues.set(node.getId(), new NodeValues<>(pv, avgLife, maxLife, true));
+            final double averageLife = nextM[0] > 0.0 ? nextL[0] / nextM[0] : 0.0;
+            return new WalkResult<>(nextValues.getFirst(), averageLife, nextX[0]);
         }
 
-        private N aggregateCashflows(final List<Cashflow> cfSubList, final N rate, final LocalDate pvDate) {
-            N pv = alg.zero(rate);
-            for (final Cashflow cf: cfSubList) {
-                    final LocalDate cfDate = cf.getDate();
-                    final double cfNotional = remainingNotional.get(cfDate);
-                    final double cfAmount = cf.getCashAmount(scenario, cfNotional);
-                    final N cashflowDf = lattice.getRateBasis().discountFactor(rate, pvDate, cfDate);
-                    pv = alg.add(pv, alg.multiply(cfAmount, cashflowDf));
+        /// The checks of F-007 R-13a: every node's rate plus the OAS is in the basis's domain over its step, and each
+        /// flow's discount factor from its scheduled date to its payment date at the OAS is finite and positive.
+        private void checkRates(final double oas) {
+            final String problem = rateProblem(oas);
+            if (problem != null) {
+                throw new IllegalArgumentException("oas: " + oas + " gives a discount factor that is not finite and "
+                        + "positive " + problem);
             }
-            return pv;
         }
 
-        private N getTotalPresentValue(final List<RateLatticeNode> nodes) {
-            return nodes.stream().map(node -> nodeValues.get(node.getId()).getPv()).collect(alg.sum(alg.zero(oas)));
+        /// Where an OAS puts a rate outside the basis's domain, or `null` if it puts none there.
+        private @Nullable String rateProblem(final double oas) {
+            if (!Double.isFinite(oas)) {
+                return "anywhere";
+            }
+            for (int k = 0; k < times.length - 1; k++) {
+                final double step = times[k + 1] - times[k];
+                for (int j = 0; j <= k; j++) {
+                    final double rate = lattice.getNode(k, j).getForwardRate();
+                    if (!basis.allowsRate(rate + oas, step)) {
+                        return "at the node of " + lattice.getLevelDates().get(k) + " with rate " + rate;
+                    }
+                }
+            }
+            for (final List<Flow> step : flows) {
+                for (final Flow flow : step) {
+                    final double gap = gap(Algebras.of(oas), oas, flow);
+                    if (!(gap > 0.0) || Double.isInfinite(gap)) {
+                        return "from " + flow.scheduled() + " to " + flow.payment();
+                    }
+                }
+            }
+            return null;
         }
 
-        N getPresentValue() {
-            return nodeValues.get(lattice.getRoot().getId()).getPv();
+        /// The OAS nearest a bound, between it and 0, at which every node's rate is in the basis's domain: the bound
+        /// if it is, else found by bisection between the bound and 0, where the calibrated rates are. The OAS the
+        /// domain allows are an interval holding 0, since each library domain is an interval of rates (F-007 design
+        /// section 3).
+        double allowedOAS(final double bound) {
+            if (rateProblem(bound) == null || bound == 0.0 || rateProblem(0.0) != null) {
+                return bound;
+            }
+            double refused = bound;
+            double allowed = 0.0;
+            for (int i = 0; i < ALLOWED_OAS_BISECTIONS; i++) {
+                final double mid = 0.5 * refused + 0.5 * allowed;
+                if (mid == refused || mid == allowed) {
+                    // The two are adjacent doubles: allowed is the nearest the domain allows.
+                    break;
+                }
+                if (rateProblem(mid) == null) {
+                    allowed = mid;
+                } else {
+                    refused = mid;
+                }
+            }
+            return allowed;
         }
 
-        double getAverageLife() {
-            return nodeValues.get(lattice.getRoot().getId()).getAvgLife();
+        /// D(s → p): the curve's discount factor from a flow's scheduled date to its payment date, with the OAS added
+        /// to its zero rates, as [ZeroRateCurve#discountFactor(LocalDate, LocalDate, double)] gives it; 1 when the
+        /// two dates are the same.
+        private <N> N gap(final Algebra<N> alg, final N oas, final Flow flow) {
+            final N one = alg.add(alg.zero(oas), 1.0);
+            if (flow.payment().isEqual(flow.scheduled())) {
+                return one;
+            }
+            final LocalDate base = curve.getBaseDate();
+            final InterestRateBasis curveBasis = curve.getBasis();
+            final N toPayment = curveBasis.discountFactor(alg.add(oas, curve.getAtDate(flow.payment())), base,
+                    flow.payment());
+            if (flow.scheduled().isEqual(base)) {
+                return toPayment;
+            }
+            return alg.multiply(toPayment, curveBasis.compoundFactor(alg.add(oas, curve.getAtDate(flow.scheduled())),
+                    base, flow.scheduled()));
         }
-
-        double getMaxLife() {
-            return nodeValues.get(lattice.getRoot().getId()).getMaxLife();
-        }
-   }
+    }
 
    private static double solveForOAS(final double presentValue, final SolverConfig solverConfig,
-            final UnivariateDifferentiableFunction pvFromOasFunction) {
+            final double lower, final double upper, final UnivariateDifferentiableFunction pvFromOasFunction) {
 
         NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(solverConfig.getAccuracy());
         UnivariateDifferentiableFunction rootFunction = new ZeroAtValueFunction(presentValue, pvFromOasFunction);
-       return solver.solve(solverConfig.getMaxEvals(), rootFunction, solverConfig.getMinValue(),
-                solverConfig.getMaxValue(), INITIAL_OAS_GUESS);
+       return solver.solve(solverConfig.getMaxEvals(), rootFunction, lower, upper,
+                Math.min(Math.max(INITIAL_OAS_GUESS, lower), upper));
     }
 }

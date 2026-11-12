@@ -11,6 +11,10 @@ import com.soliscode.common.collection.list.MappedListCursor;
  * sequential sub-ranges of cashflows while walking the schedule. It will begin the search for the sub-range starting
  * in the location of the most recently returned sub-range. Walking the entire list by sub-ranges will be performed
  * in linear time.
+ * <p>
+ * It rests on soliscode-common's {@code MappedListCursor}, whose {@code findIndex} always scans from index 0
+ * (soliscode/soliscode-common#12), so the search does not start where the last sub-range ended. The OAS walk no
+ * longer uses it (F-007, #24); the library does not use it today.
  *
  * @author evanbergstrom
  * @since 1.0.0

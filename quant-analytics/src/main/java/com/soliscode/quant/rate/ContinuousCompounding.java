@@ -159,4 +159,13 @@ public class ContinuousCompounding implements Compounding {
         return log(compoundFactor) / years;
     }
 
+    /**
+     * {@inheritDoc}
+     * Every finite rate is in the domain whose discount factor over the time does not overflow; a factor that
+     * underflows to 0 is allowed.
+     */
+    @Override
+    public boolean allowsRate(final double annualRate, final double years, final Frequency frequency) {
+        return Compounding.finiteDiscount(this, annualRate, years, frequency);
+    }
 }

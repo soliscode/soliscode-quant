@@ -164,7 +164,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double presentValueFromOAS(final OASQuote quote, final Scenario scenario) {
-        RateLattice lattice = getLatticeFromScenario(this, scenario);
+        RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
         return CashflowOASCalculations.presentValueFromOAS(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario);
     }
@@ -269,7 +269,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double priceFromOAS(final OASQuote quote, final Scenario scenario) {
-        final RateLattice lattice = getLatticeFromScenario(this, scenario);
+        final RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
         return CashflowOASCalculations.priceFromOAS(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention());
     }
@@ -279,7 +279,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public OASAnalysis priceAnalysisFromOAS(final OASQuote quote, final Scenario scenario) {
-        final RateLattice lattice = getLatticeFromScenario(this, scenario);
+        final RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
         return CashflowOASCalculations.priceAnalysisFromOAS(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention());
     }
@@ -699,13 +699,19 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         return offeringYield;
     }
 
-    private static RateLattice getLatticeFromScenario(final Bond bond, final Scenario scenario) {
+    /**
+     * The lattice for an OAS quote: the scenario's, which the OAS calculation checks starts on the quote's settlement
+     * date (F-007 R-11), or else one built on the scenario's curve and volatility, rooted at the quote's settlement
+     * date (F-007 R-10, {@code CashflowOASCalculations.lattice}).
+     */
+    private static RateLattice getLatticeFromScenario(final Bond bond, final Quote quote, final Scenario scenario) {
         if (scenario.hasFactor(bond.getMarket().getDiscountLatticeSymbol())) {
             return scenario.requireFactor(bond.getMarket().getDiscountLatticeSymbol());
         } else {
             ZeroRateCurve zeroCurve = scenario.requireFactor(bond.getMarket().getDiscountCurveSymbol());
             FactorPath<Double> volatilityPath = scenario.requireFactor(bond.getMarket().getVolatilitySymbol());
-            return new RateLattice(bond.getCashflows().getCashflowDates(), zeroCurve, volatilityPath);
+            return CashflowOASCalculations.lattice(bond.getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
+                    bond.getOptions(), bond.getOptionConvention(), scenario, zeroCurve, volatilityPath);
         }
     }
 

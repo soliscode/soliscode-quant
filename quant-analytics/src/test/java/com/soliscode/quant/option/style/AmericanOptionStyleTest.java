@@ -117,6 +117,15 @@ public class AmericanOptionStyleTest {
             Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2025, 11, 5), List.of(d(2022, 10, 15), d(2025, 11, 4)),
                          List.of(d(2025, 12, 5))),
             Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2032, 9, 5),  List.of(d(2022, 10, 15), d(2033,  9, 6)),
+                         Collections.emptyList()),
+            // The expiration date is a model date, and is evaluated (#24).
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2032, 1, 4),  List.of(d(2032, 3, 4), d(2032, 9, 4)),
+                         List.of(d(2032, 2, 3), d(2032, 3, 4), d(2032, 9, 4))),
+            // Exercisable only on its expiration date, a model date: evaluated there, as getExerciseDates has it.
+            Arguments.of(d(2032, 9, 4), d(2032, 9, 4),   d(2032, 1, 4),  List.of(d(2032, 3, 4), d(2032, 9, 4)),
+                         List.of(d(2032, 9, 4))),
+            // The notice pushes the earliest exercise date past the expiration: not evaluated.
+            Arguments.of(d(2022, 9, 4), d(2032, 9, 4),   d(2032, 8, 20), List.of(d(2032, 9, 4)),
                          Collections.emptyList())
         );
     }

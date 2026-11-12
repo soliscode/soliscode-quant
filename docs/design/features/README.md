@@ -1,6 +1,6 @@
 # Features
 
-The code imported on 2026-11-03 is described by the system documents ([constitution](../system/constitution.md), [architecture](../system/architecture.md)), not by features. The design review of 2026-11-03 named five features (#23); each is designed in its task, which writes its folder. A sixth, F-006, came from #29, which built an earlier version of it; #43 redesigned and built it. F-001 to F-005 have no folder yet; F-006's is written, and F-006 is Built (#43).
+The code imported on 2026-11-03 is described by the system documents ([constitution](../system/constitution.md), [architecture](../system/architecture.md)), not by features. The design review of 2026-11-03 named five features (#23); each is designed in its task, which writes its folder. A sixth, F-006, came from #29, which built an earlier version of it; #43 redesigned and built it. F-001 to F-005 have no folder yet; F-006's is written, and F-006 is Built (#43). A seventh, F-007, came from #24, which designed and built it.
 
 | Feature | Folder | Label | Task | Goals (constitution section 3) |
 |---------|--------|-------|------|------|
@@ -10,6 +10,7 @@ The code imported on 2026-11-03 is described by the system documents ([constitut
 | F-004, option models | `004-option-models/` | `quant::F-004` | #37 | 1, 2 |
 | F-005, portfolio analytics | `005-portfolio/` | `quant::F-005` | #38 | 4 |
 | F-006, market yield conventions | [`006-market-yield-conventions/`](006-market-yield-conventions/) | `quant::F-006` | #43 (Built; first built in #29) | section 6 |
+| F-007, the OAS rate lattice | [`007-oas-rate-lattice/`](007-oas-rate-lattice/) | `quant::F-007` | #24 (Built) | 1, section 6 |
 
 The architectural decisions they build on are in [architecture.md](../system/architecture.md) section 6.
 

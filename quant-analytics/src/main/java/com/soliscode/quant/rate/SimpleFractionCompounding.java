@@ -180,4 +180,13 @@ public final class SimpleFractionCompounding implements Compounding {
             throw new TooManyEvaluationsException(MAX_EVALUATIONS);
         }
     }
+
+    /// {@inheritDoc}
+    /// The domain is 1 + r/M &gt; 0, whatever the time: the whole periods' factor needs it, and the fraction's factor
+    /// 1 + (r/M)&middot;f, with f below 1, follows from it.
+    @Override
+    public boolean allowsRate(final double annualRate, final double years, final Frequency frequency) {
+        return Double.isFinite(annualRate) && 1.0 + annualRate / frequency.getTimesPerYear() > 0.0
+                && Compounding.finiteDiscount(this, annualRate, years, frequency);
+    }
 }

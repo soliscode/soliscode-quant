@@ -433,6 +433,18 @@ public class InterestRateBasis {
     }
 
     /**
+     * Whether a rate is in this basis's domain over a time: whether every discount factor at the rate, over any
+     * time from zero up to {@code years}, is finite and positive ({@link Compounding#allowsRate}).
+     *
+     * @param annualRate The annual rate.
+     * @param years      The longest time the rate applies over, in years.
+     * @return {@code true} if every discount factor at the rate up to {@code years} is finite and positive.
+     */
+    public final boolean allowsRate(final double annualRate, final double years) {
+        return compounding.allowsRate(annualRate, years, frequency);
+    }
+
+    /**
      * Returns the rate that would be needed over the specified period and frequency to arrive at a compounding factor.
      * It is used to figure out the rate implied by a current valuation of future cashflows. It is the reflexive form of
      * the compounding formula.
