@@ -469,6 +469,14 @@ public interface Bond  extends Instrument<BondMarket> {
     /**
      * Calculates the z-spread of the bond from a market quote and a market scenario.
      *
+     * ## Discount Curve
+     * The z-spread is to the curve the quote names: the {@link ZSpreadQuote#getDiscountCurveSymbol() discount curve}
+     * of a {@link ZSpreadQuote} or an {@link OASQuote}, on which the z-spread is solved from the quote's price. A bond
+     * with options prices an {@code OASQuote} on its rate lattice, which is built from the market's curve and
+     * volatility, not the quote's. A quote that names no curve (a {@link PriceQuote}, a {@link YieldQuote} or a
+     * {@link SpreadQuote}) gives the z-spread to the discount curve of the quote's market, as
+     * {@link #zSpreadFromPrice(PriceQuote, Scenario)} does. The scenario must hold that curve.
+     *
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
      * @return the z-spread.
@@ -477,7 +485,8 @@ public interface Bond  extends Instrument<BondMarket> {
     double zSpreadFromQuote(Quote quote, Scenario scenario);
 
     /**
-     * Calculates the z-spread of the bond from a market quote and a market scenario.
+     * Calculates the z-spread of the bond from a market quote and a market scenario. The z-spread is to the curve
+     * chosen as for {@link #zSpreadFromQuote(Quote, Scenario)}.
      *
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
@@ -492,9 +501,12 @@ public interface Bond  extends Instrument<BondMarket> {
      *
      * ## Scenario Requirements
      * The {@code scenario} argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows. For
-     * indexed or floating rate bonds, a {@link Scenario} must be provided that contains
-     * the {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
+     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows: a price
+     * quote names no curve, so it is the discount curve of the quote's market,
+     * {@code quote.getMarket().getDiscountCurveSymbol()}, the curve a {@link ZSpreadQuote} on that market names by
+     * default. For indexed or floating rate bonds, a {@link Scenario} must be provided that contains
+     * the {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments; the same scenario values
+     * them here as in {@link #priceFromZSpread(ZSpreadQuote, Scenario)}.
      *
      * ## Embedded Options
      * Any embedded options that exist will be considered when calculating the present value based upon the
@@ -508,7 +520,7 @@ public interface Bond  extends Instrument<BondMarket> {
      *
      * @param quote      The quote for the instrument in the market.
      * @param scenario   The market scenario to use.
-     * @return the price for the cashflows based upon the z-spread.
+     * @return the z-spread of the cashflows at the price.
      */
     double zSpreadFromPrice(PriceQuote quote, Scenario scenario);
 
@@ -520,9 +532,12 @@ public interface Bond  extends Instrument<BondMarket> {
      *
      * ## Scenario Requirements
      * The {@code scenario} argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows. For
-     * indexed or floating rate bonds, a {@link Scenario} must be provided that contains
-     * the {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
+     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows: a price
+     * quote names no curve, so it is the discount curve of the quote's market,
+     * {@code quote.getMarket().getDiscountCurveSymbol()}, the curve a {@link ZSpreadQuote} on that market names by
+     * default. For indexed or floating rate bonds, a {@link Scenario} must be provided that contains
+     * the {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments; the same scenario values
+     * them here as in {@link #priceFromZSpread(ZSpreadQuote, Scenario)}.
      *
      * ## Embedded Options
      * Any embedded options that exist will be considered when calculating the present value based upon the

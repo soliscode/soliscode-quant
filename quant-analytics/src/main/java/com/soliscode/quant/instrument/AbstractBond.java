@@ -18,6 +18,7 @@ import com.soliscode.quant.instrument.spec.BondSpec;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
@@ -375,10 +376,12 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             case OASQuote oasQuote -> {
                 if (hasOptions()) {
                     double price = priceFromOAS(oasQuote, scenario);
-                    yield yieldFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                    yield zSpreadFromPrice(Quote.ofPriceLike(quote, price), oasQuote.getDiscountCurveSymbol(),
+                            scenario);
                 } else {
                     double price = priceFromZSpread(oasQuote.asZSpreadQuote(), scenario);
-                    yield yieldFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                    yield zSpreadFromPrice(Quote.ofPriceLike(quote, price), oasQuote.getDiscountCurveSymbol(),
+                            scenario);
                 }
             }
             default -> throw new QuoteTypeNotSupported(quote);
@@ -404,15 +407,18 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             }
             case ZSpreadQuote zSpreadQuote -> {
                 double price = priceFromZSpread(zSpreadQuote, scenario);
-                yield zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                yield zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), zSpreadQuote.getDiscountCurveSymbol(),
+                        scenario);
             }
             case OASQuote oasQuote -> {
                 if (hasOptions()) {
                     double price = priceFromOAS(oasQuote, scenario);
-                    yield zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                    yield zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), oasQuote.getDiscountCurveSymbol(),
+                            scenario);
                 } else {
                     double price = priceFromZSpread(oasQuote.asZSpreadQuote(), scenario);
-                    yield zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                    yield zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), oasQuote.getDiscountCurveSymbol(),
+                            scenario);
                 }
             }
             default -> throw new QuoteTypeNotSupported(quote);
@@ -424,9 +430,19 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double zSpreadFromPrice(final PriceQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.requireFactor(getMarket().getDiscountCurveSymbol());
+        return zSpreadFromPrice(quote, quote.getMarket().getDiscountCurveSymbol(), scenario);
+    }
+
+    /**
+     * The z-spread from a price, on the curve the scenario holds under {@code curveSymbol}. A quote that names its
+     * curve (a {@link ZSpreadQuote} or an {@link OASQuote} turned into a price) passes that curve, so the z-spread is
+     * solved on the curve it was priced on; a {@link PriceQuote}, which names none, passes its market's discount curve.
+     */
+    private double zSpreadFromPrice(final PriceQuote quote, final Symbol<ZeroRateCurve> curveSymbol,
+            final Scenario scenario) {
+        final ZeroRateCurve zeroCurve = scenario.requireFactor(curveSymbol);
         return CashflowZSpreadCalculations.zSpreadFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), zeroCurve, getOptions(), getOptionConvention(), Scenario.empty(),
+                quote.getValue(), zeroCurve, getOptions(), getOptionConvention(), scenario,
                 getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
     }
 
@@ -435,10 +451,19 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public ZSpreadAnalysis zSpreadAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        ZeroRateCurve zeroCurve = scenario.requireFactor(getMarket().getDiscountCurveSymbol());
+        return zSpreadAnalysisFromPrice(quote, quote.getMarket().getDiscountCurveSymbol(), scenario);
+    }
+
+    /**
+     * The z-spread analysis from a price, on the curve the scenario holds under {@code curveSymbol}, chosen as for
+     * {@link #zSpreadFromPrice(PriceQuote, Symbol, Scenario)}.
+     */
+    private ZSpreadAnalysis zSpreadAnalysisFromPrice(final PriceQuote quote, final Symbol<ZeroRateCurve> curveSymbol,
+            final Scenario scenario) {
+        final ZeroRateCurve zeroCurve = scenario.requireFactor(curveSymbol);
         return CashflowZSpreadCalculations.zSpreadAnalysisFromPrice(getCashflows(), quote.getTradeDate(),
                 quote.getSettleDate(), quote.getValue(), zeroCurve, getOptions(), getOptionConvention(),
-                Scenario.empty(), getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
+                scenario, getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -504,7 +529,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                     yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
                 } else {
                     double price = priceFromZSpread(oasQuote.asZSpreadQuote(), scenario);
-                    ZSpreadAnalysis analysis = zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                    ZSpreadAnalysis analysis = zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price),
+                            oasQuote.getDiscountCurveSymbol(), scenario);
                     // a bond with no options needs no volatility: the analysis carries it only if the scenario has it
                     FactorPath<Double> volatilityPath = scenario.getFactor(getMarket().getVolatilitySymbol());
                     double maxLife = maturityInYears(analysis.getSettleDate());
