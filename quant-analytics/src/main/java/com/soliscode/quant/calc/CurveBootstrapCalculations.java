@@ -3,6 +3,7 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.DoubleUnaryOperator;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
@@ -10,7 +11,6 @@ import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiabl
 import org.apache.commons.math3.exception.MathIllegalArgumentException;
 import org.apache.commons.math3.exception.MathIllegalStateException;
 
-import com.soliscode.common.collection.series.Series;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.Quote;
@@ -146,7 +146,7 @@ public final class CurveBootstrapCalculations {
         final InterestRateBasis basis = termStructure.getBasis();
         final List<Input> inputs = new ArrayList<>();
 
-        for (final Series.Point<LocalDate, YieldTerm> point : termStructure.getTerms()) {
+        for (final Map.Entry<LocalDate, YieldTerm> point : termStructure.getTerms().entrySet()) {
             final Bond bond = point.getValue().getInstrument();
             final Quote quote = settlingOn(point.getValue().getQuote(), baseDate);
             final Input input = new Input(point.getKey(), bond, bond.presentValueFromQuote(quote, scenario),

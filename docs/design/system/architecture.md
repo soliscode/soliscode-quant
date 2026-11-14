@@ -16,12 +16,12 @@ Built (#40). The graph as the POMs declare it today:
 
 ```mermaid
 graph LR
-  parent[soliscode-parent 0.1.4]
+  parent[soliscode-parent 0.1.8]
   root[soliscode-quant]
   ana[quant-analytics]
-  core[common-core 0.1.2]
-  coll[common-collection 0.1.2]
-  test[soliscode-test 0.1.1]
+  core[common-core 0.1.3]
+  coll[common-collection 0.1.3]
+  test[soliscode-test 0.1.3]
   parent -. parent POM .-> root
   root -. parent POM .-> ana
   coll --> core
@@ -33,7 +33,7 @@ graph LR
 | Module or library | Where | Depends on (compile) | Test scope | Outside libraries |
 |-------------------|-------|----------------------|------------|-------------------|
 | `quant-analytics` | this project | `common-core`, `common-collection` | soliscode-test, JUnit, AssertJ | Apache Commons Lang and Math, StreamEx, JSpecify |
-| `common-core` | soliscode-common, released in `~/.m2` | nothing in the SolisCode libraries | | Apache Commons Lang, JSpecify |
+| `common-core` | soliscode-common, released in `~/.m2` | nothing in the SolisCode libraries | | JSpecify (Apache Commons Lang until its 0.1.3) |
 | `common-collection` | soliscode-common, released in `~/.m2` | `common-core` | | JSpecify |
 | `soliscode-test` | soliscode-test, released in `~/.m2` | nothing in the SolisCode libraries | | JUnit 6 at compile scope (it is a test library), JSpecify |
 

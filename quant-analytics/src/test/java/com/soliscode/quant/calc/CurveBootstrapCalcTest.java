@@ -17,11 +17,11 @@
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.common.collection.series.Series;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.BondMarket;
@@ -150,7 +150,7 @@ public class CurveBootstrapCalcTest {
     void parBondsReprice() {
         YieldTermStructure terms = parTerms(ANNUAL, PAR_COUPONS);
         ZeroRateCurve curve = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty());
-        for (final Series.Point<LocalDate, YieldTerm> point : terms.getTerms()) {
+        for (final Map.Entry<LocalDate, YieldTerm> point : terms.getTerms().entrySet()) {
             assertThat(priceOffCurve(point.getValue().getInstrument(), curve)).as("price to %s", point.getKey())
                 .isCloseTo(100.0, within(PRICE_TOLERANCE));
         }
@@ -163,7 +163,7 @@ public class CurveBootstrapCalcTest {
             new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
         YieldTermStructure terms = parTerms(semiannual, PAR_COUPONS);
         ZeroRateCurve curve = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty());
-        for (final Series.Point<LocalDate, YieldTerm> point : terms.getTerms()) {
+        for (final Map.Entry<LocalDate, YieldTerm> point : terms.getTerms().entrySet()) {
             assertThat(priceOffCurve(point.getValue().getInstrument(), curve)).as("price to %s", point.getKey())
                 .isCloseTo(100.0, within(PRICE_TOLERANCE));
         }

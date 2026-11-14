@@ -6,7 +6,7 @@ import java.util.Optional;
 
 import org.apache.commons.math3.exception.TooManyEvaluationsException;
 
-import com.soliscode.common.collection.series.DateSeries;
+import com.soliscode.common.collection.series.Series;
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.CurveBootstrapCalculations;
@@ -42,7 +42,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
      * @param basisArg the interest rate basis for the term structure.
      * @throws NullPointerException if the {@code baseDate}, {@code terms}, or {@code basis} arguments are null.
      */
-    protected YieldTermStructure(final LocalDate baseDate, final DateSeries<YieldTerm> terms,
+    protected YieldTermStructure(final LocalDate baseDate, final Series<LocalDate, YieldTerm> terms,
             final InterestRateBasis basisArg) {
         super(baseDate, terms);
         Preconditions.notNull(basisArg);
@@ -146,6 +146,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
          * @param bond the bond for the term.
          * @param quote a market quote for the bond.
          * @return An instance of the builder.
+         * @throws IllegalArgumentException if a term was already added at {@code date}.
          */
         public Builder addTerm(final LocalDate date, final Bond bond, final Quote quote) {
             addTerm(date, new YieldTerm(bond, quote));
@@ -161,6 +162,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
          * @param quote A quote for the bond.
          * @param termBuilder An instance of the bond builder.
          * @return An instance of the term structure builder.
+         * @throws IllegalArgumentException if a term was already added at the bond's maturity date.
          */
         public <B extends Bond.Builder<B, I>, I extends Bond> Builder addTerm(final Quote quote, final B termBuilder) {
             I bond = termBuilder.build();
@@ -176,6 +178,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
          * @param maturityDate the maturity date for the bond.
          * @param quote a quote for the bond.
          * @return An instance of the builder.
+         * @throws IllegalArgumentException if a term was already added at {@code maturityDate}.
          */
         public Builder addTerm(final LocalDate maturityDate, final Quote quote) {
             Bond.Builder<?, ?> builder = builderOption.orElseThrow(
@@ -195,6 +198,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
          * @param couponRate   the coupon rate for the bond.
          * @param quote        a market quote for the bond.
          * @return An instance of the builder.
+         * @throws IllegalArgumentException if a term was already added at {@code maturityDate}.
          */
         public Builder addFixedCouponTerm(final LocalDate maturityDate, final double couponRate, final Quote quote) {
             FixedCouponBond.Builder bondBuilder = FixedCouponBond.builder()

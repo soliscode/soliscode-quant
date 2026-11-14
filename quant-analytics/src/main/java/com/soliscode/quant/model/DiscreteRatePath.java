@@ -3,7 +3,8 @@ package com.soliscode.quant.model;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import com.soliscode.common.collection.series.ArraySeries;
+import com.soliscode.common.collection.series.ParallelArraySeries;
+import com.soliscode.common.collection.series.Series;
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.rate.FixedRate;
@@ -18,7 +19,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
  */
 public class DiscreteRatePath implements RatePath {
 
-    private final ArraySeries<LocalDate, Double> rateSeries;
+    private final Series<LocalDate, Double> rateSeries;
     private final InterestRateBasis basis;
     private final LocalDate baseDate;
 
@@ -29,24 +30,35 @@ public class DiscreteRatePath implements RatePath {
      * @param baseDateArg The based date for the rate path.
      * @param basisArg The interest rate basis for the rate path.
      * @throws NullPointerException if the {@code rateSeries}, {@code baseDate}, or {@code basis} arguments are null.
+     * @throws IllegalArgumentException if the series is not in ascending date order (a descending view, or a
+     *         series with a comparator other than the natural order).
      */
-    public DiscreteRatePath(final ArraySeries<LocalDate, Double> rateSeriesArg, final LocalDate baseDateArg,
+    public DiscreteRatePath(final Series<LocalDate, Double> rateSeriesArg, final LocalDate baseDateArg,
                             final InterestRateBasis basisArg) {
         Preconditions.notNull(rateSeriesArg, baseDateArg, basisArg);
+        if (!DiscreteFactorPath.inDateOrder(rateSeriesArg)) {
+            throw new IllegalArgumentException("rateSeriesArg: the series must be in ascending date order");
+        }
         this.rateSeries = rateSeriesArg;
         this.basis = basisArg;
         this.baseDate = baseDateArg;
     }
 
     /**
-     * Gets the rate at a date.
+     * Gets the rate at a date: the one sampled at the latest date on or before it.
      *
      * @param date the date to get the rate at.
      * @return the rate.
+     * @throws IllegalArgumentException if the path is empty or {@code date} is before its first date.
      */
     @Override
     public Double getAtDate(final LocalDate date) {
-        return rateSeries.get(date);
+        final Double rate = rateSeries.valueAsOf(date);
+        if (rate == null) {
+            throw new IllegalArgumentException(
+                "date: " + date + " is before the first rate of the path, or the path is empty");
+        }
+        return rate;
     }
 
     /**
@@ -62,10 +74,12 @@ public class DiscreteRatePath implements RatePath {
 
     /**
      * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException if the path is empty or {@code date} is before its first date.
      */
     @Override
     public FixedRate getRateAtDate(final LocalDate date) {
-        return new FixedRate(rateSeries.get(date), basis);
+        return new FixedRate(getAtDate(date), basis);
     }
 
     /**
@@ -90,7 +104,7 @@ public class DiscreteRatePath implements RatePath {
      */
     public static class Builder {
 
-        private final ArraySeries<LocalDate, Double> rateSeries = new ArraySeries<>();
+        private final Series<LocalDate, Double> rateSeries = new ParallelArraySeries<>();
         private Optional<LocalDate> baseDate = Optional.empty();
         private Optional<InterestRateBasis> basis = Optional.empty();
 
@@ -105,9 +119,12 @@ public class DiscreteRatePath implements RatePath {
          * @param date the date to add the rate for.
          * @param value the rate value to add.
          * @return An instance of the builder.
+         * @throws IllegalArgumentException if a rate was already added at {@code date}.
          */
         public Builder add(final LocalDate date, final Double value) {
-            rateSeries.add(date, value);
+            if (rateSeries.putIfAbsent(date, value) != null) {
+                throw new IllegalArgumentException("date: a rate was already added at " + date);
+            }
             return this;
         }
 
