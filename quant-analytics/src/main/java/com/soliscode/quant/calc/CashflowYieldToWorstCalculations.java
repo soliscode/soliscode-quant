@@ -127,6 +127,7 @@ public final class CashflowYieldToWorstCalculations {
      * @param priceConvention The price convention (i.e. clean price, dirty price).
      * @param options         The embedded options.
      * @return The price for the cashflows based upon the yield.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @see CashflowSchedule
      * @see PriceConvention
      * @see OptionConvention
@@ -135,6 +136,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final PriceConvention priceConvention, final List<EmbeddedOption> options) {
 
+        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, Scenario.empty(), "a yield to worst");
         SolverConfig solverConfig = BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG;
         Cashflow maturity = cashflows.finalRedemption().get();
         List<EmbeddedOptionEval> evals = redeemable(options, tradeDate, settleDate);
@@ -165,6 +167,7 @@ public final class CashflowYieldToWorstCalculations {
      * @param priceConvention The price convention (i.e. clean price, dirty price).
      * @param options         The embedded options.
      * @return The price for the cashflows based upon the yield.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @see CashflowSchedule
      * @see PriceConvention
      * @see OptionConvention
@@ -173,6 +176,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final List<EmbeddedOption> options, final PriceConvention priceConvention) {
 
+        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, Scenario.empty(), "a yield to worst");
         SolverConfig solverConfig = BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG;
         Cashflow maturity = cashflows.finalRedemption().get();
         List<EmbeddedOptionEval> evals = redeemable(options, tradeDate, settleDate);

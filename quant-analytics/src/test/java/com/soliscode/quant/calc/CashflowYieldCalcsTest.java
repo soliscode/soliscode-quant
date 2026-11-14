@@ -54,12 +54,19 @@ class CashflowYieldCalcsTest {
                              100.00, 100.00,  0.05,  -275.40,    921.06,            0.00),
                 // Settled on the maturity date: the final coupon and the principal, scheduled on that date, are the
                 // seller's, so the buyer receives nothing (F-006: a cashflow scheduled on the settlement date is not
-                // received; it was 102.50 before T-0043), as the yield's "no cashflows after settlement" already said.
+                // received; it was 102.50 before T-0043), and its yield from a price is refused (#54).
                 Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2022, 11, 1),
                                0.00,   0.00,  0.00,      0.0,      0.00,            0.00),
                 Arguments.of(date(2019, 11, 1), date(2022, 11, 1), 0.05,   100.0,    date(2022, 11, 2),
                                0.00,   0.00,  0.00,      0.0,      0.00,            0.00)
             );
+        }
+
+        /// The bonds settled before maturity: with none of its cash flows left, a bond's yield from a price or present
+        /// value is refused (#54, `NoCashflowRemainingCalcsTest`), where it was 0.
+        public static Stream<Arguments> solvableBondProvider() {
+            return fixedCouponBondProvider()
+                .filter(a -> ((LocalDate) a.get()[4]).isBefore((LocalDate) a.get()[1]));
         }
 
         @ParameterizedTest
@@ -116,7 +123,7 @@ class CashflowYieldCalcsTest {
         }
 
         @ParameterizedTest
-        @MethodSource("fixedCouponBondProvider")
+        @MethodSource("solvableBondProvider")
         public void testYieldFromPresentValue(final LocalDate firstSettleDate, final LocalDate maturity,
                 final double coupon, final double notional, final LocalDate settleDate, final double pv,
                 final double price, final double yield, final double duration, final double convexity,
@@ -193,7 +200,7 @@ class CashflowYieldCalcsTest {
         }
 
         @ParameterizedTest
-        @MethodSource("fixedCouponBondProvider")
+        @MethodSource("solvableBondProvider")
         public void testYieldFromPrice(final LocalDate firstSettleDate, final LocalDate maturity, final double coupon,
                 final double notional, final LocalDate settleDate, final double pv, final double price,
                 final double yield, final double duration, final double convexity, final double accrued) {
@@ -216,7 +223,7 @@ class CashflowYieldCalcsTest {
         }
 
         @ParameterizedTest
-        @MethodSource("fixedCouponBondProvider")
+        @MethodSource("solvableBondProvider")
         public void testYieldFromPriceAnalysis(final LocalDate firstSettleDate, final LocalDate maturity,
                 final double coupon, final double notional, final LocalDate settleDate, final double pv,
                 final double price, final double yield, final double duration, final double convexity,

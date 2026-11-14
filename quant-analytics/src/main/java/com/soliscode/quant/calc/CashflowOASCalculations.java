@@ -15,7 +15,6 @@ import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.ZeroAtValueFunction;
@@ -244,6 +243,7 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
     /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
     ///         requirements R-13a).
     /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
@@ -257,6 +257,7 @@ public final class CashflowOASCalculations {
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario,
             final PriceConvention priceConvention, final SolverConfig solverConfig) {
+        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "an OAS");
         RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
                 volatilityPath);
         return oasFromPrice(cashflows, tradeDate, settleDate, price, lattice, options, optionConvention, scenario,
@@ -278,6 +279,7 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
     /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
     ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
     ///         (F-007 requirements R-11, R-13a).
@@ -312,6 +314,7 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
     /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
     ///         requirements R-13a).
     /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
@@ -323,6 +326,7 @@ public final class CashflowOASCalculations {
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario,
             final PriceConvention priceConvention, final SolverConfig solverConfig) {
+        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "an OAS");
         RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
                 volatilityPath);
         return oasAnalysisFromPrice(cashflows, tradeDate, settleDate, price, lattice, options,
@@ -345,6 +349,7 @@ public final class CashflowOASCalculations {
     /// @param priceConvention   The price convention (i.e. clean price, dirty price).
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
     /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
     ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
     ///         (F-007 requirements R-11, R-13a).
@@ -378,6 +383,7 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
     /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
     ///         requirements R-13a).
     /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
@@ -388,6 +394,7 @@ public final class CashflowOASCalculations {
             final LocalDate settleDate, final double presentValue, final ZeroRateCurve zeroCurve,
             final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario, final SolverConfig solverConfig) {
+        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "an OAS");
         RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
                 volatilityPath);
         return oasFromPresentValue(cashflows, tradeDate, settleDate, presentValue, lattice, options, optionConvention,
@@ -408,6 +415,7 @@ public final class CashflowOASCalculations {
     /// @param scenario          The market scenario to use.
     /// @param solverConfig      The configuration for the solver used to determine the oas.
     /// @return the option adjusted spread (OAS).
+    /// @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
     /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
     ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
     ///         (F-007 requirements R-11, R-13a).
@@ -418,45 +426,41 @@ public final class CashflowOASCalculations {
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
             final SolverConfig solverConfig) {
 
-        Optional<PrincipalPayment> redemption = cashflows.finalRedemption();
-        if (redemption.isEmpty() || !settleDate.isBefore(redemption.get().getDate())) {
-            return 0.0;
-        } else {
-            final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options,
-                    optionConvention, scenario);
-            // The solve keeps to the OAS at which every node's rate is in the basis's domain (the user's decision,
-            // #24): on a deep negative-rate lattice the solver's lower bound may not be, and under simple
-            // discounting, whose domain is bounded above, its upper bound may not be.
-            final double lower = walk.allowedOAS(solverConfig.getMinValue());
-            final double upper = walk.allowedOAS(solverConfig.getMaxValue());
-            final UnivariateDifferentiableFunction pvFromOAS = new UnivariateDifferentiableFunction() {
-                @Override
-                public double value(final double oas) {
-                    return walk.value(oas).presentValue();
-                }
-
-                @Override
-                public DerivativeStructure value(final DerivativeStructure oas) throws DimensionMismatchException {
-                    return walk.value(oas).presentValue();
-                }
-            };
-            try {
-                return solveForOAS(presentValue, solverConfig, lower, upper, pvFromOAS);
-            } catch (final NoBracketingException e) {
-                // A bound moved into the domain refuses the price only on its own side: above the value at a raised
-                // lower bound, or below the value at a lowered upper one. Otherwise the solver's own exception says
-                // the price is out of the configured range. The value at a raised bound is finite when the rates
-                // that raise it carry no cash flow (a caller's lattice that runs past the last one, say).
-                if (lower > solverConfig.getMinValue() && walk.value(lower).presentValue() < presentValue) {
-                    throw new IllegalArgumentException("presentValue: " + presentValue + " needs an OAS below "
-                            + lower + ", the lowest at which every node's rate is in the rate basis's domain", e);
-                }
-                if (upper < solverConfig.getMaxValue() && walk.value(upper).presentValue() > presentValue) {
-                    throw new IllegalArgumentException("presentValue: " + presentValue + " needs an OAS above "
-                            + upper + ", the highest at which every node's rate is in the rate basis's domain", e);
-                }
-                throw e;
+        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "an OAS");
+        final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options,
+                optionConvention, scenario);
+        // The solve keeps to the OAS at which every node's rate is in the basis's domain (the user's decision,
+        // #24): on a deep negative-rate lattice the solver's lower bound may not be, and under simple
+        // discounting, whose domain is bounded above, its upper bound may not be.
+        final double lower = walk.allowedOAS(solverConfig.getMinValue());
+        final double upper = walk.allowedOAS(solverConfig.getMaxValue());
+        final UnivariateDifferentiableFunction pvFromOAS = new UnivariateDifferentiableFunction() {
+            @Override
+            public double value(final double oas) {
+                return walk.value(oas).presentValue();
             }
+
+            @Override
+            public DerivativeStructure value(final DerivativeStructure oas) throws DimensionMismatchException {
+                return walk.value(oas).presentValue();
+            }
+        };
+        try {
+            return solveForOAS(presentValue, solverConfig, lower, upper, pvFromOAS);
+        } catch (final NoBracketingException e) {
+            // A bound moved into the domain refuses the price only on its own side: above the value at a raised
+            // lower bound, or below the value at a lowered upper one. Otherwise the solver's own exception says
+            // the price is out of the configured range. The value at a raised bound is finite when the rates
+            // that raise it carry no cash flow (a caller's lattice that runs past the last one, say).
+            if (lower > solverConfig.getMinValue() && walk.value(lower).presentValue() < presentValue) {
+                throw new IllegalArgumentException("presentValue: " + presentValue + " needs an OAS below "
+                        + lower + ", the lowest at which every node's rate is in the rate basis's domain", e);
+            }
+            if (upper < solverConfig.getMaxValue() && walk.value(upper).presentValue() > presentValue) {
+                throw new IllegalArgumentException("presentValue: " + presentValue + " needs an OAS above "
+                        + upper + ", the highest at which every node's rate is in the rate basis's domain", e);
+            }
+            throw e;
         }
     }
 

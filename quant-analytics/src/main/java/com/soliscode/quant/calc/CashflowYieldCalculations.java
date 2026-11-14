@@ -218,6 +218,7 @@ public final class CashflowYieldCalculations {
      * @param scenario          The market scenario to use.
      * @param solverConfig      The configuration for the solver used to calculate the yield.
      * @return The price for the cashflows based upon the yield.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @see CashflowSchedule
      * @see PriceConvention
      * @see OptionConvention
@@ -249,6 +250,7 @@ public final class CashflowYieldCalculations {
      * @param solverConfig      The configuration for the solver used to calculate the yield.
      * @param discountTo        The date each cashflow is discounted to.
      * @return The yield for the cashflows based upon the price.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
      */
     public static double yieldFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
@@ -279,6 +281,7 @@ public final class CashflowYieldCalculations {
      * @param priceConvention   The price convention (i.e. clean price, dirty price).
      * @param scenario          The market scenario to use.
      * @return The yield for the cashflows based upon the price.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      */
     public static double yieldFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final InterestRateBasis yieldBasis,
@@ -308,6 +311,7 @@ public final class CashflowYieldCalculations {
      * @param scenario          The market scenario to use.
      * @param discountTo        The date each cashflow is discounted to.
      * @return The yield for the cashflows based upon the price.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
      */
     public static double yieldFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
@@ -341,6 +345,7 @@ public final class CashflowYieldCalculations {
      * @param scenario          The market scenario to use.
      * @param solverConfig      The configuration for the solver used to calculate the yield.
      * @return An analysis object containing the yield and associated values.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @see CashflowSchedule
      * @see PriceConvention
      * @see OptionConvention
@@ -371,6 +376,7 @@ public final class CashflowYieldCalculations {
      * @param solverConfig      The configuration for the solver used to calculate the yield.
      * @param discountTo        The date each cashflow is discounted to.
      * @return An analysis object containing the yield and associated values.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
      */
     public static YieldAnalysis yieldAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
@@ -401,6 +407,7 @@ public final class CashflowYieldCalculations {
      * @param priceConvention   The price convention (i.e. clean price, dirty price).
      * @param scenario          The market scenario to use.
      * @return An analysis object containing the yield and associated values.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      */
     public static YieldAnalysis yieldAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final InterestRateBasis yieldBasis,
@@ -430,6 +437,7 @@ public final class CashflowYieldCalculations {
      * @param scenario          The market scenario to use.
      * @param discountTo        The date each cashflow is discounted to.
      * @return An analysis object containing the yield and associated values.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
      */
     public static YieldAnalysis yieldAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
@@ -458,6 +466,7 @@ public final class CashflowYieldCalculations {
      * @param scenario          The market scenario to use.
      * @param solverConfig      The configuration for the solver used to calculate the yield.
      * @return The yield for the cashflows based upon the present value.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @see CashflowSchedule
      * @see PriceConvention
      * @see OptionConvention
@@ -486,6 +495,7 @@ public final class CashflowYieldCalculations {
      * @param solverConfig      The configuration for the solver used to calculate the yield.
      * @param discountTo        The date each cashflow is discounted to.
      * @return The yield for the cashflows based upon the present value.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
      */
     public static double yieldFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,
@@ -514,6 +524,7 @@ public final class CashflowYieldCalculations {
      * @param optionConvention  The convention for considering the options.
      * @param scenario          The market scenario to use.
      * @return The yield for the cashflows based upon the present value.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      */
     public static double yieldFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double presentValue, final InterestRateBasis yieldBasis,
@@ -540,6 +551,7 @@ public final class CashflowYieldCalculations {
      * @param scenario          The market scenario to use.
      * @param discountTo        The date each cashflow is discounted to.
      * @return The yield for the cashflows based upon the present value.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
      */
     public static double yieldFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,
@@ -735,10 +747,7 @@ public final class CashflowYieldCalculations {
             final OptionConvention optionConvention, final Scenario scenario, final SolverConfig solverConfig,
             final boolean solverConfigGiven, final Function<Cashflow, LocalDate> discountTo) {
 
-        if (cashflows.maxDate().map(d -> !d.isAfter(settleDate)).orElse(true)) {
-            // If there are no cashflows after the settlement date, we can't compute a yield.
-            return 0.0;
-        }
+        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "a yield");
 
         final OptionalDouble closedForm = closedFormYield(cashflows, tradeDate, settleDate, presentValue, yieldBasis,
                 finalBasis, options, optionConvention, scenario, discountTo);

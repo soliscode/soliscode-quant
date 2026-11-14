@@ -211,7 +211,7 @@ The Treasury market's coupon day count, Actual/Actual (ICMA), still refuses a re
 
 Then y = basis.impliedRate(A / PV, s, T), `InterestRateBasis.impliedRate` being the inverse of its `compoundFactor` (`discountFactor` = 1 / `compoundFactor`).
 - **Any condition failing:** both A_b and A_f non-zero, a present value of zero or less, or no time to T. The yield is solved as before, so a present value of zero or less is refused by the solver with `NoBracketingException`, as now.
-- **The order of checks:** "no cash flow after settlement gives 0" (`CashflowYieldCalculations.java:553`) comes first, so a settlement on T still gives 0.
+- **The order of checks:** "no cash flow after settlement" comes first, so a settlement on T is refused before the closed form. *Built (#54):* it gave 0; the solve now refuses with `IllegalArgumentException` naming `settleDate` when `CashflowSchedule.remaining` is empty, as the z-spread and OAS do, and the zero-coupon yield refuses a settlement on or after maturity.
 
 **Bounds.** The closed-form yield is checked against a `SolverConfig`'s bounds only where one is given, as for zeros (3.7). One outside them is refused with `NoBracketingException`.
 - **The mechanism:** `CashflowYieldCalculations` gains `yieldFromPrice`, `yieldAnalysisFromPrice` and `yieldFromPresentValue` overloads with no `SolverConfig`, meaning none given. They solve with `BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG`, and return a closed-form yield whatever it is. The overloads that take one treat it as given.

@@ -151,10 +151,12 @@ class OnePaymentYieldTest {
     }
 
     @Test
-    @DisplayName("settlement on the payment's date gives a yield of 0")
+    @DisplayName("settlement on the payment's date is refused before the closed form, with no payment left (#54)")
     void settlementOnPaymentDate() {
         final InterestAtMaturityBond bond = note();
-        assertEquals(0.0, bond.yieldFromPrice(priceQuote(100.0, MATURITY, DEFAULT), Scenario.empty()), 0.0);
+        assertThatThrownBy(() -> bond.yieldFromPrice(priceQuote(100.0, MATURITY, DEFAULT), Scenario.empty()))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("no cash flow remains");
     }
 
     @Test

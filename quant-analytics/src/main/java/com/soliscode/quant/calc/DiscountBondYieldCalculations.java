@@ -175,6 +175,8 @@ public final class DiscountBondYieldCalculations {
      * @param optionConvention The convention for considering the options.
      * @param solverConfig     The configuration of the yield solver.
      * @return The yield of the bond.
+     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
+     *         remains (#54).
      */
     public static double yieldFromPrice(final LocalDate maturityDate, final double notional, final double price,
             final InterestRateBasis yieldBasis, final LocalDate settleDate, final List<EmbeddedOption> options,
@@ -199,6 +201,8 @@ public final class DiscountBondYieldCalculations {
      * @param optionConvention The convention for considering the options.
      * @param solverConfig     The configuration of the yield solver.
      * @return The yield of the bond.
+     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
+     *         remains (#54).
      * @throws NullPointerException if an argument is {@code null}.
      */
     public static double yieldFromPrice(final LocalDate maturityDate, final double notional, final double price,
@@ -222,6 +226,8 @@ public final class DiscountBondYieldCalculations {
      * @param optionConvention The convention for considering the options.
      * @param solverConfig     The configuration of the yield solver.
      * @return An analysis of the yield.
+     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
+     *         remains (#54).
      */
     public static YieldAnalysis yieldFromPriceAnalysis(final LocalDate maturityDate, final double notional,
             final double price, final InterestRateBasis yieldBasis, final LocalDate settleDate,
@@ -246,6 +252,8 @@ public final class DiscountBondYieldCalculations {
      * @param optionConvention The convention for considering the options.
      * @param solverConfig     The configuration of the yield solver.
      * @return An analysis of the yield.
+     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
+     *         remains (#54).
      * @throws NullPointerException if an argument is {@code null}.
      */
     public static YieldAnalysis yieldFromPriceAnalysis(final LocalDate maturityDate, final double notional,
@@ -337,7 +345,9 @@ public final class DiscountBondYieldCalculations {
      * @param options          The embedded options.
      * @param optionConvention The convention for considering the options.
      * @param solverConfig     The configuration of the yield solver.
-     * @return The yield of the bond, zero if the settlement date is after maturity.
+     * @return The yield of the bond.
+     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
+     *         remains (#54).
      */
     public static double yieldFromPresentValue(final LocalDate maturityDate, final double notional,
             final double presentValue, final InterestRateBasis yieldBasis, final LocalDate settleDate,
@@ -363,7 +373,9 @@ public final class DiscountBondYieldCalculations {
      * @param options          The embedded options.
      * @param optionConvention The convention for considering the options.
      * @param solverConfig     The configuration of the yield solver.
-     * @return The yield of the bond, zero if the settlement date is after maturity.
+     * @return The yield of the bond.
+     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
+     *         remains (#54).
      * @throws NullPointerException if an argument is {@code null}.
      */
     public static double yieldFromPresentValue(final LocalDate maturityDate, final double notional,
@@ -390,6 +402,8 @@ public final class DiscountBondYieldCalculations {
      * @param options          The embedded options.
      * @param optionConvention The convention for considering the options.
      * @return The yield of the bond.
+     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
+     *         remains (#54).
      * @throws NullPointerException if an argument is {@code null}.
      */
     public static double yieldFromPrice(final LocalDate maturityDate, final double notional, final double price,
@@ -416,6 +430,8 @@ public final class DiscountBondYieldCalculations {
      * @param options          The embedded options.
      * @param optionConvention The convention for considering the options.
      * @return An analysis of the yield.
+     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
+     *         remains (#54).
      * @throws NullPointerException if an argument is {@code null}.
      */
     public static YieldAnalysis yieldFromPriceAnalysis(final LocalDate maturityDate, final double notional,
@@ -441,7 +457,9 @@ public final class DiscountBondYieldCalculations {
             final SolverConfig solverConfig, final boolean boundClosedForm) {
 
         if (!settleDate.isBefore(maturityDate)) {
-            return 0.0;
+            // The redemption scheduled on the settlement date is the seller's, so none remains to solve for (#54).
+            throw new IllegalArgumentException("settleDate: " + settleDate + " is on or after the maturity date "
+                    + maturityDate + ", so no cash flow remains to solve a yield for");
         }
 
         if (evaluations(maturityDate, tradeDate, settleDate, options, optionConvention).isEmpty()) {

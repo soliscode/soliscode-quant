@@ -2,7 +2,6 @@ package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.BiFunction;
 
 import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
@@ -12,7 +11,6 @@ import org.apache.commons.math3.exception.DimensionMismatchException;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.ZeroAtValueFunction;
@@ -161,6 +159,7 @@ public final class CashflowZSpreadCalculations {
      * @param priceConvention  The price convention (i.e. clean price, dirty price).
      * @param solverConfig     The configuration for the solver used to calculate the yield.
      * @return the price for the cashflows based upon the z-spread.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      */
     public static double zSpreadFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final ZeroRateCurve zeroCurve,
@@ -192,6 +191,7 @@ public final class CashflowZSpreadCalculations {
      * @param solverConfig     The configuration for the solver used to calculate the yield.
      * @param priceConvention  The price convention (i.e. clean price, dirty price).
      * @return An analysis object containing the z-spread and associated values.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      */
     public static ZSpreadAnalysis zSpreadAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final ZeroRateCurve zeroCurve,
@@ -221,30 +221,27 @@ public final class CashflowZSpreadCalculations {
      * @param scenario          The market scenario to use.
      * @param solverConfig      The configuration for the solver used to calculate the z-spread.
      * @return The z-spread for the cashflows based upon the present value.
+     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
      */
     public static double zSpreadFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double presentValue, final ZeroRateCurve zeroCurve,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
             final SolverConfig solverConfig) {
 
-        Optional<PrincipalPayment> redemption = cashflows.finalRedemption();
-        if (redemption.isEmpty() || !settleDate.isBefore(redemption.get().getDate())) {
-            return 0.0;
-        } else {
-            return solveForZSpread(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
-                @Override
-                public double value(final double zSpread) {
-                    return presentValueFromZSpread(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
-                            options, optionConvention, scenario);
-                }
+        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "a z-spread");
+        return solveForZSpread(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
+            @Override
+            public double value(final double zSpread) {
+                return presentValueFromZSpread(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
+                        options, optionConvention, scenario);
+            }
 
-                @Override
-                public DerivativeStructure value(final DerivativeStructure zSpread) throws DimensionMismatchException {
-                    return presentValueFromZSpread(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
-                            options, optionConvention, scenario);
-                }
-            });
-        }
+            @Override
+            public DerivativeStructure value(final DerivativeStructure zSpread) throws DimensionMismatchException {
+                return presentValueFromZSpread(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
+                        options, optionConvention, scenario);
+            }
+        });
     }
 
     // ----------------------------------------------------------------------------------------------------------------

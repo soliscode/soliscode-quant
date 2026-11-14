@@ -357,6 +357,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote      The quote for the instrument in the market.
      * @param scenario   The market scenario to use.
      * @return the yield.
+     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
+     *         quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
      *                               {@link YieldQuote}, {@link SpreadQuote}).
@@ -377,6 +379,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote      The quote for the instrument in the market.
      * @param scenario   The market scenario to use.
      * @return the yield.
+     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
+     *         quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
      *                               {@link YieldQuote}, {@link SpreadQuote}).
@@ -401,6 +405,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote      The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
      * @return The yield of the bond at the time of the trade.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     double yieldFromPrice(PriceQuote quote, Scenario scenario);
@@ -426,6 +431,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote      The quote for the instrument in the market.
      * @param scenario   The market scenario to use.
      * @return The yield of the bond at the time of the trade.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     YieldAnalysis yieldAnalysisFromPrice(PriceQuote quote, Scenario scenario);
@@ -441,6 +447,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param scenario     The market scenario to use.
      * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
      * @return The yield of the bond at the time of the trade.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     double yieldFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
@@ -454,6 +461,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param scenario     The market scenario to use.
      * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
      * @return The yield of the bond at the time of the trade.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     YieldAnalysis yieldAnalysisFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
@@ -469,6 +477,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param basis    The basis the yield is stated in.
      * @param scenario The market scenario to use.
      * @return The yield of the bond, in the basis, at the time of the trade.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      * @throws NullPointerException if {@code basis} is {@code null}.
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
@@ -492,6 +501,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
      * @return the z-spread.
+     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
+     *         quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     double zSpreadFromQuote(Quote quote, Scenario scenario);
@@ -503,6 +514,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
      * @return the z-spread analysis.
+     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
+     *         quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     ZSpreadAnalysis zSpreadAnalysisFromQuote(Quote quote, Scenario scenario);
@@ -533,6 +546,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote      The quote for the instrument in the market.
      * @param scenario   The market scenario to use.
      * @return the z-spread of the cashflows at the price.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      */
     double zSpreadFromPrice(PriceQuote quote, Scenario scenario);
 
@@ -564,6 +578,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote      The quote for the instrument in the market.
      * @param scenario   The market scenario to use.
      * @return An analysis object containing the z-spread and associated values.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      */
     ZSpreadAnalysis zSpreadAnalysisFromPrice(PriceQuote quote, Scenario scenario);
 
@@ -586,6 +601,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
      * @return the option adjusted spread (OAS).
+     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
+     *         quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     double oasFromQuote(Quote quote, Scenario scenario);
@@ -599,6 +616,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
      * @return the OAS analysis.
+     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
+     *         quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     OASAnalysis oasAnalysisFromQuote(Quote quote, Scenario scenario);
@@ -627,6 +646,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote       The quote for the instrument in the market.
      * @param scenario    The market scenario to use.
      * @return the OAS for the bond based upon the price.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     double oasFromPrice(PriceQuote quote, Scenario scenario);
@@ -657,6 +677,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param quote       The quote for the instrument in the market.
      * @param scenario    The market scenario to use.
      * @return the OAS for the bond based upon the price.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     OASAnalysis oasAnalysisFromPrice(PriceQuote quote, Scenario scenario);
