@@ -165,7 +165,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double presentValueFromOAS(final OASQuote quote, final Scenario scenario) {
-        RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
+        RateLattice lattice = getLatticeFromScenario(quote, scenario);
         return CashflowOASCalculations.presentValueFromOAS(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario);
     }
@@ -270,7 +270,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double priceFromOAS(final OASQuote quote, final Scenario scenario) {
-        final RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
+        final RateLattice lattice = getLatticeFromScenario(quote, scenario);
         return CashflowOASCalculations.priceFromOAS(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention());
     }
@@ -280,7 +280,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public OASAnalysis priceAnalysisFromOAS(final OASQuote quote, final Scenario scenario) {
-        final RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
+        final RateLattice lattice = getLatticeFromScenario(quote, scenario);
         return CashflowOASCalculations.priceAnalysisFromOAS(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention());
     }
@@ -490,7 +490,8 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             case ZSpreadQuote zSpreadQuote -> {
                 if (hasOptions()) {
                     double price = priceFromZSpread(zSpreadQuote, scenario);
-                    yield oasFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                    yield oasFromPrice(Quote.ofPriceLike(quote, price), zSpreadQuote.getDiscountCurveSymbol(),
+                            quote.getMarket().getVolatilitySymbol(), scenario);
                 } else {
                     yield quote.getValue();
                 }
@@ -520,19 +521,21 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             }
             case ZSpreadQuote zSpreadQuote -> {
                 double price = priceFromZSpread(zSpreadQuote, scenario);
-                yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), zSpreadQuote.getDiscountCurveSymbol(),
+                        quote.getMarket().getVolatilitySymbol(), scenario);
             }
             case OASQuote oasQuote -> {
                 if (hasOptions()) {
                     double price = priceFromOAS(oasQuote, scenario);
                     // TODO: This should re-use the lattice if it was built for the price calculation
-                    yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
+                    yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), oasQuote.getDiscountCurveSymbol(),
+                            oasQuote.getVolatilitySymbol(), scenario);
                 } else {
                     double price = priceFromZSpread(oasQuote.asZSpreadQuote(), scenario);
                     ZSpreadAnalysis analysis = zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price),
                             oasQuote.getDiscountCurveSymbol(), scenario);
                     // a bond with no options needs no volatility: the analysis carries it only if the scenario has it
-                    FactorPath<Double> volatilityPath = scenario.getFactor(getMarket().getVolatilitySymbol());
+                    FactorPath<Double> volatilityPath = scenario.getFactor(oasQuote.getVolatilitySymbol());
                     double maxLife = maturityInYears(analysis.getSettleDate());
                     yield new OASAnalysis(analysis, volatilityPath, maxLife);
                 }
@@ -546,7 +549,18 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double oasFromPrice(final PriceQuote quote, final Scenario scenario) {
-        final RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
+        return oasFromPrice(quote, quote.getMarket().getDiscountCurveSymbol(), quote.getMarket().getVolatilitySymbol(),
+                scenario);
+    }
+
+    /**
+     * The OAS from a price, on the lattice for {@code curveSymbol} and {@code volatilitySymbol}. A quote that names
+     * its curve or volatility (a {@link ZSpreadQuote} or an {@link OASQuote} turned into a price) passes those, so the
+     * OAS is solved on the curve it was priced on; a {@link PriceQuote}, which names neither, passes its market's.
+     */
+    private double oasFromPrice(final PriceQuote quote, final Symbol<ZeroRateCurve> curveSymbol,
+            final Symbol<FactorPath<Double>> volatilitySymbol, final Scenario scenario) {
+        final RateLattice lattice = getLatticeFromScenario(quote, curveSymbol, volatilitySymbol, scenario);
         return CashflowOASCalculations.oasFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention(),
                 BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
@@ -557,7 +571,17 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public OASAnalysis oasAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        final RateLattice lattice = getLatticeFromScenario(this, quote, scenario);
+        return oasAnalysisFromPrice(quote, quote.getMarket().getDiscountCurveSymbol(),
+                quote.getMarket().getVolatilitySymbol(), scenario);
+    }
+
+    /**
+     * The OAS analysis from a price, on the lattice for {@code curveSymbol} and {@code volatilitySymbol}, chosen as
+     * for {@link #oasFromPrice(PriceQuote, Symbol, Symbol, Scenario)}.
+     */
+    private OASAnalysis oasAnalysisFromPrice(final PriceQuote quote, final Symbol<ZeroRateCurve> curveSymbol,
+            final Symbol<FactorPath<Double>> volatilitySymbol, final Scenario scenario) {
+        final RateLattice lattice = getLatticeFromScenario(quote, curveSymbol, volatilitySymbol, scenario);
         return CashflowOASCalculations.oasAnalysisFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention(),
                 BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
@@ -724,18 +748,33 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
     }
 
     /**
-     * The lattice for an OAS quote: the scenario's, which the OAS calculation checks starts on the quote's settlement
-     * date (F-007 R-11), or else one built on the scenario's curve and volatility, rooted at the quote's settlement
-     * date (F-007 R-10, {@code CashflowOASCalculations.lattice}).
+     * The lattice for an OAS quote, on the curve and volatility it names (#57).
      */
-    private static RateLattice getLatticeFromScenario(final Bond bond, final Quote quote, final Scenario scenario) {
-        if (scenario.hasFactor(bond.getMarket().getDiscountLatticeSymbol())) {
-            return scenario.requireFactor(bond.getMarket().getDiscountLatticeSymbol());
+    private RateLattice getLatticeFromScenario(final OASQuote quote, final Scenario scenario) {
+        return getLatticeFromScenario(quote, quote.getDiscountCurveSymbol(), quote.getVolatilitySymbol(), scenario);
+    }
+
+    /**
+     * The lattice for a quote on a curve and volatility: the one the scenario holds under the curve's lattice symbol,
+     * which the OAS calculation checks starts on the quote's settlement date (F-007 R-11), or else one built on the
+     * scenario's curve and volatility under those symbols, rooted at the quote's settlement date (F-007 R-10,
+     * {@code CashflowOASCalculations.lattice}). The lattice symbol of the quote's market's discount curve is the
+     * market's {@link com.soliscode.quant.market.Market#getDiscountLatticeSymbol() discount-lattice symbol}, and of
+     * any other curve its key, as that method keys it by default. A held lattice is keyed by its curve only, so it is
+     * used whatever the volatility symbol (the user's decision, #57).
+     */
+    private RateLattice getLatticeFromScenario(final Quote quote, final Symbol<ZeroRateCurve> curveSymbol,
+            final Symbol<FactorPath<Double>> volatilitySymbol, final Scenario scenario) {
+        final Symbol<RateLattice> latticeSymbol = curveSymbol.equals(quote.getMarket().getDiscountCurveSymbol())
+                ? quote.getMarket().getDiscountLatticeSymbol()
+                : Symbol.of(curveSymbol.getKey(), RateLattice.class);
+        if (scenario.hasFactor(latticeSymbol)) {
+            return scenario.requireFactor(latticeSymbol);
         } else {
-            ZeroRateCurve zeroCurve = scenario.requireFactor(bond.getMarket().getDiscountCurveSymbol());
-            FactorPath<Double> volatilityPath = scenario.requireFactor(bond.getMarket().getVolatilitySymbol());
-            return CashflowOASCalculations.lattice(bond.getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
-                    bond.getOptions(), bond.getOptionConvention(), scenario, zeroCurve, volatilityPath);
+            ZeroRateCurve zeroCurve = scenario.requireFactor(curveSymbol);
+            FactorPath<Double> volatilityPath = scenario.requireFactor(volatilitySymbol);
+            return CashflowOASCalculations.lattice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
+                    getOptions(), getOptionConvention(), scenario, zeroCurve, volatilityPath);
         }
     }
 

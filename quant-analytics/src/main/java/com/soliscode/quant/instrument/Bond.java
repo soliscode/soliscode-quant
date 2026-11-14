@@ -133,11 +133,15 @@ public interface Bond  extends Instrument<BondMarket> {
      *
      * ## Scenario Requirements
      * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on, under
-     * the market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}, starting on the quote's
-     * settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of volatilities from which the bond
-     * builds one, rooted at that date. The present value, price and analysis from an OAS, and the OAS and its
-     * analysis from a price, all value on that one lattice. For indexed or floating rate bonds, it must contain the
+     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
+     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
+     * volatilities from which the bond builds one, rooted at that date. The curve and volatility are those the quote
+     * names ({@link OASQuote#getDiscountCurveSymbol()}, {@link OASQuote#getVolatilitySymbol()}). The lattice is held
+     * under the quote's market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol} when the quote
+     * names that market's discount curve, and under the key of any other curve it names; a held lattice is used
+     * whatever volatility the quote names. The present value, price and analysis from an {@link OASQuote}, and the
+     * OAS and its analysis from a {@link PriceQuote} on the same symbols, all value on that one lattice. For indexed
+     * or floating rate bonds, it must contain the
      * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
      *
      * ## Embedded Options
@@ -285,11 +289,15 @@ public interface Bond  extends Instrument<BondMarket> {
      *
      * ## Scenario Requirements
      * The {@code scenario} argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on, under
-     * the market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}, starting on the quote's
-     * settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of volatilities from which the bond
-     * builds one, rooted at that date. The present value, price and analysis from an OAS, and the OAS and its
-     * analysis from a price, all value on that one lattice. For indexed or floating rate bonds, it must contain the
+     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
+     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
+     * volatilities from which the bond builds one, rooted at that date. The curve and volatility are those the quote
+     * names ({@link OASQuote#getDiscountCurveSymbol()}, {@link OASQuote#getVolatilitySymbol()}). The lattice is held
+     * under the quote's market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol} when the quote
+     * names that market's discount curve, and under the key of any other curve it names; a held lattice is used
+     * whatever volatility the quote names. The present value, price and analysis from an {@link OASQuote}, and the
+     * OAS and its analysis from a {@link PriceQuote} on the same symbols, all value on that one lattice. For indexed
+     * or floating rate bonds, it must contain the
      * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
      *
      * ## Embedded Options
@@ -311,11 +319,15 @@ public interface Bond  extends Instrument<BondMarket> {
      *
      * ## Scenario Requirements
      * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on, under
-     * the market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}, starting on the quote's
-     * settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of volatilities from which the bond
-     * builds one, rooted at that date. The present value, price and analysis from an OAS, and the OAS and its
-     * analysis from a price, all value on that one lattice. For indexed or floating rate bonds, it must contain the
+     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
+     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
+     * volatilities from which the bond builds one, rooted at that date. The curve and volatility are those the quote
+     * names ({@link OASQuote#getDiscountCurveSymbol()}, {@link OASQuote#getVolatilitySymbol()}). The lattice is held
+     * under the quote's market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol} when the quote
+     * names that market's discount curve, and under the key of any other curve it names; a held lattice is used
+     * whatever volatility the quote names. The present value, price and analysis from an {@link OASQuote}, and the
+     * OAS and its analysis from a {@link PriceQuote} on the same symbols, all value on that one lattice. For indexed
+     * or floating rate bonds, it must contain the
      * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
      *
      * ## Embedded Options
@@ -472,9 +484,9 @@ public interface Bond  extends Instrument<BondMarket> {
      * ## Discount Curve
      * The z-spread is to the curve the quote names: the {@link ZSpreadQuote#getDiscountCurveSymbol() discount curve}
      * of a {@link ZSpreadQuote} or an {@link OASQuote}, on which the z-spread is solved from the quote's price. A bond
-     * with options prices an {@code OASQuote} on its rate lattice, which is built from the market's curve and
-     * volatility, not the quote's. A quote that names no curve (a {@link PriceQuote}, a {@link YieldQuote} or a
-     * {@link SpreadQuote}) gives the z-spread to the discount curve of the quote's market, as
+     * with options prices an {@code OASQuote} on its rate lattice, on the curve and volatility the quote names, as
+     * {@link #priceFromOAS(OASQuote, Scenario)} does. A quote that names no curve (a {@link PriceQuote}, a
+     * {@link YieldQuote} or a {@link SpreadQuote}) gives the z-spread to the discount curve of the quote's market, as
      * {@link #zSpreadFromPrice(PriceQuote, Scenario)} does. The scenario must hold that curve.
      *
      * @param quote     The quote for the instrument in the market.
@@ -562,6 +574,15 @@ public interface Bond  extends Instrument<BondMarket> {
     /**
      * Calculates the OAS of the bond from a market quote and a market scenario.
      *
+     * ## Curve and Volatility
+     * For a bond with no options, a {@link ZSpreadQuote} or an {@link OASQuote} gives its own value, on no lattice.
+     * Otherwise the lattice is on the curve and volatility the quote names, and its market's where it names none: an
+     * {@code OASQuote}'s own curve and volatility, a {@code ZSpreadQuote}'s curve with the volatility of its market,
+     * and for a {@link PriceQuote}, a {@link YieldQuote} or a {@link SpreadQuote}, the discount curve and volatility of
+     * the quote's market, as {@link #oasFromPrice(PriceQuote, Scenario)} uses. A lattice the scenario holds is read
+     * under the quote's market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol} for that
+     * market's discount curve, and under the key of any other curve.
+     *
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
      * @return the option adjusted spread (OAS).
@@ -570,11 +591,14 @@ public interface Bond  extends Instrument<BondMarket> {
     double oasFromQuote(Quote quote, Scenario scenario);
 
     /**
-     * Calculates the z-spread of the bond from a market quote and a market scenario.
+     * Analyzes the OAS of the bond from a market quote and a market scenario. The lattice is chosen as for
+     * {@link #oasFromQuote(Quote, Scenario)}; for a bond with no options, the analysis of an {@link OASQuote} is its
+     * z-spread analysis on the curve the quote names, and carries the volatility the quote names when the scenario
+     * holds it.
      *
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
-     * @return the z-spread analysis.
+     * @return the OAS analysis.
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     OASAnalysis oasAnalysisFromQuote(Quote quote, Scenario scenario);
@@ -585,11 +609,14 @@ public interface Bond  extends Instrument<BondMarket> {
      *
      * ## Scenario Requirements
      * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on, under
-     * the market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}, starting on the quote's
-     * settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of volatilities from which the bond
-     * builds one, rooted at that date. The present value, price and analysis from an OAS, and the OAS and its
-     * analysis from a price, all value on that one lattice. For indexed or floating rate bonds, it must contain the
+     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
+     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
+     * volatilities from which the bond builds one, rooted at that date. A price quote names no curve or volatility, so
+     * they are the discount curve and volatility of the quote's market ({@link BondMarket#getDiscountCurveSymbol()},
+     * {@link BondMarket#getVolatilitySymbol()}), and the lattice is held under that market's
+     * {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}. The OAS and its analysis from a price,
+     * and the present value, price and analysis from an {@link OASQuote} that names the same curve and volatility, all
+     * value on that one lattice. For indexed or floating rate bonds, it must contain the
      * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
      *
      * ## Embedded Options
@@ -612,11 +639,14 @@ public interface Bond  extends Instrument<BondMarket> {
      *
      * ## Scenario Requirements
      * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on, under
-     * the market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}, starting on the quote's
-     * settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of volatilities from which the bond
-     * builds one, rooted at that date. The present value, price and analysis from an OAS, and the OAS and its
-     * analysis from a price, all value on that one lattice. For indexed or floating rate bonds, it must contain the
+     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
+     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
+     * volatilities from which the bond builds one, rooted at that date. A price quote names no curve or volatility, so
+     * they are the discount curve and volatility of the quote's market ({@link BondMarket#getDiscountCurveSymbol()},
+     * {@link BondMarket#getVolatilitySymbol()}), and the lattice is held under that market's
+     * {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}. The OAS and its analysis from a price,
+     * and the present value, price and analysis from an {@link OASQuote} that names the same curve and volatility, all
+     * value on that one lattice. For indexed or floating rate bonds, it must contain the
      * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
      *
      * ## Embedded Options
