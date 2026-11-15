@@ -10,6 +10,7 @@ import com.soliscode.quant.calc.BondAnalysis;
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.calc.CashflowOASCalculations;
+import com.soliscode.quant.calc.CashflowYieldToWorstCalculations;
 import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.calc.OASAnalysis;
 import com.soliscode.quant.calc.YieldAnalysis;
@@ -350,6 +351,100 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             }
             default -> throw new QuoteTypeNotSupported(quote);
         };
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // Calculations: Yield to Worst
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /**
+     * {@inheritDoc}
+     * The bond's cash flows are priced to each redemption by the cash-flow present value, discounted to the date the
+     * market convention chooses (F-006 design section 12.4).
+     */
+    @Override
+    public double priceFromYieldToWorst(final YieldQuote quote, final Scenario scenario) {
+        return CashflowYieldToWorstCalculations.priceFromYieldToWorst(getCashflows(), quote.getValue(),
+                yieldBasisOf(quote), quote.getTradeDate(), quote.getSettleDate(), getPriceConvention(), getOptions(),
+                scenario, discountTo());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public YieldAnalysis priceAnalysisFromYieldToWorst(final YieldQuote quote, final Scenario scenario) {
+        return CashflowYieldToWorstCalculations.priceFromYieldToWorstAnalysis(getCashflows(), quote.getValue(),
+                yieldBasisOf(quote), quote.getTradeDate(), quote.getSettleDate(), getPriceConvention(), getOptions(),
+                scenario, discountTo());
+    }
+
+    /**
+     * {@inheritDoc}
+     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
+     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
+     * closed form (F-006 design 10.4).
+     */
+    @Override
+    public double yieldToWorstFromPrice(final PriceQuote quote, final Scenario scenario) {
+        return marketYieldSolverConfig()
+                .map(config -> yieldToWorstFromPrice(quote, scenario, config))
+                .orElseGet(() -> CashflowYieldToWorstCalculations.yieldToWorstFromPrice(getCashflows(),
+                        quote.getValue(), getYieldBasis(), quote.getTradeDate(), quote.getSettleDate(),
+                        getPriceConvention(), getOptions(), scenario, discountTo()));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public double yieldToWorstFromPrice(final PriceQuote quote, final Scenario scenario,
+            final SolverConfig solverConfig) {
+        return CashflowYieldToWorstCalculations.yieldToWorstFromPrice(getCashflows(), quote.getValue(),
+                getYieldBasis(), quote.getTradeDate(), quote.getSettleDate(), getPriceConvention(), getOptions(),
+                scenario, solverConfig, discountTo());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public double yieldToWorstFromPrice(final PriceQuote quote, final InterestRateBasis basis,
+            final Scenario scenario) {
+        final InterestRateBasis given = Objects.requireNonNull(basis, "basis");
+        return marketYieldSolverConfig()
+                .map(config -> CashflowYieldToWorstCalculations.yieldToWorstFromPrice(getCashflows(),
+                        quote.getValue(), given, quote.getTradeDate(), quote.getSettleDate(), getPriceConvention(),
+                        getOptions(), scenario, config, discountTo()))
+                .orElseGet(() -> CashflowYieldToWorstCalculations.yieldToWorstFromPrice(getCashflows(),
+                        quote.getValue(), given, quote.getTradeDate(), quote.getSettleDate(), getPriceConvention(),
+                        getOptions(), scenario, discountTo()));
+    }
+
+    /**
+     * {@inheritDoc}
+     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
+     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
+     * closed form (F-006 design 10.4).
+     */
+    @Override
+    public YieldAnalysis yieldToWorstAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
+        return marketYieldSolverConfig()
+                .map(config -> yieldToWorstAnalysisFromPrice(quote, scenario, config))
+                .orElseGet(() -> CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(getCashflows(),
+                        quote.getValue(), getYieldBasis(), quote.getTradeDate(), quote.getSettleDate(),
+                        getPriceConvention(), getOptions(), scenario, discountTo()));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public YieldAnalysis yieldToWorstAnalysisFromPrice(final PriceQuote quote, final Scenario scenario,
+            final SolverConfig solverConfig) {
+        return CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(getCashflows(), quote.getValue(),
+                getYieldBasis(), quote.getTradeDate(), quote.getSettleDate(), getPriceConvention(), getOptions(),
+                scenario, solverConfig, discountTo());
     }
 
     // ----------------------------------------------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 How each rule of [requirements.md](requirements.md) is carried by the parts of the library's calculation, so that the calculation knows nothing about the kind of bond or market. Paths are under `quant-analytics/src/main/java/com/soliscode/quant/`.
 
-Status: Built (#43); section 10 Built (#44); section 11 Built (#45). Section 8 lists what of the earlier version on `main`, built by #29, this replaces. Where the design left a choice open, the build's readings are marked *Built reading*.
+Status: Built (#43); section 10 Built (#44); section 11 Built (#45); section 12 Built (#49). Section 8 lists what of the earlier version on `main`, built by #29, this replaces. Where the design left a choice open, the build's readings are marked *Built reading*.
 
 ## 1. The calculation, as it stood
 
@@ -149,7 +149,7 @@ Per requirements R-23. Each part has its own tests: the coupon-period day count 
 
 ## 8. What this replaces
 
-Removed: `instrument/MarketYields.java`; the package `calc/convention` (`YieldConvention`, `StreetConvention`, `MsrbConvention`, `TreasuryAuctionConvention`, `TreasuryBills`, `PeriodicPricer`, `DayBasis`, `CouponTerms`, `CouponGrid`, `YieldToWorst`, `Redemption`, `YieldResult`, `YieldNotFoundException`); `BondMarket.getYieldConvention` and its builder setters; every branch in the bonds' yield, price and accrued methods that chose between the engines; `InterestAtMaturityBondYieldCalculations` (its bonds go through the cash-flow present value). The G-33(d) rounding moves to its own class. `USCorporateBondMarket`, `USAgencyBondMarket` and `EmbeddedPrerefunding` stay. `CashflowYieldToWorstCalculations` stays as it is: no bond uses it, and removing it would take away a calculation a caller can use. The earlier version's tests are replaced by section 7's; Appendix B I.D's tests (`FixedCouponBondScheduleTest`) stay.
+Removed: `instrument/MarketYields.java`; the package `calc/convention` (`YieldConvention`, `StreetConvention`, `MsrbConvention`, `TreasuryAuctionConvention`, `TreasuryBills`, `PeriodicPricer`, `DayBasis`, `CouponTerms`, `CouponGrid`, `YieldToWorst`, `Redemption`, `YieldResult`, `YieldNotFoundException`); `BondMarket.getYieldConvention` and its builder setters; every branch in the bonds' yield, price and accrued methods that chose between the engines; `InterestAtMaturityBondYieldCalculations` (its bonds go through the cash-flow present value). The G-33(d) rounding moves to its own class. `USCorporateBondMarket`, `USAgencyBondMarket` and `EmbeddedPrerefunding` stay. `CashflowYieldToWorstCalculations` stays: removing it would take away a calculation a caller can use. No bond used it until section 12 (#49), which brings it up to this feature's conventions. The earlier version's tests are replaced by section 7's; Appendix B I.D's tests (`FixedCouponBondScheduleTest`) stay.
 
 ## 9. The user's answers to the design's questions (2026-11-10)
 
@@ -331,3 +331,122 @@ Figures are worked by hand outside the code; prices and yields to 1e-10, the con
   - the interest-at-maturity bond at 4.5%: P = (100 + I) v^(2t) − AI, t from 5 October 2028 to 5 July 2029, I = 100((1.02)^(2 t_I) − 1) with t_I from 5 July 2028 to 4 July 2029, unchanged by the adjustment, and AI = 100((1.02)^(2 t_A) − 1) with t_A to 5 October 2028 (`FixedCoupon.AmountRule.COMPOUNDED` on the coupon basis).
 - **A date adjustment set** (`NONE`) pays on the holiday; a builder made from a bond keeps the bond's date adjustment; and a builder made from a default-market bond with `setMarket` to the municipal market takes `FOLLOWING`.
 - **No time to the payment.** In the default market with `PRECEDING` and the Federal Reserve calendar, a zero due Saturday 30 June 2029, paid Friday 29 June, settled 29 June: its price is 100 (a factor of 1 under `PAYMENT_DATE`); its yield from 99 is refused with `NoBracketingException`, not NaN.
+
+## 12. `Bond` offers yield to worst (#49)
+
+Built (#49). Until #49 `CashflowYieldToWorstCalculations` computed yield to worst, but no bond called it, and it lagged the conventions the bonds' yields follow (sections 2 and 3). It discounted every redemption with the yield basis, never its final-period basis (3.2), and always to the payment date (3.4). It solved with a fixed `DEFAULT_YIELD_SOLVER_CONFIG` (3.7), priced on `Scenario.empty()`, had no period grid for a zero (3.6), and paid no interest accrued to a call between coupon dates (3.3, R-06). A certain redemption (3.5) was one candidate among others, so a prerefunded bond could be priced to maturity, after the redemption that is certain. The user's decision (#49, 2026-11-15): `Bond`'s yield to worst goes through `CashflowYieldToWorstCalculations`, brought up to this feature's conventions.
+
+### 12.1 The definition
+
+Yield to worst is the lowest of the yields to each date the issuer may redeem the bond in whole and to maturity, and the price from a yield to worst is the lowest of the prices to those redemptions. The sources:
+- G-15's "lower of call or maturity" (sources.md, G-15(a)(i)(A)(5));
+- FINRA's "the lower of yield to call (if the bond is callable) or yield to maturity, or so-called "yield-to-worst"" (sources.md, Regulatory Notice 08-52);
+- IFT's "Yield is calculated for every scenario. The lowest yield is called the yield-to-worst" (sources.md, the example of 12.6).
+
+**The redemptions** are listed as the walk lists them:
+- each evaluation of `EmbeddedOption.remainingEvaluations(options, tradeDate, ONLY_OPTIMAL_CALLS)` dated after settlement whose option is not certain. These are the in-whole calls (`EmbeddedFullCallOption`), remaining and not defeased, each on its exercise dates after notice and notice after trade (3.5, D-6), an American call on its earliest date;
+- maturity.
+
+In-part calls and puts are not redemptions to worst, as in G-15(c)'s pricing calls. A certain redemption is not a choice: it is on every path. The calculation takes no option convention: yield to worst fixes which redemptions are tried, so the bond's own convention is not read.
+
+### 12.2 One redemption, valued by the walk
+
+The price to a redemption is the present value walk (`CashflowPresentValueCalculations` through `CashflowYieldCalculations`, or `DiscountBondYieldCalculations` for a zero), with an option set that forces it:
+- **To an exercise date d of a call:** the options are a new `EmbeddedFullCallOption` at the call's price (`getPrice()`), European on d with no notice and not defeased, followed by every certain redemption of the bond, valued under `OptionConventions.FIRST_CALL`. It gives the new call `ALWAYS`, includes no other call, and the certain redemptions are exercised whatever it says. A subclass of `EmbeddedFullCallOption` of a caller's own is redeemed at its price as a plain full call, as before; only certain redemptions keep their own type.
+- **To maturity:** the options are the certain redemptions of the bond alone, under `ALL_NEVER`.
+
+So each redemption takes every rule the walk applies:
+- the final-period basis of a stream whose final period holds settlement, to the call as to maturity (3.2);
+- the coupon accrued to a call between coupon dates, paid with it (3.3, R-06); a call on a coupon date pays that coupon in full;
+- an interest-at-maturity bond's interest accrued to the call;
+- the date discounted to (3.4);
+- the notional outstanding, and a call on a principal payment's date (#47, #50);
+- the scenario and the settlement cut-off (2, #46);
+- for a zero, its period dates (3.6) and its maturity's scheduled date (11.2).
+
+A certain redemption before d is exercised first, as in the walk (D-5), so a redemption after it prices to it, and maturity after it is not reached. No rule is copied: the walk is the one statement of them.
+
+**Price from yield to worst** is the lowest price over the redemptions at the yield. Its analysis is the walk's `YieldAnalysis` for that redemption, whose `getPriceToDate()` and `getRedemptionPrice()` name it.
+
+**Yield to worst from price** is the yield at which the lowest price over the redemptions is the price given, solved once. Each price falls as the yield rises, so the lowest price does too, and its yield is the lowest of the yields to each redemption (3.5).
+- **One solve.** The function solved is P(y) = min over redemptions of P_r(y), whose derivative is the derivative of the redemption that is lowest at y. The solver configuration bounds it, as the walk's yield is bounded. A redemption whose yield lies outside the bounds does not refuse the yield to worst: the solve refuses (`NoBracketingException`) only when the yield to worst itself lies outside them, as `yieldFromPrice` under `ONLY_OPTIMAL_CALLS` does. `TooManyEvaluationsException` propagates, as there.
+- **No call.** With no redemption but maturity, the yield is `yieldFromPrice`'s to maturity with no options but the certain redemptions, its closed form for one payment left included (10.4).
+- **The analysis** is the price analysis at that yield.
+
+**Ties.** Where two redemptions give the same lowest price, the later is reported (D-5), as the walk reports it. The old calculation reported the earlier.
+
+### 12.3 The calculation's API
+
+`CashflowYieldToWorstCalculations` gains the forms of `CashflowYieldCalculations`, as that class's description sets them out ("Discount functions and the date discounted to"):
+- **Cash flows, with the conventions:**
+  - `priceFromYieldToWorst` and `priceFromYieldToWorstAnalysis(cashflows, yield, yieldBasis, tradeDate, settleDate, priceConvention, options, scenario, discountTo)`;
+  - `yieldToWorstFromPrice` and `yieldToWorstFromPriceAnalysis(cashflows, price, yieldBasis, tradeDate, settleDate, priceConvention, options, scenario, discountTo)`, each with an overload that takes a `SolverConfig` after `scenario`.
+
+  The form without a `SolverConfig` solves with the default configuration and bounds no closed form, as `CashflowYieldCalculations` does.
+- **A zero:** the same four, with a `SolverConfig` overload of each that solves. They take the parameters of `DiscountBondYieldCalculations`' redemption form (11.2), in its order: `(redemption, discountTo, notional, yield or price, yieldBasis, tradeDate, settleDate, periodDates, options)`.
+- **The existing four** keep their signatures and are the calculation as it was before F-006, as `CashflowYieldCalculations`' forms without `discountTo` are: the yield basis with no final-period basis, payment dates, `Scenario.empty()`, and `DEFAULT_YIELD_SOLVER_CONFIG` given, so a closed-form yield is bounded by it. They go through 12.2 as well.
+
+Each new method refuses a null argument with a `NullPointerException` naming it. A yield with no cash flow remaining after settlement is refused with `IllegalArgumentException` (#54).
+
+### 12.4 `Bond`'s API
+
+Beside each yield-to-maturity method, `Bond` gains its yield-to-worst form, as an abstract method. `AbstractBond` implements it on `getCashflows()` with `discountTo()`, for `FixedCouponBond`, `InterestAtMaturityBond` and their subclasses (`MunicipalNote`). `ZeroCouponBond` overrides it, as `final` as its yield methods, on its principal, `discountTo()` and period dates, for itself and `MunicipalZeroCouponBond`. A class outside the library that implements `Bond` must add the methods.
+
+| Yield to maturity | Yield to worst |
+|---|---|
+| `priceFromYield(YieldQuote, Scenario)` | `priceFromYieldToWorst(YieldQuote, Scenario)` |
+| `priceAnalysisFromYield(YieldQuote, Scenario)` | `priceAnalysisFromYieldToWorst(YieldQuote, Scenario)` |
+| `yieldFromPrice(PriceQuote, Scenario)` | `yieldToWorstFromPrice(PriceQuote, Scenario)` |
+| `yieldFromPrice(PriceQuote, Scenario, SolverConfig)` | `yieldToWorstFromPrice(PriceQuote, Scenario, SolverConfig)` |
+| `yieldFromPrice(PriceQuote, InterestRateBasis, Scenario)` | `yieldToWorstFromPrice(PriceQuote, InterestRateBasis, Scenario)` |
+| `yieldAnalysisFromPrice(PriceQuote, Scenario)` | `yieldToWorstAnalysisFromPrice(PriceQuote, Scenario)` |
+| `yieldAnalysisFromPrice(PriceQuote, Scenario, SolverConfig)` | `yieldToWorstAnalysisFromPrice(PriceQuote, Scenario, SolverConfig)` |
+
+Each passes what its yield-to-maturity method passes, with the bond's options:
+- the quote's trade and settlement dates and value;
+- the yield basis: the quote's where a `YieldQuote` names one, else the bond's (`yieldBasisOf`); the caller's in the basis overload;
+- the solver configuration: the caller's, else the market convention's, else the default with no bound on a closed form (10.4);
+- for a coupon or interest-at-maturity bond, the cash flows, price convention, scenario and the date discounted to;
+- for a zero, its principal, notional, period dates and the date discounted to.
+
+Only the option convention differs, as 12.1 says. A bond without options has no redemption but maturity, so its yield to worst is its yield to maturity.
+
+### 12.5 Results that change
+
+For the existing four methods of `CashflowYieldToWorstCalculations`:
+- **A call between coupon dates** is paid with the coupon accrued to it (R-06), where it was paid without. A call on a coupon date is paid that coupon, discounted to the call date.
+- **A callable interest-at-maturity bond's** call pays the interest accrued since issue, where it paid none.
+- **A coupon scheduled on a call date and paid after it** is discounted to the call date, the walk's exercise, where it was discounted to its payment date.
+- **An exercise date after the last remaining payment** is not a redemption, as in the walk.
+- **A schedule with no principal payment** is priced, where `finalRedemption().get()` threw `NoSuchElementException`.
+- **A certain redemption** (prerefunding, mandatory tender) is priced to, never maturity or a call after it.
+- **A yield** is refused only when the yield to worst lies outside the solver's bounds, where any redemption's yield outside them refused it. With one payment left and no call, it is the closed form (10.4), where it was solved, within the solver's accuracy of it.
+- **On a tie** the later redemption is reported (D-5), where the earlier was.
+
+Otherwise their results are unchanged, a solved yield within the solver's accuracy: the yield to worst is one solve of the lowest price, where it was the lowest of separate solves. **Added:** the methods of 12.3 and 12.4; the abstract methods on `Bond` that an outside implementation must add.
+
+Each goes in `RELEASES.md`.
+
+### 12.6 Tests
+
+Expected figures are worked in Python `decimal` from the periodic formula of SSCM and G-33(b), outside the code, and checked to 1e-10. The published figures are checked at their own rounding.
+
+- **The published example.** IFT, *Introduction to Fixed Income Valuation*, Level I notes, part 4 (sources.md). A 5% semiannual bond with 4 years to maturity at 101.75, callable at the end of year 2 at 102.50, of year 3 at 101.50 and of year 4 at 100. IFT gives:
+  - the yield to the first call, 2.6342% a half-year, 5.2684% a year;
+  - to the second call, 4.84%;
+  - to maturity, 4.52%;
+  - yield to worst 4.52%, to maturity.
+
+  The bond is settled on a coupon date (no accrued interest), on 30/360. Tolerances are in decimal yield (0.01 is 1%). The test checks the yield to worst and its redemption (maturity, at 100) to 5e-5. It checks each yield to a call through `yieldFromPrice` on the bond with that call alone under `FIRST_CALL`: the first to 5e-7 a half-year (IFT's 2.6342 is rounded; Python gives 2.634154%), the second to 5e-5. All are also checked against Python's 5.268308%, 4.836919% and 4.516879% to 1e-10.
+- **A call is worst.** The same bond at 112: the first call, at 0.230540%; and the price from 2% to the first call, 108.255399. The analysis names the call's date and 102.50.
+- **A certain redemption.** The same bond, its calls kept, prerefunded at the end of year 3 at 101.50. At 6% it prices to the prerefunding (98.547631), not to maturity (96.490154, which the old calculation gave), and its analysis names it.
+- **A call between coupon dates** pays its accrued coupon (R-06). *Built:* a call on a principal payment's date redeeming the notional before it (a sinking-fund date) is `YieldToWorstNotionalTest`'s (#47), which runs through 12.2.
+- **The final period to a call, and notice.** *Built:* one case, an American call in the municipal market tried on its earliest date after notice and notice after trade (D-6), in the final period of its stream, so the stream to it takes the final-period basis, with the coupon accrued to it.
+- **Every bond type.** `FixedCouponBond`, `InterestAtMaturityBond`, `ZeroCouponBond`, `MunicipalNote` and `MunicipalZeroCouponBond`:
+  - without options, in the default market and the US municipal market (`SCHEDULED_DATE`, a final-period basis), settled in the final period and before it: yield to worst equals yield to maturity in all four methods and their analyses, to 1e-10;
+  - with calls: a callable zero with a call between quasi-coupon dates, against Python figures; and, since `InterestAtMaturityBond` takes no options, an interest-at-maturity note's cash flows with a call, through the calculation.
+- **Agreement with the walk.** For a bond with several calls, `yieldToWorstFromPrice` and the price from yield to worst equal `yieldFromPrice` and `priceFromYield` under `ONLY_OPTIMAL_CALLS` (3.5). This is a cross-check, not an independent source.
+- **The conventions reach yield to worst:**
+  - the solver configuration: bounds that exclude the yield to worst give `NoBracketingException`; a deep-discount bond with a near call whose yield is above the bounds still gives the yield to worst;
+  - the basis overload, and a `YieldQuote` that names a basis;
+  - the date discounted to.

@@ -797,3 +797,15 @@ No price/yield formula for STRIPS or any zero-coupon security appears anywhere i
 > Odd short first coupon: the first coupon is prorated, 100·(C/f)·(days in odd period / E). Discount it using the fractional period DSC/E.
 > Odd long first coupon: split the period into "quasi-coupon" periods. Accrue across each one, and discount the long coupon over the combined fraction.
 > Odd last period: treat it as a fractional final period. The final cash flow is RV plus the prorated coupon, discounted with simple interest if settlement falls within that period.
+
+## IFT, yield to worst (read 2026-11-15, #49)
+
+IFT Notes for Level I CFA Program, *LM03 Introduction to Fixed Income Valuation*, part 4 (https://ift.world/booklets/fixed-income-introduction-to-fixed-income-valuation-part4/), verbatim:
+
+> "Calculation of yield-to-call is the same as YTM where N = number of periods to call date and FV= call price."
+> "Yield is calculated for every scenario. The lowest yield is called the yield-to-worst."
+> "A bond with 4 years remaining until maturity is currently trading for 101.75 per 100 of par value. The bond offers a 5% coupon rate with interest paid semiannually. The bond is first callable in 2 years and is callable after that date on coupon dates according to the following schedule:" End of Year 2, 102.50; End of Year 3, 101.50; End of Year 4, 100.00.
+> "PV = -101.75, FV = 102.5, N = 4, PMT = 2.5, CPT I/Y = 2.6342." "(2.6342 × 2 = 5.2684)"
+> "The yield-to-worst is 4.52%." "Yield-to-first-call = 5.27%, Yield-to-second-call = 4.84%, and Yield to maturity = 4.52%."
+
+Worked again in Python `decimal` (#49): 5.268308%, 4.836919%, 4.516879%.

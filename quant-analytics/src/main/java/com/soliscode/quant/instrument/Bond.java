@@ -484,6 +484,136 @@ public interface Bond  extends Instrument<BondMarket> {
     double yieldFromPrice(PriceQuote quote, InterestRateBasis basis, Scenario scenario);
 
     // ----------------------------------------------------------------------------------------------------------------
+    // Calculations: Yield to Worst
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /**
+     * Calculate the price from the yield to worst for a trade date: the lowest of the prices to each date on which the
+     * issuer may call the bond in whole and to maturity, at the quote's yield. This is MSRB Rule G-15's lower of call
+     * or maturity (G-15(a)(i)(A)(5)) and FINRA's "the lower of yield to call (if the bond is callable) or yield to
+     * maturity, or so-called "yield-to-worst"" (Regulatory Notice 08-52), as
+     * {@link com.soliscode.quant.calc.CashflowYieldToWorstCalculations} computes it (F-006 design section 12).
+     *
+     * ## Embedded Options
+     * The redemptions tried are each exercise date after settlement of an in-whole call
+     * ({@link com.soliscode.quant.option.EmbeddedFullCallOption}) and maturity; a certain redemption (a pre-refunding
+     * or a mandatory tender) is on every path. The bond's {@link OptionConvention} is not read: yield to worst fixes
+     * which redemptions are tried. A bond without options is priced to maturity, as
+     * {@link #priceFromYield(YieldQuote, Scenario)} prices it.
+     *
+     * ## The conventions
+     * Each redemption is priced as {@link #priceFromYield(YieldQuote, Scenario)} prices: with the bond's cash flows,
+     * price convention and market convention, and the yield basis the quote names
+     * ({@link YieldQuote#getBasis()}), else the bond's.
+     *
+     * @param quote    The yield quote for the instrument in the market, a yield to worst.
+     * @param scenario The market scenario to use.
+     * @return The price of the bond at the time of the trade.
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    double priceFromYieldToWorst(YieldQuote quote, Scenario scenario);
+
+    /**
+     * Analyze the price from the yield to worst for a trade date, as {@link #priceFromYieldToWorst(YieldQuote,
+     * Scenario)} prices it (MSRB Rule G-15's lower of call or maturity, F-006 design section 12). The analysis's
+     * redemption ({@link YieldAnalysis#getPriceToDate()}, {@link YieldAnalysis#getRedemptionPrice()}) is the one that
+     * sets the worst; where two give the same price, the later.
+     *
+     * @param quote    The yield quote for the instrument in the market, a yield to worst.
+     * @param scenario The market scenario to use.
+     * @return An analysis object that contains related measures in addition to the price and yield.
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    YieldAnalysis priceAnalysisFromYieldToWorst(YieldQuote quote, Scenario scenario);
+
+    /**
+     * Calculate the yield to worst from the price for a trade date: the lowest of the yields to each date on which the
+     * issuer may call the bond in whole and to maturity. This is MSRB Rule G-15's lower of call or maturity
+     * (G-15(a)(i)(A)(5)) and FINRA's "the lower of yield to call (if the bond is callable) or yield to maturity, or
+     * so-called "yield-to-worst"" (Regulatory Notice 08-52), as
+     * {@link com.soliscode.quant.calc.CashflowYieldToWorstCalculations} computes it (F-006 design section 12).
+     *
+     * ## Embedded Options
+     * The redemptions are those of {@link #priceFromYieldToWorst(YieldQuote, Scenario)}; the bond's
+     * {@link OptionConvention} is not read. A bond without options gives its yield to maturity, as
+     * {@link #yieldFromPrice(PriceQuote, Scenario)} gives it.
+     *
+     * ## The conventions
+     * The yield is solved as {@link #yieldFromPrice(PriceQuote, Scenario)} solves it: in the bond's yield basis,
+     * with its cash flows, price convention and market convention, and the market convention's solver
+     * configuration, or the default where it sets none. A yield to worst that no yield within the bounds gives is
+     * refused with the solver's {@code NoBracketingException}; a redemption whose own yield lies outside them is not.
+     *
+     * @param quote    The quote for the instrument in the market.
+     * @param scenario The market scenario to use.
+     * @return The yield to worst of the bond at the time of the trade.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    double yieldToWorstFromPrice(PriceQuote quote, Scenario scenario);
+
+    /**
+     * Calculate the yield to worst from the price for a trade date, as
+     * {@link #yieldToWorstFromPrice(PriceQuote, Scenario)} does (MSRB Rule G-15's lower of call or maturity, F-006
+     * design section 12), solved within the accuracy, evaluations and bounds of the caller's solver configuration in
+     * place of the market's.
+     *
+     * @param quote        The quote for the instrument in the market.
+     * @param scenario     The market scenario to use.
+     * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
+     * @return The yield to worst of the bond at the time of the trade.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    double yieldToWorstFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
+
+    /**
+     * Calculate the yield to worst from the price for a trade date stated in a basis other than the bond's own, as
+     * {@link #yieldFromPrice(PriceQuote, InterestRateBasis, Scenario)} states a yield to maturity, with the
+     * redemptions of {@link #yieldToWorstFromPrice(PriceQuote, Scenario)} (MSRB Rule G-15's lower of call or
+     * maturity, F-006 design section 12).
+     *
+     * @param quote    The quote for the instrument in the market.
+     * @param basis    The basis the yield is stated in.
+     * @param scenario The market scenario to use.
+     * @return The yield to worst of the bond, in the basis, at the time of the trade.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
+     * @throws NullPointerException if {@code basis} is {@code null}.
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    double yieldToWorstFromPrice(PriceQuote quote, InterestRateBasis basis, Scenario scenario);
+
+    /**
+     * Calculate the yield to worst from the price for a trade date, as
+     * {@link #yieldToWorstFromPrice(PriceQuote, Scenario)} does (MSRB Rule G-15's lower of call or maturity, F-006
+     * design section 12), and its related measures. The analysis's redemption ({@link YieldAnalysis#getPriceToDate()},
+     * {@link YieldAnalysis#getRedemptionPrice()}) is the one that sets the worst; where two give the same price, the
+     * later.
+     *
+     * @param quote    The quote for the instrument in the market.
+     * @param scenario The market scenario to use.
+     * @return An analysis object that contains related measures in addition to the price and yield.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    YieldAnalysis yieldToWorstAnalysisFromPrice(PriceQuote quote, Scenario scenario);
+
+    /**
+     * Calculate the yield to worst and its related measures from the price for a trade date, as
+     * {@link #yieldToWorstAnalysisFromPrice(PriceQuote, Scenario)} does (MSRB Rule G-15's lower of call or maturity,
+     * F-006 design section 12), solved within the accuracy, evaluations and bounds of the caller's solver
+     * configuration in place of the market's.
+     *
+     * @param quote        The quote for the instrument in the market.
+     * @param scenario     The market scenario to use.
+     * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
+     * @return An analysis object that contains related measures in addition to the price and yield.
+     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    YieldAnalysis yieldToWorstAnalysisFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
+
+    // ----------------------------------------------------------------------------------------------------------------
     // Calculations: Z-Spread
     // ----------------------------------------------------------------------------------------------------------------
 
