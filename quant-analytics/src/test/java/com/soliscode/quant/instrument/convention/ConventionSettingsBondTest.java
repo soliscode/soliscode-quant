@@ -663,9 +663,10 @@ class ConventionSettingsBondTest {
         // less a simple yield on Actual/365 Fixed, and a longer zero annual compounding over annual quasi-coupon
         // periods of 30E/360 counted back from maturity, neither being the market's default yield basis (Actual/
         // Actual ISDA, semiannual). Worked outside the code:
-        //   a bill issued 1 February 2026, due 1 November 2026, settled 2 March 2026, 244 days to maturity:
-        //   P = 100/(1 + 0.03 * 244/365) = 98.03394929093253 at 3%, and from 98, y = (100/98 - 1)(365/244) =
-        //   0.030528604884576782;
+        //   a bill issued 1 February 2026, due Sunday 1 November 2026 and paid Monday 2 November (the market's
+        //   default FOLLOWING), discounted to the payment date (the default PAYMENT_DATE; F-006 design 11.2), settled
+        //   2 March 2026, 245 days to payment: P = 100/(1 + 0.03 * 245/365) = 98.02605075869478 at 3%, and from 98,
+        //   y = (100/98 - 1)(365/245) = 0.030403998334027522;
         //   a zero, 15 March 2025 to 15 March 2030, settled 21 June 2027, 96 days (30E/360) into the quasi-coupon
         //   year from 15 March 2027: P = 100 v^(2 + 264/360), v = 1/1.035, = 91.02549386347449 at 3.5%.
         final BondMarket market = CustomBondMarket.builder()
@@ -690,9 +691,9 @@ class ConventionSettingsBondTest {
             .setOfferingYield(0.03)
             .build();
         final LocalDate billSettle = LocalDate.of(2026, 3, 2);
-        assertEquals(98.03394929093253, bill.priceFromYield(yieldQuote(0.03, billSettle, market), Scenario.empty()),
+        assertEquals(98.02605075869478, bill.priceFromYield(yieldQuote(0.03, billSettle, market), Scenario.empty()),
             PRICE_TOLERANCE);
-        assertEquals(0.030528604884576782, bill.yieldFromPrice(priceQuote(98.0, billSettle, market),
+        assertEquals(0.030403998334027522, bill.yieldFromPrice(priceQuote(98.0, billSettle, market),
             Scenario.empty()), YIELD_TOLERANCE);
 
         final ZeroCouponBond zero = ZeroCouponBond.newBuilder()

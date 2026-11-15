@@ -1,6 +1,7 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -35,6 +36,7 @@ import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
 
@@ -636,6 +638,30 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
     @Override
     public boolean hasOptions() {
         return !getOptions().isEmpty();
+    }
+
+    /**
+     * The date a payment scheduled on a date is paid on: the date adjusted by the date adjustment on the bond's
+     * payment calendar, which is its calendar, or its market's payment calendar
+     * ({@link BondMarket#getDefaultPaymentCalendar()}) when its calendar is the market's default calendar, as a
+     * fixed-coupon bond's payments are (31 CFR 356.30(a); F-006 design section 11.1).
+     *
+     * @param market         The bond's market.
+     * @param calendar       The bond's calendar.
+     * @param dateAdjustment The bond's date adjustment.
+     * @param scheduledDate  The date the payment is scheduled for.
+     * @return the payment date.
+     * @throws NullPointerException if an argument is {@code null}.
+     */
+    protected static LocalDate paymentDate(final BondMarket market, final Calendar calendar,
+            final DateAdjustment dateAdjustment, final LocalDate scheduledDate) {
+        Objects.requireNonNull(market, "market");
+        Objects.requireNonNull(calendar, "calendar");
+        Objects.requireNonNull(dateAdjustment, "dateAdjustment");
+        Objects.requireNonNull(scheduledDate, "scheduledDate");
+        final Calendar paymentCalendar = calendar.equals(market.getDefaultCalendar())
+                ? market.getDefaultPaymentCalendar() : calendar;
+        return dateAdjustment.adjust(scheduledDate, paymentCalendar);
     }
 
     /**

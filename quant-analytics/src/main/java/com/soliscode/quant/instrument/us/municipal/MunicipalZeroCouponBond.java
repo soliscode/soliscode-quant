@@ -14,6 +14,7 @@ import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
 
@@ -21,12 +22,12 @@ import com.soliscode.quant.time.daycount.DayCount;
 public class MunicipalZeroCouponBond extends ZeroCouponBond {
 
     MunicipalZeroCouponBond(final BondMarket market, final LocalDate firstSettlementDate,
-            final LocalDate maturityDate, final Calendar calendar,
+            final LocalDate maturityDate, final Calendar calendar, final DateAdjustment dateAdjustment,
             final Optional<InterestRateBasis> yieldBasis, final double notional, final double offeringYield,
             final double offeringPrice, final PriceConvention priceConvention, final List<EmbeddedOption> options,
             final OptionConvention optionStrategy) {
 
-            super(market, firstSettlementDate, maturityDate, calendar, yieldBasis, notional,
+            super(market, firstSettlementDate, maturityDate, calendar, dateAdjustment, yieldBasis, notional,
                     offeringYield, offeringPrice, priceConvention, options, optionStrategy);
     }
 
@@ -109,9 +110,11 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
             PriceConvention priceConvention = getPriceConvention().orElse(market.getDefaultPriceConvention());
             OptionConvention optionStrategy = getOptionConvention().orElse(market.getDefaultOptionConvention());
 
+            DateAdjustment dateAdjustment = getDateAdjustment().orElse(market.getDefaultDateAdjustment());
+
             List<EmbeddedOption> options = List.copyOf(getOptions());
 
-            return new MunicipalZeroCouponBond(market, firstSettleDate, maturityDate, calendar,
+            return new MunicipalZeroCouponBond(market, firstSettleDate, maturityDate, calendar, dateAdjustment,
                     yieldBasis, originalNotional, offeringYield, offeringPrice, priceConvention, options,
                     optionStrategy);
         }

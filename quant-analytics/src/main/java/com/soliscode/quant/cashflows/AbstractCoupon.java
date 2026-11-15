@@ -110,6 +110,24 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
     }
 
     /**
+     * The fields constructor for a coupon of a date range paid on a date of its own, such as its end date adjusted to
+     * a business day; otherwise as {@link #AbstractCoupon(InterestRate, LocalDate, LocalDate, Optional)}. Interest
+     * accrues between the start and end dates, and the coupon's scheduled date is its end date.
+     *
+     * @param accrualRateArg   The interest accrual rate for the coupon payment.
+     * @param startDateArg     The date that the interest starts accruing.
+     * @param endDateArg       The date that the interest stops accruing.
+     * @param paymentDateArg   The date that the coupon is paid.
+     * @param exCouponDateArg  The ex-coupon date for the coupon payment if one exists.
+     * @throws NullPointerException if {@code paymentDateArg} is {@code null}.
+     */
+    protected AbstractCoupon(final R accrualRateArg, final LocalDate startDateArg, final LocalDate endDateArg,
+            final LocalDate paymentDateArg, final Optional<LocalDate> exCouponDateArg) {
+        this(accrualRateArg, startDateArg, endDateArg, Objects.requireNonNull(paymentDateArg, "paymentDate"),
+            exCouponDateArg, accrualRateArg.getBasis().getDayCount(), false);
+    }
+
+    /**
      * The fields constructor for a coupon of a date range with an accrual day count of its own, by which its accrued
      * interest is counted; otherwise as {@link #AbstractCoupon(InterestRate, LocalDate, LocalDate, Optional)}. The
      * coupon is not a regular coupon period of a schedule.
@@ -129,6 +147,12 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
 
     private AbstractCoupon(final R accrualRateArg, final LocalDate startDateArg, final LocalDate endDateArg,
             final Optional<LocalDate> exCouponDateArg, final DayCount accrualDayCountArg, final boolean ownArg) {
+        this(accrualRateArg, startDateArg, endDateArg, endDateArg, exCouponDateArg, accrualDayCountArg, ownArg);
+    }
+
+    private AbstractCoupon(final R accrualRateArg, final LocalDate startDateArg, final LocalDate endDateArg,
+            final LocalDate paymentDateArg, final Optional<LocalDate> exCouponDateArg,
+            final DayCount accrualDayCountArg, final boolean ownArg) {
         this.accrualDayCount = accrualDayCountArg;
         this.ownAccrualDayCount = ownArg;
         this.regular = false;
@@ -136,7 +160,7 @@ public abstract class AbstractCoupon<R extends InterestRate> implements Interest
         this.accrualRate = accrualRateArg;
         this.startDate = startDateArg;
         this.endDate = endDateArg;
-        this.paymentDate = endDateArg;
+        this.paymentDate = paymentDateArg;
         this.refStartDate = startDateArg;
         this.refEndDate = endDateArg;
         this.exCouponDate = exCouponDateArg;

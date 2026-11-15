@@ -29,6 +29,7 @@ import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
 import com.soliscode.quant.time.daycount.IssueDateDayCount;
@@ -63,6 +64,9 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
     /** Whether the yield basis was given, rather than taken from the market's convention. */
     private final boolean yieldBasisGiven;
 
+    /** The date adjustment that moves the payment at maturity to a business day. */
+    private final DateAdjustment dateAdjustment;
+
     /**
      * The field constructor for the bond, with a yield basis given, which is used as given. This constructor should
      * not be called directly, and the {@link Builder} class should be used instead.
@@ -85,6 +89,34 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
                                           final PriceConvention priceConvention) {
         this(market, firstSettleDate, maturityDate, accrualRateArg, notional, calendar, Optional.of(yieldBasis),
                 offeringYield, offeringPrice, priceConvention);
+    }
+
+    /**
+     * The field constructor for the bond, with a yield basis given, which is used as given, paid at maturity on the
+     * date the date adjustment given moves it to (F-006 design section 11.1); otherwise as the constructor without
+     * it, which takes the market's default date adjustment. This constructor should not be called directly, and the
+     * {@link Builder} class should be used instead.
+     *
+     * @param market                Market the bonds trades in.
+     * @param firstSettleDate       Date the bond can settle after issuance.
+     * @param maturityDate          Date the bond matures and the final principal payment is scheduled.
+     * @param accrualRateArg        Interest accrual rate expressed as a decimal (e.g. 5% = 0.05).
+     * @param notional              Notional amount (face value) of the bond.
+     * @param calendar              Calendar used to define the business days for the market.
+     * @param dateAdjustmentArg     The date adjustment that moves the payment at maturity to a business day.
+     * @param yieldBasis            Basis used for computing the yield.
+     * @param offeringYield         Yield of the bond based upon it;s offering price.
+     * @param offeringPrice         Price at issuance.
+     * @param priceConvention       The convention used to quote the price of the bond.
+     * @throws NullPointerException if an argument is {@code null}.
+     */
+    public InterestAtMaturityBond(final BondMarket market, final LocalDate firstSettleDate,
+                                  final LocalDate maturityDate, final FixedRate accrualRateArg, final double notional,
+                                  final Calendar calendar, final DateAdjustment dateAdjustmentArg,
+                                  final InterestRateBasis yieldBasis, final double offeringYield,
+                                  final double offeringPrice, final PriceConvention priceConvention) {
+        this(market, firstSettleDate, maturityDate, accrualRateArg, notional, calendar, dateAdjustmentArg,
+                Optional.of(yieldBasis), offeringYield, offeringPrice, priceConvention);
     }
 
     /**
@@ -116,18 +148,55 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
                                   final Calendar calendar, final Optional<InterestRateBasis> yieldBasis,
                                   final double offeringYield, final double offeringPrice,
                                   final PriceConvention priceConvention) {
+        this(market, firstSettleDate, maturityDate, accrualRateArg, notional, calendar,
+                Objects.requireNonNull(market, "market").getDefaultDateAdjustment(), yieldBasis, offeringYield,
+                offeringPrice, priceConvention);
+    }
+
+    /**
+     * The field constructor for the bond, which takes its yield basis from its market's convention when none is given,
+     * as the constructor without a date adjustment does, and is paid at maturity on the maturity date adjusted by the
+     * date adjustment given on the bond's payment calendar: its calendar, or its market's payment calendar when its
+     * calendar is the market's default (F-006 design section 11.1). The interest accrues from the issue date to the
+     * maturity date, and it and the principal are scheduled on the maturity date; the market convention chooses which
+     * of their dates they are discounted to ({@link MarketConvention#getDiscountTo()}). This constructor should not be
+     * called directly, and the {@link Builder} class should be used instead.
+     *
+     * @param market                Market the bonds trades in.
+     * @param firstSettleDate       Date the bond can settle after issuance, its issue date.
+     * @param maturityDate          Date the bond matures and the final principal payment is scheduled.
+     * @param accrualRateArg        Interest accrual rate expressed as a decimal (e.g. 5% = 0.05).
+     * @param notional              Notional amount (face value) of the bond.
+     * @param calendar              Calendar used to define the business days for the market.
+     * @param dateAdjustmentArg     The date adjustment that moves the payment at maturity to a business day.
+     * @param yieldBasis            Basis used for computing the yield, or empty to take it from the market's
+     *                              convention.
+     * @param offeringYield         Yield of the bond based upon it;s offering price.
+     * @param offeringPrice         Price at issuance.
+     * @param priceConvention       The convention used to quote the price of the bond.
+     * @throws NullPointerException if an argument is {@code null}.
+     */
+    public InterestAtMaturityBond(final BondMarket market, final LocalDate firstSettleDate,
+                                  final LocalDate maturityDate, final FixedRate accrualRateArg, final double notional,
+                                  final Calendar calendar, final DateAdjustment dateAdjustmentArg,
+                                  final Optional<InterestRateBasis> yieldBasis, final double offeringYield,
+                                  final double offeringPrice, final PriceConvention priceConvention) {
         super(market, firstSettleDate, maturityDate, calendar,
                 interestAtMaturityBasis(market, firstSettleDate, accrualRateArg, yieldBasis), notional,
                 offeringYield, offeringPrice, priceConvention);
 
+        // The interest accrues to the maturity date, and it and the principal are paid on a business day.
+        final LocalDate paymentDate = paymentDate(market, calendar, dateAdjustmentArg, maturityDate);
         List<Cashflow> listOfCashflows = List.of(
-                new FixedCoupon(accrualRateArg, firstSettleDate, maturityDate, FixedCoupon.AmountRule.COMPOUNDED),
-                new FullPrincipalPayment(maturityDate)
+                new FixedCoupon(accrualRateArg, firstSettleDate, maturityDate, paymentDate,
+                        FixedCoupon.AmountRule.COMPOUNDED),
+                new FullPrincipalPayment(paymentDate, maturityDate)
             );
 
         this.accrualRate = accrualRateArg;
         this.cashflows = CashflowSchedule.of(listOfCashflows, getOriginalNotional());
         this.yieldBasisGiven = yieldBasis.isPresent();
+        this.dateAdjustment = dateAdjustmentArg;
     }
 
     // The yield basis given, or else the one the market's convention gives an interest-at-maturity bond; the choice is
@@ -152,6 +221,15 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
     @Override
     public Bond withOptionConvention(final OptionConvention convention) {
         return this;
+    }
+
+    /**
+     * The date adjustment that moves the payment at maturity to a business day (F-006 design section 11.1).
+     *
+     * @return the date adjustment.
+     */
+    public final DateAdjustment getDateAdjustment() {
+        return dateAdjustment;
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -404,6 +482,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
         private Optional<DayCount> dayCountOption = Optional.empty();
         private Optional<Frequency> accrualFrequencyOption = Optional.empty();
         private Optional<Compounding> compoundingOption = Optional.empty();
+        private Optional<DateAdjustment> dateAdjustmentOption = Optional.empty();
 
         /**
          * Default constructor for the builder.
@@ -423,6 +502,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
             dayCountOption = other.dayCountOption;
             accrualFrequencyOption = other.accrualFrequencyOption;
             compoundingOption = other.compoundingOption;
+            dateAdjustmentOption = other.dateAdjustmentOption;
         }
 
         /**
@@ -439,11 +519,48 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
             dayCountOption = Optional.of(bond.getAccrualRate().getBasis().getDayCount());
             accrualFrequencyOption = Optional.of(bond.getAccrualRate().getBasis().getFrequency());
             compoundingOption = Optional.of(bond.getAccrualRate().getBasis().getCompounding());
+            dateAdjustmentOption = Optional.of(bond.getDateAdjustment());
             // A basis the bond took from its market's convention is the market's again, so that the copy takes it
             // from the convention when it is built.
             if (!((InterestAtMaturityBond) bond).yieldBasisGiven) {
                 setYieldBasisFromMarket(bond.getMarket().getDefaultYieldBasis());
             }
+        }
+
+        /**
+         * {@inheritDoc}
+         * <p>
+         * It resets the date adjustment: one set before it, or copied from a bond, is replaced by the market's
+         * default. Set the date adjustment after {@code setMarket} (F-006 design 10.6 and 11.1).
+         */
+        @Override
+        public B setMarket(final BondMarket market) {
+            super.setMarket(market);
+            dateAdjustmentOption = Optional.of(market.getDefaultDateAdjustment());
+            return self();
+        }
+
+        /**
+         * Sets the date adjustment that moves the payment at maturity from the maturity date to a business day of
+         * the bond's payment calendar (F-006 design section 11.1). A bond with none set takes its market's default
+         * ({@link BondMarket#getDefaultDateAdjustment()}).
+         *
+         * @param dateAdjustment the date adjustment.
+         * @return this builder.
+         * @throws NullPointerException if {@code dateAdjustment} is {@code null}.
+         */
+        public final B setDateAdjustment(final DateAdjustment dateAdjustment) {
+            this.dateAdjustmentOption = Optional.of(Objects.requireNonNull(dateAdjustment, "dateAdjustment"));
+            return self();
+        }
+
+        /**
+         * Gets the date adjustment, if one has been set into the builder.
+         *
+         * @return the date adjustment.
+         */
+        public final Optional<DateAdjustment> getDateAdjustment() {
+            return dateAdjustmentOption;
         }
 
         /**
@@ -621,8 +738,10 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
             FixedRate accrualRate = new FixedRate(annualRate, couponBasis);
             PriceConvention priceConvention = getPriceConvention().orElse(market.getDefaultPriceConvention());
 
+            DateAdjustment dateAdjustment = getDateAdjustment().orElse(market.getDefaultDateAdjustment());
+
             return new InterestAtMaturityBond(market, firstSettleDate, maturityDate, accrualRate, originalNotional,
-                    calendar, yieldBasis, offeringYield, offeringPrice, priceConvention);
+                    calendar, dateAdjustment, yieldBasis, offeringYield, offeringPrice, priceConvention);
         }
     }
 }

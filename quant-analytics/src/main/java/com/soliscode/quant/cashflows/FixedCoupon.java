@@ -175,6 +175,25 @@ public class FixedCoupon extends AbstractCoupon<FixedRate> implements FixedInter
     }
 
     /**
+     * Construct a fixed coupon payment for a date range whose amount follows a rule, paid on a date of its own: the
+     * end date adjusted to a business day, as an interest-at-maturity bond's single payment is (F-006 design section
+     * 11.1). It accrues between the start and end dates, and its scheduled date is the end date.
+     * @param accrualRate   The rate that the coupon interest accrues (i.e. coupon rate).
+     * @param startDate     The start date for the coupon period.
+     * @param endDate       The end date for the coupon period.
+     * @param paymentDate   The date the coupon is paid.
+     * @param amountRuleArg The rule for the coupon's amount.
+     * @throws NullPointerException if {@code paymentDate} or {@code amountRuleArg} is {@code null}.
+     */
+    public FixedCoupon(final FixedRate accrualRate, final LocalDate startDate, final LocalDate endDate,
+            final LocalDate paymentDate, final AmountRule amountRuleArg) {
+        super(accrualRate, startDate, endDate, paymentDate, Optional.empty());
+        this.amountRule = Objects.requireNonNull(amountRuleArg, "amountRule");
+        this.fraction = amountFraction();
+        this.compoundingScale = compoundingScale(getAccrualRate().getAnnualRate() * fraction);
+    }
+
+    /**
      * The rule the coupon's amount follows.
      * @return The amount rule.
      */

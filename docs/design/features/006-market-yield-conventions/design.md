@@ -2,7 +2,7 @@
 
 How each rule of [requirements.md](requirements.md) is carried by the parts of the library's calculation, so that the calculation knows nothing about the kind of bond or market. Paths are under `quant-analytics/src/main/java/com/soliscode/quant/`.
 
-Status: Built (#43); section 10 Built (#44). Section 8 lists what of the earlier version on `main`, built by #29, this replaces. Where the design left a choice open, the build's readings are marked *Built reading*.
+Status: Built (#43); section 10 Built (#44); section 11 Built (#45). Section 8 lists what of the earlier version on `main`, built by #29, this replaces. Where the design left a choice open, the build's readings are marked *Built reading*.
 
 ## 1. The calculation, as it stood
 
@@ -234,7 +234,7 @@ An option style's days of notice after trade are the caller's setting where they
 
 ### 10.6 `setMarket` resets the option convention and roll (audit N3)
 
-Kept, by the user's decision (#44). The builders' `setMarket` sets the market's default option convention and roll convention over any set before it, or copied from a bond. A caller who wants their own sets them after `setMarket`. The builders' Javadoc says so, and `RELEASES.md` records it. The imported code's `setMarket` reset the coupon basis the same way.
+Kept, by the user's decision (#44). The builders' `setMarket` sets the market's default option convention and roll convention over any set before it, or copied from a bond. A coupon bond's builder sets the market's date adjustment the same way, and so, since #45, do the zero's and the interest-at-maturity bond's (section 11.1). A caller who wants their own sets them after `setMarket`. The builders' Javadoc says so, and `RELEASES.md` records it. The imported code's `setMarket` reset the coupon basis the same way.
 
 ### 10.7 Tests
 
@@ -288,3 +288,46 @@ Expected figures are worked by hand from the cited rule, with tolerances stated.
   - an explicit 0 of notice after trade.
 
   Each goes in `RELEASES.md`.
+
+## 11. Interest-at-maturity bonds and zeros pay on the adjusted maturity date (#45)
+
+Built (#45). Found by #44's audit: only `FixedCouponBond` adjusted its payments to business days (#27). `InterestAtMaturityBond` and `ZeroCouponBond` paid on the unadjusted maturity date, so a bond maturing on a holiday paid on the holiday. Sections 3.3, 3.4 and 3.6 hold, with this section's dates.
+
+### 11.1 The payment date
+
+- **The bond's date adjustment.** Each of the two bonds has a date adjustment, `getDateAdjustment()`, as a coupon bond has: the one its builder is given with `setDateAdjustment`, else its market's default (`BondMarket.getDefaultDateAdjustment()`) when it is built. The setter and getter go on the builders' `AbstractBuilder` classes, not the `Builder` interfaces. `setMarket` sets the market's default date adjustment, as `AbstractCouponBond.Builder.setMarket` does (section 10.6), so a date adjustment is set after `setMarket`, and a builder made from a bond copies the bond's, which a later `setMarket` replaces with the new market's. The subclasses `MunicipalNote` and `MunicipalZeroCouponBond` take it the same way: their market is always the municipal market, so an adjustment not set is that market's when the bond is built (`MunicipalNote.Builder.setMarket` accepts only that market and sets nothing).
+- **The payment calendar** is `FixedCouponBond`'s rule: the bond's calendar, or the market's payment calendar (`BondMarket.getDefaultPaymentCalendar()`) when the bond's calendar is the market's default: SIFMA's for the municipal and corporate markets, the Federal Reserve's for the Treasury market. The rule is cited as `FixedCouponBond` cites it, from 31 CFR 356.30(a) (a Treasury payment due on a day that is not a business day is paid on the next business day); the other markets' payment rule is their date adjustment, `FOLLOWING`.
+- **The cash flows.** The payment date is the maturity date adjusted on the payment calendar by the date adjustment. The principal is `new FullPrincipalPayment(paymentDate, maturityDate)`: paid on the payment date, scheduled on the maturity date. The interest-at-maturity coupon accrues from the issue date to the unadjusted maturity date, so its amount and accrued interest are unchanged, and is paid on the payment date; its scheduled date is the end of its accrual, the maturity date. A new `FixedCoupon(FixedRate, LocalDate start, LocalDate end, LocalDate paymentDate, AmountRule)`, on a new protected `AbstractCoupon` constructor of a date range with a payment date, carries it; each refuses a null payment date with a `NullPointerException` naming it. The other date-range constructors are paid on their end date, as before.
+- **Constructors.** Each existing constructor that builds the cash flows gains an overload with a `DateAdjustment` after the calendar: `InterestAtMaturityBond`'s two public constructors, `ZeroCouponBond`'s two protected ones, and `MunicipalNote`'s protected one. The existing constructors stay, and take the market's default date adjustment. `MunicipalZeroCouponBond`'s package-private constructor takes it in place.
+
+### 11.2 The date discounted to
+
+The market convention chooses the date (section 3.4, requirements D-7): `DiscountTo.SCHEDULED_DATE`, the US markets', discounts to the maturity date; `PAYMENT_DATE`, the default, to the adjusted date.
+
+- **Interest at maturity.** Its cash flows go through `CashflowYieldCalculations` with the bond's `discountTo()` already, so the coupon and principal are discounted to the date the convention chooses with no other change.
+- **Zeros.** `DiscountBondYieldCalculations` takes a maturity date. Each of its methods that takes period dates gains an overload that takes, in place of the maturity date, the redemption at maturity as a `PrincipalPayment` and the date it is discounted to as a `Function<Cashflow, LocalDate>`, the coupon walk's parameter (section 3.4). Only the redemption's dates are read; the amount redeemed stays the notional. Each refuses a null `redemption` or `discountTo` with a `NullPointerException` naming it. In the walk, the redemption's scheduled date is the maturity: it bounds the walk (no cash flow remains for a settlement on or after it, #54), the exercise dates in the walk are those not after it, and it chooses the final-period basis (section 3.2). The maturity stream is discounted from settlement to `discountTo.apply(redemption)`, and so is the closed-form yield's inverse. The redemption date reported and the average life are to its payment date, `getDate()`, as the coupon walk reports them. The overloads that take a maturity date are a redemption paid on its scheduled date, as before. The zero passes its principal and `discountTo()`.
+- **Exercise dates.** The zero's walk keeps the exercise dates not after the scheduled maturity, where the coupon walk keeps those not after the last payment date. They differ only for an exercise date between a maturity and a later payment date, which the zero's rule leaves out, since the principal is owed by its scheduled date. The difference is intended; the coupon walk is not changed here.
+- **No time to the payment** (*reading*). A date adjustment that moves the payment before the maturity date (preceding, or modified following at a month end) can put the payment on or before a settlement date while the principal is still owed, since it is owed by its scheduled date (`Cashflow.hasOccurred`). Its price discounts to that date as given, a factor of 1 or more, as the coupon walk's does. Its yield: the zero's closed form is taken, as section 10.4's is, only when the yield basis's year fraction from settlement to the date discounted to is positive; otherwise the yield is solved, as an interest-at-maturity bond's is under 10.4, and the solver refuses a present value it cannot bracket (`NoBracketingException`). At a price equal to the redemption every yield fits, and the solver returns the lower bound of its configuration. Neither returns NaN.
+
+### 11.3 Results that change
+
+- The cash flows of an interest-at-maturity bond or zero maturing on a day that is not a business day on its payment calendar, under a date adjustment that moves it: their `getDate()`, and the redemption date `YieldAnalysis.getPriceToDate()` reports.
+- Under every convention, those bonds' z-spread and OAS figures and their quote-free present value (`Bond.presentValue(tradeDate, scenario)`, through the z-spread or OAS), which take the bond's cash flows by their payment dates, as for a coupon bond.
+- Under `PAYMENT_DATE`, those bonds' yield-based prices, yields and analytics; the default market's date adjustment is `NONE`, so a default-market bond moves only with a date adjustment set.
+- Under `SCHEDULED_DATE`, the US markets, no yield-based price or yield changes.
+- **Added:** `ZeroCouponBond.getDateAdjustment()` and `InterestAtMaturityBond.getDateAdjustment()`; `setDateAdjustment` and `getDateAdjustment` on `ZeroCouponBond.AbstractBuilder` and `InterestAtMaturityBond.AbstractBuilder`; the constructors of 11.1 (`InterestAtMaturityBond`, `ZeroCouponBond`, `MunicipalNote`); the `FixedCoupon` and `AbstractCoupon` constructors of 11.1; and the `DiscountBondYieldCalculations` overloads of 11.2.
+- **Changed:** the builders' `setMarket` sets the market's date adjustment.
+
+Each goes in `RELEASES.md`.
+
+### 11.4 Tests
+
+Figures are worked by hand outside the code; prices and yields to 1e-10, the convention tests' tolerances (`MaturityOnHolidayBondTest`). Holidays are from 5 U.S.C. 6103 and SIFMA's recommended US bond-market holidays: Independence Day, Wednesday 4 July 2029, is on SIFMA's and the Federal Reserve's calendars.
+- **US municipal market** (`SCHEDULED_DATE`, `FOLLOWING`, SIFMA). Both bonds due 4 July 2029 pay on Thursday 5 July 2029, scheduled on 4 July, and `getPriceToDate()` is 5 July; their prices are worked to the scheduled date:
+  - a zero issued 5 July 2019, settled 5 January 2026, 1 day (30/360) into the half-year from 4 January, 6 half-years after the one to 4 July 2026: P = 100 v^(6 + 179/180), v = 1/1.02, at 4% (R-18), and the yield from that price;
+  - a 4% interest-at-maturity security issued 5 July 2028, settled 5 October 2028, DIR = 359, A = 90, B = 360, at 4.5%: G-33(b)(i)(A)'s P = [(100 + (359/360)·4) / (1 + (269/360)·0.045)] − (90/360)·4.
+- **The default market with SIFMA's calendar and `FOLLOWING`**, by configuration (`PAYMENT_DATE`, the default market's yield and coupon bases, `InterestRateBases.DEFAULT`: Actual/Actual (ISDA), periodic, semiannual). The same bonds, with v = 1/(1 + y/2) and t by Actual/Actual (ISDA):
+  - the zero settled 5 January 2026 at 4%: P = 100 v^(2t), t to 5 July 2029, against the figure to 4 July, which it is not;
+  - the interest-at-maturity bond at 4.5%: P = (100 + I) v^(2t) − AI, t from 5 October 2028 to 5 July 2029, I = 100((1.02)^(2 t_I) − 1) with t_I from 5 July 2028 to 4 July 2029, unchanged by the adjustment, and AI = 100((1.02)^(2 t_A) − 1) with t_A to 5 October 2028 (`FixedCoupon.AmountRule.COMPOUNDED` on the coupon basis).
+- **A date adjustment set** (`NONE`) pays on the holiday; a builder made from a bond keeps the bond's date adjustment; and a builder made from a default-market bond with `setMarket` to the municipal market takes `FOLLOWING`.
+- **No time to the payment.** In the default market with `PRECEDING` and the Federal Reserve calendar, a zero due Saturday 30 June 2029, paid Friday 29 June, settled 29 June: its price is 100 (a factor of 1 under `PAYMENT_DATE`); its yield from 99 is refused with `NoBracketingException`, not NaN.

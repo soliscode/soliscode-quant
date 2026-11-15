@@ -12,6 +12,7 @@ import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.DayCount;
 
@@ -44,6 +45,34 @@ public class MunicipalNote extends InterestAtMaturityBond {
             final Calendar calendar, final Optional<InterestRateBasis> yieldBasis, final double offeringYield,
             final double offeringPrice, final PriceConvention priceConvention) {
         super(market, firstSettleDate, maturityDate, accrualRate, notional, calendar, yieldBasis,
+                offeringYield, offeringPrice, priceConvention);
+    }
+
+    /**
+     * Fields constructor for {@code MunicipalNote} objects paid at maturity on the date the date adjustment given
+     * moves it to (F-006 design section 11.1); otherwise as the constructor without it, which takes the market's
+     * default date adjustment. Instances of municipal not should be constructed using the builder
+     * {@code MunicipalNote.Builder} class.
+     *
+     * @param market                Market the bonds trades in.
+     * @param firstSettleDate       Date the bond can settle after issuance.
+     * @param maturityDate          Date the bond matures and the final principal payment is scheduled.
+     * @param accrualRate           Interest accrual rate expressed as a decimal (e.g. 5% = 0.05).
+     * @param notional              Notional amount (face value) of the bond.
+     * @param calendar              Calendar used to define the business days for the market.
+     * @param dateAdjustment        The date adjustment that moves the payment at maturity to a business day.
+     * @param yieldBasis            Basis used for computing the yield, or empty to take it from the market's
+     *                              convention.
+     * @param offeringYield         Yield of the bond based upon it;s offering price.
+     * @param offeringPrice         Price at issuance.
+     * @param priceConvention       The convention used to quote the price of the bond.
+     * @throws NullPointerException if an argument is {@code null}.
+     */
+    protected MunicipalNote(final BondMarket market, final LocalDate firstSettleDate, final LocalDate maturityDate,
+            final FixedRate accrualRate, final double notional, final Calendar calendar,
+            final DateAdjustment dateAdjustment, final Optional<InterestRateBasis> yieldBasis,
+            final double offeringYield, final double offeringPrice, final PriceConvention priceConvention) {
+        super(market, firstSettleDate, maturityDate, accrualRate, notional, calendar, dateAdjustment, yieldBasis,
                 offeringYield, offeringPrice, priceConvention);
     }
 
@@ -106,7 +135,8 @@ public class MunicipalNote extends InterestAtMaturityBond {
         /**
          * {@inheritDoc}
          * Reseting the market for a municipal note is not allowed. It must always be an instance of
-         * {@link Markets#US_MUNICIPAL_BOND_MARKET}.
+         * {@link Markets#US_MUNICIPAL_BOND_MARKET}, so it sets nothing: a date adjustment not set is that market's when
+         * the note is built.
          *
          * @throws UnsupportedOperationException if called.
          */
@@ -163,8 +193,10 @@ public class MunicipalNote extends InterestAtMaturityBond {
 
             PriceConvention priceConvention = getPriceConvention().orElse(market.getDefaultPriceConvention());
 
+            DateAdjustment dateAdjustment = getDateAdjustment().orElse(market.getDefaultDateAdjustment());
+
             return new MunicipalNote(market, firstSettleDate, maturityDate, accrualRate, originalNotional,
-                    calendar, yieldBasis, offeringYield, offeringPrice, priceConvention);
+                    calendar, dateAdjustment, yieldBasis, offeringYield, offeringPrice, priceConvention);
         }
     }
 }
