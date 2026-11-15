@@ -154,6 +154,18 @@ public class EmbeddedPutOption extends EmbeddedOption {
 
     /**
      * {@inheritDoc}
+     * <p>
+     * A put is exercised by the value only under an {@code OPTIMAL} policy; under {@code NEVER} or {@code ALWAYS} its
+     * answer does not depend on the value. Its {@link #isExercised} is final, so this holds for any subclass (F-007
+     * requirements R-20).
+     */
+    @Override
+    public boolean isExerciseRateDependent(final ExerciseStrategy strategy) {
+        return super.isExerciseRateDependent(strategy) && strategy.isOptimal();
+    }
+
+    /**
+     * {@inheritDoc}
      */
     @Override
     public final Cashflow getCashflowOnExercise(final LocalDate exerciseDate, final ExerciseStrategy strategy,

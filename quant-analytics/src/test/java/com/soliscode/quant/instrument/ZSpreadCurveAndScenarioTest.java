@@ -165,8 +165,10 @@ class ZSpreadCurveAndScenarioTest {
         assertThat(bond.zSpreadFromQuote(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
         assertThat(bond.zSpreadAnalysisFromQuote(quote, scenario).getSpread())
                 .isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
-        // with no options, the OAS analysis is the z-spread analysis, on the quote's curve too
-        assertThat(bond.oasAnalysisFromQuote(quote, scenario).getOas()).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
+        // with no options, the OAS analysis is the z-spread analysis at the quoted spread, on the quote's curve too:
+        // its price is the hand price on the 6% curve, not the market's 4%
+        assertThat(bond.oasAnalysisFromQuote(quote, scenario).getPrice())
+                .isCloseTo(handPrice(OTHER_RATE, SPREAD), within(PRICE_TOLERANCE));
     }
 
     @Test

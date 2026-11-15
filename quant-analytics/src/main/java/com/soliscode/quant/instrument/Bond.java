@@ -493,8 +493,9 @@ public interface Bond  extends Instrument<BondMarket> {
      * ## Discount Curve
      * The z-spread is to the curve the quote names: the {@link ZSpreadQuote#getDiscountCurveSymbol() discount curve}
      * of a {@link ZSpreadQuote} or an {@link OASQuote}, on which the z-spread is solved from the quote's price. A bond
-     * with options prices an {@code OASQuote} on its rate lattice, on the curve and volatility the quote names, as
-     * {@link #priceFromOAS(OASQuote, Scenario)} does. A quote that names no curve (a {@link PriceQuote}, a
+     * with options whose exercise depends on rates ({@link #hasRateDependentOptions()}) prices an {@code OASQuote} on
+     * its rate lattice, on the curve and volatility the quote names, as {@link #priceFromOAS(OASQuote, Scenario)}
+     * does; any other bond prices it as a z-spread at its value. A quote that names no curve (a {@link PriceQuote}, a
      * {@link YieldQuote} or a {@link SpreadQuote}) gives the z-spread to the discount curve of the quote's market, as
      * {@link #zSpreadFromPrice(PriceQuote, Scenario)} does. The scenario must hold that curve.
      *
@@ -590,7 +591,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * Calculates the OAS of the bond from a market quote and a market scenario.
      *
      * ## Curve and Volatility
-     * For a bond with no options, a {@link ZSpreadQuote} or an {@link OASQuote} gives its own value, on no lattice.
+     * For a bond with no options whose exercise depends on rates ({@link #hasRateDependentOptions()}), a
+     * {@link ZSpreadQuote} or an {@link OASQuote} gives its own value, on no lattice.
      * Otherwise the lattice is on the curve and volatility the quote names, and its market's where it names none: an
      * {@code OASQuote}'s own curve and volatility, a {@code ZSpreadQuote}'s curve with the volatility of its market,
      * and for a {@link PriceQuote}, a {@link YieldQuote} or a {@link SpreadQuote}, the discount curve and volatility of
@@ -609,9 +611,11 @@ public interface Bond  extends Instrument<BondMarket> {
 
     /**
      * Analyzes the OAS of the bond from a market quote and a market scenario. The lattice is chosen as for
-     * {@link #oasFromQuote(Quote, Scenario)}; for a bond with no options, the analysis of an {@link OASQuote} is its
-     * z-spread analysis on the curve the quote names, and carries the volatility the quote names when the scenario
-     * holds it.
+     * {@link #oasFromQuote(Quote, Scenario)}. For a bond with no options whose exercise depends on rates
+     * ({@link #hasRateDependentOptions()}), the analysis of an {@link OASQuote} or a {@link ZSpreadQuote} is its
+     * z-spread analysis at the quoted spread, on the curve the quote names, with no lattice (F-007 requirements R-23).
+     * It carries the volatility the quote names (a {@code ZSpreadQuote}'s market's) when the scenario holds it, and
+     * its maximum life is the years on the curve's day count from settlement to the analysis's redemption date.
      *
      * @param quote     The quote for the instrument in the market.
      * @param scenario  The market scenario to use.
@@ -797,13 +801,31 @@ public interface Bond  extends Instrument<BondMarket> {
     /**
      * Indicates if the bond has embedded options that if exercised result in either partial or full payments of the
      * principal prior to the maturity date or result in a fundamental change in the cashflow schedule: whether
-     * {@link #getOptions()} holds any. A bond with options is valued on the OAS rate lattice by the analytics that
-     * choose between OAS and z-spread ({@link #presentValue(LocalDate, Scenario)}, and the quote analytics given an
-     * {@link OASQuote}, or a {@link ZSpreadQuote} for its OAS), and a bond without them on the discount curve.
+     * {@link #getOptions()} holds any. The analytics that choose between OAS and z-spread do not read it: they read
+     * {@link #hasRateDependentOptions()}.
      *
      * @return {@code true} if the bond has embedded options and {@code false} if it does not.
      */
     boolean hasOptions();
+
+    /**
+     * Indicates if the bond has an embedded option whose exercise depends on rates (F-007 requirements R-21): an
+     * option the walks consider under the bond's option convention ({@link EmbeddedOption#isConsideredBy}), not
+     * defeased, whose exercise under the strategy the convention gives it depends on the bond's value
+     * ({@link EmbeddedOption#isExerciseRateDependent}). Such a bond is valued on the OAS rate lattice by the
+     * analytics that choose between OAS and z-spread ({@link #presentValue(LocalDate, Scenario)}, and the quote
+     * analytics given an {@link OASQuote}, or a {@link ZSpreadQuote} for its OAS and OAS analysis). Any other bond is
+     * valued by them on the discount curve, as a z-spread, with its options applied by the convention, and needs no
+     * volatility. The option counted takes no trade date, so an option that has expired by a trade date is counted.
+     *
+     * @return {@code true} if the bond has an embedded option whose exercise depends on rates.
+     */
+    default boolean hasRateDependentOptions() {
+        final OptionConvention convention = getOptionConvention();
+        final List<EmbeddedOption> options = getOptions();
+        return options.stream().anyMatch(option -> !option.isDefeased() && option.isConsideredBy(convention, options)
+                && option.isExerciseRateDependent(convention.getStrategyForOption(option)));
+    }
 
     /**
      * Returns a list of the embedded options that are part of the bond.

@@ -54,7 +54,7 @@ public interface OptionConvention {
      */
     default List<EmbeddedOption> includedOptions(final List<EmbeddedOption> options) {
         List<EmbeddedOption> remaining = options.stream()
-                .filter(opt -> (opt.isCertain() || includeOption(opt, options)) && !opt.isDefeased())
+                .filter(opt -> opt.isConsideredBy(this, options) && !opt.isDefeased())
                 .collect(Collectors.toList());
         return remaining;
     }

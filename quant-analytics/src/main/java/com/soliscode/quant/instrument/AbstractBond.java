@@ -106,7 +106,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public double presentValue(final LocalDate tradeDate, final Scenario scenario) {
-        if (hasOptions()) {
+        if (hasRateDependentOptions()) {
             return presentValueFromOAS(Quote.ofOAS(0.0, tradeDate, getMarket()), scenario);
         } else {
             return presentValueFromZSpread(Quote.ofZSpread(0.0, tradeDate, getMarket()), scenario);
@@ -129,7 +129,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             case ZSpreadQuote zSpreadQuote ->
                 presentValueFromZSpread(zSpreadQuote, scenario);
             case OASQuote oasQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     yield presentValueFromOAS(oasQuote, scenario);
                 } else {
                     yield presentValueFromZSpread(oasQuote.asZSpreadQuote(), scenario);
@@ -190,7 +190,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             case ZSpreadQuote zSpreadQuote ->
                 priceFromZSpread(zSpreadQuote, scenario);
             case OASQuote oasQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     yield priceFromOAS(oasQuote, scenario);
                 } else {
                     yield priceFromZSpread(oasQuote.asZSpreadQuote(), scenario);
@@ -220,7 +220,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                 return priceAnalysisFromZSpread(zSpreadQuote, scenario);
             }
             case OASQuote oasQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     return priceAnalysisFromOAS(oasQuote, scenario);
                 } else {
                     return priceAnalysisFromZSpread(oasQuote.asZSpreadQuote(), scenario);
@@ -308,7 +308,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                 yield yieldFromPrice(Quote.ofPriceLike(quote, price), scenario);
             }
             case OASQuote oasQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     double price = priceFromOAS(oasQuote, scenario);
                     yield yieldFromPrice(Quote.ofPriceLike(quote, price), scenario);
                 } else {
@@ -338,7 +338,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                 yield yieldAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
             }
             case OASQuote oasQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     double price = priceFromOAS(oasQuote, scenario);
                     yield yieldAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
                 } else {
@@ -374,7 +374,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             case ZSpreadQuote zSpreadQuote ->
                 quote.getValue();
             case OASQuote oasQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     double price = priceFromOAS(oasQuote, scenario);
                     yield zSpreadFromPrice(Quote.ofPriceLike(quote, price), oasQuote.getDiscountCurveSymbol(),
                             scenario);
@@ -411,7 +411,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                         scenario);
             }
             case OASQuote oasQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     double price = priceFromOAS(oasQuote, scenario);
                     yield zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price), oasQuote.getDiscountCurveSymbol(),
                             scenario);
@@ -488,7 +488,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                 yield oasFromPrice(Quote.ofPriceLike(quote, price), scenario);
             }
             case ZSpreadQuote zSpreadQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     double price = priceFromZSpread(zSpreadQuote, scenario);
                     yield oasFromPrice(Quote.ofPriceLike(quote, price), zSpreadQuote.getDiscountCurveSymbol(),
                             quote.getMarket().getVolatilitySymbol(), scenario);
@@ -520,28 +520,43 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                 yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
             }
             case ZSpreadQuote zSpreadQuote -> {
-                double price = priceFromZSpread(zSpreadQuote, scenario);
-                yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), zSpreadQuote.getDiscountCurveSymbol(),
-                        quote.getMarket().getVolatilitySymbol(), scenario);
+                if (hasRateDependentOptions()) {
+                    double price = priceFromZSpread(zSpreadQuote, scenario);
+                    yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), zSpreadQuote.getDiscountCurveSymbol(),
+                            quote.getMarket().getVolatilitySymbol(), scenario);
+                } else {
+                    yield optionFreeOASAnalysis(priceAnalysisFromZSpread(zSpreadQuote, scenario),
+                            quote.getMarket().getVolatilitySymbol(), scenario);
+                }
             }
             case OASQuote oasQuote -> {
-                if (hasOptions()) {
+                if (hasRateDependentOptions()) {
                     double price = priceFromOAS(oasQuote, scenario);
                     // TODO: This should re-use the lattice if it was built for the price calculation
                     yield oasAnalysisFromPrice(Quote.ofPriceLike(quote, price), oasQuote.getDiscountCurveSymbol(),
                             oasQuote.getVolatilitySymbol(), scenario);
                 } else {
-                    double price = priceFromZSpread(oasQuote.asZSpreadQuote(), scenario);
-                    ZSpreadAnalysis analysis = zSpreadAnalysisFromPrice(Quote.ofPriceLike(quote, price),
-                            oasQuote.getDiscountCurveSymbol(), scenario);
-                    // a bond with no options needs no volatility: the analysis carries it only if the scenario has it
-                    FactorPath<Double> volatilityPath = scenario.getFactor(oasQuote.getVolatilitySymbol());
-                    double maxLife = maturityInYears(analysis.getSettleDate());
-                    yield new OASAnalysis(analysis, volatilityPath, maxLife);
+                    yield optionFreeOASAnalysis(priceAnalysisFromZSpread(oasQuote.asZSpreadQuote(), scenario),
+                            oasQuote.getVolatilitySymbol(), scenario);
                 }
             }
             default -> throw new QuoteTypeNotSupported(quote);
         };
+    }
+
+    /**
+     * The OAS analysis of a bond with no options whose exercise depends on rates, on the curve (F-007 requirements
+     * R-23): its z-spread analysis at the quoted spread, with the volatility the scenario holds under
+     * {@code volatilitySymbol}, or none, since such a bond needs none. The maximum life is the years on the curve's
+     * day count from settlement to the date the z-spread analysis redeems the bond, as R-18 measures it on the
+     * lattice, and 0 when no principal is left to pay: settled after that date, it would count back.
+     */
+    private static OASAnalysis optionFreeOASAnalysis(final ZSpreadAnalysis analysis,
+            final Symbol<FactorPath<Double>> volatilitySymbol, final Scenario scenario) {
+        final FactorPath<Double> volatilityPath = scenario.getFactor(volatilitySymbol);
+        final double maxLife = Math.max(0.0, analysis.getZeroCurve().getDayCount()
+                .yearFraction(analysis.getSettleDate(), analysis.getPriceToDate()));
+        return new OASAnalysis(analysis, volatilityPath, maxLife);
     }
 
     /**

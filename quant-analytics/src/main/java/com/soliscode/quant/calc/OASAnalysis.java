@@ -57,11 +57,13 @@ public class OASAnalysis implements BondAnalysis {
         this.volatility = volatilityArg;
     }
 
-    /// Creates an OAS analysis from a z-spread analysis for bonds with no embedded options. It runs in constant time.
+    /// Creates an OAS analysis from a z-spread analysis, for a bond with no embedded options whose exercise depends on
+    /// rates (F-007 requirements R-23). It runs in constant time.
     ///
     /// @param analysis   The z-spread analysis used to value the bond.
     /// @param volatilityArg The volatility if the discount rate used to value the embedded options, or `null` if the
-    ///                      scenario has none: a bond with no options does not need it.
+    ///                      scenario has none: a bond with no options whose exercise depends on rates does
+    ///                      not need it.
     /// @param maxLifeArg The longest final redemption date during the analysis.
     public OASAnalysis(final ZSpreadAnalysis analysis, final @Nullable FactorPath<Double> volatilityArg,
                        final double maxLifeArg) {
@@ -116,7 +118,8 @@ public class OASAnalysis implements BondAnalysis {
     }
 
     /// Returns the volatility if the discount rate used to value the embedded options.
-    /// @return the discount rate volatility, or `null` for a bond with no options analysed in a scenario that has none.
+    /// @return the discount rate volatility, or `null` for a bond with no options whose exercise depends on rates,
+    ///         analysed in a scenario that has none.
     /// @complexity _constant time_
     public final @Nullable FactorPath<Double> getVolatility() {
         return volatility;

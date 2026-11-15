@@ -16,6 +16,7 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,8 @@ import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.style.BermudanOptionStyle;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -44,6 +47,7 @@ import com.soliscode.quant.time.daycount.DayCounts;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// A bond's OAS methods value on the curve and volatility the quote names (#57).
 ///
@@ -250,18 +254,46 @@ class OASQuoteCurveAndVolatilityTest {
         assertSame(volatility, analysis.getVolatility());
     }
 
+    /// The OAS analysis of a z-spread quote on a bond with an option whose exercise depends on rates solves on the
+    /// lattice (F-007 R-22). The bond is callable at 110 on 15 January 2027, exercised optimally (the default market's
+    /// `ALL_OPTIMAL`). On the 4% curve at zero volatility the bond is worth far less than 110 there, so the call is
+    /// never exercised and the price at a zero z-spread is [#HAND_PV_AT_FOUR]: the OAS solved from it on the lattice
+    /// of the curve the quote names is 0. On the market's 6% curve it would be some −2%.
     @Test
     @DisplayName("the OAS analysis of a z-spread quote is on the curve it names, with its market's volatility")
     void zSpreadQuoteCurve() {
-        final FixedCouponBond bond = bond();
+        final FixedCouponBond bond = FixedCouponBond.builder(bond())
+                .addOption(new EmbeddedFullCallOption(110.0,
+                        new BermudanOptionStyle(List.of(LocalDate.of(2027, 1, 15)), 0), false))
+                .build();
+        assertTrue(bond.hasRateDependentOptions());
         final ZeroRateCurve curve = flat(0.04);
+        final FactorPath<Double> volatility = new ConstantFactorPath<>(0.0);
         final Scenario scenario = bondMarketCurve(bond)
-                .overrideFactor(bond.getMarket().getVolatilitySymbol(), new ConstantFactorPath<>(0.0))
+                .overrideFactor(bond.getMarket().getVolatilitySymbol(), volatility)
                 .overrideFactor(OTHER_CURVE, curve);
 
         final OASAnalysis analysis = bond.oasAnalysisFromQuote(
                 new ZSpreadQuote(0.0, OTHER_CURVE, TRADE, SETTLE, bond.getMarket()), scenario);
         assertEquals(0.0, analysis.getOas(), OAS_TOLERANCE);
+        assertEquals(HAND_PV_AT_FOUR, analysis.getPresentValue(), SOLVED_PRICE_TOLERANCE);
+        assertSame(curve, analysis.getZeroCurve());
+        assertSame(volatility, analysis.getVolatility());
+    }
+
+    /// A bond with no options takes the curve for the same quote (F-007 R-22, D-8): its OAS analysis is the z-spread
+    /// analysis at the quoted spread, on the curve the quote names.
+    @Test
+    @DisplayName("the OAS analysis of a z-spread quote on a bond with no options is its z-spread analysis there")
+    void zSpreadQuoteCurveOptionFree() {
+        final FixedCouponBond bond = bond();
+        final ZeroRateCurve curve = flat(0.04);
+        final Scenario scenario = bondMarketCurve(bond).overrideFactor(OTHER_CURVE, curve);
+
+        final OASAnalysis analysis = bond.oasAnalysisFromQuote(
+                new ZSpreadQuote(0.0, OTHER_CURVE, TRADE, SETTLE, bond.getMarket()), scenario);
+        assertEquals(0.0, analysis.getOas(), 0.0);
+        assertEquals(HAND_PV_AT_FOUR, analysis.getPresentValue(), PV_TOLERANCE);
         assertSame(curve, analysis.getZeroCurve());
     }
 }

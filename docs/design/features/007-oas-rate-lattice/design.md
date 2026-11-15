@@ -2,7 +2,7 @@
 
 How the rules of [requirements.md](requirements.md) are met. Paths are under `quant-analytics/src/main/java/com/soliscode/quant/`.
 
-Status: Built (#24). Section 1 describes the code before #24. Where the build reads the design one way of two, the reading is marked *Built reading*.
+Status: Built (#24); section 10, the generic analytics of a bond whose options do not depend on rates, Built (#59). Section 1 describes the code before #24. Where the build reads the design one way of two, the reading is marked *Built reading*.
 
 ## 1. The code as it stands
 
@@ -143,3 +143,95 @@ Each test cites its source in its Javadoc. The expected figures are a source's p
 - `remainingEvaluationsForModel`'s certain redemptions and order;
 - lattices refused by the OAS calculations;
 - `CashflowCalculations.remainingNotionalPath` removed (package-private, so not public API).
+
+## 10. The generic analytics of a bond whose options do not depend on rates (R-20 to R-25, #59)
+
+Since #52 the generic analytics of `AbstractBond` value a bond on the lattice when `hasOptions()` is true, so a bond holding any option needs a volatility in the scenario, even when its convention never lets a value decide an exercise: `OptionConventions.ALL_NEVER` (`US_TREASURY`), an `ALWAYS` call, or a pre-refunding alone. Once the convention is applied, such a bond's cash flows are fixed. The present value with options applies the same exercise rules on the curve (F-006 design section 2) as the lattice applies at each node (R-14), with the two exceptions of R-23 and R-25: an American partial call under `ALWAYS_PROPORTIONAL`, which the lattice exercises at each of its dates and the present value at its earliest (under `ALWAYS_FULL` the share is 1, and both walks redeem the bond at the earliest date), and the redemption date after a partial call of the whole notional.
+
+### 10.1 Which options depend on rates (R-20)
+
+Both walks decide an exercise by `option.isCertain() || option.isExercised(value, strategy, …)` (`CashflowPresentValueCalculations`, `CashflowOASCalculations`' walk), on the evaluations of options that are remaining at the trade date: not defeased, and not past their last notice date (`isRemaining`). For the library's types, `isExercised` reads the value only under an `OPTIMAL` policy:
+
+| Option | `NEVER` | `ALWAYS` | `OPTIMAL` |
+|--------|---------|----------|-----------|
+| `EmbeddedFullCallOption` | false | true | value > price × notional share |
+| `EmbeddedPartialCallOption` | false | true | value > price × notional share |
+| `EmbeddedPutOption` (its `isExercised` is final) | false | true | value < price × notional share |
+| `EmbeddedPrerefunding`, `EmbeddedMandatoryTender` (final full calls, certain, never defeased: their constructors pass `false`) | exercised on their date: `isCertain()` comes first | | |
+
+A defeased call, partial call or put is not remaining, so neither walk evaluates it. The partial portion of a strategy (`NONE`, `PROPORTIONAL`, `FULL`) sets the cash flow on exercise, not whether it is exercised, so `OPTIMAL_PROPORTIONAL` and `OPTIMAL_FULL` depend on rates, and `ALWAYS_PROPORTIONAL` and `ALWAYS_FULL` do not. A strategy's policy is one of the three of `ExercisePolicy`, so the table covers every `ExerciseStrategy`.
+
+`EmbeddedOption` gains:
+
+```java
+/// Whether the option's exercise under a strategy depends on the value of the bond, and so on rates (F-007 R-20).
+public boolean isExerciseRateDependent(final ExerciseStrategy strategy) {
+    Objects.requireNonNull(strategy, "strategy");
+    return !isCertain() && !isDefeased();
+}
+```
+
+The overrides, with the same null check:
+- `EmbeddedPutOption`: `!isCertain() && !isDefeased() && strategy.isOptimal()`. Its `isExercised` is final, so this holds for any subclass.
+- `EmbeddedFullCallOption` and `EmbeddedPartialCallOption`: the same, but only for the class itself; for a subclass, the default (D-7), since a subclass may override `isExercised`. The full call's two final subclasses, `EmbeddedPrerefunding` and `EmbeddedMandatoryTender`, are certain, so the default gives them false:
+
+```java
+final boolean dependent = super.isExerciseRateDependent(strategy);
+return getClass() == EmbeddedFullCallOption.class ? dependent && strategy.isOptimal() : dependent;
+```
+
+A caller's subclass that knows its exercise does not read its value under some policy overrides `isExerciseRateDependent` to say so. The Javadoc of `isExercised` says that an override of it that reads the value or the scenario must keep `isExerciseRateDependent` true for the policies under which it does.
+
+`EmbeddedOption` also gains `isConsideredBy(OptionConvention convention, List<EmbeddedOption> options)`: `isCertain() || convention.includeOption(this, options)`. `remainingEvaluations`, `remainingEvaluationsForModel` and `OptionConvention.includedOptions` call it in place of their own copies of that test, so the two walks and the bond (10.2) read one filter.
+
+### 10.2 The bond (R-21)
+
+`Bond` gains a default method, so that a caller's own implementation of `Bond` does not break (D-6):
+
+```java
+default boolean hasRateDependentOptions() {
+    final OptionConvention convention = getOptionConvention();
+    final List<EmbeddedOption> options = getOptions();
+    return options.stream().anyMatch(option -> !option.isDefeased() && option.isConsideredBy(convention, options)
+            && option.isExerciseRateDependent(convention.getStrategyForOption(option)));
+}
+```
+
+It considers the options the walks would at any trade date, a superset of those a walk evaluates at a given one (R-21): no rate-dependent option a walk exercises is left out. Under `ALWAYS`, `CustomOptionConvention.includeOption` includes only the first option of each type that is not certain, and the walks evaluate only it, so a later one is not counted; both pass the full option list, so a defeased first option of a type keeps the later ones out of both.
+
+### 10.3 The branches (R-22, R-23)
+
+In `AbstractBond`, the ten branches that read `hasOptions()` (#52) read `hasRateDependentOptions()`. Their arms are otherwise unchanged, but for `oasAnalysisFromQuote`'s:
+- **The `OASQuote` arm without rate-dependent options**, which priced from the z-spread and solved the spread back from that price, takes the z-spread analysis at the quoted spread, `priceAnalysisFromZSpread(oasQuote.asZSpreadQuote(), scenario)`, with the quote's volatility symbol. Its OAS is then the quoted spread exactly, where the solve gave it to 1e-5.
+- **The `ZSpreadQuote` arm**, which went to the lattice for every bond, branches too (D-8). With rate-dependent options it is as before. Without them it takes `priceAnalysisFromZSpread(zSpreadQuote, scenario)`, with the quote's market's volatility symbol.
+
+Both go through a private `optionFreeOASAnalysis(ZSpreadAnalysis analysis, Symbol<FactorPath<Double>> volatility, Scenario scenario)`. It reads the volatility with `scenario.getFactor`, null when the scenario has none, and builds `new OASAnalysis(analysis, volatility, maxLife)` with `maxLife`, the larger of 0 and `analysis.getZeroCurve().getDayCount().yearFraction(analysis.getSettleDate(), analysis.getPriceToDate())` (R-23; settled after the redemption date, 30/360 would count back): on the curve's day count, to the date the z-spread analysis redeems the bond, the call date for a bond called under `ALWAYS`. `priceAnalysisFromZSpread` does not refuse a settlement on or after the last cash flow; the solve did (#54), so such an analysis now returns the z-spread analysis's zero value.
+
+The Javadoc that names the choice between the lattice and the curve follows it: `Bond.hasOptions()` and the new `hasRateDependentOptions()`; `Bond.zSpreadFromQuote`, `oasFromQuote` and `oasAnalysisFromQuote` (the last for both quotes); and the `OASAnalysis(ZSpreadAnalysis, …)` constructor, for bonds with no options whose exercise depends on rates.
+
+### 10.4 Tests
+
+`RateIndependentOptionsBondTest`, in `instrument`, on Fabozzi's bond as #52's `OptionPathBondTest` builds it: 6.5% annual coupons on 100 from 15 January 2026 to 15 January 2030, 30/360, on the zero curve bootstrapped from par yields of 3.5%, 4.2%, 4.7% and 5.2%, compounded annually on 30/360, traded on 14 January 2026 and settled on 15 January with no accrued interest. Its yield basis is Actual/360, so that the curve's day count and the yield basis's differ: 1,461 days to maturity give 4.0583… years on the yield basis and 4 on the curve. The scenario holds the curve and no volatility.
+
+| Test | What it shows | Expected figures from |
+|------|---------------|-----------------------|
+| `isExerciseRateDependent` | For a full call, a partial call and a put, each of the seven strategies: true exactly when the policy is `OPTIMAL`. A pre-refunding and a mandatory tender: false under every strategy. A defeased call: false. A test subclass of `EmbeddedOption`, and one of `EmbeddedFullCallOption`: true under every strategy, and false when certain or defeased. A null strategy is refused, naming it | The table of 10.1 |
+| `hasRateDependentOptions` | The bond callable at 100 at years 1 to 3: true under `ALL_OPTIMAL` and `ONLY_OPTIMAL_CALLS`; false under `ALL_NEVER`, `ALL_ALWAYS` and `FIRST_CALL`. A put under `ONLY_OPTIMAL_CALLS`, which excludes it: false. A pre-refunding alone under `ALL_OPTIMAL`: false; with an undefeased call: true. A defeased call under `ALL_OPTIMAL`: false. A test convention that includes an `OPTIMAL` call through `includeOption` and overrides `includedOptions` to return none: true. A bond with no options: false. `hasOptions()` is true for each bond that holds an option | R-20, R-21 |
+| Never called (`ALL_NEVER`) | Each of the eleven analytics of R-22 succeeds with no volatility in the scenario. The present value at a zero spread is 104.6430977313102204750173021899835804268, and at 35 bp the present value and price from the `OASQuote` 103.3818143216127239863301796568470256297. The yield and z-spread of the `OASQuote` are those of that price, through `yieldFromPrice` and `zSpreadFromPrice`. The OAS of a z-spread quote is the z-spread quoted, exactly, and its analysis's price is that z-spread's. The OAS analysis of the `OASQuote` gives the quoted OAS exactly and the maximum life 4 (the curve's 30/360, not the yield basis's 4.0583…) | Python `decimal`, 60 digits: Σ 6.5 (1 + z_n + s)^{−n} + 100 (1 + z_4 + s)^{−4} on the bootstrapped zeros z_n |
+| Called at year 1 (`FIRST_CALL`) | As above: the present value at a zero spread is 106.5 / 1.035 = 102.8985507246376811594202898550724637681, and at 35 bp 106.5 / 1.0385 = 102.5517573423206547905633124699085219066. The OAS analysis's maximum life is 1, to the call date | By hand |
+| No cash flow left | Under `ALL_NEVER`, settled on the maturity date: `oasAnalysisFromQuote` of an `OASQuote` and of a `ZSpreadQuote` returns a zero present value and price (R-23) | By definition: no cash flow is scheduled after the settlement date (`CashflowSchedule.remaining`) |
+| Lattice kept | Under `ALL_OPTIMAL` the bond still takes the lattice: with no volatility in the scenario each analytic throws `Scenario.requireFactor`'s `NoSuchElementException`, which names the volatility's symbol; #52's `OptionPathBondTest` passes unchanged | R-22 |
+| Methods named for OAS | Under `ALL_NEVER`, at 10% volatility, `presentValueFromOAS` and `priceAnalysisFromOAS` at 35 bp value on the lattice: 103.3816368247004049983630787375529483599, the option-free figure of `OASLatticeCallableTest`, which differs from the curve's 103.3818143216… (R-25). `oasFromPrice` of that figure is 35 bp. Each throws without the volatility | #24's hand figure |
+| Option-free bond, `ZSpreadQuote` | A bond with no options: `oasAnalysisFromQuote` of a `ZSpreadQuote` needs no volatility, and its OAS is the z-spread quoted | R-22, D-8 |
+
+Tolerances: 1e-10 per 100 against the curve's hand figures, where no lattice enters (a few powers and sums of doubles, as section 7 has it for zero volatility); 1e-8 against #24's lattice figure; exact (0) for a spread the analysis carries from its quote; and for a yield or spread solved from a price, its solver's 1e-5, as `OptionPathBondTest` has it.
+
+### 10.5 Results that change (R-25)
+
+`RELEASES.md` records, against the code before T-0052, since no release has been made:
+- `Bond.hasRateDependentOptions()`, `EmbeddedOption.isExerciseRateDependent` and `EmbeddedOption.isConsideredBy`, new;
+- that a bond whose options do not depend on rates takes the curve through the analytics of R-22 and needs no volatility, so that an `OASQuote` on it is read as a z-spread, which differs from the lattice's OAS value at a nonzero spread (103.3818 against 103.3816 for Fabozzi's bond never called, at 35 bp), and that an American partial call under `ALWAYS_PROPORTIONAL` is valued as the present value exercises it, once;
+- that `oasAnalysisFromQuote` of a `ZSpreadQuote` gives the quoted z-spread as the OAS for such a bond and for a bond without options, where it solved on the lattice;
+- that the OAS analysis on the curve gives the spread quoted, not one solved back to 1e-5, its maximum life on the curve's day count to the redemption date (0 when settled after it), not on the yield basis's to maturity, and a zero value when no cash flow remains, where it refused.
+
+T-0052's entry under `## Unreleased` is amended to match: its analytics take the OAS path, its `oasFromQuote` of a `ZSpreadQuote` solves on the lattice, and its scenario needs a volatility for a bond with options whose exercise depends on rates (T-0059), not "whatever its option convention".

@@ -163,6 +163,9 @@ public abstract class EmbeddedOption {
     /**
      * This method is used to determine if the embedded option will be exercised based upon the current present value of
      * instrument.
+     * <p>
+     * An implementation that reads the present value or the scenario under a strategy must keep
+     * {@link #isExerciseRateDependent(ExerciseStrategy)} {@code true} for that strategy (F-007 requirements R-20).
      *
      * @param presentValue     The present value of the bond at the time of option exercise.
      * @param strategy         The strategy to use when evaluating the exercise of the option.
@@ -173,6 +176,35 @@ public abstract class EmbeddedOption {
      */
     public abstract boolean isExercised(double presentValue, ExerciseStrategy strategy, double originalNotional,
             double currentNotional, Scenario scenario);
+
+    /// Whether the option's exercise under a strategy depends on the value of the bond, and so on rates (F-007
+    /// requirements R-20): whether [#isExercised] can answer differently for different values or scenarios. A certain
+    /// redemption is exercised on its date, and a defeased option is never exercised, so neither depends on rates. By
+    /// default any other option does, so that an option type of a caller's own is valued on the rate lattice
+    /// (requirements D-7). A subclass whose exercise does not read its value under some strategies may say so.
+    ///
+    /// @param strategy the strategy the option convention gives the option
+    /// @return `true` if the exercise depends on rates under the strategy
+    /// @throws NullPointerException if `strategy` is null
+    public boolean isExerciseRateDependent(final ExerciseStrategy strategy) {
+        Objects.requireNonNull(strategy, "strategy");
+        return !isCertain() && !isDefeased();
+    }
+
+    /// Whether a walk over a list of options considers this one under an option convention: it is certain, or the
+    /// convention includes it (F-007 requirements R-21). [#remainingEvaluations], [#remainingEvaluationsForModel],
+    /// [OptionConvention#includedOptions] and `Bond.hasRateDependentOptions()` read this one test, beside their own
+    /// tests of whether the option is remaining or defeased.
+    ///
+    /// @param convention the option convention
+    /// @param options    every option of the bond, this one among them
+    /// @return `true` if the option is certain or the convention includes it
+    /// @throws NullPointerException if `convention` or `options` is null
+    public boolean isConsideredBy(final OptionConvention convention, final List<EmbeddedOption> options) {
+        Objects.requireNonNull(convention, "convention");
+        Objects.requireNonNull(options, "options");
+        return isCertain() || convention.includeOption(this, options);
+    }
 
     /**
      * This method generates the cashflow that will be paid to the holder of the instrument if the option is exercised.
@@ -430,8 +462,7 @@ public abstract class EmbeddedOption {
     public static List<EmbeddedOptionEval> remainingEvaluations(final List<EmbeddedOption> options,
             final LocalDate tradeDate, final OptionConvention convention) {
         return options.stream()
-                .filter(opt -> opt.isRemaining(tradeDate)
-                        && (opt.isCertain() || convention.includeOption(opt, options)))
+                .filter(opt -> opt.isRemaining(tradeDate) && opt.isConsideredBy(convention, options))
                 .flatMap(opt -> opt.getExerciseDates(tradeDate).stream()
                         .map(d -> new EmbeddedOptionEval(d, opt)))
                 .sorted(WALK_ORDER)
@@ -454,8 +485,7 @@ public abstract class EmbeddedOption {
     public static List<EmbeddedOptionEval> remainingEvaluationsForModel(final List<EmbeddedOption> options,
             final LocalDate tradeDate, final OptionConvention convention, final List<LocalDate> modelDates) {
         final List<EmbeddedOptionEval> evals = options.stream()
-                .filter(opt -> opt.isRemaining(tradeDate)
-                        && (opt.isCertain() || convention.includeOption(opt, options)))
+                .filter(opt -> opt.isRemaining(tradeDate) && opt.isConsideredBy(convention, options))
                 .flatMap(opt -> opt.getEvaluationsForModel(tradeDate, modelDates).stream())
                 .sorted(WALK_ORDER)
                 .collect(Collectors.toList());

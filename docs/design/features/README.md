@@ -10,7 +10,7 @@ The code imported on 2026-11-03 is described by the system documents ([constitut
 | F-004, option models | `004-option-models/` | `quant::F-004` | #37 | 1, 2 |
 | F-005, portfolio analytics | `005-portfolio/` | `quant::F-005` | #38 | 4 |
 | F-006, market yield conventions | [`006-market-yield-conventions/`](006-market-yield-conventions/) | `quant::F-006` | #43 (Built; first built in #29) | section 6 |
-| F-007, the OAS rate lattice | [`007-oas-rate-lattice/`](007-oas-rate-lattice/) | `quant::F-007` | #24 (Built) | 1, section 6 |
+| F-007, the OAS rate lattice | [`007-oas-rate-lattice/`](007-oas-rate-lattice/) | `quant::F-007` | #24 (Built); R-20 to R-25 Built (#59) | 1, section 6 |
 
 The architectural decisions they build on are in [architecture.md](../system/architecture.md) section 6.
 

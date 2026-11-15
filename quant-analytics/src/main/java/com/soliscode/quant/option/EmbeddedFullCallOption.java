@@ -117,6 +117,21 @@ public class EmbeddedFullCallOption extends EmbeddedCallOption {
     /**
      * {@inheritDoc}
      * <p>
+     * The library's {@code EmbeddedFullCallOption} is exercised by the value only under an {@code OPTIMAL} policy;
+     * under {@code NEVER} or {@code ALWAYS} its answer does not depend on the value. A subclass may override
+     * {@link #isExercised}, so it keeps the conservative default unless it overrides this method too (F-007
+     * requirements R-20, D-7). A certain subclass, such as a pre-refunding or a mandatory tender, is exercised on its
+     * date, and the default says it does not depend on rates.
+     */
+    @Override
+    public boolean isExerciseRateDependent(final ExerciseStrategy strategy) {
+        final boolean dependent = super.isExerciseRateDependent(strategy);
+        return getClass() == EmbeddedFullCallOption.class ? dependent && strategy.isOptimal() : dependent;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
      * This method only needs the remaining notional to determine the cashflow when the option is exercised,
      * so the {@code Scenario} argument will not be used. This is a full redemption option, so the
      * {@link PartialExercisePortion} part of the {@code ExerciseStrategy} will also not be used

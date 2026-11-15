@@ -2,7 +2,7 @@
 
 What the option-adjusted spread (OAS) calculations and the binomial rate lattice under them must do, and the source of each rule. Label `quant::F-007`. It serves goal 1 of [constitution.md](../../system/constitution.md) section 3 (a zero-volatility tree matching discounting, R-09 and R-16) and the second quality requirement of its section 6, "Bonds with embedded options get every analytic", for the OAS. The design is in [design.md](design.md).
 
-Status: Built (#24). F-004 (#37) designs the option models to come, Hull-White and a corrected BDT behind one model interface. It builds on this lattice or replaces it.
+Status: Built (#24); R-20 to R-25, the generic analytics of a bond whose options do not depend on rates, Built (#59). F-004 (#37) designs the option models to come, Hull-White and a corrected BDT behind one model interface. It builds on this lattice or replaces it.
 
 ## The rule
 
@@ -14,6 +14,12 @@ The user's decisions (#24, 2026-11-11):
 - **D-3.** A lattice that a caller gives the OAS calculations (as an argument, or held in the scenario) is refused if it does not start on the settlement date, or ends before the last cash flow. Today such a lattice gives a wrong value without saying so.
 - **D-4.** The OAS walk does not use soliscode-common's `MappedListCursor`, whose `findIndex` always scans from index 0 (soliscode/soliscode-common#12). `CashflowCursor` stays in the library.
 - **D-5.** No source read for this task prints an OAS for a tree example, so the callable bond's test checks the published price, and OAS figures worked by hand on the same tree. The acceptance criterion "a callable bond's OAS and price against a published worked example" is met with a published price, and an OAS worked by hand.
+
+The user's decisions (#59, 2026-11-15):
+- **D-6.** `Bond.hasOptions()` keeps its meaning: whether the bond holds any option. The generic analytics read a new `Bond.hasRateDependentOptions()` (R-21).
+- **D-7.** Each option says whether its exercise depends on rates, through a new overridable `EmbeddedOption.isExerciseRateDependent(ExerciseStrategy)`. By default it does, unless the option is certain or defeased, so an option type of a caller's own stays on the lattice. The library's calls, partial calls and puts depend on rates only under an `OPTIMAL` policy (R-20).
+- **D-8.** `oasAnalysisFromQuote` given a `ZSpreadQuote` chooses its path as `oasFromQuote` does (R-22), option-free bonds included.
+- **D-9.** The design is part of this feature, F-007.
 
 ## Sources
 
@@ -61,3 +67,24 @@ No source read for this task prints the Fabozzi example's tree or states its inp
 - **R-17. Option-free bond at any volatility.** At zero OAS, the OAS present value of a bond with no options is its present value on the curve, at any volatility, to the calibration's accuracy.
 - **R-18. Average and maximum life.** The OAS analysis reports the average life: the expected principal-weighted mean time from settlement to the principal payments' payment dates, exercised redemptions at their exercise dates included, in years of the curve's day count, as the z-spread's analysis measures it (F-006 design section 6). It also reports the maximum life: the latest such time, on any path, at which principal is paid.
 - **R-19. Results.** `RELEASES.md` records each change in results.
+
+### The generic analytics of a bond (#59)
+
+- **R-20. An option whose exercise depends on rates.** An option's exercise depends on rates unless its value cannot change whether it is exercised:
+  - it is certain (`EmbeddedOption.isCertain()`), so it is exercised on its date under every convention (F-006 design section 3.5);
+  - it is defeased (`isDefeased()`), so it is not remaining (`isRemaining`) and neither walk evaluates it;
+  - it is a full call or a partial call of the library's own class (`EmbeddedFullCallOption`, `EmbeddedPartialCallOption`), or a put (`EmbeddedPutOption`, whose `isExercised` is final), and the strategy the convention gives it has a `NEVER` or `ALWAYS` policy, under which `isExercised` gives the same answer whatever value it is given.
+
+  `EmbeddedOption.isExerciseRateDependent(ExerciseStrategy)` says so (D-7), and refuses a null strategy naming it. By default it returns true unless the option is certain or defeased. A caller's subclass of the full call or the partial call, whose `isExercised` it may override, keeps that default unless it overrides `isExerciseRateDependent` itself, so a caller's own option stays on the lattice.
+- **R-21. A bond with options whose exercise depends on rates.** A bond has such options when an option that the walks consider depends on rates under the strategy the convention gives it (`getStrategyForOption`). The walks consider an option that is not defeased and that is certain or that the convention includes (`includeOption`): the filter of `remainingEvaluations` and `remainingEvaluationsForModel`. Its "certain or included" part is one method, `EmbeddedOption.isConsideredBy`, which they, the bond and `OptionConvention.includedOptions` all call. `OptionConvention.includedOptions`, an overridable default that neither walk calls, is not used. `Bond.hasRateDependentOptions()`, a default method of `Bond`, says so (D-6). `Bond.hasOptions()` is unchanged.
+
+  It takes no trade date, so it also counts an option the walks drop at a given trade date: one past its last notice date, or with no evaluation after settlement. The error runs one way: every option a walk exercises is counted, so no bond whose value depends on rates leaves the lattice, and a bond whose only rate-dependent option has expired still needs a volatility.
+- **R-22. The generic analytics choose by it.** The analytics that choose between the rate lattice and the discount curve choose by `hasRateDependentOptions()`, where #52 chose by `hasOptions()`:
+  - `presentValue(tradeDate, scenario)`;
+  - given an `OASQuote`: `presentValueFromQuote`, `priceFromQuote`, `priceAnalysisFromQuote`, `yieldFromQuote`, `yieldAnalysisFromQuote`, `zSpreadFromQuote`, `zSpreadAnalysisFromQuote` and `oasAnalysisFromQuote`;
+  - given a `ZSpreadQuote`: `oasFromQuote`, and `oasAnalysisFromQuote` (D-8), which solved on the lattice for every bond.
+
+  With such options, they value on the lattice, as #52 has it. Without them, they value on the curve, as a z-spread, with the options applied by the convention as the present value applies them (F-006 design section 2). An `OASQuote` is read as a z-spread quote at the same value (`asZSpreadQuote()`), and the OAS of a `ZSpreadQuote` is the z-spread it quotes. The scenario then needs no volatility and no lattice.
+- **R-23. The OAS analysis on the curve.** Without such options, the OAS analysis is the z-spread analysis at the quoted spread (`priceAnalysisFromZSpread`), with the volatility the quote names if the scenario holds it (the quote's market's for a `ZSpreadQuote`), and none if not. Its maximum life is the years, on the curve's day count, from the settlement date to the redemption date the z-spread analysis reaches (`getPriceToDate()`). That is R-18's maximum life, except for a partial call that redeems the whole notional, after which the present value's walk keeps the maturity as its redemption date, where the lattice ends the stream. Before, the analysis of an `OASQuote` on a bond without options solved the spread back from the price, and gave the years to maturity on the yield basis's day count. Settled on or after the last cash flow, the analysis is the z-spread analysis's, a zero value, where the solve refused (#54); the generic price analyses already answer so.
+- **R-24. The methods named for OAS are unchanged.** `presentValueFromOAS`, `priceFromOAS`, `priceAnalysisFromOAS`, `oasFromPrice` and `oasAnalysisFromPrice` value every bond on the lattice, whatever its options. A caller who wants a lattice OAS for a bond without rate-dependent options calls them.
+- **R-25. Results.** `RELEASES.md` records the change in results and in what the scenario must hold. At a nonzero spread, an OAS on the lattice and a z-spread on the curve differ even for fixed cash flows: the OAS is added to each node's one-step rate, and the z-spread to the zero rates. A partial call with an American style under `ALWAYS_PROPORTIONAL` is exercised once, at its earliest date, by the present value's walk, and at every lattice date in its window by the lattice's (#24), so such a bond's value changes by more than the spread's effect.

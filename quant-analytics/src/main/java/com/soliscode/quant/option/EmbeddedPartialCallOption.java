@@ -129,6 +129,20 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
     /**
      * {@inheritDoc}
      * <p>
+     * The library's {@code EmbeddedPartialCallOption} is exercised by the value only under an {@code OPTIMAL} policy;
+     * under {@code NEVER} or {@code ALWAYS} its answer does not depend on the value. A subclass may override
+     * {@link #isExercised}, so it keeps the conservative default unless it overrides this method too (F-007
+     * requirements R-20, D-7).
+     */
+    @Override
+    public boolean isExerciseRateDependent(final ExerciseStrategy strategy) {
+        final boolean dependent = super.isExerciseRateDependent(strategy);
+        return getClass() == EmbeddedPartialCallOption.class ? dependent && strategy.isOptimal() : dependent;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
      * This method only needs the remaining notional to determine the cashflow when the option is exercised,
      * so the {@code Scenario} argument will not be used.
      */

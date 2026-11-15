@@ -38,11 +38,13 @@ import static org.assertj.core.api.Assertions.within;
 
 /// The OAS analysis of a bond with no embedded options, which needs no rate volatility.
 ///
-/// With no options, the OAS is the z-spread: the analysis prices the bond from the quoted spread, then solves for the
-/// spread from that price, so it must return the spread quoted. Until #8 it did not (#21): the spread solver's
-/// Newton step set each new estimate as a bound by the sign of the point before it, and its bisection step evaluated
-/// the function at the lower bound instead of the midpoint, so the bracket crossed and the solver returned a point
-/// that was not a root (-0.00136 for a spread of 0.001).
+/// With no options, the OAS is the z-spread: since #59 the analysis is the z-spread analysis at the quoted spread
+/// (F-007 requirements R-23), so it returns the spread quoted exactly. Until #59 it priced the bond from the quoted
+/// spread and solved for the spread from that price. Until #8 that solve did not return the spread quoted (#21): the
+/// spread solver's Newton step set each new estimate as a bound by the sign of the point before it, and its bisection
+/// step evaluated the function at the lower bound instead of the midpoint, so the bracket crossed and the solver
+/// returned a point that was not a root (-0.00136 for a spread of 0.001). [#testZSpreadPriceRoundTrip] keeps #21's
+/// reproduction: it solves the z-spread from a price.
 @DisplayName("Tests for the OAS analysis of a bond with no options")
 public class OptionFreeOASAnalysisTest {
 
@@ -59,13 +61,6 @@ public class OptionFreeOASAnalysisTest {
     /// A price from a given spread is compared to the hand calculation to within rounding, far tighter than a price
     /// is quoted.
     private static final double PRICE_TOLERANCE = 1e-9;
-
-    /// The analysis reprices the bond at the spread the solver found, not the spread quoted, so its price is compared
-    /// more loosely: a millionth of a point per 100, still far below a quoted price's precision. The solver's
-    /// accuracy alone would allow more (1e-5 of spread is about 4e-3 of price here, at a price sensitivity of about
-    /// 400 per unit of spread); 1e-6 holds because its Newton steps converge far past that accuracy (the observed
-    /// price error is about 1e-8). A solver change that stops nearer its accuracy fails here, and should be looked at.
-    private static final double SOLVED_PRICE_TOLERANCE = 1e-6;
 
     private static final double ZERO_RATE = 0.04;
 
@@ -108,7 +103,7 @@ public class OptionFreeOASAnalysisTest {
 
     /// With no options, the OAS analysis is the z-spread analysis, and a scenario that holds only the discount curve
     /// is enough: the analysis carries no volatility. #5 keeps this working (a missing volatility is not refused here).
-    /// It is #21's reproduction too, so it asserts the spread round trip as well.
+    /// The OAS is the spread quoted, exactly (F-007 requirements R-23).
     @Test
     @DisplayName("an option-free bond's OAS analysis needs no volatility in the scenario, and returns the OAS quoted")
     public void testOASAnalysisWithoutVolatility() {
@@ -125,11 +120,11 @@ public class OptionFreeOASAnalysisTest {
         final OASAnalysis analysis = bond.oasAnalysisFromQuote(Quote.ofOAS(0.001, SETTLE, bond.getMarket()), scenario);
 
         assertThat(analysis.getVolatility()).isNull();
-        assertThat(analysis.getOas()).isCloseTo(0.001, within(SPREAD_TOLERANCE));
+        assertThat(analysis.getOas()).isEqualTo(0.001);
     }
 
-    /// The OAS analysis of an OAS quote prices the bond at the hand-calculated price and returns the spread quoted.
-    /// The spreads span negative, zero, small and large.
+    /// The OAS analysis of an OAS quote prices the bond at the hand-calculated price and returns the spread quoted,
+    /// exactly: no solve enters (F-007 requirements R-23). The spreads span negative, zero, small and large.
     @ParameterizedTest(name = "OAS {0}")
     @ValueSource(doubles = {-0.005, 0.0, 0.001, 0.01, 0.05})
     @DisplayName("the OAS analysis of an OAS quote returns the spread quoted, at the hand-calculated price")
@@ -142,12 +137,13 @@ public class OptionFreeOASAnalysisTest {
 
         final OASAnalysis analysis = bond.oasAnalysisFromQuote(quote, scenario);
 
-        assertThat(analysis.getPrice()).isCloseTo(handPrice(spread), within(SOLVED_PRICE_TOLERANCE));
-        assertThat(analysis.getOas()).isCloseTo(spread, within(SPREAD_TOLERANCE));
+        assertThat(analysis.getPrice()).isCloseTo(handPrice(spread), within(PRICE_TOLERANCE));
+        assertThat(analysis.getOas()).isEqualTo(spread);
     }
 
-    /// The two steps of the option-free OAS analysis, each against the hand calculation: the price from a z-spread is
-    /// the hand-calculated price, and the z-spread from that price is the spread it was calculated at. (The OAS from
+    /// The two steps the option-free OAS analysis took until #59, each against the hand calculation: the price from a
+    /// z-spread is the hand-calculated price, and the z-spread from that price is the spread it was calculated at.
+    /// The second is #21's reproduction. (The OAS from
     /// a price goes through the rate lattice and needs a volatility, even with no options: that is #24's.)
     @ParameterizedTest(name = "z-spread {0}")
     @ValueSource(doubles = {-0.005, 0.0, 0.001, 0.01, 0.05})
