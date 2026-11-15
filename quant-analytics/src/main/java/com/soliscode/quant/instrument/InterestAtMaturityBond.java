@@ -595,7 +595,7 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
             double offeringYield = getOfferingYield().orElseThrow(() ->
                 new IncompleteBuilderException("Missing offering yield"));
 
-            double offeringPrice = getOfferingYield().orElse(originalNotional);
+            double offeringPrice = getOfferingPrice().orElse(originalNotional);
 
             InterestRateBasis defaultYieldBasis = market.getDefaultYieldBasis();
             DayCount yieldDayCount = getYieldDayCount().orElse(defaultYieldBasis.getDayCount());
