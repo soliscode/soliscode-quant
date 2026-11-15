@@ -30,8 +30,9 @@ import one.util.streamex.StreamEx;
 public interface CashflowSchedule extends List<Cashflow> {
 
     /**
-     * Creates a cashflow schedule from a list of cashflows and the original notional amount.
-     * @param cashflows A list of cashflows.
+     * Creates a cashflow schedule from a list of cashflows and the original notional amount. The cashflows are copied
+     * and sorted, as {@link ListCashflowSchedule#ListCashflowSchedule(List, double)} says.
+     * @param cashflows A list of cashflows, in any order.
      * @param notional  The original notional amount.
      * @return A new instance of CashflowSchedule
      */
@@ -78,7 +79,7 @@ public interface CashflowSchedule extends List<Cashflow> {
     Optional<LocalDate> maxDate();
 
     /**
-     * Gets the cashflow dates in increasing order.
+     * Gets the distinct cashflow dates in increasing order: a date on which several cashflows are paid appears once.
      * @return the cashflow dates.
      */
     List<LocalDate> getCashflowDates();

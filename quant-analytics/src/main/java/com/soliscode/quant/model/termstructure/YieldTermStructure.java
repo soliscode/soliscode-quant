@@ -1,7 +1,6 @@
 package com.soliscode.quant.model.termstructure;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Optional;
 
 import org.apache.commons.math3.exception.TooManyEvaluationsException;
@@ -192,17 +191,20 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
         /**
          * A convenience function to add a fixed coupon bond asa term in the term structure. The bond will have the
          * same basis as the term structure, no embedded options and will otherwise have the normal default values for
-         * {@link FixedCouponBond} and the {@link Market} if it has been set into the builder.
+         * {@link FixedCouponBond} and the {@link Market} if it has been set into the builder. The bond's first settle
+         * date is the term structure's base date, which must be set first.
          *
          * @param maturityDate the maturity date for the bond.
          * @param couponRate   the coupon rate for the bond.
          * @param quote        a market quote for the bond.
          * @return An instance of the builder.
          * @throws IllegalArgumentException if a term was already added at {@code maturityDate}.
+         * @throws IncompleteBuilderException if the base date is not set.
          */
         public Builder addFixedCouponTerm(final LocalDate maturityDate, final double couponRate, final Quote quote) {
             FixedCouponBond.Builder bondBuilder = FixedCouponBond.builder()
-                .setFirstSettleDate(getBaseDate().orElse(LocalDate.now(ZoneId.systemDefault())))
+                .setFirstSettleDate(getBaseDate().orElseThrow(
+                    () -> new IncompleteBuilderException("Must set the base date to use this method.")))
                 .setMaturityDate(maturityDate)
                 .setAnnualRate(couponRate);
 

@@ -61,10 +61,9 @@ public class FloatingCoupon extends AbstractCoupon<FloatingRate> implements Floa
             final double notional) {
         FixedRate averageRate = getAccrualRate().toAverageFixedRate(benchmarkRatePath, getAccrualStartDate(),
                 getAccrualEndDate());
-        double accrualFraction = accruedPeriodFraction(settleDate);
-        double accruedInterest = notional * averageRate.accrualFactor(accrualFraction);
-
-        return accruedInterest;
+        // The rate accrues over the year fraction to the settlement date, not the share of the period accrued.
+        double accruedYears = accruedPeriodFraction(settleDate) * getPeriodFraction();
+        return notional * averageRate.accrualFactor(accruedYears);
     }
 
     /**

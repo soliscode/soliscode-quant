@@ -24,15 +24,6 @@ public class QouteTest {
             FactorPath.class);
 
     @Test
-    @DisplayName("test that ofPrice creates a PriceQuote")
-    public void testOfPrice() {
-        Quote quote = Quote.ofPrice(95.0);
-        assertEquals(95.0, quote.getValue());
-        assertEquals(Markets.DEFAULT_MARKET, quote.getMarket());
-        assertInstanceOf(PriceQuote.class, quote);
-    }
-
-    @Test
     @DisplayName("test that ofPrice with a date creates a PriceQuote")
     public void testOfPriceWithDate() {
         LocalDate date = LocalDate.of(2021, 10, 3);
@@ -80,15 +71,6 @@ public class QouteTest {
     }
 
     @Test
-    @DisplayName("test that ofYield creates a YieldQuote")
-    public void testOfYield() {
-        Quote quote = Quote.ofYield(3.65);
-        assertEquals(3.65, quote.getValue());
-        assertEquals(Markets.DEFAULT_MARKET, quote.getMarket());
-        assertInstanceOf(YieldQuote.class, quote);
-    }
-
-    @Test
     @DisplayName("test that ofYield with date creates a YieldQuote")
     public void testOfYieldWithDate() {
         LocalDate date = LocalDate.of(2021, 10, 3);
@@ -133,20 +115,6 @@ public class QouteTest {
                 Markets.US_TREASURY_BOND_MARKET);
         YieldQuote likeOASQuote = Quote.ofYieldLike(oasQuote, 0.05);
         assertThat(likeOASQuote).isEqualTo(expected);
-    }
-
-    @Test
-    @DisplayName("test that ofSpread creates a SpreadQuote")
-    public void testOfSpread() {
-        Symbol<RatePath> benchmarkRateKey = Symbol.of("Benchmark Rate", RatePath.class);
-
-        Quote quote = Quote.ofSpread(0.02, benchmarkRateKey);
-        assertEquals(0.02, quote.getValue());
-        assertEquals(Markets.DEFAULT_MARKET, quote.getMarket());
-        assertInstanceOf(SpreadQuote.class, quote);
-
-        SpreadQuote spreadQuote = (SpreadQuote) quote;
-        assertEquals(benchmarkRateKey, spreadQuote.getBenchmarkRateSymbol());
     }
 
     @Test

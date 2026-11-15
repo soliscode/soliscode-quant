@@ -110,7 +110,7 @@ public class OptionFreeOASAnalysisTest {
         final ZeroCouponBond bond = bond();
         final ZeroRateCurve curve = new YieldTermStructure.Builder()
                 .setBaseDate(SETTLE)
-                .addFixedCouponTerm(MATURITY, 0.04, Quote.ofYield(0.04))
+                .addFixedCouponTerm(MATURITY, 0.04, Quote.ofYield(0.04, SETTLE))
                 .build()
                 .getZeroRateCurve(Scenario.empty());
         final Scenario scenario = scenarioWith(bond, curve);

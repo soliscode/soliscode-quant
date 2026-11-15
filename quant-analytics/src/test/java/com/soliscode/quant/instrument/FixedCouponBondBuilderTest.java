@@ -21,17 +21,21 @@ import com.soliscode.quant.time.daycount.DayCounts;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Test for FixedCouponBond.Builder")
 class FixedCouponBondBuilderTest {
+
+    private static final LocalDate SETTLE = LocalDate.of(2026, 1, 15);
 
     @Test
     @DisplayName(" that it works with a minimum number of attributes")
     public void testMinimalBuild() {
 
-        LocalDate maturityDate = LocalDate.now().plusYears(5);
+        LocalDate maturityDate = SETTLE.plusYears(5);
 
         FixedCouponBond bond = FixedCouponBond.builder()
+            .setFirstSettleDate(SETTLE)
             .setMaturityDate(maturityDate)
             .setAnnualRate(0.05)
             .build();
@@ -41,7 +45,7 @@ class FixedCouponBondBuilderTest {
         assertEquals(Calendars.WEEKENDS_ONLY, bond.getCalendar());
 
         // Bond Fields
-        assertEquals(LocalDate.now(), bond.getFirstSettleDate());
+        assertEquals(SETTLE, bond.getFirstSettleDate());
         assertEquals(maturityDate, bond.getMaturityDate());
         assertEquals(Frequency.SEMIANNUAL, bond.getYieldBasis().getFrequency());
         assertEquals(CompoundingMethod.PERIODIC, bond.getYieldBasis().getCompounding());
@@ -70,7 +74,7 @@ class FixedCouponBondBuilderTest {
 
         assertThrows(IncompleteBuilderException.class, () -> {
             FixedCouponBond.builder()
-                .setMaturityDate(LocalDate.now().plusYears(5))
+                .setMaturityDate(SETTLE.plusYears(5))
                 .build();
         });
 
@@ -79,6 +83,15 @@ class FixedCouponBondBuilderTest {
                 .setAnnualRate(0.05)
                 .build();
         });
+
+        // Without a first settle date: until T-0028 the builder took today's.
+        IncompleteBuilderException e = assertThrows(IncompleteBuilderException.class, () -> {
+            FixedCouponBond.builder()
+                .setMaturityDate(SETTLE.plusYears(5))
+                .setAnnualRate(0.05)
+                .build();
+        });
+        assertTrue(e.getMessage().contains("FirstSettleDate"), e.getMessage());
     }
 
     @Test
@@ -189,6 +202,7 @@ class FixedCouponBondBuilderTest {
     void testAddMinimalFullCallOption() {
 
         FixedCouponBond bond = FixedCouponBond.builder()
+                .setFirstSettleDate(SETTLE)
                 .setMaturityDate(LocalDate.of(2055, 3, 1))
                 .setAnnualRate(0.05)
                 .addFullCallOption()
@@ -216,6 +230,7 @@ class FixedCouponBondBuilderTest {
     void testAddMaximalFullCallOption() {
 
         FixedCouponBond bond = FixedCouponBond.builder()
+                .setFirstSettleDate(SETTLE)
                 .setMaturityDate(LocalDate.of(2055, 3, 1))
                 .setAnnualRate(0.05)
                 .addFullCallOption()

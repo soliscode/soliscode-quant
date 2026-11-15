@@ -74,7 +74,7 @@ public class CurveBootstrapCalcTest {
     private static final double[] PAR_COUPONS = {0.030, 0.035, 0.040, 0.0425, 0.045};
 
     private static YieldTermStructure parTerms(final InterestRateBasis basis, final double... coupons) {
-        return parTerms(basis, BASE, Quote.ofYield(0.0).getMarket(), coupons);
+        return parTerms(basis, BASE, Markets.DEFAULT_MARKET, coupons);
     }
 
     /// Par bonds maturing 1, 2, … years after the base date, quoted at their coupons in the quote market.
@@ -202,9 +202,9 @@ public class CurveBootstrapCalcTest {
             .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(ANNUAL))
             .setBaseDate(BASE)
             .addTerm(BASE.plusYears(1), builder.setMaturityDate(BASE.plusYears(2)).setAnnualRate(0.03).build(),
-                Quote.ofYield(0.03))
+                Quote.ofYield(0.03, BASE))
             .addTerm(BASE.plusYears(3), builder.setMaturityDate(BASE.plusYears(3)).setAnnualRate(0.06).build(),
-                Quote.ofYield(0.06))
+                Quote.ofYield(0.06, BASE))
             .build();
         assertThatExceptionOfType(CurveBootstrapException.class)
             .isThrownBy(() -> CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty()))
@@ -220,7 +220,7 @@ public class CurveBootstrapCalcTest {
         YieldTermStructure terms = new YieldTermStructure.Builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(ANNUAL))
             .setBaseDate(BASE)
-            .addTerm(Quote.ofYield(-0.5), FixedCouponBond.builder().setBasis(ANNUAL).setFirstSettleDate(BASE)
+            .addTerm(Quote.ofYield(-0.5, BASE), FixedCouponBond.builder().setBasis(ANNUAL).setFirstSettleDate(BASE)
                 .setMaturityDate(BASE.plusYears(1)).setAnnualRate(0.03))
             .build();
         assertThatExceptionOfType(CurveBootstrapException.class)

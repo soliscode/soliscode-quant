@@ -1,7 +1,9 @@
 package com.soliscode.quant.time;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,16 +36,16 @@ public class TimesTest {
     }
 
     @Test
+    @DisplayName("The last time as of now is the clock's time today, the end of an earlier day, the start of a later")
     public void testLastTimeAsOfNow() {
-        LocalDate today = LocalDate.now();
-        LocalDateTime now = LocalDateTime.now();
-        LocalDate yesterday = today.minusDays(1);
-        LocalDate tomorrow = today.plusDays(1);
+        LocalDateTime now = LocalDateTime.of(2026, 11, 15, 14, 30, 5);
+        Clock clock = Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        LocalDate today = now.toLocalDate();
 
-        assertThat(Times.lastTimeAsOfNow(yesterday)).isEqualTo(Times.atEndOfDay(yesterday));
-        assertThat(Times.lastTimeAsOfNow(today).isAfter(now.minusMinutes(1)));
-        assertThat(Times.lastTimeAsOfNow(today).isBefore(now.plusMinutes(1)));
-        assertThat(Times.lastTimeAsOfNow(tomorrow)).isEqualTo(Times.atStartOfDay(tomorrow));
+        assertThat(Times.lastTimeAsOfNow(today.minusDays(1), clock))
+            .isEqualTo(LocalDateTime.of(2026, 11, 14, 23, 59, 59, 999_999_999));
+        assertThat(Times.lastTimeAsOfNow(today, clock)).isEqualTo(now);
+        assertThat(Times.lastTimeAsOfNow(today.plusDays(1), clock)).isEqualTo(LocalDateTime.of(2026, 11, 16, 0, 0));
     }
 
     @ParameterizedTest(name = "{index} => min {0}, {1} = {2}")

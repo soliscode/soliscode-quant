@@ -1,7 +1,6 @@
 package com.soliscode.quant.market.quote;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;
@@ -55,17 +54,6 @@ public interface Quote {
     Quote withTradeDate(LocalDate tradeDate);
 
     /**
-     * Create a market quote based up a price. The date will be equal to {@link LocalDate#now()} and the market
-     * will be the {@link Markets#DEFAULT_MARKET}.
-     *
-     * @param price the price for the quote.
-     * @return A quote with the specified price.
-     */
-    static PriceQuote ofPrice(final double price) {
-        return new PriceQuote(price, LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
-    }
-
-    /**
      * Create a market quote based up a price and a date. The market will be the {@link Markets#DEFAULT_MARKET}.
      *
      * @param price The price for the quote.
@@ -98,17 +86,6 @@ public interface Quote {
      */
     static PriceQuote ofPriceLike(final Quote quote, final double price) {
         return new PriceQuote(price, quote.getTradeDate(), quote.getSettleDate(), quote.getMarket());
-    }
-
-    /**
-     * Create a market quote based up a yield. The date will be equal to {@link LocalDate#now()} and the market
-     * will be the {@link Markets#DEFAULT_MARKET}.
-     *
-     * @param yield the yield for the quote.
-     * @return A quote with the specified yield.
-     */
-    static YieldQuote ofYield(final double yield) {
-        return new YieldQuote(yield, LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
     }
 
     /**
@@ -147,20 +124,6 @@ public interface Quote {
     }
 
     /**
-     * Create a market quote based up a spread to a benchmark rate. The date will be equal to {@link LocalDate#now()}
-     * and the market will be the {@link Markets#DEFAULT_MARKET}.
-     *
-     * @param spread               The spread for the quote.
-     * @param benchmarkRateSymbol  The symbol for the benchmark rate.
-     * @return A quote with the specified spread and benchmark.
-     * @throws NullPointerException if the {@code benchmarkRateKey} argument is null.
-     */
-    static Quote ofSpread(final double spread, final Symbol<RatePath> benchmarkRateSymbol) {
-        return new SpreadQuote(spread, benchmarkRateSymbol,
-                LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
-    }
-
-    /**
      * Create a market quote based up a spread to a benchmark rate and a date. The market will be the
      * {@link Markets#DEFAULT_MARKET}.
      *
@@ -187,20 +150,6 @@ public interface Quote {
     static SpreadQuote ofSpread(final double spread, final Symbol<RatePath> benchmarkRateSymbol,
             final LocalDate tradeDate, final Market market) {
         return new SpreadQuote(spread, benchmarkRateSymbol, tradeDate, market);
-    }
-
-    /**
-     * Create a market quote based up a z-spread to a discount rate curve. The date will be equal to
-     * {@link LocalDate#now()} and the market will be the {@link Markets#DEFAULT_MARKET}.
-     *
-     * @param spread               The spread for the quote.
-     * @param discountCurveSymbol  The symbol for the benchmark rate.
-     * @return A quote with the specified spread and benchmark.
-     * @throws NullPointerException if the {@code discountCurveSymbol} argument is null.
-     */
-    static ZSpreadQuote ofZSpread(final double spread, final Symbol<ZeroRateCurve> discountCurveSymbol) {
-        return new ZSpreadQuote(spread, discountCurveSymbol,
-                LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
     }
 
     /**
@@ -247,25 +196,13 @@ public interface Quote {
     }
 
     /**
-     * Create a market quote based up a oas to a discount rate curve. The date will be equal to
-     * {@link LocalDate#now()} and the market will be the {@link Markets#DEFAULT_MARKET}.
-     *
-     * @param oas  The oas for the quote.
-     * @return A quote with the specified oas and discount curve.
-     * @throws NullPointerException if the {@code discountCurveSymbol} argument is null.
-     */
-    static OASQuote ofOAS(final double oas) {
-        return ofOAS(oas, LocalDate.now(ZoneId.systemDefault()), Markets.DEFAULT_MARKET);
-    }
-
-    /**
-     * Create a market quote based up a oas to a discount rate curve. The date will be equal to
-     * {@link LocalDate#now()} and the market will be the {@link Markets#DEFAULT_MARKET}.
+     * Create a market quote based up a oas to a discount rate curve. The market will be the
+     * {@link Markets#DEFAULT_MARKET}.
      *
      * @param oas  The oas for the quote.
      * @param tradeDate The date of the quote.
      * @return A quote with the specified oas and discount curve.
-     * @throws NullPointerException if the {@code discountCurveSymbol} argument is null.
+     * @throws NullPointerException if the {@code tradeDate} argument is null.
      */
     static OASQuote ofOAS(final double oas, final LocalDate tradeDate) {
         return ofOAS(oas, tradeDate, Markets.DEFAULT_MARKET);

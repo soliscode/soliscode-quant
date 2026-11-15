@@ -1,7 +1,6 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -611,7 +610,8 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
         public final ZeroCouponBond build() {
             BondMarket market = getMarket().orElse(Markets.DEFAULT_BOND_MARKET);
 
-            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now(ZoneId.systemDefault()));
+            LocalDate firstSettleDate = getFirstSettleDate().orElseThrow(() ->
+                    new IncompleteBuilderException("Missing first settle date"));
             LocalDate maturityDate = getMaturityDate().orElseThrow(()
                     -> new IncompleteBuilderException("Missing maturity date"));
 
@@ -636,7 +636,7 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
             OptionConvention optionConvention = getOptionConvention().orElse(OptionConventions.ALL_OPTIMAL);
             PriceConvention priceConvention = getPriceConvention().orElse(market.getDefaultPriceConvention());
 
-            List<EmbeddedOption> optionList = Collections.unmodifiableList(getOptions());
+            List<EmbeddedOption> optionList = List.copyOf(getOptions());
 
             return new ZeroCouponBond(market, firstSettleDate, maturityDate, calendar, yieldBasis, originalNotional,
                     offeringYield, offeringPrice, priceConvention, optionList, optionConvention);

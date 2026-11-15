@@ -1,7 +1,6 @@
 package com.soliscode.quant.instrument.spec;
 
 import java.time.LocalDate;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -72,12 +71,12 @@ public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond
         OptionConvention optionConvention = builder.getOptionConvention().orElseThrow(missingField("OptionConvention"));
         PriceConvention priceConvention = builder.getPriceConvention().orElseThrow(missingField("PriceConvention"));
 
-        List<EmbeddedOption> unmodifiableOptions = Collections.unmodifiableList(builder.getOptions());
+        List<EmbeddedOption> options = List.copyOf(builder.getOptions());
         LocalDate firstSettleDate = builder.getFirstSettleDate().orElseThrow(missingField("FirstSettleDate"));
 
         return new FixedCouponBond(market, firstSettleDate, maturityDate, calendar, yieldBasis,
                 originalNotional, adjuster, couponRate, rollConvention, builder.getFirstRegularDate(),
-                builder.getLastRegularDate(), offeringYield, offeringPrice, priceConvention, unmodifiableOptions,
+                builder.getLastRegularDate(), offeringYield, offeringPrice, priceConvention, options,
                 optionConvention, builder.isCouponDayCountGiven());
     }
 }

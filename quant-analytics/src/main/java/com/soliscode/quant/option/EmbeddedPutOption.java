@@ -1,7 +1,6 @@
 package com.soliscode.quant.option;
 
 import java.time.LocalDate;
-import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
@@ -20,7 +19,7 @@ import com.soliscode.quant.option.style.OptionStyle;
  */
 public class EmbeddedPutOption extends EmbeddedOption {
 
-    private final Double price;
+    private final double price;
 
     /**
      * The fields constructor for {@code EmbeddedPutOption} objects. This class provides a builder to use to
@@ -42,7 +41,7 @@ public class EmbeddedPutOption extends EmbeddedOption {
      *                       exercised.
      * @param isDefeased     {@code true} the call is still exercisable, {@code false} if it has been defeased.
      */
-    public EmbeddedPutOption(final Double priceArg, final OptionStyle exerciseStyle, final boolean isDefeased) {
+    public EmbeddedPutOption(final double priceArg, final OptionStyle exerciseStyle, final boolean isDefeased) {
         super(exerciseStyle, isDefeased);
         this.price = priceArg;
     }
@@ -57,7 +56,7 @@ public class EmbeddedPutOption extends EmbeddedOption {
     public int hashCode() {
         final int prime = 31;
         int result = super.hashCode();
-        result = prime * result + Objects.hashCode(price);
+        result = prime * result + Double.hashCode(price);
         return result;
     }
 
@@ -78,7 +77,7 @@ public class EmbeddedPutOption extends EmbeddedOption {
         if (!(obj instanceof EmbeddedPutOption other)) {
             return false;
         }
-        return Objects.equals(price, other.price);
+        return Double.doubleToLongBits(price) == Double.doubleToLongBits(other.price);
     }
 
     /**
@@ -104,7 +103,7 @@ public class EmbeddedPutOption extends EmbeddedOption {
      *
      * @return The exercise price.
      */
-    public Double getPrice() {
+    public double getPrice() {
         return price;
     }
 

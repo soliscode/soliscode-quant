@@ -15,13 +15,13 @@ import com.soliscode.quant.market.us.USMunicipalBondMarket;
  * <tr><th>Field</th><th>Accessor Method</th></tr>
  * <tr><td>Maturity Date</td> <td>{@code setMaturityDate()}</td></tr>
  * <tr><td>Annual Rate</td>   <td>{@code setAnnualRate()}</td></tr>
+ * <tr><td>First Settle Date</td><td>{@code setFirstSettleDate()}</td></tr>
  * </table>
  *
  * <table>
  * <caption>Default Values</caption>
  * <tr><th>Field</th>                 <th>Default Value</th></tr>
  * <tr><td>Market</td>                <td>{@link Markets#US_MUNICIPAL_BOND_MARKET}</td></tr>
- * <tr><td>First Settle Date</td>     <td>{@code LocalDate.now()}</td></tr>
  * <tr><td>Original Notional</td>     <td>100.0</td></tr>
  * <tr><td>Settlement Date Offset</td><td>{@value USMunicipalBondMarket#DEFAULT_SETTLE_DATE_OFFSET}</td></tr>
  * </table>

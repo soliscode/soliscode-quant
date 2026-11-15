@@ -158,24 +158,19 @@ public interface Cashflow extends Comparable<Cashflow> {
 
     /**
      * Compares this cashflow to another cashflow. This method implements temporal sorting of the cashflows, so it
-     * considers the date of the cashflow. If multiple cashflows occur on the same date, it will sort interest payments
-     * before principal payments so any algorithms that are keeping track of the remaining notional will not modify the
-     * notional amount before the interest payments are calculated (interest accrual is based upon the notional at the
-     * start of the coupon period, not the end).
+     * considers the date of the cashflow. If multiple cashflows occur on the same date, it will sort principal
+     * payments after every other cashflow, interest payments among them, so any algorithms that are keeping track of
+     * the remaining notional will not modify the notional amount before the interest payments are calculated
+     * (interest accrual is based upon the notional at the start of the coupon period, not the end).
+     * <p>
+     * This ordering is inconsistent with {@code equals}: two different cashflows of the same kind on the same date
+     * compare as equal. A stable sort ({@link java.util.List#sort List.sort}) keeps such cashflows in the order it was
+     * given them; a sorted set or map treats them as duplicates.
      */
     @Override
     default int compareTo(final Cashflow other) {
         int value = getDate().compareTo(other.getDate());
-        if (value == 0) {
-
-            // IF the dates are equal, always put principal payments after interest payments
-            if (this.isPrincipal() && other.isInterest()) {
-                return 1;
-            } else if (this.isInterest() && other.isPrincipal()) {
-                return -1;
-            }
-        }
-        return value;
+        return value != 0 ? value : Boolean.compare(this.isPrincipal(), other.isPrincipal());
     }
 
     /**

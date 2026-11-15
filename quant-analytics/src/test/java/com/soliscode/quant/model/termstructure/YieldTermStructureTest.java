@@ -48,8 +48,8 @@ public class YieldTermStructureTest {
         YieldTermStructure terms = new YieldTermStructure.Builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET)
             .setBaseDate(BASE)
-            .addTerm(BASE.plusYears(2), bond(2), Quote.ofYield(0.03))
-            .addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03))
+            .addTerm(BASE.plusYears(2), bond(2), Quote.ofYield(0.03, BASE))
+            .addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03, BASE))
             .build();
         assertThat(terms.getTerms().navigableKeySet()).containsExactly(BASE.plusYears(1), BASE.plusYears(2));
     }
@@ -60,9 +60,9 @@ public class YieldTermStructureTest {
         YieldTermStructure.Builder builder = new YieldTermStructure.Builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET)
             .setBaseDate(BASE)
-            .addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03));
+            .addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03, BASE));
         assertThatIllegalArgumentException()
-            .isThrownBy(() -> builder.addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.04)))
+            .isThrownBy(() -> builder.addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.04, BASE)))
             .withMessage("date: a term was already added at " + BASE.plusYears(1));
     }
 
@@ -72,8 +72,9 @@ public class YieldTermStructureTest {
         YieldTermStructure.Builder original = new YieldTermStructure.Builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET)
             .setBaseDate(BASE)
-            .addTerm(BASE.plusYears(2), bond(2), Quote.ofYield(0.03));
-        YieldTermStructure.Builder copy = original.copy().addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03));
+            .addTerm(BASE.plusYears(2), bond(2), Quote.ofYield(0.03, BASE));
+        YieldTermStructure.Builder copy = original.copy()
+            .addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03, BASE));
         assertThat(copy.build().getTerms().navigableKeySet()).containsExactly(BASE.plusYears(1), BASE.plusYears(2));
         assertThat(original.build().getTerms().navigableKeySet()).containsExactly(BASE.plusYears(2));
     }
@@ -82,7 +83,7 @@ public class YieldTermStructureTest {
     @DisplayName("a term structure refuses terms in descending date order, naming them")
     void refusesTermsInDescendingOrder() {
         Series<LocalDate, YieldTerm> terms = new ParallelArraySeries<>();
-        terms.put(BASE.plusYears(1), new YieldTerm(bond(1), Quote.ofYield(0.03)));
+        terms.put(BASE.plusYears(1), new YieldTerm(bond(1), Quote.ofYield(0.03, BASE)));
         assertThatIllegalArgumentException()
             .isThrownBy(() -> new YieldTermStructure(BASE, terms.descendingMap(), InterestRateBases.DEFAULT))
             .withMessageStartingWith("termsArg: ");

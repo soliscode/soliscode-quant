@@ -1,8 +1,6 @@
 package com.soliscode.quant.instrument.us.municipal;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,9 +30,16 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
                     offeringYield, offeringPrice, priceConvention, options, optionStrategy);
     }
 
+    /// Creates a builder for a `MunicipalZeroCouponBond`, its market [Markets#US_MUNICIPAL_BOND_MARKET].
+    ///
+    /// @return a new builder.
+    public static Builder builder() {
+        return new Builder();
+    }
+
     /// A builder for `MunicipalZeroCouponBond` objects. Its market is set to
-    /// [Markets#US_MUNICIPAL_BOND_MARKET] when it is created.
-    public static class Builder extends ZeroCouponBond.AbstractBuilder<Builder, ZeroCouponBond> {
+    /// [Markets#US_MUNICIPAL_BOND_MARKET] when it is created, and cannot be changed.
+    public static class Builder extends ZeroCouponBond.AbstractBuilder<Builder, MunicipalZeroCouponBond> {
 
         Builder() {
             super();
@@ -55,16 +60,30 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
             return new Builder(this);
         }
 
+        /// Sets the market, which for a municipal bond is always [Markets#US_MUNICIPAL_BOND_MARKET]: setting it again
+        /// sets its defaults again, and any other market is refused.
+        ///
+        /// @param market the market, [Markets#US_MUNICIPAL_BOND_MARKET].
+        /// @return this builder.
+        /// @throws UnsupportedOperationException if `market` is another market.
         @Override
         public Builder setMarket(final BondMarket market) {
-            throw new UnsupportedOperationException("Cannot change the market for a municipal bond to " + market);
+            if (!market.equals(Markets.US_MUNICIPAL_BOND_MARKET)) {
+                throw new UnsupportedOperationException("Cannot change the market for a municipal bond to " + market);
+            }
+            return super.setMarket(market);
         }
 
+        /// Builds a municipal zero-coupon bond from the fields set.
+        ///
+        /// @return a new municipal zero-coupon bond.
+        /// @throws IncompleteBuilderException if the first settle date, maturity date or offering yield is not set.
         @Override
         public MunicipalZeroCouponBond build() {
             BondMarket market = Markets.US_MUNICIPAL_BOND_MARKET;
 
-            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now(ZoneId.systemDefault()));
+            LocalDate firstSettleDate = getFirstSettleDate().orElseThrow(() ->
+                    new IncompleteBuilderException("Missing first settle date"));
             LocalDate maturityDate = getMaturityDate().orElseThrow(() ->
                     new IncompleteBuilderException("Missing maturity date"));
 
@@ -90,7 +109,7 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
             PriceConvention priceConvention = getPriceConvention().orElse(market.getDefaultPriceConvention());
             OptionConvention optionStrategy = getOptionConvention().orElse(market.getDefaultOptionConvention());
 
-            List<EmbeddedOption> options = Collections.unmodifiableList(getOptions());
+            List<EmbeddedOption> options = List.copyOf(getOptions());
 
             return new MunicipalZeroCouponBond(market, firstSettleDate, maturityDate, calendar,
                     yieldBasis, originalNotional, offeringYield, offeringPrice, priceConvention, options,

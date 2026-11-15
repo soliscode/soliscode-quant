@@ -1,7 +1,6 @@
 package com.soliscode.quant.instrument.us.municipal;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
@@ -46,6 +45,15 @@ public class MunicipalNote extends InterestAtMaturityBond {
             final double offeringPrice, final PriceConvention priceConvention) {
         super(market, firstSettleDate, maturityDate, accrualRate, notional, calendar, yieldBasis,
                 offeringYield, offeringPrice, priceConvention);
+    }
+
+    /**
+     * Creates a builder for a {@code MunicipalNote}, its market {@link Markets#US_MUNICIPAL_BOND_MARKET}.
+     *
+     * @return a new builder.
+     */
+    public static Builder builder() {
+        return new Builder();
     }
 
     /**
@@ -119,7 +127,8 @@ public class MunicipalNote extends InterestAtMaturityBond {
         public final MunicipalNote build() {
             BondMarket market = Markets.US_MUNICIPAL_BOND_MARKET;
 
-            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now(ZoneId.systemDefault()));
+            LocalDate firstSettleDate = getFirstSettleDate().orElseThrow(() ->
+                    new IncompleteBuilderException("Missing first settle date"));
             LocalDate maturityDate = getMaturityDate().orElseThrow(() ->
                     new IncompleteBuilderException("Missing maturity date"));
 
@@ -139,7 +148,7 @@ public class MunicipalNote extends InterestAtMaturityBond {
 
             Calendar calendar = getHolidayCalendar().orElse(market.getDefaultCalendar());
 
-            DayCount yieldDayCount = getDayCount().orElse(market.getDefaultYieldBasis().getDayCount());
+            DayCount yieldDayCount = getYieldDayCount().orElse(market.getDefaultYieldBasis().getDayCount());
             Frequency yieldFrequency = getYieldFrequency().orElse(market.getDefaultYieldBasis().getFrequency());
             Compounding yieldCompounding = getYieldCompounding().orElse(market.getDefaultYieldBasis().getCompounding());
             // A yield basis the caller set is used as given; any other is taken from the market's convention: under

@@ -1,7 +1,6 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -585,7 +584,8 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
 
             BondMarket market = getMarket().orElse(Markets.DEFAULT_BOND_MARKET);
 
-            LocalDate firstSettleDate = getFirstSettleDate().orElse(LocalDate.now(ZoneId.systemDefault()));
+            LocalDate firstSettleDate = getFirstSettleDate().orElseThrow(() ->
+                    new IncompleteBuilderException("Missing first settle date"));
             LocalDate maturityDate = getMaturityDate().orElseThrow(() ->
                 new IncompleteBuilderException("Missing maturity date"));
 

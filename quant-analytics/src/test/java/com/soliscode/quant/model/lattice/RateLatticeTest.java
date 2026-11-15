@@ -46,9 +46,12 @@ public class RateLatticeTest {
         YieldTermStructure yieldTermStruct =  new YieldTermStructure.Builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(basis))
             .setBaseDate(referenceDate)
-            .addTerm(Quote.ofYield(0.035), builder.setMaturityDate(LocalDate.of(2020, 11, 1)).setAnnualRate(0.035))
-            .addTerm(Quote.ofYield(0.040), builder.setMaturityDate(LocalDate.of(2021, 11, 1)).setAnnualRate(0.040))
-            .addTerm(Quote.ofYield(0.045), builder.setMaturityDate(LocalDate.of(2022, 11, 1)).setAnnualRate(0.045))
+            .addTerm(Quote.ofYield(0.035, referenceDate),
+                builder.setMaturityDate(LocalDate.of(2020, 11, 1)).setAnnualRate(0.035))
+            .addTerm(Quote.ofYield(0.040, referenceDate),
+                builder.setMaturityDate(LocalDate.of(2021, 11, 1)).setAnnualRate(0.040))
+            .addTerm(Quote.ofYield(0.045, referenceDate),
+                builder.setMaturityDate(LocalDate.of(2022, 11, 1)).setAnnualRate(0.045))
             .build();
 
         ZeroRateCurve zeroRateCurve = CurveBootstrapCalculations.bootstrapZeroRateCurve(yieldTermStruct,

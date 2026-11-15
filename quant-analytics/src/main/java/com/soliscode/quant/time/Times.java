@@ -1,9 +1,9 @@
 package com.soliscode.quant.time;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
 
 /**
  * Utility methods for LocalDateTime objects.
@@ -36,15 +36,16 @@ public final class Times {
     }
 
     /**
-     * Returns the latest time in the day as of now. For the current date that will be the current time, for any other
-     * day it will be the end of the day.
-     * @param date The date to find the time for.
+     * Returns the latest time in the day as of now by a clock. For the clock's current date that will be the current
+     * time, for an earlier day the end of the day, and for a later day its start.
+     * @param date  The date to find the time for.
+     * @param clock The clock that gives the current date and time.
      * @return The latest time of the day as of now.
      */
-    public static LocalDateTime lastTimeAsOfNow(final LocalDate date) {
-        LocalDate now = LocalDate.now(ZoneId.systemDefault());
+    public static LocalDateTime lastTimeAsOfNow(final LocalDate date, final Clock clock) {
+        LocalDate now = LocalDate.now(clock);
         if (date.isEqual(now)) {
-            return LocalDateTime.now(ZoneId.systemDefault());
+            return LocalDateTime.now(clock);
         } else if (date.isBefore(now)) {
             return atEndOfDay(date);
         } else {

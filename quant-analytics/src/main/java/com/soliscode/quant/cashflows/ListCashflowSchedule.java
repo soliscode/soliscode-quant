@@ -7,8 +7,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import com.soliscode.common.core.util.Initializer;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations;
@@ -52,13 +52,18 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
             new Initializer<>(() -> stream().anyMatch(cf -> cf.isPrincipal() && !cf.isFinalRedemption()));
 
     /**
-     * The field constructor for CashflowSchedule. The cashflows will be used as is and must
-     * be provided in increasing date order.
-     * @param cashflowsArg      The list of cashflows.
+     * The field constructor for CashflowSchedule. The cashflows are copied, so a later change to the list given does
+     * not change the schedule, and sorted into their natural order ({@link Cashflow#compareTo(Cashflow)}): by payment
+     * date, principal payments after the other cashflows on the same date. The sort is stable, so cashflows that
+     * compare as equal keep the order they were given in.
+     * @param cashflowsArg      The list of cashflows, in any order.
      * @param originalNotionalArg  The original notional amount.
+     * @throws NullPointerException if {@code cashflowsArg} is {@code null} or holds a {@code null} cashflow.
      */
     public ListCashflowSchedule(final List<Cashflow> cashflowsArg, final double originalNotionalArg) {
-        this.cashflows = cashflowsArg;
+        final List<Cashflow> sorted = new ArrayList<>(List.copyOf(Objects.requireNonNull(cashflowsArg, "cashflows")));
+        sorted.sort(Comparator.naturalOrder());
+        this.cashflows = Collections.unmodifiableList(sorted);
         this.originalNotional = originalNotionalArg;
     }
 
@@ -145,8 +150,7 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
         for (final Cashflow cf : made) {
             notional -= cf.getNotionalAmount(scenario, notional);
         }
-        return pending.isEmpty() ? CashflowSchedule.empty()
-                : new ListCashflowSchedule(Collections.unmodifiableList(pending), notional);
+        return pending.isEmpty() ? CashflowSchedule.empty() : new ListCashflowSchedule(pending, notional);
     }
 
     /**
@@ -170,18 +174,6 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
                 .toList();
 
         return remainingCashflows;
-    }
-
-    /**
-     * Get all the distinct dates in the cashflow schedule in increasing date order. Where multiple cashflows
-     * occur on the same date, the date will only be included once.
-     * @return all the dates in the cashflow schedule.
-     */
-    public final List<LocalDate> distinictDates() {
-        return cashflows.stream()
-                .map(Cashflow::getDate)
-                .distinct()
-                .collect(Collectors.toList());
     }
 
      /**

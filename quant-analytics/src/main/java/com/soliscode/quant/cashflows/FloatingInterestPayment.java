@@ -31,12 +31,7 @@ public interface FloatingInterestPayment extends InterestPayment {
      */
     @Override
     default double getCashAmount(final Scenario scenario, final double notional) {
-        RatePath benchmarkPath = scenario.requireFactor(getBenchmarkRateSymbol());
-        if (benchmarkPath == null) {
-            throw new IllegalArgumentException("The scenario must contain a benchmark rate "
-                + getBenchmarkRateSymbol());
-        }
-        return getCashAmount(benchmarkPath, notional);
+        return getCashAmount(scenario.requireFactor(getBenchmarkRateSymbol()), notional);
     }
 
     /**
@@ -60,11 +55,7 @@ public interface FloatingInterestPayment extends InterestPayment {
      */
     @Override
     default double accruedInterest(final Scenario scenario, final LocalDate settleDate, final double notional) {
-        RatePath benchmarkPath = scenario.requireFactor(getBenchmarkRateSymbol());
-        if (benchmarkPath == null) {
-            throw new IllegalArgumentException("The scenario must contain a factor " + getBenchmarkRateSymbol());
-        }
-        return accruedInterest(settleDate, benchmarkPath, notional);
+        return accruedInterest(settleDate, scenario.requireFactor(getBenchmarkRateSymbol()), notional);
     }
 
     /**

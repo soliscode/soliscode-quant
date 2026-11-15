@@ -69,6 +69,7 @@ import one.util.streamex.StreamEx;
 /// | :------------------------ | :------- | :------------------------------------------- |
 /// | Maturity Date             | Yes      | None                                         |
 /// | Coupon Rate               | Yes      | None                                         |
+/// | First Settle Date         | Yes      | None                                         |
 /// | Market                    | No       | [com.soliscode.quant.market.Markets#defaultBondMarket()] |
 /// | Settlement Date Offset    | No       | From Market (1)                              |
 /// | Calendar                  | No       | From Market (Weekends Only)                  |
@@ -77,7 +78,6 @@ import one.util.streamex.StreamEx;
 /// | Date Adjustment           | No       | From Market (No Adjustment)                  |
 /// | Roll Convention           | No       | From Market (End of Month)                   |
 /// | Option Convention         | No       | From Market (All Optimal)                    |
-/// | First Settle Date         | No       | `LocalDate.now()`                            |
 /// | Original Notional         | No       | 100.0                                        |
 /// | Offering Yield            | No       | Same as Coupon Rate                          |
 /// | Offering Price            | No       | Same as Original Notional                    |

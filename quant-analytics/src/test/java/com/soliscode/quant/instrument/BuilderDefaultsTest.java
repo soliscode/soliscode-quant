@@ -140,7 +140,7 @@ class BuilderDefaultsTest {
     void testYieldTermStructureWithoutMarket() {
         YieldTermStructure structure = new YieldTermStructure.Builder()
             .setBaseDate(SETTLE)
-            .addFixedCouponTerm(MATURITY, 0.04, Quote.ofYield(0.04))
+            .addFixedCouponTerm(MATURITY, 0.04, Quote.ofYield(0.04, SETTLE))
             .build();
 
         assertEquals(Markets.DEFAULT_BOND_MARKET.getDefaultYieldBasis(), structure.getBasis());
