@@ -198,8 +198,8 @@ class ZSpreadCurveAndScenarioTest {
 
     /// The z-spread of each quote is the hand z-spread of the price the quote gives, and the price from that z-spread
     /// is the price again. The bond has no options, so an OAS quote is priced as a z-spread. The branch of
-    /// `zSpreadFromQuote` for a bond with options, which prices an OAS quote on the rate lattice, cannot be reached
-    /// yet: `hasOptions()` is false for every bond until #52.
+    /// `zSpreadFromQuote` for a bond with options, which prices an OAS quote on the rate lattice, is
+    /// [OptionPathBondTest]'s.
     @ParameterizedTest(name = "{0}")
     @MethodSource("quotes")
     @DisplayName("every quote type gives the z-spread of its price, and that z-spread gives the price back")

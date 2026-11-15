@@ -620,7 +620,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public boolean hasOptions() {
-        return false;
+        return !getOptions().isEmpty();
     }
 
     /**

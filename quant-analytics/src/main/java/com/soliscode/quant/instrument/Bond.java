@@ -796,7 +796,10 @@ public interface Bond  extends Instrument<BondMarket> {
 
     /**
      * Indicates if the bond has embedded options that if exercised result in either partial or full payments of the
-     * principal prior to the maturity date or result in a fundamental change in the cashflow schedule.
+     * principal prior to the maturity date or result in a fundamental change in the cashflow schedule: whether
+     * {@link #getOptions()} holds any. A bond with options is valued on the OAS rate lattice by the analytics that
+     * choose between OAS and z-spread ({@link #presentValue(LocalDate, Scenario)}, and the quote analytics given an
+     * {@link OASQuote}, or a {@link ZSpreadQuote} for its OAS), and a bond without them on the discount curve.
      *
      * @return {@code true} if the bond has embedded options and {@code false} if it does not.
      */
