@@ -1,7 +1,8 @@
 package com.soliscode.quant.market.quote;
 
 /**
- * Exception thrown when a calculation method is called for a quote type that it does not support.
+ * Exception thrown when a calculation method is called for a quote type that it does not support. Since
+ * {@link Quote} is sealed and the library's calculations handle each of its types, no library method throws it.
  *
  * @author evanbergstrom
  * @since 1.0.0

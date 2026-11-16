@@ -18,7 +18,7 @@ import com.soliscode.quant.time.Frequency;
 /// @author evanbergstrom
 /// @since 1.0.0
 
-public class FloatingRate extends InterestRate {
+public final class FloatingRate extends InterestRate {
 
     private final String benchmarkSymbol;
     private final double multiplier;

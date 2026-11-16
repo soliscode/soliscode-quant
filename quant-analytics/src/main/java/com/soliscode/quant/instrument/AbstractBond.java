@@ -24,7 +24,6 @@ import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
 import com.soliscode.quant.market.quote.SpreadQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
@@ -138,7 +137,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                     yield presentValueFromZSpread(oasQuote.asZSpreadQuote(), scenario);
                 }
             }
-            default -> throw new QuoteTypeNotSupported(quote);
         };
     }
 
@@ -199,7 +197,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                     yield priceFromZSpread(oasQuote.asZSpreadQuote(), scenario);
                 }
             }
-            default -> throw new QuoteTypeNotSupported(quote);
         };
     }
 
@@ -229,7 +226,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                     return priceAnalysisFromZSpread(oasQuote.asZSpreadQuote(), scenario);
                 }
             }
-            default -> throw new QuoteTypeNotSupported(quote);
         }
     }
 
@@ -319,7 +315,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                     yield yieldFromPrice(Quote.ofPriceLike(quote, price), scenario);
                 }
             }
-            default -> throw new QuoteTypeNotSupported(quote);
         };
     }
 
@@ -349,7 +344,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                     yield yieldAnalysisFromPrice(Quote.ofPriceLike(quote, price), scenario);
                 }
             }
-            default -> throw new QuoteTypeNotSupported(quote);
         };
     }
 
@@ -481,7 +475,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                             scenario);
                 }
             }
-            default -> throw new QuoteTypeNotSupported(quote);
         };
     }
 
@@ -518,7 +511,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                             scenario);
                 }
             }
-            default -> throw new QuoteTypeNotSupported(quote);
         };
     }
 
@@ -595,7 +587,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
             }
             case OASQuote oasQuote ->
                 quote.getValue();
-            default -> throw new QuoteTypeNotSupported(quote);
         };
     }
 
@@ -637,7 +628,6 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
                             oasQuote.getVolatilitySymbol(), scenario);
                 }
             }
-            default -> throw new QuoteTypeNotSupported(quote);
         };
     }
 

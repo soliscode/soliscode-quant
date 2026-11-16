@@ -23,7 +23,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * @author evanbergstrom
  * @since 1.0.0
  */
-public class YieldQuote extends AbstractQuote {
+public final class YieldQuote extends AbstractQuote {
 
     private final double yield;
     private final @Nullable InterestRateBasis basis;

@@ -8,8 +8,6 @@ import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
-import com.soliscode.quant.market.quote.SpreadQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.MissingFactorException;
@@ -46,8 +44,6 @@ public interface FixedRateBond extends Bond {
      * @param quote The quote for the instrument in the market.
      * @return The present value of the instrument.
      * @throws MissingFactorException if the bond required other market factors for calculation.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      * @see Bond#presentValueFromQuote(Quote, Scenario)
      */
     default double presentValueFromQuote(final Quote quote) {
@@ -140,8 +136,6 @@ public interface FixedRateBond extends Bond {
      * @param quote       The quote for the instrument in the market.
      * @return The present value of the instrument.
      * @throws MissingFactorException if the bond required other market factors for calculation.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     default double priceFromQuote(final Quote quote) {
         return priceFromQuote(quote, Scenario.empty());
@@ -270,8 +264,6 @@ public interface FixedRateBond extends Bond {
      * @param quote      The quote for the instrument in the market.
      * @return the yield.
      * @throws MissingFactorException if the bond required other market factors for calculation.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     default double yieldFromQuote(final Quote quote) {
         return yieldFromQuote(quote, Scenario.empty());

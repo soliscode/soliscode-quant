@@ -8,12 +8,14 @@ import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.market.Market;
 
 /**
- * Base class for implementations of the Quote interface.
+ * Base class for implementations of the Quote interface. It is sealed, permitting the five quote types that
+ * {@link Quote} lists.
  *
  * @author evanbergstrom
  * @since 1.0.0
  */
-public abstract class AbstractQuote implements Quote {
+public abstract sealed class AbstractQuote implements Quote
+        permits PriceQuote, YieldQuote, SpreadQuote, ZSpreadQuote, OASQuote {
 
     private final LocalDate tradeDate;
     private final LocalDate settleDate;

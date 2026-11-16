@@ -15,7 +15,7 @@ import com.soliscode.quant.market.Markets;
  * @author evanbergstrom
  * @since 1.0.0
  */
-public class PriceQuote extends AbstractQuote {
+public final class PriceQuote extends AbstractQuote {
 
     private final double price;
 

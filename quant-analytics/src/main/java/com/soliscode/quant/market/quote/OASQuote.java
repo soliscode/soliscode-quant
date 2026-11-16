@@ -18,7 +18,7 @@ import com.soliscode.quant.model.curve.ZeroRateCurve;
  * @author evanbergstrom
  * @since 1.0.0
  */
-public class OASQuote extends AbstractQuote {
+public final class OASQuote extends AbstractQuote {
 
     private final double oas;
     private final Symbol<ZeroRateCurve> discountCurveSymbol;

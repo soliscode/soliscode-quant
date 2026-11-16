@@ -18,7 +18,7 @@ import com.soliscode.quant.model.Scenario;
  * @author evanbergstrom
  * @since 1.0.0
  */
-public class SpreadQuote extends AbstractQuote {
+public final class SpreadQuote extends AbstractQuote {
 
     private final double spread;
     private final Symbol<RatePath> benchmarkRateSymbol;

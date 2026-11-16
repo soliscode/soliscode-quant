@@ -18,7 +18,7 @@ import com.soliscode.quant.model.curve.ZeroRateCurve;
  * @author evanbergstrom
  * @since 1.0.0
  */
-public class ZSpreadQuote extends AbstractQuote {
+public final class ZSpreadQuote extends AbstractQuote {
 
     private final double zSpread;
     private final Symbol<ZeroRateCurve> discountCurveSymbol;

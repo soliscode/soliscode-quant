@@ -8,10 +8,12 @@ import com.soliscode.common.core.util.Preconditions;
 /// necessary for determining the rate, as well as the interest rate basis for computing the interest
 /// payments or accrual.
 ///
+/// The class is sealed: a rate is a [FixedRate] or a [FloatingRate], each final.
+///
 /// @author evanbergstrom
 /// @since 1.0.0
 
-public abstract class InterestRate {
+public abstract sealed class InterestRate permits FixedRate, FloatingRate {
 
     private final InterestRateBasis basis;
 

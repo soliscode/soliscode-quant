@@ -5,11 +5,7 @@ import java.util.Optional;
 
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
-import com.soliscode.quant.market.quote.SpreadQuote;
-import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.time.calendar.Calendar;
@@ -56,8 +52,6 @@ public interface Instrument<M extends Market> {
      * @param scenario   The market scenario for the instrument.
      * @return The present value of the instrument.
      * @throws MissingFactorException if a required market factor is missing from the scenario.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     double presentValue(LocalDate tradeDate, Scenario scenario);
 
@@ -68,8 +62,6 @@ public interface Instrument<M extends Market> {
      * @param scenario    The market scenario for the instrument.
      * @return The present value of the instrument.
      * @throws MissingFactorException if a required market factor is missing from the scenario.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     double presentValueFromQuote(Quote quote, Scenario scenario);
 

@@ -5,7 +5,7 @@ package com.soliscode.quant.rate;
 /// @author evanbergstrom
 /// @since 1.0.0
 
-public class FixedRate extends InterestRate {
+public final class FixedRate extends InterestRate {
 
     private final double annualRate;
 

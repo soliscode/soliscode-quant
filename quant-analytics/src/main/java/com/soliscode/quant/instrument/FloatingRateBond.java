@@ -10,8 +10,6 @@ import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
-import com.soliscode.quant.market.quote.SpreadQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.MissingFactorException;
@@ -68,8 +66,6 @@ public interface FloatingRateBond extends Bond {
      * @param indexRatePath The rates used to calculate coupon payments.
      * @return The present value of the instrument.
      * @throws MissingFactorException if the bond required other market factors for calculation.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     default double presentValueFromQuote(final Quote quote, final RatePath indexRatePath) {
         return presentValueFromQuote(quote, Scenario.of(getIndexRateSymbol(), indexRatePath));
@@ -172,8 +168,6 @@ public interface FloatingRateBond extends Bond {
      * @param indexRatePath The rates used to calculate coupon payments.
      * @return The present value of the instrument.
      * @throws MissingFactorException if the bond required other market factors for calculation.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     default double priceFromQuote(final Quote quote, final RatePath indexRatePath) {
         return priceFromQuote(quote, Scenario.of(getIndexRateSymbol(), indexRatePath));
@@ -318,8 +312,6 @@ public interface FloatingRateBond extends Bond {
      * @param indexRatePath The rates used to calculate coupon payments.
      * @return the yield.
      * @throws MissingFactorException if the bond required other market factors for calculation.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     default double yieldFromQuote(final Quote quote, final RatePath indexRatePath) {
         return yieldFromQuote(quote, Scenario.of(getIndexRateSymbol(), indexRatePath));

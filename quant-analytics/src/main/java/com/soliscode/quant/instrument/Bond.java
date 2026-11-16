@@ -16,7 +16,6 @@ import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.market.quote.QuoteTypeNotSupported;
 import com.soliscode.quant.market.quote.SpreadQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
@@ -360,8 +359,6 @@ public interface Bond  extends Instrument<BondMarket> {
      * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
      *         quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     double yieldFromQuote(Quote quote, Scenario scenario);
 
@@ -382,8 +379,6 @@ public interface Bond  extends Instrument<BondMarket> {
      * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
      *         quote's settlement date (#54).
      * @throws MissingFactorException if a required market factor is missing from the scenario.
-     * @throws QuoteTypeNotSupported if the quote is not a supported type (i.e. {@link PriceQuote},
-     *                               {@link YieldQuote}, {@link SpreadQuote}).
      */
     YieldAnalysis yieldAnalysisFromQuote(Quote quote, Scenario scenario);
 

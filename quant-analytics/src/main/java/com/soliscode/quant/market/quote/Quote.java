@@ -11,10 +11,14 @@ import com.soliscode.quant.model.curve.ZeroRateCurve;
 /**
  * Interface for a  market quote for an instrument.
  *
+ * <p>The interface is sealed: a quote is one of {@link PriceQuote}, {@link YieldQuote}, {@link SpreadQuote},
+ * {@link ZSpreadQuote} and {@link OASQuote}, each final and an {@link AbstractQuote}, so a {@code switch} over a
+ * quote that names the five is exhaustive and needs no {@code default}.
+ *
  * @author evanbergstrom
  * @since 1.0.0
  */
-public interface Quote {
+public sealed interface Quote permits AbstractQuote {
     /**
      * Gets the value for the quote. The meaning of the value depends on the
      * type of the quote (i.e. price, yield, spread, etc.).
