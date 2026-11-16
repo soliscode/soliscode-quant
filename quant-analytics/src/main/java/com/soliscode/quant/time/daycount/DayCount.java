@@ -59,7 +59,7 @@ public interface DayCount {
      * a portion of a regular interest accrual period, or for an irregular period (a short or long stub).
      * <p>
      * Only the conventions that measure a period against its coupon period use the reference period:
-     * Actual/Actual (ICMA) and Actual/365L. The others give the same result as
+     * Actual/Actual (ICMA), Actual/365L, Actual/365 (Canadian Bond) and 30/Actual. The others give the same result as
      * {@link #yearFraction(LocalDate, LocalDate)}. If {@code firstDate} is after {@code secondDate}, the result is
      * negative.
      * @param firstDate The first calendar day of the Calculation Period.

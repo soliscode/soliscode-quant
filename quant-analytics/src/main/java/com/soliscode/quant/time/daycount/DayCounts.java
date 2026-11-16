@@ -77,10 +77,110 @@ public final class DayCounts {
     public static final Bus252DayCount BUS_252 = new Bus252DayCount(Calendars.WEEKENDS_ONLY);
 
     /**
+     * 1/1, 2006 ISDA Definitions Section 4.16(a).
+     * @see OneDayCount
+     */
+    public static final OneDayCount ONE_ONE = new OneDayCount();
+
+    /**
+     * Actual/Actual (AFB), the FBF's Base Exact/Exact, also called Actual/Actual (Euro).
+     * @see ActualActualAFBDayCount
+     */
+    public static final ActualActualAFBDayCount ACTUAL_ACTUAL_AFB = new ActualActualAFBDayCount();
+
+    /**
+     * Actual/364, FIX {@code CouponDayCountCodeSet} value 17.
+     * @see Actual364DayCount
+     */
+    public static final Actual364DayCount ACTUAL_364 = new Actual364DayCount();
+
+    /**
+     * Actual/365.25, as QuantLib and OpenGamma Strata define it.
+     * @see Actual36525DayCount
+     */
+    public static final Actual36525DayCount ACTUAL_365_25 = new Actual36525DayCount();
+
+    /**
+     * Actual/366, as QuantLib defines it.
+     * @see Actual366DayCount
+     */
+    public static final Actual366DayCount ACTUAL_366 = new Actual366DayCount();
+
+    /**
+     * Actual/365A (Actual/365 Actual), OpenGamma's <i>Interest Rate Instruments and Market Conventions Guide</i>.
+     * @see Actual365ADayCount
+     */
+    public static final Actual365ADayCount ACTUAL_365_A = new Actual365ADayCount();
+
+    /**
+     * Actual/365 (Canadian Bond), the IIAC's <i>Canadian Conventions in Fixed Income Markets</i>.
+     * @see Actual365CanadianDayCount
+     */
+    public static final Actual365CanadianDayCount ACTUAL_365_CANADIAN = new Actual365CanadianDayCount();
+
+    /**
+     * NL/365 (Actual/365 No Leap), ISO 15022 code A014.
+     * @see NoLeap365DayCount
+     */
+    public static final NoLeap365DayCount NL_365 = new NoLeap365DayCount();
+
+    /**
+     * NL/360, FIX {@code CouponDayCountCodeSet} value 16.
+     * @see NoLeap360DayCount
+     */
+    public static final NoLeap360DayCount NL_360 = new NoLeap360DayCount();
+
+    /**
+     * 30/360 US (30U/360), the SIA's <i>Standard Securities Calculation Methods</i> and ISO 15022 code A001, for an
+     * end-of-month investment.
+     * @see Thirty360USDayCount
+     */
+    public static final Thirty360USDayCount THIRTY_360_US = new Thirty360USDayCount();
+
+    /**
+     * 30/360 Italian, as QuantLib defines it.
+     * @see Thirty360ItalianDayCount
+     */
+    public static final Thirty360ItalianDayCount THIRTY_360_ITALIAN = new Thirty360ItalianDayCount();
+
+    /**
+     * 30/360 NASD, as QuantLib defines it and FINRA Rule 11620(b) counts.
+     * @see Thirty360NASDDayCount
+     */
+    public static final Thirty360NASDDayCount THIRTY_360_NASD = new Thirty360NASDDayCount();
+
+    /**
+     * 30E+/360, FIX {@code CouponDayCountCodeSet} value 13.
+     * @see Thirty360EPlusDayCount
+     */
+    public static final Thirty360EPlusDayCount THIRTY_E_PLUS_360 = new Thirty360EPlusDayCount();
+
+    /**
+     * 30E3/360 (Eurobond basis model three), ISO 15022 code A013.
+     * @see Thirty360E3DayCount
+     */
+    public static final Thirty360E3DayCount THIRTY_E3_360 = new Thirty360E3DayCount();
+
+    /**
+     * 30/365, ISO 15022 code A002.
+     * @see Thirty365DayCount
+     */
+    public static final Thirty365DayCount THIRTY_365 = new Thirty365DayCount();
+
+    /**
+     * 30/Actual, ISO 15022 code A003.
+     * @see ThirtyActualDayCount
+     */
+    public static final ThirtyActualDayCount THIRTY_ACTUAL = new ThirtyActualDayCount();
+
+    /**
      * A list of all the defined day counting conventions.
      */
     public static final List<DayCount> VALUES = List.of(ACTUAL_ACTUAL_ISDA, ACTUAL_ACTUAL_ICMA, ACTUAL_360,
-        ACTUAL_365_FIXED, ACTUAL_365_L, THIRTY_360_ISDA, THIRTY_360_PSA, THIRTY_E_360, THIRTY_E_360_ISDA, BUS_252);
+        ACTUAL_365_FIXED, ACTUAL_365_L, THIRTY_360_ISDA, THIRTY_360_PSA, THIRTY_E_360, THIRTY_E_360_ISDA, BUS_252,
+        ONE_ONE, ACTUAL_ACTUAL_AFB, ACTUAL_364, ACTUAL_365_25, ACTUAL_366, ACTUAL_365_A, ACTUAL_365_CANADIAN, NL_365,
+        NL_360, THIRTY_360_US, THIRTY_360_ITALIAN, THIRTY_360_NASD, THIRTY_E_PLUS_360, THIRTY_E3_360, THIRTY_365,
+        THIRTY_ACTUAL);
 
     private DayCounts() {
     }

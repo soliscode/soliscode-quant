@@ -38,9 +38,10 @@ final class DayCountSearch {
 
     /// Finds the date whose year fraction from `date` is nearest to `yearFraction`, the one fewest days from `date`
     /// of those equally near. The search assumes the year fraction grows as the second date moves away from the
-    /// first, except for steps back of at most a day's worth per year of the span, which holds for every day count
-    /// in this package (the largest is Actual/365L without a reference period, whose denominator steps from 365 to
-    /// 366 over a span of years). The days checked around the bisection's result widen with the span to match.
+    /// first (or stays the same, as 1/1's does), except for steps back of at most a day's worth per year of the span,
+    /// which holds for every day count in this package (the largest is Actual/365L without a reference period, whose
+    /// denominator steps from 365 to 366 over a span of years). The days checked around the bisection's result widen
+    /// with the span to match.
     ///
     /// @param dayCount the day count to measure with
     /// @param date the date to start from

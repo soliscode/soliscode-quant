@@ -16,9 +16,6 @@
 package com.soliscode.quant.time.daycount;
 
 import java.time.LocalDate;
-import java.util.Objects;
-
-import static com.soliscode.quant.time.Dates.isLastDayOfMonth;
 
 /// The Actual/Actual (ICMA) day count, by which bonds accrue: US Treasury notes and bonds, and most bonds outside
 /// the US. Each regular coupon period has the same year fraction, 1/F for F coupons a year, and a part of a period
@@ -64,11 +61,6 @@ import static com.soliscode.quant.time.Dates.isLastDayOfMonth;
 /// @since 0.1.1
 public final class ActualActualICMADayCount extends AbstractDayCount {
 
-    private static final int MONTHS_IN_YEAR = 12;
-
-    /// A roll day past every month's end, so that the regular periods end on the last day of each month.
-    private static final int END_OF_MONTH = 31;
-
     /// Creates an Actual/Actual (ICMA) day count. [DayCounts#ACTUAL_ACTUAL_ICMA] is the shared instance.
     public ActualActualICMADayCount() {
         super("Actual/Actual (ICMA)");
@@ -97,66 +89,7 @@ public final class ActualActualICMADayCount extends AbstractDayCount {
     @Override
     public double yearFraction(final LocalDate firstDate, final LocalDate secondDate, final LocalDate refPeriodStart,
             final LocalDate refPeriodEnd) {
-        Objects.requireNonNull(firstDate, "firstDate");
-        Objects.requireNonNull(secondDate, "secondDate");
-        if (firstDate.isAfter(secondDate)) {
-            return -yearFraction(secondDate, firstDate, refPeriodStart, refPeriodEnd);
-        }
-        final int months = referenceMonths(refPeriodStart, refPeriodEnd);
-        final double periodsPerYear = MONTHS_IN_YEAR / (double) months;
-        final int rollDay = isLastDayOfMonth(refPeriodStart) && isLastDayOfMonth(refPeriodEnd)
-            ? END_OF_MONTH : Math.max(refPeriodStart.getDayOfMonth(), refPeriodEnd.getDayOfMonth());
-
-        // Regular period k runs from start(k) to start(k + 1); period 0 is the reference period.
-        int k = 0;
-        while (firstDate.isBefore(periodStart(k, months, refPeriodStart, refPeriodEnd, rollDay))) {
-            k--;
-        }
-        while (!firstDate.isBefore(periodStart(k + 1, months, refPeriodStart, refPeriodEnd, rollDay))) {
-            k++;
-        }
-        double fraction = 0.0;
-        LocalDate start = periodStart(k, months, refPeriodStart, refPeriodEnd, rollDay);
-        while (start.isBefore(secondDate)) {
-            final LocalDate end = periodStart(k + 1, months, refPeriodStart, refPeriodEnd, rollDay);
-            final LocalDate from = firstDate.isAfter(start) ? firstDate : start;
-            final LocalDate to = secondDate.isBefore(end) ? secondDate : end;
-            fraction += actualDays(from, to) / (actualDays(start, end) * periodsPerYear);
-            start = end;
-            k++;
-        }
-        return fraction;
-    }
-
-    /// The length of the reference period in whole months, rounded to the nearest month.
-    private static int referenceMonths(final LocalDate refPeriodStart, final LocalDate refPeriodEnd) {
-        Objects.requireNonNull(refPeriodStart, "refPeriodStart");
-        Objects.requireNonNull(refPeriodEnd, "refPeriodEnd");
-        if (!refPeriodEnd.isAfter(refPeriodStart)) {
-            throw new IllegalArgumentException("refPeriodEnd " + refPeriodEnd + " must be after refPeriodStart "
-                + refPeriodStart);
-        }
-        final long months = roundedMonths(refPeriodStart, refPeriodEnd);
-        if (months < 1) {
-            throw new IllegalArgumentException("the reference period " + refPeriodStart + " to " + refPeriodEnd
-                + " is shorter than half a month, so it gives no coupon frequency; a coupon period that short needs"
-                + " a coupon day count that needs no coupon frequency, such as Actual/Actual (ISDA)");
-        }
-        return Math.toIntExact(months);
-    }
-
-    /// The start of regular period `k`: the reference period's start for `k = 0` and its end for `k = 1`; the others
-    /// are whole periods of `months` from the start, on the roll day, or the month's last day where the month is
-    /// shorter. So a coupon date clipped to the end of February does not carry the clipped day on.
-    private static LocalDate periodStart(final int k, final int months, final LocalDate refPeriodStart,
-            final LocalDate refPeriodEnd, final int rollDay) {
-        if (k == 0) {
-            return refPeriodStart;
-        }
-        if (k == 1) {
-            return refPeriodEnd;
-        }
-        final LocalDate date = refPeriodStart.plusMonths((long) k * months);
-        return date.withDayOfMonth(Math.min(rollDay, date.lengthOfMonth()));
+        return RegularPeriods.yearFraction(firstDate, secondDate, refPeriodStart, refPeriodEnd,
+            (from, to, start, end, periodsPerYear) -> actualDays(from, to) / (actualDays(start, end) * periodsPerYear));
     }
 }

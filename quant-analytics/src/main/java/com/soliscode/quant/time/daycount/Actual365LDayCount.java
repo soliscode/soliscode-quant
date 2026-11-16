@@ -16,7 +16,6 @@
 package com.soliscode.quant.time.daycount;
 
 import java.time.LocalDate;
-import java.time.Month;
 import java.util.Objects;
 
 /// The Actual/365L day count (also called Actual/365 Leap Year): the actual days in the period divided by 365, or
@@ -109,24 +108,11 @@ public final class Actual365LDayCount extends AbstractDayCount {
         }
         // The coupon date is the payment date, which accrual to a settlement date does not reach.
         final boolean annual = isAnnual(refPeriodStart, refPeriodEnd);
-        final boolean leap = annual ? containsLeapDay(firstDate, paymentDate) : paymentDate.isLeapYear();
+        final boolean leap = annual ? leapDays(firstDate, paymentDate) > 0 : paymentDate.isLeapYear();
         return actualDays(firstDate, secondDate) / (leap ? 366.0 : 365.0);
     }
 
     private static boolean isAnnual(final LocalDate start, final LocalDate end) {
         return roundedMonths(start, end) >= MONTHS_IN_YEAR;
-    }
-
-    /// Whether a 29 February falls after `start` and on or before `end`.
-    private static boolean containsLeapDay(final LocalDate start, final LocalDate end) {
-        for (int year = start.getYear(); year <= end.getYear(); year++) {
-            if (LocalDate.of(year, 1, 1).isLeapYear()) {
-                final LocalDate leapDay = LocalDate.of(year, Month.FEBRUARY, 29);
-                if (leapDay.isAfter(start) && !leapDay.isAfter(end)) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 }

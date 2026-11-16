@@ -16,6 +16,8 @@
 package com.soliscode.quant.time.daycount;
 
 import java.time.LocalDate;
+import java.time.Month;
+import java.time.Year;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
@@ -93,6 +95,25 @@ abstract class AbstractDayCount implements DayCount {
         final long months = ChronoUnit.MONTHS.between(start, end);
         final long remainder = ChronoUnit.DAYS.between(start.plusMonths(months), end);
         return months + (remainder >= HALF_MONTH_DAYS ? 1 : 0);
+    }
+
+    /// The number of 29 Februaries after `start` and on or before `end`, the leap days a period from `start` to `end`
+    /// passes over in the sense of Actual/365L, Actual/365A and NL/365.
+    ///
+    /// @param start the start of the period
+    /// @param end the end of the period, not before the start
+    /// @return the number of leap days
+    static int leapDays(final LocalDate start, final LocalDate end) {
+        int count = 0;
+        for (int year = start.getYear(); year <= end.getYear(); year++) {
+            if (Year.isLeap(year)) {
+                final LocalDate leapDay = LocalDate.of(year, Month.FEBRUARY, 29);
+                if (leapDay.isAfter(start) && !leapDay.isAfter(end)) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     /// The day count of the 30/360 formula shared by ISDA 2006 Section 4.16(f) to (h) and the PSA rule:

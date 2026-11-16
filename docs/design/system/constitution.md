@@ -64,10 +64,11 @@ The instruments added to the scope (the user's decision, #23): floating-rate not
 
 Built in a task of its own: price↔yield to each market's convention (F-006, #43, section 6; #29 built an earlier version, a second calculation engine, which #43 replaced). Built in a task of its own: Hipparchus in place of Commons Math 3 (#30). Designed in a task of its own: the benchmark module and gate (#31).
 
+The markets (the user's decision, 2026-11-16, #61, which lifts the USD-only rule of #23): instruments in every major market and currency are in scope, not only the US and USD. Every cash flow, position and result carries its currency ([architecture.md](architecture.md) section 6). Built in #61: the day counts those markets use. Planned: the holiday calendars of the major financial centres (#62).
+
 ### 4.3 Not goals
 - Instruments other than bonds (with or without embedded options, fixed or floating, bullet, amortizing or with a sinking fund), interest-rate swaps, and F-003's curve instruments as curve inputs, until a task asks for them.
 - For now (the user's decision, #23): mortgage-backed securities, and Monte Carlo models.
-- Currencies other than USD, for now. Every cash flow, position and result carries its currency all the same ([architecture.md](architecture.md) section 6).
 - A service, a user interface, or market-data feeds.
 - Bit-for-bit agreement with any one vendor's analytics. The reference is the published convention.
 

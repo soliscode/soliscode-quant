@@ -32,12 +32,45 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 @DisplayName("Tests for DayCounts and DayCount.addYearFraction")
 class DayCountsTest {
 
+    /// Dates at month ends, 28 and 29 February, and either side of a year end.
+    private static final LocalDate[] EDGE_DATES = {date(2023, 1, 15), date(2023, 1, 31), date(2023, 2, 28),
+        date(2023, 3, 31), date(2023, 12, 31), date(2024, 1, 1), date(2024, 2, 28), date(2024, 2, 29),
+        date(2024, 3, 1), date(2024, 8, 31), date(2025, 2, 28), date(2026, 6, 30)};
+
     @Test
     void valuesHoldEveryConvention() {
         assertThat(DayCounts.VALUES).containsExactly(DayCounts.ACTUAL_ACTUAL_ISDA, DayCounts.ACTUAL_ACTUAL_ICMA,
             DayCounts.ACTUAL_360, DayCounts.ACTUAL_365_FIXED, DayCounts.ACTUAL_365_L, DayCounts.THIRTY_360_ISDA,
-            DayCounts.THIRTY_360_PSA, DayCounts.THIRTY_E_360, DayCounts.THIRTY_E_360_ISDA, DayCounts.BUS_252);
+            DayCounts.THIRTY_360_PSA, DayCounts.THIRTY_E_360, DayCounts.THIRTY_E_360_ISDA, DayCounts.BUS_252,
+            DayCounts.ONE_ONE, DayCounts.ACTUAL_ACTUAL_AFB, DayCounts.ACTUAL_364, DayCounts.ACTUAL_365_25,
+            DayCounts.ACTUAL_366, DayCounts.ACTUAL_365_A, DayCounts.ACTUAL_365_CANADIAN, DayCounts.NL_365,
+            DayCounts.NL_360, DayCounts.THIRTY_360_US, DayCounts.THIRTY_360_ITALIAN, DayCounts.THIRTY_360_NASD,
+            DayCounts.THIRTY_E_PLUS_360, DayCounts.THIRTY_E3_360, DayCounts.THIRTY_365, DayCounts.THIRTY_ACTUAL);
         assertThat(DayCounts.VALUES.stream().map(DayCount::name).distinct()).hasSize(DayCounts.VALUES.size());
+    }
+
+    static Stream<DayCount> dayCounts() {
+        return DayCounts.VALUES.stream();
+    }
+
+    /// A period that starts and ends on the same day is no time (1/1 excepted, which is 1 for any period, ISDA 2006
+    /// Section 4.16(a)), and a period whose dates are swapped is the negative of the period forward.
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dayCounts")
+    void equalAndReversedDates(final DayCount dayCount) {
+        for (final LocalDate first : EDGE_DATES) {
+            assertThat(dayCount.daysBetween(first, first)).as("%s", first).isZero();
+            assertThat(dayCount.yearFraction(first, first)).as("%s", first)
+                .isEqualTo(dayCount == DayCounts.ONE_ONE ? 1.0 : 0.0);
+            for (final LocalDate second : EDGE_DATES) {
+                if (first.isBefore(second)) {
+                    assertThat(dayCount.yearFraction(second, first)).as("%s to %s", second, first)
+                        .isEqualTo(-dayCount.yearFraction(first, second));
+                    assertThat(dayCount.daysBetween(second, first)).as("%s to %s", second, first)
+                        .isEqualTo(-dayCount.daysBetween(first, second));
+                }
+            }
+        }
     }
 
     static Stream<Arguments> dayCountsAndDates() {
