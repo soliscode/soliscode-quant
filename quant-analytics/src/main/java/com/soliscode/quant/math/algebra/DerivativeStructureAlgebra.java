@@ -2,7 +2,7 @@ package com.soliscode.quant.math.algebra;
 
 import java.util.stream.Collector;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 
 /**
  * Implements as algebra on instances of {@code DerivativeStructure}.
@@ -117,7 +117,7 @@ public class DerivativeStructureAlgebra implements Algebra<DerivativeStructure> 
      */
     @Override
     public DerivativeStructure subtract(final double x, final DerivativeStructure y) {
-        return y.createConstant(x).subtract(y);
+        return y.getFactory().constant(x).subtract(y);
     }
 
     /**
@@ -165,7 +165,7 @@ public class DerivativeStructureAlgebra implements Algebra<DerivativeStructure> 
      */
     @Override
     public DerivativeStructure multiply(final double x, final DerivativeStructure y) {
-        return y.createConstant(x).multiply(y);
+        return y.getFactory().constant(x).multiply(y);
     }
 
     /**
@@ -201,7 +201,7 @@ public class DerivativeStructureAlgebra implements Algebra<DerivativeStructure> 
      */
     @Override
     public DerivativeStructure divide(final double x, final DerivativeStructure y) {
-        return y.createConstant(x).divide(y);
+        return y.getFactory().constant(x).divide(y);
     }
 
     /**
@@ -233,7 +233,7 @@ public class DerivativeStructureAlgebra implements Algebra<DerivativeStructure> 
      */
     @Override
     public DerivativeStructure zero(final DerivativeStructure x) {
-        return x.createConstant(0.0);
+        return x.getFactory().constant(0.0);
     }
 
     /**
@@ -308,7 +308,7 @@ public class DerivativeStructureAlgebra implements Algebra<DerivativeStructure> 
      */
     @Override
     public DerivativeStructure pow(final double x, final DerivativeStructure y) {
-        return y.createConstant(x).pow(y);
+        return y.getFactory().constant(x).pow(y);
     }
 
     /**

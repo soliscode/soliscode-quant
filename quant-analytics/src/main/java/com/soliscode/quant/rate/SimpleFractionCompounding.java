@@ -15,7 +15,8 @@
  */
 package com.soliscode.quant.rate;
 
-import org.apache.commons.math3.exception.TooManyEvaluationsException;
+import org.hipparchus.exception.LocalizedCoreFormats;
+import org.hipparchus.exception.MathIllegalStateException;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.math.algebra.Algebra;
@@ -45,7 +46,7 @@ import com.soliscode.quant.time.Frequency;
 /// y = 2c / (&minus;b &minus; &radic;(b&sup2; &minus; 4ac)), which holds at a = 0 too. Beyond, the factor is
 /// increasing in the rate above &minus;M, so the rate is found by bisection from &minus;M to 1 (widened by doubling
 /// until it brackets the factor) to an interval of at most 1e-12, within at most 200 evaluations of the factor; if it
-/// has not converged by then, it throws the solver's `TooManyEvaluationsException`.
+/// has not converged by then, it throws Hipparchus's `MathIllegalStateException`, specifier `MAX_COUNT_EXCEEDED`.
 ///
 /// Instances have no state; use [CompoundingMethod#SIMPLE_FRACTION].
 ///
@@ -124,7 +125,8 @@ public final class SimpleFractionCompounding implements Compounding {
     ///
     /// @throws IllegalArgumentException if `years` is not positive, or the factor is not positive over a whole
     ///      period or more, where no rate above &minus;M gives it
-    /// @throws TooManyEvaluationsException if the bisection has not converged within 200 evaluations
+    /// @throws MathIllegalStateException if the bisection has not converged within 200 evaluations (specifier
+    ///     `MAX_COUNT_EXCEEDED`)
     @Override
     public double impliedRate(final double compoundFactor, final double years, final Frequency frequency) {
         if (!(years > 0.0)) {
@@ -177,7 +179,7 @@ public final class SimpleFractionCompounding implements Compounding {
 
     private static void checkEvaluations(final int evaluations) {
         if (evaluations > MAX_EVALUATIONS) {
-            throw new TooManyEvaluationsException(MAX_EVALUATIONS);
+            throw new MathIllegalStateException(LocalizedCoreFormats.MAX_COUNT_EXCEEDED, MAX_EVALUATIONS);
         }
     }
 

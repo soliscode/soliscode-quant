@@ -18,7 +18,6 @@ package com.soliscode.quant.instrument.convention;
 import java.time.LocalDate;
 import java.util.List;
 
-import org.apache.commons.math3.exception.NoBracketingException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +35,7 @@ import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
@@ -250,7 +250,7 @@ class MaturityOnHolidayBondTest {
         assertEquals(100.0, bond.priceFromYield(yieldQuote(0.04, settle, preceding), Scenario.empty()),
             PRICE_TOLERANCE);
         assertThatThrownBy(() -> bond.yieldFromPrice(priceQuote(99.0, settle, preceding), Scenario.empty()))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
     }
 
     @Test
@@ -280,7 +280,7 @@ class MaturityOnHolidayBondTest {
         assertThatThrownBy(() -> DiscountBondYieldCalculations.yieldFromPresentValue(LocalDate.of(2026, 1, 31), 100.0,
                 99.0, thirty360, settle, List.of(), OptionConventions.ALL_NEVER,
                 new SolverConfig(1e-12, 200, -0.5, 1.0)))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
     }
 
     @Test

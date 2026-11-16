@@ -6,8 +6,6 @@ import org.junit.jupiter.params.provider.Arguments;
 
 import com.soliscode.quant.time.Frequency;
 
-import one.util.streamex.StreamEx;
-
 /**
  * Provides data for tests of rate calculations.
  *
@@ -103,9 +101,7 @@ public interface RateDataProvider {
      * @return test data.
      */
     static Stream<Arguments> rateTestCaseProvider() {
-        return StreamEx
-            .of(simpleRateTestCaseProvider())
-            .append(periodicRateTestCaseProvider());
+        return Stream.concat(simpleRateTestCaseProvider(), periodicRateTestCaseProvider());
     }
 
     /**

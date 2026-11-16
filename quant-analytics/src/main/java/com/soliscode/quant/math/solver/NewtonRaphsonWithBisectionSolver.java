@@ -1,13 +1,11 @@
 package com.soliscode.quant.math.solver;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.solvers.AbstractUnivariateDifferentiableSolver;
-import org.apache.commons.math3.exception.NoBracketingException;
-import org.apache.commons.math3.exception.NotFiniteNumberException;
-import org.apache.commons.math3.exception.NumberIsTooLargeException;
-import org.apache.commons.math3.exception.TooManyEvaluationsException;
-import org.apache.commons.math3.exception.util.DummyLocalizable;
-import org.apache.commons.math3.util.FastMath;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.solvers.AbstractUnivariateDifferentiableSolver;
+import org.hipparchus.exception.LocalizedCoreFormats;
+import org.hipparchus.exception.MathIllegalArgumentException;
+import org.hipparchus.exception.MathIllegalStateException;
+import org.hipparchus.util.FastMath;
 
 /**
  * Newton-Raphson solver kept inside a bracket, falling back to bisection where a Newton step would leave it.
@@ -31,14 +29,17 @@ import org.apache.commons.math3.util.FastMath;
  * <p>The solver uses only the absolute accuracy, not the relative or function-value accuracy it inherits. An
  * absolute accuracy below the spacing of doubles near the root cannot be met, and the evaluations run out.
  *
- * <p>When it does not converge it throws, and never returns an estimate:
+ * <p>When it does not converge it throws, and never returns an estimate. Each failure is a Hipparchus
+ * {@link MathIllegalArgumentException} or {@link MathIllegalStateException}, told apart by its
+ * {@link LocalizedCoreFormats} specifier ({@code getSpecifier()}):
  * <ul>
- *   <li>{@link NumberIsTooLargeException} when {@code min >= max};</li>
- *   <li>{@link NoBracketingException} when the function has the same sign at both ends of the interval;</li>
- *   <li>{@link NotFiniteNumberException} when the function's value is NaN at a point it evaluates, an end of the
- *       interval included;</li>
- *   <li>{@link TooManyEvaluationsException} when the evaluations run out before it converges. The two ends of the
- *       interval each count as an evaluation.</li>
+ *   <li>{@code ENDPOINTS_NOT_AN_INTERVAL}, an argument exception, when {@code min >= max};</li>
+ *   <li>{@code NOT_BRACKETING_INTERVAL}, an argument exception, when the function has the same sign at both ends of
+ *       the interval;</li>
+ *   <li>{@code NOT_FINITE_NUMBER}, an argument exception, when the function's value is NaN at a point it evaluates,
+ *       an end of the interval included; the point is the exception's second part ({@code getParts()[1]});</li>
+ *   <li>{@code MAX_COUNT_EXCEEDED}, a state exception, when the evaluations run out before it converges. The two
+ *       ends of the interval each count as an evaluation.</li>
  * </ul>
  *
  * @author evanbergstrom
@@ -68,13 +69,14 @@ public class NewtonRaphsonWithBisectionSolver extends AbstractUnivariateDifferen
     /**
      * {@inheritDoc}
      *
-     * @throws NumberIsTooLargeException if {@code min >= max}
-     * @throws NoBracketingException if the function has the same sign at both ends of the interval
-     * @throws NotFiniteNumberException if the function's value is NaN at a point the solver evaluates
-     * @throws TooManyEvaluationsException if the evaluations run out before the solver converges
+     * @throws MathIllegalArgumentException if {@code min >= max} ({@code ENDPOINTS_NOT_AN_INTERVAL}), if the function
+     *     has the same sign at both ends of the interval ({@code NOT_BRACKETING_INTERVAL}), or if the function's value
+     *     is NaN at a point the solver evaluates ({@code NOT_FINITE_NUMBER})
+     * @throws MathIllegalStateException if the evaluations run out before the solver converges
+     *     ({@code MAX_COUNT_EXCEEDED})
      */
     @Override
-    protected double doSolve() throws TooManyEvaluationsException, NoBracketingException {
+    protected double doSolve() throws MathIllegalArgumentException, MathIllegalStateException {
 
         final double absoluteAccuracy = getAbsoluteAccuracy();
         double min = getMin();
@@ -92,7 +94,7 @@ public class NewtonRaphsonWithBisectionSolver extends AbstractUnivariateDifferen
         // Signs are compared, not multiplied: a product of two tiny values can underflow to zero.
         final boolean negativeAtMin = yMin < 0.0;
         if (negativeAtMin == (yMax < 0.0)) {
-            throw new NoBracketingException(min, max, yMin, yMax);
+            throw new MathIllegalArgumentException(LocalizedCoreFormats.NOT_BRACKETING_INTERVAL, min, max, yMin, yMax);
         }
 
         double x0 = getStartValue();
@@ -132,7 +134,7 @@ public class NewtonRaphsonWithBisectionSolver extends AbstractUnivariateDifferen
     }
 
     /**
-     * Returns the midpoint of two finite values without overflow. {@code (a + b) / 2}, the commons-math midpoint,
+     * Returns the midpoint of two finite values without overflow. {@code (a + b) / 2}, the Commons Math midpoint,
      * overflows to infinity when both are above {@code Double.MAX_VALUE / 2}.
      *
      * @param a one value
@@ -149,11 +151,11 @@ public class NewtonRaphsonWithBisectionSolver extends AbstractUnivariateDifferen
      * @param value the function's value
      * @param x the point it was evaluated at
      * @return {@code value}
-     * @throws NotFiniteNumberException if {@code value} is NaN
+     * @throws MathIllegalArgumentException if {@code value} is NaN ({@code NOT_FINITE_NUMBER})
      */
     private static double requireNotNaN(final double value, final double x) {
         if (Double.isNaN(value)) {
-            throw new NotFiniteNumberException(new DummyLocalizable("the function is {0} at x = {1}"), value, x);
+            throw new MathIllegalArgumentException(LocalizedCoreFormats.NOT_FINITE_NUMBER, value, x);
         }
         return value;
     }

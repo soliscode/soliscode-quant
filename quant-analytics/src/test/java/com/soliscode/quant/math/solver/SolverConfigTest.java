@@ -1,11 +1,12 @@
 package com.soliscode.quant.math.solver;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.TooManyEvaluationsException;
+import org.hipparchus.analysis.differentiation.Derivative;
+import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
+import org.hipparchus.exception.MathIllegalStateException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static com.soliscode.quant.math.solver.SolverFailures.tooManyEvaluations;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -49,7 +50,7 @@ public class SolverConfigTest {
             }
 
             @Override
-            public DerivativeStructure value(final DerivativeStructure x) {
+            public <T extends Derivative<T>> T value(final T x) {
                 return x.exp().subtract(0.5);
             }
         };
@@ -94,8 +95,8 @@ public class SolverConfigTest {
         }
 
         @Override
-        public DerivativeStructure value(final DerivativeStructure at) {
-            return new DerivativeStructure(1, 1, count(at.getValue()), 0.0);
+        public <T extends Derivative<T>> T value(final T at) {
+            return at.compose(count(at.getValue()), 0.0);
         }
     }
 
@@ -111,7 +112,7 @@ public class SolverConfigTest {
     public void testUnmetAccuracyStopsAtDefaultLimit() {
         // The doubles near 1 are 2.2e-16 apart, so a bracket around a root there never gets as narrow as 1e-20.
         Step f = new Step(1.0, 1_000_000L);
-        assertThrows(TooManyEvaluationsException.class, () -> solve(new SolverConfig(1e-20), f));
+        tooManyEvaluations(assertThrows(MathIllegalStateException.class, () -> solve(new SolverConfig(1e-20), f)));
         assertEquals(SolverConfig.DEFAULT_MAX_EVALS, f.evaluations);
     }
 

@@ -18,8 +18,8 @@ public class SolverConfig {
      * 2<sup>-1074</sup>: about 2,100 halvings, each one evaluation. The default allows that and leaves room for the
      * Newton steps of {@link NewtonRaphsonWithBisectionSolver}, which may shrink the bracket by less than half. An
      * accuracy the solver cannot meet, one below the spacing of doubles near the root, then ends in a
-     * {@code TooManyEvaluationsException} after 10,000 evaluations rather than about 2<sup>31</sup>, as the
-     * constitution's bound on iterative methods requires.
+     * {@code MathIllegalStateException} (specifier {@code MAX_COUNT_EXCEEDED}) after 10,000 evaluations rather than
+     * about 2<sup>31</sup>, as the constitution's bound on iterative methods requires.
      */
     public static final int DEFAULT_MAX_EVALS = 10_000;
 

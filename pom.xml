@@ -5,7 +5,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!-- The shared parent: every third-party version, the plugins and every gate (docs/design/reference/build-and-test.md).
+  <!-- The shared parent: the third-party versions but those below, the plugins and every gate (build-and-test.md).
        It inherits its licence (Apache 2.0), developers, reporting and site settings to this project. -->
   <parent>
     <groupId>com.soliscode</groupId>
@@ -44,9 +44,11 @@
     <!-- The released SolisCode libraries this project uses, installed in ~/.m2 (dependency-management.md) -->
     <soliscode-common.version>0.1.3</soliscode-common.version>
     <soliscode-test.version>0.1.3</soliscode-test.version>
+    <!-- Third-party libraries no other child of soliscode-parent uses (dependency-management.md) -->
+    <hipparchus.version>4.0.3</hipparchus.version>
   </properties>
 
-  <!-- The SolisCode libraries this project uses; the parent manages third-party versions only -->
+  <!-- The SolisCode libraries this project uses, and the third-party ones only it uses; the parent manages the rest -->
   <dependencyManagement>
     <dependencies>
       <dependency>
@@ -63,6 +65,11 @@
         <groupId>com.soliscode</groupId>
         <artifactId>soliscode-test</artifactId>
         <version>${soliscode-test.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.hipparchus</groupId>
+        <artifactId>hipparchus-core</artifactId>
+        <version>${hipparchus.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

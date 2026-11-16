@@ -5,12 +5,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.ToDoubleBiFunction;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.MathIllegalArgumentException;
-import org.apache.commons.math3.exception.MathIllegalStateException;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.exception.MathIllegalArgumentException;
+import org.hipparchus.exception.MathIllegalStateException;
 import org.jspecify.annotations.Nullable;
 
+import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.FactorPath;
@@ -321,7 +321,7 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
      * The level's function of its central rate x: the sum over its nodes of the state price times the one-step
      * discount factor at x times the node's factor, less the target.
      */
-    private static final class LevelFunction implements UnivariateDifferentiableFunction {
+    private static final class LevelFunction extends DerivativeStructureFunction {
 
         private final InterestRateBasis basis;
         private final double[] statePrices;
@@ -361,8 +361,8 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
         }
 
         @Override
-        public DerivativeStructure value(final DerivativeStructure x) {
-            DerivativeStructure sum = x.createConstant(0.0);
+        protected DerivativeStructure valueOfVariable(final DerivativeStructure x) {
+            DerivativeStructure sum = x.getFactory().constant(0.0);
             for (int j = 0; j < factors.length; j++) {
                 sum = sum.add(basis.discountFactor(x.multiply(factors[j]), step).multiply(statePrices[j]));
             }

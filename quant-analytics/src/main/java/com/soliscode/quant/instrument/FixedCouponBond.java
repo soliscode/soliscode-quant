@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -42,8 +43,6 @@ import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
 import com.soliscode.quant.time.daycount.DayCount;
-
-import one.util.streamex.StreamEx;
 
 ///
 /// Models a bond that pays coupons periodically based upon a fixed interest rate. This is the base class
@@ -338,13 +337,13 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
 
         final List<SchedulePeriod> periods = schedule.getPeriods();
         final SchedulePeriod last = periods.getLast();
-        final List<Cashflow> cashflows = StreamEx.of(periods)
+        final List<Cashflow> cashflows = Stream.concat(periods.stream()
                 .map(period -> accrualDayCount
                         .map(dayCount -> (Cashflow) new FixedCoupon(couponRate, period, Optional.empty(), dayCount,
                                 amountRule))
-                        .orElseGet(() -> new FixedCoupon(couponRate, period)))
-                .append(new FullPrincipalPayment(last.getAdjustedEndDate(), last.getEndDate()))
-                .toImmutableList();
+                        .orElseGet(() -> new FixedCoupon(couponRate, period))),
+                Stream.of(new FullPrincipalPayment(last.getAdjustedEndDate(), last.getEndDate())))
+                .toList();
 
         final InterestRateBasis yieldBasis = givenYieldBasis.orElseGet(() -> periodDayCount
                 .filter(dayCount -> couponPeriods)

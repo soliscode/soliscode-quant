@@ -5,7 +5,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -114,7 +115,7 @@ class CashflowYieldCalcsTest {
 
             CashflowSchedule cashflows = bond.getCashflows();
 
-            DerivativeStructure yieldD = new DerivativeStructure(1, 2, 0, yield);
+            DerivativeStructure yieldD = new DSFactory(1, 2).variable(0, yield);
             DerivativeStructure pvD = CashflowYieldCalculations.presentValueFromYield(cashflows, tradeDate, settleDate,
                     yieldD, bond.getYieldBasis(), NO_OPTIONS, NO_STRATEGY, Scenario.empty());
             assertEquals(pv, pvD.getValue(), TOLERANCE);

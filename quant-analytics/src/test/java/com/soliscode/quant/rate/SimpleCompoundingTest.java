@@ -1,6 +1,7 @@
 package com.soliscode.quant.rate;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,7 +27,7 @@ class SimpleCompoundingTest implements RateDataProvider {
     @ParameterizedTest(name = "for compoundFactor (with derivatives) method for rate {0}, years {1}, and frequency {2}")
     @MethodSource("simpleRateTestCaseProvider")
     void testCompoundFactorDerivatrives(@ArgumentsToRateData final RateData data) {
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure cfD = compounding.compoundFactor(rateD, data.getYears(), data.getFrequency());
         assertEquals(data.getCompoundFactor(), cfD.getValue(), TOLERANCE);
         assertEquals(data.getdCFdR(), cfD.getPartialDerivative(1), TOLERANCE);
@@ -43,7 +44,7 @@ class SimpleCompoundingTest implements RateDataProvider {
     @ParameterizedTest(name = "for discountFactor (with derivatives) method for rate {0}, years {1}, and frequency {2}")
     @MethodSource("simpleRateTestCaseProvider")
     void testDiscountFactorDerivatrives(@ArgumentsToRateData final RateData data) {
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure dfD = compounding.discountFactor(rateD, data.getYears(), data.getFrequency());
         assertEquals(data.getDiscountFactor(), dfD.getValue(), TOLERANCE);
         assertEquals(data.getdDFdR(), dfD.getPartialDerivative(1), TOLERANCE);
@@ -73,7 +74,7 @@ class SimpleCompoundingTest implements RateDataProvider {
         assertEquals(0.05 * 0.1, compounding.accrualFactor(0.05, 0.1, Frequency.SEMIANNUAL), 0.0);
         assertEquals(0.004999999999999893, compounding.compoundFactor(0.05, 0.1, Frequency.SEMIANNUAL) - 1.0, 0.0);
         // the Algebra form: the value r t and its derivatives with respect to r, t and 0
-        final DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.05);
+        final DerivativeStructure rate = new DSFactory(1, 2).variable(0, 0.05);
         final DerivativeStructure accrual = compounding.accrualFactor(rate, 0.1, Frequency.SEMIANNUAL);
         assertEquals(0.05 * 0.1, accrual.getValue(), 0.0);
         assertEquals(0.1, accrual.getPartialDerivative(1), 0.0);

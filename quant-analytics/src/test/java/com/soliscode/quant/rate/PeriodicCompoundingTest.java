@@ -1,6 +1,7 @@
 package com.soliscode.quant.rate;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,7 +32,7 @@ class PeriodicCompoundingTest implements RateDataProvider {
     @ParameterizedTest(name = "for rate = {0}, years = {1}, frequency = {2}")
     @MethodSource("periodicRateTestCaseProvider")
     void testCompoundFactorAndDerivatives(@ArgumentsToRateData final RateData data) {
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure cfD = compounding.compoundFactor(rateD, data.getYears(), data.getFrequency());
 
         assertThat(cfD.getValue()).isCloseTo(data.getCompoundFactor(), within(TOLERANCE));
@@ -49,7 +50,7 @@ class PeriodicCompoundingTest implements RateDataProvider {
     @ParameterizedTest(name = "for rate = {0}, years = {1}, frequency = {2}")
     @MethodSource("periodicRateTestCaseProvider")
     void testDiscountFactorAndDerivatives(@ArgumentsToRateData final RateData data) {
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure dfD = compounding.discountFactor(rateD, data.getYears(), data.getFrequency());
 
         assertThat(dfD.getValue()).isCloseTo(data.getDiscountFactor(), within(TOLERANCE));
@@ -79,7 +80,7 @@ class PeriodicCompoundingTest implements RateDataProvider {
         final double dd = -t * pow(base, -n * t - 1.0);
         final double d2d = t * (n * t + 1.0) / n * pow(base, -n * t - 2.0);
 
-        final DerivativeStructure rate = new DerivativeStructure(1, 2, 0, r);
+        final DerivativeStructure rate = new DSFactory(1, 2).variable(0, r);
         final DerivativeStructure cfD = compounding.compoundFactor(rate, t, frequency);
         final DerivativeStructure dfD = compounding.discountFactor(rate, t, frequency);
 
@@ -121,7 +122,7 @@ class PeriodicCompoundingTest implements RateDataProvider {
                 final double factor = compounding.compoundFactor(rate, years, frequency);
                 assertEquals(pow(1.0 + rate / n, fractionOfPeriod), factor, 1e-15);
                 assertEquals(factor,
-                        compounding.compoundFactor(new DerivativeStructure(1, 1, 0, rate), years, frequency)
+                        compounding.compoundFactor(new DSFactory(1, 1).variable(0, rate), years, frequency)
                                 .getValue(), 1e-15);
                 assertEquals(rate, compounding.impliedRate(factor, years, frequency), 1e-10);
             }

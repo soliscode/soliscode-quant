@@ -2,7 +2,8 @@ package com.soliscode.quant.math.algebra;
 
 import java.util.List;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,7 @@ public class DerivativeStructureCollectorsTest {
 
 private static final DerivativeStructureAlgebra ALGEBRA = new DerivativeStructureAlgebra();
 
-    private static final DerivativeStructure ZERO = new DerivativeStructure(1, 2, 0.0);
+    private static final DerivativeStructure ZERO = new DSFactory(1, 2).constant(0.0);
 
     @Nested
     class SumTest {
@@ -27,7 +28,7 @@ private static final DerivativeStructureAlgebra ALGEBRA = new DerivativeStructur
         @Test
         public void testSumForSingletonStream() {
             DerivativeStructure sum = List.of(5.0).stream()
-                .map(d -> ZERO.createConstant(d))
+                .map(d -> ZERO.getFactory().constant(d))
                 .collect(ALGEBRA.sum(ZERO));
             assertThat(sum.getValue()).isEqualTo(5.0);
         }
@@ -35,7 +36,7 @@ private static final DerivativeStructureAlgebra ALGEBRA = new DerivativeStructur
         @Test
         public void testSumForStream() {
             DerivativeStructure sum = List.of(2.0, 3.0, 4.0).stream()
-                .map(d -> ZERO.createConstant(d))
+                .map(d -> ZERO.getFactory().constant(d))
                 .collect(ALGEBRA.sum(ZERO));
             assertThat(sum.getValue()).isEqualTo(9.0);
         }
@@ -44,7 +45,7 @@ private static final DerivativeStructureAlgebra ALGEBRA = new DerivativeStructur
         public void testSumForParallelStream() {
             List<Double> list = List.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0);
             DerivativeStructure sum = list.parallelStream()
-                .map(d -> ZERO.createConstant(d))
+                .map(d -> ZERO.getFactory().constant(d))
                 .collect(ALGEBRA.sum(ZERO));
             assertThat(sum.getValue()).isEqualTo(55.0);
         }

@@ -1,6 +1,7 @@
 package com.soliscode.quant.math.algebra;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,7 +15,7 @@ public class DerivativeStructureAlgebraTest {
     private Algebra<DerivativeStructure> alg = new DerivativeStructureAlgebra();
 
     private DerivativeStructure valueOf(final Double x) {
-        return new DerivativeStructure(1, 2, 0, x);
+        return new DSFactory(1, 2).variable(0, x);
     }
 
     // Addition Tests

@@ -19,8 +19,6 @@ import com.soliscode.quant.time.TemporalUnitAmount;
 import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 
-import one.util.streamex.StreamEx;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 public abstract class AbstractCalendarTest {
@@ -127,7 +125,7 @@ public abstract class AbstractCalendarTest {
                 }
             }
         }
-        return StreamEx.of(arguments);
+        return arguments.stream();
     }
 
     @ParameterizedTest(name = "Move forward by {1} {0} adjusted by {2}")

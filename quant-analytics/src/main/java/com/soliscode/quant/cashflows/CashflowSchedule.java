@@ -3,13 +3,12 @@ package com.soliscode.quant.cashflows;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.model.Scenario;
-
-import one.util.streamex.StreamEx;
 
 /**
  * An object that represents the cashflows payed by an instrument over time. The cashflows will result from
@@ -45,7 +44,7 @@ public interface CashflowSchedule extends List<Cashflow> {
      * @return A stream of the cashflows.
      */
     @Override
-    StreamEx<Cashflow> stream();
+    Stream<Cashflow> stream();
 
     /**
      * Provides the remaining cashflows after the settlement date as a list: those the buyer receives. Each cashflow is
@@ -57,7 +56,6 @@ public interface CashflowSchedule extends List<Cashflow> {
      * @return The remaining cashflows.
      */
     CashflowSchedule remaining(LocalDate settleDate, Scenario scenario);
-
 
     /**
      * Returns the last principal payment in the cashflow schedule: the one with the latest scheduled date

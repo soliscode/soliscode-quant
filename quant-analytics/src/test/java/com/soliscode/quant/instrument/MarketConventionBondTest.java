@@ -17,7 +17,6 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 
-import org.apache.commons.math3.exception.NoBracketingException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +27,7 @@ import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
@@ -332,9 +332,9 @@ class MarketConventionBondTest {
         // A caller's bounds of 0% to 1% hold no yield that gives the price.
         final SolverConfig narrow = new SolverConfig(1e-12, 200, 0.0, 0.01);
         assertThatThrownBy(() -> note.yieldFromPrice(quote, Scenario.empty(), narrow))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
         assertThatThrownBy(() -> note.yieldAnalysisFromPrice(quote, Scenario.empty(), narrow))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
 
         // A market whose convention has those bounds refuses it too.
         final BondMarket narrowMarket = CustomBondMarket.builder(Markets.US_TREASURY_BOND_MARKET)
@@ -344,7 +344,7 @@ class MarketConventionBondTest {
             .build();
         final FixedCouponBond narrowNote = FixedCouponBond.builder(note).setMarket(narrowMarket).build();
         assertThatThrownBy(() -> narrowNote.yieldFromPrice(priceQuote(98.72054925855186, settle, narrowMarket),
-            Scenario.empty())).isInstanceOf(NoBracketingException.class);
+            Scenario.empty())).satisfies(SolverFailures::notBracketing);
         // The caller's configuration in place of the market's finds it.
         assertEquals(0.045, narrowNote.yieldFromPrice(priceQuote(98.72054925855186, settle, narrowMarket),
             Scenario.empty(), new SolverConfig(1e-12, 200, -0.5, 1.0)), YIELD_TOLERANCE);

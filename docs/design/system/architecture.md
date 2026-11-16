@@ -32,7 +32,7 @@ graph LR
 
 | Module or library | Where | Depends on (compile) | Test scope | Outside libraries |
 |-------------------|-------|----------------------|------------|-------------------|
-| `quant-analytics` | this project | `common-core`, `common-collection` | soliscode-test, JUnit, AssertJ | Apache Commons Lang and Math, StreamEx, JSpecify |
+| `quant-analytics` | this project | `common-core`, `common-collection` | soliscode-test, JUnit, AssertJ | Hipparchus (`hipparchus-core`; Apache Commons Math 3, Commons Lang and StreamEx until #30), JSpecify |
 | `common-core` | soliscode-common, released in `~/.m2` | nothing in the SolisCode libraries | | JSpecify (Apache Commons Lang until its 0.1.3) |
 | `common-collection` | soliscode-common, released in `~/.m2` | `common-core` | | JSpecify |
 | `soliscode-test` | soliscode-test, released in `~/.m2` | nothing in the SolisCode libraries | | JUnit 6 at compile scope (it is a test library), JSpecify |
@@ -44,8 +44,9 @@ The rules:
 
 Versions of the outside libraries are in [dependency-management.md](../reference/dependency-management.md). JSpecify replaced the JetBrains annotations in #5.
 
+Built (#30): **Hipparchus** replaced Apache Commons Math 3 in `quant-analytics`, and Commons Lang and StreamEx went from it, replaced with the JDK. The public signatures that carried Commons Math types (`DerivativeStructure`, `UnivariateDifferentiableFunction`) carry Hipparchus's.
+
 Designed, the changes to come:
-- **Hipparchus** replaces Apache Commons Math 3 in `quant-analytics`, and Commons Lang and StreamEx go from it, replaced with the JDK (#30). Public signatures that carry Commons Math types (`DerivativeStructure`, `UnivariateDifferentiableFunction`) change to Hipparchus's.
 - **`quant-benchmarks`**, a module of JMH benchmarks that depends on `quant-analytics` and is never deployed or released (#31; [build-and-test.md](../reference/build-and-test.md), "Benchmarks").
 - **`module-info.java`** in `quant-analytics`, exporting only its API (the user's decision, #23). Its exports are specified by the feature designs F-001 to F-005 (#34–#38). Until then, it is on the class path, with every package open to its users.
 

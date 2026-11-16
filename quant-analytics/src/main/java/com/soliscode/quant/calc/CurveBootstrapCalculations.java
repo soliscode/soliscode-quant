@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleUnaryOperator;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.MathIllegalArgumentException;
-import org.apache.commons.math3.exception.MathIllegalStateException;
+import org.hipparchus.analysis.differentiation.Derivative;
+import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
+import org.hipparchus.exception.MathIllegalArgumentException;
+import org.hipparchus.exception.MathIllegalStateException;
 
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
@@ -199,7 +199,7 @@ public final class CurveBootstrapCalculations {
             // The present value and its derivative with respect to the knot's zero rate, by a central difference.
             // The solver asks for the first derivative only; DerivativeStructure.compose refuses a higher order.
             @Override
-            public DerivativeStructure value(final DerivativeStructure zeroRate) {
+            public <T extends Derivative<T>> T value(final T zeroRate) {
                 final double rate = zeroRate.getValue();
                 final double up = pvAtKnot.applyAsDouble(rate + KNOT_STEP);
                 final double down = pvAtKnot.applyAsDouble(rate - KNOT_STEP);

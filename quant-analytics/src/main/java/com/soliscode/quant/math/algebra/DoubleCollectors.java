@@ -7,8 +7,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collector;
 
-import org.apache.commons.lang3.mutable.MutableDouble;
-
 /**
  * Utility class for working with {@link Double} objects in a stream.
  *
@@ -31,9 +29,10 @@ public final class DoubleCollectors {
     }
 
     /**
-     * A {@link Collector} that computes the sum of a stream of {@code Double} objects.
+     * A {@link Collector} that computes the sum of a stream of {@code Double} objects. Its container is a one-element
+     * {@code double[]} holding the running sum.
      */
-    public static class Sum implements Collector<Double, MutableDouble, Double> {
+    public static class Sum implements Collector<Double, double[], Double> {
 
         /**
          * Creates a new {@code Sum}.
@@ -45,25 +44,25 @@ public final class DoubleCollectors {
          * {@inheritDoc}
          */
         @Override
-        public Supplier<MutableDouble> supplier() {
-            return () -> new MutableDouble(0.0);
+        public Supplier<double[]> supplier() {
+            return () -> new double[] {0.0};
         }
 
         /**
          * {@inheritDoc}
          */
         @Override
-        public BiConsumer<MutableDouble, Double> accumulator() {
-            return MutableDouble::add;
+        public BiConsumer<double[], Double> accumulator() {
+            return (sum, value) -> sum[0] += value;
         }
 
         /**
          * {@inheritDoc}
          */
         @Override
-        public BinaryOperator<MutableDouble> combiner() {
+        public BinaryOperator<double[]> combiner() {
             return (x, y) -> {
-                x.add(y.getValue());
+                x[0] += y[0];
                 return x;
             };
         }
@@ -72,16 +71,19 @@ public final class DoubleCollectors {
          * {@inheritDoc}
          */
         @Override
-        public Function<MutableDouble, Double> finisher() {
-            return MutableDouble::getValue;
+        public Function<double[], Double> finisher() {
+            return sum -> sum[0];
         }
 
         /**
          * {@inheritDoc}
+         *
+         * <p>None: the container is not safe to accumulate into from several threads at once, so a parallel stream
+         * gives each thread its own and combines them.
          */
         @Override
         public Set<Characteristics> characteristics() {
-            return Set.of(Characteristics.CONCURRENT);
+            return Set.of();
         }
     }
 }

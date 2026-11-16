@@ -9,14 +9,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import com.soliscode.common.core.util.Initializer;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.model.Scenario;
-
-import one.util.streamex.StreamEx;
 
 /**
  * An object that represents the cashflows payed by an instrument over time. The cashflows will result from
@@ -119,8 +118,8 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
      * {@inheritDoc}
      */
     @Override
-    public final StreamEx<Cashflow> stream() {
-        return StreamEx.of(cashflows);
+    public final Stream<Cashflow> stream() {
+        return cashflows.stream();
     }
 
     /**
@@ -167,10 +166,10 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
     public final List<Cashflow> remainingToRedemption(final LocalDate settleDate, final LocalDate redemptionDate,
             final double redemptionPrice, final double redemptionAmount) {
 
-        List<Cashflow> remainingCashflows = stream()
+        List<Cashflow> remainingCashflows = Stream.concat(stream()
                 .filter(cf -> cf.isPending(settleDate, false) && !cf.getScheduledDate().isAfter(redemptionDate)
-                    && !cf.isFinalRedemption())
-                .append(new FullPrincipalPayment(redemptionDate, redemptionPrice, redemptionAmount))
+                    && !cf.isFinalRedemption()),
+                Stream.of(new FullPrincipalPayment(redemptionDate, redemptionPrice, redemptionAmount)))
                 .toList();
 
         return remainingCashflows;
@@ -220,7 +219,7 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
      */
     @Override
     public List<InterestPayment> getInterestPayments() {
-        return stream().select(InterestPayment.class).toList();
+        return stream().filter(InterestPayment.class::isInstance).map(InterestPayment.class::cast).toList();
     }
 
     /**
@@ -228,7 +227,8 @@ public class ListCashflowSchedule extends AbstractList<Cashflow> implements Cash
      */
     @Override
     public List<PartialPrincipalPayment> getPartialPrincipalPayments() {
-        return stream().select(PartialPrincipalPayment.class).toList();
+        return stream().filter(PartialPrincipalPayment.class::isInstance).map(PartialPrincipalPayment.class::cast)
+                .toList();
     }
 
     /**

@@ -104,7 +104,7 @@ public class PeriodicCompounding implements Compounding {
      * semiannually over 3 years:
      * ```java
      *      Compounding compounding = CompoundingMethod.PERIODIC;
-     *      DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.05);
+     *      DerivativeStructure rate = new DSFactory(1, 2).variable(0, 0.05);
      *      double years = 3.0;
      *      DerivativeStructure cd = compounding.compoundFactor(rate, years, Frequency.SEMIANNUAL);
      *      double c = cd.getValue();
@@ -179,7 +179,7 @@ public class PeriodicCompounding implements Compounding {
      * semiannually over 3 years:
      * ```java
      *      Compounding compounding = CompoundingMethod.PERIODIC;
-     *      DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.05);
+     *      DerivativeStructure rate = new DSFactory(1, 2).variable(0, 0.05);
      *      double years = 3.0;
      *      DerivativeStructure dd = compounding.discountFactor(rate, years, Frequency.SEMIANNUAL);
      *      double d = dd.getValue();

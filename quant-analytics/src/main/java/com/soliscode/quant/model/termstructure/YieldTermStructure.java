@@ -3,12 +3,11 @@ package com.soliscode.quant.model.termstructure;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import org.apache.commons.math3.exception.TooManyEvaluationsException;
-
 import com.soliscode.common.collection.series.Series;
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.CurveBootstrapCalculations;
+import com.soliscode.quant.calc.CurveBootstrapException;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.BondMarket;
@@ -55,7 +54,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
      * @param scenario the scenario to use for any instruments with uncertain cashflows.
      * @return the zero rate curve.
      * @throws NullPointerException if the {@code scenario} argument is null.
-     * @throws TooManyEvaluationsException if the solver fails to converge for any point on the curve.
+     * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
      * @see CurveBootstrapCalculations#bootstrapZeroRateCurve
      */
     public ZeroRateCurve getZeroRateCurve(final Scenario scenario) {
@@ -71,7 +70,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
      * @param builder the builder to use for the underlying curve representation.
      * @return the zero rate curve.
      * @throws NullPointerException if the {@code scenario} argument is null.
-     * @throws TooManyEvaluationsException if the solver fails to converge for any point on the curve.
+     * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
      * @see CurveBootstrapCalculations#bootstrapZeroRateCurve
      */
     public ZeroRateCurve getZeroRateCurve(final Scenario scenario, final Curve.Builder builder) {

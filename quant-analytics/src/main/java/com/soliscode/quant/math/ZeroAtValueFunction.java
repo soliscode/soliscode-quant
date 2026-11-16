@@ -1,8 +1,7 @@
 package com.soliscode.quant.math;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.DimensionMismatchException;
+import org.hipparchus.analysis.differentiation.Derivative;
+import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 
 import com.soliscode.common.core.util.Preconditions;
 
@@ -41,7 +40,7 @@ public class ZeroAtValueFunction implements UnivariateDifferentiableFunction {
      * {@inheritDoc}
      */
     @Override
-    public DerivativeStructure value(final DerivativeStructure t) throws DimensionMismatchException {
+    public <T extends Derivative<T>> T value(final T t) {
         return function.value(t).subtract(value);
     }
 }

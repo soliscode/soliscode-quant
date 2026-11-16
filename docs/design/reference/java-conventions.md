@@ -104,7 +104,7 @@ Built (#4): Checkstyle `ImportOrder`, with these groups, each separated by a bla
 4. `net`
 5. `org`
 6. `com`
-7. anything else (`one.util.streamex`)
+7. anything else (none is used since #30 removed StreamEx, `one.util.streamex`)
 8. static imports, last
 
 No wildcard imports (`AvoidStarImport`; #4 expanded the 201 files that had them), and no unused or redundant imports (`UnusedImports`, `RedundantImport`). Static imports are for tests (JUnit and AssertJ assertions) and for `Math` functions.

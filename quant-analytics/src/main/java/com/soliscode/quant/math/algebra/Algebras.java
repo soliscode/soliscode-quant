@@ -1,6 +1,6 @@
 package com.soliscode.quant.math.algebra;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 
 /**
  * Utility class that contains instances of algebras for various numeric types.

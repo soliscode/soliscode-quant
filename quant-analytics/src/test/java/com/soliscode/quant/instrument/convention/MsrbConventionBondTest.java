@@ -18,7 +18,7 @@ package com.soliscode.quant.instrument.convention;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import org.apache.commons.math3.exception.NoBracketingException;
+import org.hipparchus.exception.MathIllegalArgumentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -38,6 +38,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
+import static com.soliscode.quant.math.solver.SolverFailures.notBracketing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -239,8 +240,8 @@ class MsrbConventionBondTest {
             .setOfferingYield(0.04)
             .build();
         final PriceQuote quote = priceQuote(73.48044396701568, LocalDate.of(2027, 8, 20));
-        assertThrows(NoBracketingException.class, () -> zero.yieldFromPrice(quote, Scenario.empty(),
-            new SolverConfig(1e-12, 200, 0.0, 0.01)));
+        notBracketing(assertThrows(MathIllegalArgumentException.class,
+            () -> zero.yieldFromPrice(quote, Scenario.empty(), new SolverConfig(1e-12, 200, 0.0, 0.01))));
         // Within bounds that hold it, the yield is the closed form's.
         assertEquals(0.04, zero.yieldFromPrice(quote, Scenario.empty(), new SolverConfig(1e-12, 200, 0.0, 0.05)),
             YIELD_TOLERANCE);

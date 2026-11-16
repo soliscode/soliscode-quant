@@ -8,7 +8,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 
 import com.soliscode.common.collection.view.Views;
 import com.soliscode.quant.cashflows.Cashflow;

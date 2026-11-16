@@ -2,7 +2,7 @@ package com.soliscode.quant.model.curve;
 
 import java.time.LocalDate;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.calc.CashflowZSpreadCalculations;

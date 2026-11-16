@@ -5,7 +5,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.stream.Stream;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -180,7 +181,7 @@ class InterestRateBasisTest implements RateDataProvider {
     public void testCompoundFactorDerivatives(@ArgumentsToRateData final RateData data) {
         InterestRateBasis basis = new InterestRateBasis(DayCounts.DEFAULT, data.getCompounding(),
                 data.getFrequency());
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure cfD = basis.compoundFactor(rateD, data.getYears());
 
         assertThat(cfD.getValue()).isCloseTo(data.getCompoundFactor(), within(TOLERANCE));
@@ -196,7 +197,7 @@ class InterestRateBasisTest implements RateDataProvider {
         LocalDate currentDate = LocalDate.of(2023, 5, 1);
         LocalDate futureDate = DayCounts.DEFAULT.addYearFraction(currentDate, data.getYears());
 
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure cfD = basis.compoundFactor(rateD, currentDate, futureDate);
 
         assertThat(cfD.getValue()).isCloseTo(data.getCompoundFactor(), within(TOLERANCE));
@@ -230,7 +231,7 @@ class InterestRateBasisTest implements RateDataProvider {
     public void testAccrualFactorDerivatives(@ArgumentsToRateData final RateData data) {
         InterestRateBasis basis = new InterestRateBasis(DayCounts.DEFAULT, data.getCompounding(),
                 data.getFrequency());
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure afD = basis.accrualFactor(rateD, data.getYears());
 
         assertThat(afD.getValue()).isCloseTo(data.getAccrualFactor(), within(TOLERANCE));
@@ -246,7 +247,7 @@ class InterestRateBasisTest implements RateDataProvider {
         LocalDate currentDate = LocalDate.of(2023, 5, 1);
         LocalDate futureDate = DayCounts.DEFAULT.addYearFraction(currentDate, data.getYears());
 
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure afD = basis.accrualFactor(rateD, currentDate, futureDate);
 
         assertThat(afD.getValue()).isCloseTo(data.getAccrualFactor(), within(TOLERANCE));
@@ -280,7 +281,7 @@ class InterestRateBasisTest implements RateDataProvider {
     public void testDiscountFactorDerivatives(@ArgumentsToRateData final RateData data) {
         InterestRateBasis basis = new InterestRateBasis(DayCounts.DEFAULT, data.getCompounding(),
                 data.getFrequency());
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure afD = basis.discountFactor(rateD, data.getYears());
 
         assertThat(afD.getValue()).isCloseTo(data.getDiscountFactor(), within(TOLERANCE));
@@ -296,7 +297,7 @@ class InterestRateBasisTest implements RateDataProvider {
         LocalDate currentDate = LocalDate.of(2023, 5, 1);
         LocalDate futureDate = DayCounts.DEFAULT.addYearFraction(currentDate, data.getYears());
 
-        DerivativeStructure rateD = new DerivativeStructure(1, 2, 0, data.getRate());
+        DerivativeStructure rateD = new DSFactory(1, 2).variable(0, data.getRate());
         DerivativeStructure afD = basis.discountFactor(rateD, currentDate, futureDate);
 
         assertThat(afD.getValue()).isCloseTo(data.getDiscountFactor(), within(TOLERANCE));

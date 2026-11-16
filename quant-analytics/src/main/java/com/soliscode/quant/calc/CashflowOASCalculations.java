@@ -7,16 +7,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.DimensionMismatchException;
-import org.apache.commons.math3.exception.NoBracketingException;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
+import org.hipparchus.exception.LocalizedCoreFormats;
+import org.hipparchus.exception.MathIllegalArgumentException;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.ZeroAtValueFunction;
 import com.soliscode.quant.math.algebra.Algebra;
 import com.soliscode.quant.math.algebra.Algebras;
@@ -214,7 +216,7 @@ public final class CashflowOASCalculations {
 
         final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
                 scenario);
-        DerivativeStructure oasD = new DerivativeStructure(1, 2, 0, oas);
+        DerivativeStructure oasD = new DSFactory(1, 2).variable(0, oas);
         final WalkResult<DerivativeStructure> result = walk.value(oasD);
         DerivativeStructure pvD = result.presentValue();
         double accrued = CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
@@ -434,20 +436,23 @@ public final class CashflowOASCalculations {
         // discounting, whose domain is bounded above, its upper bound may not be.
         final double lower = walk.allowedOAS(solverConfig.getMinValue());
         final double upper = walk.allowedOAS(solverConfig.getMaxValue());
-        final UnivariateDifferentiableFunction pvFromOAS = new UnivariateDifferentiableFunction() {
+        final UnivariateDifferentiableFunction pvFromOAS = new DerivativeStructureFunction() {
             @Override
             public double value(final double oas) {
                 return walk.value(oas).presentValue();
             }
 
             @Override
-            public DerivativeStructure value(final DerivativeStructure oas) throws DimensionMismatchException {
+            protected DerivativeStructure valueOfVariable(final DerivativeStructure oas) {
                 return walk.value(oas).presentValue();
             }
         };
         try {
             return solveForOAS(presentValue, solverConfig, lower, upper, pvFromOAS);
-        } catch (final NoBracketingException e) {
+        } catch (final MathIllegalArgumentException e) {
+            if (e.getSpecifier() != LocalizedCoreFormats.NOT_BRACKETING_INTERVAL) {
+                throw e;
+            }
             // A bound moved into the domain refuses the price only on its own side: above the value at a raised
             // lower bound, or below the value at a lowered upper one. Otherwise the solver's own exception says
             // the price is out of the configured range. The value at a raised bound is finite when the rates

@@ -18,7 +18,7 @@ package com.soliscode.quant.instrument;
 import java.time.LocalDate;
 import java.util.List;
 
-import org.apache.commons.math3.exception.NoBracketingException;
+import org.hipparchus.exception.MathIllegalArgumentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -45,6 +45,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
+import static com.soliscode.quant.math.solver.SolverFailures.notBracketing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -288,8 +289,8 @@ class BondYieldToWorstTest {
     @DisplayName("a yield to worst outside the solver's bounds is refused")
     void yieldToWorstOutsideBounds() {
         final SolverConfig belowWorst = new SolverConfig(1e-12, 200, -0.5, 0.03);
-        assertThrows(NoBracketingException.class,
-            () -> ift().yieldToWorstFromPrice(priceQuote(101.75), Scenario.empty(), belowWorst));
+        notBracketing(assertThrows(MathIllegalArgumentException.class,
+            () -> ift().yieldToWorstFromPrice(priceQuote(101.75), Scenario.empty(), belowWorst)));
     }
 
     @Test

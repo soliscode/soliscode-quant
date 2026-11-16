@@ -7,16 +7,17 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.DimensionMismatchException;
-import org.apache.commons.math3.exception.NoBracketingException;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.exception.LocalizedCoreFormats;
+import org.hipparchus.exception.MathIllegalArgumentException;
 
 import com.soliscode.common.collection.view.Views;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.market.OptionConvention;
+import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.algebra.Algebra;
 import com.soliscode.quant.math.algebra.Algebras;
 import com.soliscode.quant.math.solver.SolverConfig;
@@ -373,7 +374,8 @@ public final class DiscountBondYieldCalculations {
      * date in the walk, and time from settlement to maturity, the yield is the implied rate of the maturity stream's
      * basis; otherwise it is solved within
      * the accuracy, evaluations and bounds of the solver configuration, and a present value that no yield within the
-     * bounds gives is refused with the solver's {@code NoBracketingException}.
+     * bounds gives is refused with the solver's {@code MathIllegalArgumentException} (specifier
+     * {@code NOT_BRACKETING_INTERVAL}).
      *
      * @param maturityDate     The maturity date.
      * @param notional         The notional amount of the bond.
@@ -550,7 +552,8 @@ public final class DiscountBondYieldCalculations {
      * of its own, as the class description says. With no exercise date in the walk, and time from settlement to the
      * date discounted to, the yield is the implied rate of the maturity stream's basis; otherwise it is solved within
      * the accuracy, evaluations and bounds of the solver configuration, and a present value that no yield within the
-     * bounds gives is refused with the solver's {@code NoBracketingException}.
+     * bounds gives is refused with the solver's {@code MathIllegalArgumentException} (specifier
+     * {@code NOT_BRACKETING_INTERVAL}).
      *
      * @param redemption       The redemption at maturity: its scheduled date is the maturity, and it is paid on its
      *                         payment date; only its dates are read.
@@ -762,7 +765,7 @@ public final class DiscountBondYieldCalculations {
             final double min = solverConfig.getMinValue();
             final double max = solverConfig.getMaxValue();
             if (boundClosedForm && !(yield >= min && yield <= max)) {
-                throw new NoBracketingException(min, max,
+                throw new MathIllegalArgumentException(LocalizedCoreFormats.NOT_BRACKETING_INTERVAL, min, max,
                         presentValue(Algebras.DOUBLE, 0.0, redemption, notional, min, yieldBasis, finalBasis,
                                 tradeDate, settleDate, periodDates, options, optionConvention).getPresentValue()
                                 - presentValue,
@@ -774,7 +777,7 @@ public final class DiscountBondYieldCalculations {
         }
 
         return CashflowYieldCalculations.solveForYield(presentValue, solverConfig,
-            new UnivariateDifferentiableFunction() {
+            new DerivativeStructureFunction() {
             @Override
             public double value(final double yield) {
                 return presentValue(Algebras.DOUBLE, 0.0, redemption, notional, yield, yieldBasis, finalBasis,
@@ -782,8 +785,8 @@ public final class DiscountBondYieldCalculations {
             }
 
             @Override
-            public DerivativeStructure value(final DerivativeStructure yield) throws DimensionMismatchException {
-                return presentValue(Algebras.DERIVATIVE_STRUCTURE, yield.createConstant(0.0), redemption,
+            protected DerivativeStructure valueOfVariable(final DerivativeStructure yield) {
+                return presentValue(Algebras.DERIVATIVE_STRUCTURE, yield.getFactory().constant(0.0), redemption,
                         notional, yield, yieldBasis, finalBasis, tradeDate, settleDate, periodDates, options,
                         optionConvention).getPresentValue();
             }
@@ -794,10 +797,10 @@ public final class DiscountBondYieldCalculations {
             final InterestRateBasis yieldBasis, final InterestRateBasis finalBasis, final LocalDate tradeDate,
             final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> options,
             final OptionConvention optionConvention) {
-        DerivativeStructure yieldD = new DerivativeStructure(1, 2, 0, yield);
-        PVAnalysis<DerivativeStructure> pva = presentValue(Algebras.DERIVATIVE_STRUCTURE, yieldD.createConstant(0.0),
-                redemption, notional, yieldD, yieldBasis, finalBasis, tradeDate, settleDate, periodDates, options,
-                optionConvention);
+        DerivativeStructure yieldD = new DSFactory(1, 2).variable(0, yield);
+        PVAnalysis<DerivativeStructure> pva = presentValue(Algebras.DERIVATIVE_STRUCTURE,
+                yieldD.getFactory().constant(0.0), redemption, notional, yieldD, yieldBasis, finalBasis, tradeDate,
+                settleDate, periodDates, options, optionConvention);
 
         DerivativeStructure pvD = pva.getPresentValue();
         double price = pvD.getValue();

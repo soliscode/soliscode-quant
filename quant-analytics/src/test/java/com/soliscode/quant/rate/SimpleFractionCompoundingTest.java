@@ -15,7 +15,8 @@
  */
 package com.soliscode.quant.rate;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -84,7 +85,7 @@ class SimpleFractionCompoundingTest {
         // VI.D.2's bill at i = 0.082373244, t = 364/365, phi = 2t - 1: cf = (1 + i/2)(1 + i phi/2) =
         // 1.0838346067094050; dcf/di = (1 + i phi/2)/2 + (phi/2)(1 + i/2) = 1.0382212158520548;
         // d2cf/di2 = phi/2 = 0.4972602739726027 (decimal). Tolerance 1e-14.
-        final DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.082373244);
+        final DerivativeStructure rate = new DSFactory(1, 2).variable(0, 0.082373244);
         final DerivativeStructure factor = compounding.compoundFactor(rate, 364.0 / 365, Frequency.SEMIANNUAL);
         assertThat(factor.getValue()).isCloseTo(1.0838346067094050, within(1e-14));
         assertThat(factor.getPartialDerivative(1)).isCloseTo(1.0382212158520548, within(1e-14));

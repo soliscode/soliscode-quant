@@ -19,7 +19,6 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 
-import org.apache.commons.math3.exception.NoBracketingException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +41,7 @@ import com.soliscode.quant.market.ZeroCouponConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedMandatoryTender;
 import com.soliscode.quant.option.EmbeddedPrerefunding;
@@ -591,7 +591,7 @@ class ConventionSettingsBondTest {
             .build();
         final PriceQuote zeroPrice = priceQuote(73.48044396701568, SETTLE, MUNICIPAL);
         assertThatThrownBy(() -> zero.yieldFromPrice(zeroPrice, Scenario.empty(), narrow))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
         assertEquals(0.04, zero.yieldFromPrice(zeroPrice, Scenario.empty(), wide), YIELD_TOLERANCE);
 
         final InterestAtMaturityBond note = InterestAtMaturityBond.newBuilder()
@@ -603,7 +603,7 @@ class ConventionSettingsBondTest {
             .build();
         final PriceQuote notePrice = priceQuote(99.5, LocalDate.of(2026, 3, 20), MUNICIPAL);
         assertThatThrownBy(() -> note.yieldAnalysisFromPrice(notePrice, Scenario.empty(), narrow))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
         assertEquals(0.04599947386222707, note.yieldAnalysisFromPrice(notePrice, Scenario.empty(), wide).getYield(),
             YIELD_TOLERANCE);
     }

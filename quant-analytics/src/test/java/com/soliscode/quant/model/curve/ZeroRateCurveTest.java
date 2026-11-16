@@ -18,7 +18,8 @@ package com.soliscode.quant.model.curve;
 
 import java.time.LocalDate;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -153,7 +154,7 @@ public class ZeroRateCurveTest {
     @Test
     @DisplayName("the discount factor carries its derivative with respect to the spread")
     void discountFactorDerivative() {
-        DerivativeStructure spread = new DerivativeStructure(1, 1, 0, 0.01);
+        DerivativeStructure spread = new DSFactory(1, 1).variable(0, 0.01);
         DerivativeStructure df = curve().discountFactor(BASE.plusYears(1), BASE.plusYears(3), spread);
         assertThat(df.getValue()).isCloseTo(0.8856782107511756, within(TOLERANCE));
         // D (1 / 1.04 - 3 / 1.055)

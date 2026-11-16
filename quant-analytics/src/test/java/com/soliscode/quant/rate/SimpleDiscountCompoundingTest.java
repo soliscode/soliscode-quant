@@ -15,7 +15,8 @@
  */
 package com.soliscode.quant.rate;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -64,7 +65,7 @@ class SimpleDiscountCompoundingTest {
     @DisplayName("The discount factor 1 - dt and its derivatives, and the compound factor its inverse")
     void factorsAndDerivatives() {
         // d = 0.08, t = 0.5: 1 - 0.04 = 0.96; d/dd = -t = -0.5; second derivative 0
-        final DerivativeStructure rate = new DerivativeStructure(1, 2, 0, 0.08);
+        final DerivativeStructure rate = new DSFactory(1, 2).variable(0, 0.08);
         final DerivativeStructure discount = compounding.discountFactor(rate, 0.5, Frequency.ANNUAL);
         assertThat(discount.getValue()).isCloseTo(0.96, within(1e-15));
         assertThat(discount.getPartialDerivative(1)).isCloseTo(-0.5, within(1e-15));

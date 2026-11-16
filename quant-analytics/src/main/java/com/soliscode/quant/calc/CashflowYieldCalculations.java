@@ -6,16 +6,18 @@ import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.function.Function;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.DimensionMismatchException;
-import org.apache.commons.math3.exception.NoBracketingException;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
+import org.hipparchus.exception.LocalizedCoreFormats;
+import org.hipparchus.exception.MathIllegalArgumentException;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.ZeroAtValueFunction;
 import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
 import com.soliscode.quant.math.solver.SolverConfig;
@@ -67,7 +69,8 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * Where one payment is left after settlement and no option can be exercised before it (F-006 design 10.4), the
  * yield is not solved: it is the yield basis's implied rate of the payment over the present value, the basis the walk
  * discounts the payment with. A method given a {@link SolverConfig} refuses such a yield outside its bounds with the
- * solver's {@code NoBracketingException}; a method given none returns it whatever it is.
+ * solver's {@code MathIllegalArgumentException} (specifier {@code NOT_BRACKETING_INTERVAL}); a method given none
+ * returns it whatever it is.
  *
  * @author evanbergstrom
  * @since 1.0.0
@@ -236,7 +239,8 @@ public final class CashflowYieldCalculations {
      * Calculate the yield from the price for a set of cashflows, each discounted to the date the discount-to
      * function gives, with the yield basis and its final-period basis as the class description says. The yield is
      * solved within the accuracy, evaluations and bounds of the solver configuration; a price that no yield within
-     * the bounds gives is refused with the solver's {@code NoBracketingException}.
+     * the bounds gives is refused with the solver's {@code MathIllegalArgumentException} (specifier
+     * {@code NOT_BRACKETING_INTERVAL}).
      *
      * @param cashflows         The cashflows to discount.
      * @param tradeDate         The date that the bond is traded.
@@ -697,7 +701,7 @@ public final class CashflowYieldCalculations {
 
         // Calculate the present value from the cashflows based upon the yield. Using DerivativeStructure so we
         // can calculate the duration and convexity at the same time.
-        DerivativeStructure yieldD = new DerivativeStructure(1, 2, 0, yield);
+        DerivativeStructure yieldD = new DSFactory(1, 2).variable(0, yield);
         PVAnalysis<DerivativeStructure> pvAndRedemption = presentValueFromCashflows(cashflows, tradeDate,
                 settleDate, yieldD, yieldBasis, finalBasis, options, optionConvention, scenario, discountTo);
 
@@ -758,7 +762,7 @@ public final class CashflowYieldCalculations {
             final double min = solverConfig.getMinValue();
             final double max = solverConfig.getMaxValue();
             if (solverConfigGiven && !(yield >= min && yield <= max)) {
-                throw new NoBracketingException(min, max,
+                throw new MathIllegalArgumentException(LocalizedCoreFormats.NOT_BRACKETING_INTERVAL, min, max,
                         presentValueFromCashflows(cashflows, tradeDate, settleDate, min, yieldBasis, finalBasis,
                                 options, optionConvention, scenario, discountTo).getPresentValue() - presentValue,
                         presentValueFromCashflows(cashflows, tradeDate, settleDate, max, yieldBasis, finalBasis,
@@ -767,7 +771,7 @@ public final class CashflowYieldCalculations {
             return yield;
         }
 
-        return solveForYield(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
+        return solveForYield(presentValue, solverConfig, new DerivativeStructureFunction() {
             @Override
             public double value(final double yield) {
                 return presentValueFromCashflows(cashflows, tradeDate, settleDate, yield, yieldBasis, finalBasis,
@@ -775,7 +779,7 @@ public final class CashflowYieldCalculations {
             }
 
             @Override
-            public DerivativeStructure value(final DerivativeStructure yield) throws DimensionMismatchException {
+            protected DerivativeStructure valueOfVariable(final DerivativeStructure yield) {
                 return presentValueFromCashflows(cashflows, tradeDate, settleDate, yield, yieldBasis, finalBasis,
                         options, optionConvention, scenario, discountTo).getPresentValue();
             }
@@ -867,7 +871,7 @@ public final class CashflowYieldCalculations {
             final Function<Cashflow, LocalDate> discountTo) {
 
         return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate, options,
-                optionConvention, scenario, yield.createConstant(0.0),
+                optionConvention, scenario, yield.getFactory().constant(0.0),
                 (presentDate, futureDate) -> yieldBasis.discountFactor(yield, presentDate, futureDate),
                 (presentDate, futureDate) -> finalPeriodBasis.discountFactor(yield, presentDate, futureDate),
                 discountTo, yieldBasis.getDayCount());

@@ -18,7 +18,6 @@ package com.soliscode.quant.instrument;
 import java.time.LocalDate;
 import java.util.List;
 
-import org.apache.commons.math3.exception.NoBracketingException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +31,7 @@ import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -133,9 +133,9 @@ class OnePaymentYieldTest {
         final PriceQuote quote = priceQuote(81.04754633908808, SETTLE, DEFAULT);
         final SolverConfig given = new SolverConfig(1e-12, 100, -0.10, 0.20);
         assertThatThrownBy(() -> bond.yieldFromPrice(quote, Scenario.empty(), given))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
         assertThatThrownBy(() -> bond.yieldAnalysisFromPrice(quote, Scenario.empty(), given))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
         // Within the bounds it is returned: 50% inside [-10%, 60%].
         assertEquals(0.50, bond.yieldFromPrice(quote, Scenario.empty(), new SolverConfig(1e-12, 100, -0.10, 0.60)),
             YIELD_TOLERANCE);
@@ -147,7 +147,7 @@ class OnePaymentYieldTest {
         // A clean price of -2 is a dirty price, the present value, of -2 + 2 = 0.
         final InterestAtMaturityBond bond = note();
         assertThatThrownBy(() -> bond.yieldFromPrice(priceQuote(-2.0, SETTLE, DEFAULT), Scenario.empty()))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
     }
 
     @Test
@@ -168,7 +168,7 @@ class OnePaymentYieldTest {
         final InterestAtMaturityBond bond = note(LocalDate.of(2027, 3, 31),
             new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL));
         assertThatThrownBy(() -> bond.yieldFromPrice(priceQuote(99.0, LocalDate.of(2027, 3, 30), DEFAULT),
-            Scenario.empty())).isInstanceOf(NoBracketingException.class);
+            Scenario.empty())).satisfies(SolverFailures::notBracketing);
     }
 
     @Test
@@ -184,7 +184,7 @@ class OnePaymentYieldTest {
         assertThatThrownBy(() -> CashflowYieldCalculations.yieldFromPrice(bond.getCashflows(), SETTLE.minusDays(1),
             SETTLE, price, bond.getYieldBasis(), call, OptionConventions.ONLY_OPTIMAL_CALLS,
             PriceConvention.CLEAN_PRICE, Scenario.empty(), Cashflow::getDate))
-            .isInstanceOf(NoBracketingException.class);
+            .satisfies(SolverFailures::notBracketing);
         assertEquals(0.50, CashflowYieldCalculations.yieldFromPrice(bond.getCashflows(), SETTLE.minusDays(1), SETTLE,
             price, bond.getYieldBasis(), List.of(), OptionConventions.ONLY_OPTIMAL_CALLS,
             PriceConvention.CLEAN_PRICE, Scenario.empty(), Cashflow::getDate), YIELD_TOLERANCE);

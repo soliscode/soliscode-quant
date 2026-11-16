@@ -139,7 +139,7 @@ A task for `common-core`, `common-collection` or soliscode-test is filed in [sol
 
 - **Calculations are parameterized, not specialized.** Given a bond's cash flows, option schedule and market convention, a calculation does not know what kind of bond it is or which convention it has: each part of the convention is a parameter of the one calculation. Never weaken the design to pass a test.
 - **A module depends only on what `architecture.md` section 2 allows.** No main source set depends on soliscode-test.
-- **Nothing depends on a path or project outside this repository** but the released SolisCode libraries: `com.soliscode` artifacts of soliscode-parent, soliscode-common and soliscode-test, at a released version in `~/.m2`, never a snapshot. Third-party dependencies come from Maven Central.
+- **Nothing depends on a path or project outside this repository** but the released SolisCode libraries: `com.soliscode` artifacts of soliscode-parent, soliscode-common and soliscode-test, at a released version in `~/.m2`, never a snapshot. Third-party dependencies come from Maven Central. Their versions are soliscode-parent's, except one that only this project among the parent's children uses, which is a property in the root POM's `dependencyManagement` (Hipparchus; the user's decision, #30; `dependency-management.md`).
 - **A financial convention cites its source** (an ISDA definition, a SIFMA recommendation, a statute), in the Javadoc of the type that implements it or in its test.
 - **Expected figures in tests come from an independent source**, never from the code under test. A comparison of doubles states its tolerance.
 - **Iterative methods are bounded** and define what happens when they don't converge.

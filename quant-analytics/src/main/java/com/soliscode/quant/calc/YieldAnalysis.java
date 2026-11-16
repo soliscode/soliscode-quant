@@ -2,7 +2,7 @@ package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 
 import com.soliscode.common.core.util.Preconditions;
 

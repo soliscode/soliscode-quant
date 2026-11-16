@@ -36,7 +36,7 @@ public final class CashflowCalculations {
     public static double accruedFixedInterest(final CashflowSchedule cashflows,
                                               final LocalDate settleDate) {
         return cashflows.stream()
-                .select(FixedInterestPayment.class)
+                .filter(FixedInterestPayment.class::isInstance).map(FixedInterestPayment.class::cast)
                 .filter(cp -> cp.isInPeriod(settleDate))
                 .map(cp -> {
                     final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,
@@ -61,7 +61,7 @@ public final class CashflowCalculations {
                                                 final LocalDate settleDate,
                                                 final RatePath benchmarkRatePath) {
         return cashflows.stream()
-                .select(FloatingInterestPayment.class)
+                .filter(FloatingInterestPayment.class::isInstance).map(FloatingInterestPayment.class::cast)
                 .filter(cp -> cp.isInPeriod(settleDate))
                 .map(cp -> {
                     final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,
@@ -85,7 +85,7 @@ public final class CashflowCalculations {
     public static double accruedInterest(final CashflowSchedule cashflows, final LocalDate settleDate,
                                          final Scenario scenario) {
         return cashflows.stream()
-                .select(InterestPayment.class)
+                .filter(InterestPayment.class::isInstance).map(InterestPayment.class::cast)
                 .filter(cp -> cp.isInPeriod(settleDate))
                 .map(cp -> {
                     final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,

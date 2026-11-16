@@ -5,14 +5,17 @@ import java.util.List;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.UnaryOperator;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.NoBracketingException;
-import org.apache.commons.math3.exception.NotFiniteNumberException;
-import org.apache.commons.math3.exception.NumberIsTooLargeException;
-import org.apache.commons.math3.exception.TooManyEvaluationsException;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.exception.MathIllegalArgumentException;
+import org.hipparchus.exception.MathIllegalStateException;
 import org.junit.jupiter.api.Test;
 
+import com.soliscode.quant.math.DerivativeStructureFunction;
+
+import static com.soliscode.quant.math.solver.SolverFailures.notAnInterval;
+import static com.soliscode.quant.math.solver.SolverFailures.notBracketing;
+import static com.soliscode.quant.math.solver.SolverFailures.notFinite;
+import static com.soliscode.quant.math.solver.SolverFailures.tooManyEvaluations;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,7 +26,7 @@ public class NewtonRaphsonWithBisectionSolverTest {
     private static final double TOLERANCE = 0.0001;
 
     /// A function given by its value and its derivative structure, recording each point it is evaluated at.
-    private static final class Function implements UnivariateDifferentiableFunction {
+    private static final class Function extends DerivativeStructureFunction {
 
         private final DoubleUnaryOperator valueFunction;
         private final UnaryOperator<DerivativeStructure> structureFunction;
@@ -42,7 +45,7 @@ public class NewtonRaphsonWithBisectionSolverTest {
         }
 
         @Override
-        public DerivativeStructure value(final DerivativeStructure x) {
+        protected DerivativeStructure valueOfVariable(final DerivativeStructure x) {
             points.add(x.getValue());
             return structureFunction.apply(x);
         }
@@ -129,16 +132,18 @@ public class NewtonRaphsonWithBisectionSolverTest {
     public void testNaNAtAnEndIsRefused() {
         Function f = new Function(Math::log, DerivativeStructure::log);
         NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(TOLERANCE);
-        assertThrows(NotFiniteNumberException.class, () -> solver.solve(50, f, -1.0, 2.0, 0.5));
+        notFinite(assertThrows(MathIllegalArgumentException.class,
+                () -> solver.solve(50, f, -1.0, 2.0, 0.5)));
     }
 
     /// `x - 3`, but NaN on `(1.5, 2.5)`, where the start value 2 is.
     @Test
     public void testNaNInsideTheIntervalIsRefused() {
         Function f = new Function(x -> x > 1.5 && x < 2.5 ? Double.NaN : x - 3.0,
-                x -> x.getValue() > 1.5 && x.getValue() < 2.5 ? x.createConstant(Double.NaN) : x.subtract(3.0));
+                x -> x.getValue() > 1.5 && x.getValue() < 2.5 ? x.getFactory().constant(Double.NaN) : x.subtract(3.0));
         NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(TOLERANCE);
-        assertThrows(NotFiniteNumberException.class, () -> solver.solve(50, f, 0.0, 4.0, 2.0));
+        notFinite(assertThrows(MathIllegalArgumentException.class,
+                () -> solver.solve(50, f, 0.0, 4.0, 2.0)));
     }
 
     /// From 0.5, Newton's step on `x² - 1` overshoots the root 1 to 1.25, where the function is positive. 1.25 must
@@ -180,19 +185,23 @@ public class NewtonRaphsonWithBisectionSolverTest {
     @Test
     public void testIntervalWithoutSignChangeIsRefused() {
         NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(TOLERANCE);
-        assertThrows(NoBracketingException.class, () -> solver.solve(50, squareMinus(1.0), -1.5, 2.5, 0.5));
-        assertThrows(NoBracketingException.class, () -> solver.solve(50, squareMinus(-1.0), 0.0, 2.0, 1.0));
+        notBracketing(assertThrows(MathIllegalArgumentException.class,
+                () -> solver.solve(50, squareMinus(1.0), -1.5, 2.5, 0.5)));
+        notBracketing(assertThrows(MathIllegalArgumentException.class,
+                () -> solver.solve(50, squareMinus(-1.0), 0.0, 2.0, 1.0)));
     }
 
     @Test
     public void testEmptyIntervalIsRefused() {
         NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(TOLERANCE);
-        assertThrows(NumberIsTooLargeException.class, () -> solver.solve(50, squareMinus(1.0), 2.0, 0.0, 1.0));
+        notAnInterval(assertThrows(MathIllegalArgumentException.class,
+                () -> solver.solve(50, squareMinus(1.0), 2.0, 0.0, 1.0)));
     }
 
     @Test
     public void testTooManyEvaluationsThrows() {
         NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(1e-12);
-        assertThrows(TooManyEvaluationsException.class, () -> solver.solve(4, squareMinus(2.0), 0.0, 100.0, 0.001));
+        tooManyEvaluations(assertThrows(MathIllegalStateException.class,
+                () -> solver.solve(4, squareMinus(2.0), 0.0, 100.0, 0.001)));
     }
 }

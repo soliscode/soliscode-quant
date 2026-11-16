@@ -4,15 +4,16 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.function.BiFunction;
 
-import org.apache.commons.math3.analysis.differentiation.DerivativeStructure;
-import org.apache.commons.math3.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.apache.commons.math3.exception.DimensionMismatchException;
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.ZeroAtValueFunction;
 import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
 import com.soliscode.quant.math.solver.SolverConfig;
@@ -121,7 +122,7 @@ public final class CashflowZSpreadCalculations {
             final ZeroRateCurve zeroCurve, final List<EmbeddedOption> options, final OptionConvention optionConvention,
             final Scenario scenario, final PriceConvention priceConvention) {
 
-        DerivativeStructure spreadD = new DerivativeStructure(1, 2, 0, zSpread);
+        DerivativeStructure spreadD = new DSFactory(1, 2).variable(0, zSpread);
         PVAnalysis<DerivativeStructure> pva = presentValueFromZSpreadToOptionExercise(cashflows, tradeDate, settleDate,
                 spreadD, zeroCurve, options, optionConvention, scenario);
 
@@ -229,7 +230,7 @@ public final class CashflowZSpreadCalculations {
             final SolverConfig solverConfig) {
 
         CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "a z-spread");
-        return solveForZSpread(presentValue, solverConfig, new UnivariateDifferentiableFunction() {
+        return solveForZSpread(presentValue, solverConfig, new DerivativeStructureFunction() {
             @Override
             public double value(final double zSpread) {
                 return presentValueFromZSpread(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
@@ -237,7 +238,7 @@ public final class CashflowZSpreadCalculations {
             }
 
             @Override
-            public DerivativeStructure value(final DerivativeStructure zSpread) throws DimensionMismatchException {
+            protected DerivativeStructure valueOfVariable(final DerivativeStructure zSpread) {
                 return presentValueFromZSpread(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
                         options, optionConvention, scenario);
             }
@@ -292,7 +293,7 @@ public final class CashflowZSpreadCalculations {
             final ZeroRateCurve zeroCurve, final PriceConvention priceConvention, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
 
-        DerivativeStructure zSpreadD = new DerivativeStructure(1, 2, 0, zSpread);
+        DerivativeStructure zSpreadD = new DSFactory(1, 2).variable(0, zSpread);
         PVAnalysis<DerivativeStructure> pva = presentValueFromZSpreadToOptionExercise(cashflows, tradeDate,
                 settleDate, zSpreadD, zeroCurve, options, optionConvention, scenario);
 
@@ -352,7 +353,7 @@ public final class CashflowZSpreadCalculations {
         final BiFunction<LocalDate, LocalDate, DerivativeStructure> discount = (currentDate, futureDate) ->
                 zeroCurve.discountFactor(currentDate, futureDate, zSpread);
         return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate,
-                options, optionConvention, scenario, zSpread.createConstant(0.0), discount, discount,
+                options, optionConvention, scenario, zSpread.getFactory().constant(0.0), discount, discount,
                 Cashflow::getDate, zeroCurve.getDayCount());
     }
 
