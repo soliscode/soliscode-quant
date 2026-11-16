@@ -17,7 +17,6 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -42,6 +41,7 @@ import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.ConstantFactorPath;
+import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
@@ -408,8 +408,8 @@ class RateIndependentOptionsBondTest {
                 () -> bond.oasAnalysisFromQuote(zSpreadQuote(), scenario),
                 () -> bond.oasAnalysisFromQuote(oasQuote(), scenario));
         assertAll(analytics.stream().map(analytic -> (Executable) () -> {
-            final NoSuchElementException e = assertThrows(NoSuchElementException.class, analytic);
-            assertTrue(e.getMessage().contains(MARKET.getVolatilitySymbol().toString()), e.getMessage());
+            final MissingFactorException e = assertThrows(MissingFactorException.class, analytic);
+            assertEquals(MARKET.getVolatilitySymbol(), e.getFactorKey());
         }));
     }
 
@@ -424,9 +424,9 @@ class RateIndependentOptionsBondTest {
                 SPREAD_TOLERANCE);
 
         final Scenario noVolatility = curveOnly();
-        assertThrows(NoSuchElementException.class, () -> bond.presentValueFromOAS(oasQuote(), noVolatility));
-        assertThrows(NoSuchElementException.class, () -> bond.priceAnalysisFromOAS(oasQuote(), noVolatility));
-        assertThrows(NoSuchElementException.class,
+        assertThrows(MissingFactorException.class, () -> bond.presentValueFromOAS(oasQuote(), noVolatility));
+        assertThrows(MissingFactorException.class, () -> bond.priceAnalysisFromOAS(oasQuote(), noVolatility));
+        assertThrows(MissingFactorException.class,
                 () -> bond.oasFromPrice(new PriceQuote(LATTICE_AT_35, TRADE, SETTLE, MARKET), noVolatility));
     }
 

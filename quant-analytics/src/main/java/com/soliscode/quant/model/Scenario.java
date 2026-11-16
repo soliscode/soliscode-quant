@@ -1,7 +1,5 @@
 package com.soliscode.quant.model;
 
-import java.util.NoSuchElementException;
-
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.common.collection.map.TypedHashMap;
@@ -36,12 +34,12 @@ public interface Scenario {
      * @param <F> the type for the factor.
      * @param symbol the key for the factor.
      * @return the factor value.
-     * @throws NoSuchElementException if the factor is not in the scenario.
+     * @throws MissingFactorException if the factor is not in the scenario, naming its symbol.
      */
     default <F> F requireFactor(final Symbol<F> symbol) {
         final F factor = getFactor(symbol);
         if (factor == null) {
-            throw new NoSuchElementException("The scenario has no factor for the symbol " + symbol);
+            throw new MissingFactorException(symbol);
         }
         return factor;
     }

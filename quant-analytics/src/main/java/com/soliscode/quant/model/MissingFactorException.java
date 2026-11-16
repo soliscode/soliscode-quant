@@ -1,14 +1,18 @@
 package com.soliscode.quant.model;
 
+import java.util.NoSuchElementException;
+
 import com.soliscode.quant.market.Symbol;
 
 /**
- * Exception thrown when a calculation needs a market factor that is missing from the scenario.
+ * Exception thrown when a calculation needs a market factor that is missing from the scenario, by
+ * {@link Scenario#requireFactor(Symbol)}. It is a {@link NoSuchElementException}, which that method threw before
+ * T-0056, so a caller who catches that still catches it.
  *
  * @author evanbergstrom
  * @since 1.0.0
  */
-public class MissingFactorException extends RuntimeException {
+public class MissingFactorException extends NoSuchElementException {
 
     /** The missing factor key. */
     private final Symbol<?> factorKey;
@@ -20,7 +24,7 @@ public class MissingFactorException extends RuntimeException {
      */
     public MissingFactorException(final Symbol<?> factorKeyArg) {
         super("Missing market factor [" + factorKeyArg.getKey() + "] of type "
-                + factorKeyArg.getClass().getSimpleName());
+                + factorKeyArg.getValueClass().getSimpleName());
         this.factorKey = factorKeyArg;
     }
 
@@ -31,8 +35,8 @@ public class MissingFactorException extends RuntimeException {
      * @param message the additional message.
     */
     public MissingFactorException(final Symbol<?> factorKeyArg, final String message) {
-        super("Missing market factor [" + factorKeyArg.getKey() + "] of type " + factorKeyArg.getClass().getSimpleName()
-             + ":" + message);
+        super("Missing market factor [" + factorKeyArg.getKey() + "] of type "
+                + factorKeyArg.getValueClass().getSimpleName() + ": " + message);
         this.factorKey = factorKeyArg;
     }
 

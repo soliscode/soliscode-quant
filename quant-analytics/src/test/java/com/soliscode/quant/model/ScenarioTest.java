@@ -16,8 +16,6 @@
 
 package com.soliscode.quant.model;
 
-import java.util.NoSuchElementException;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -48,13 +46,15 @@ public class ScenarioTest {
         assertThat(scenario.requireFactor(RATE)).isEqualTo(0.05);
     }
 
-    /// A missing factor is refused where it is looked up, naming the symbol; before #5 the analytics took the `null`
-    /// and failed later with a `NullPointerException`.
+    /// A missing factor is refused where it is looked up with a [MissingFactorException] carrying the symbol and
+    /// naming it; before #5 the analytics took the `null` and failed later with a `NullPointerException`, and before
+    /// #56 the exception was a plain `NoSuchElementException`.
     @Test
-    @DisplayName("requireFactor refuses a missing factor, naming the symbol")
+    @DisplayName("requireFactor refuses a missing factor with MissingFactorException, naming the symbol")
     public void testRequireFactorRefusesMissingFactor() {
         assertThatThrownBy(() -> Scenario.empty().requireFactor(RATE))
-                .isInstanceOf(NoSuchElementException.class)
-                .hasMessageContaining(RATE.toString());
+                .isInstanceOfSatisfying(MissingFactorException.class,
+                        e -> assertThat(e.getFactorKey()).isEqualTo(RATE))
+                .hasMessageContaining(RATE.getKey());
     }
 }
