@@ -160,4 +160,24 @@ public class ZeroRateCurveTest {
         // D (1 / 1.04 - 3 / 1.055)
         assertThat(df.getPartialDerivative(1)).isCloseTo(-1.6669025749190465, within(TOLERANCE));
     }
+
+    /// Until #33 `withBasis` rebuilt the curve with a builder of the default methods, linear and constant, whatever
+    /// the curve's own. In the same basis each rate converts to itself.
+    @Test
+    @DisplayName("withBasis keeps the curve's interpolation and extrapolation methods")
+    void withBasisKeepsTheMethods() {
+        Curve rates = new DiscreteCurve.Builder()
+            .setInterpolation(InterpolationMethods.STEPWISE)
+            .setExtrapolation(ExtrapolationMethods.LINEAR)
+            .addPoint(1.0, 0.03)
+            .addPoint(2.0, 0.04)
+            .addPoint(3.0, 0.045)
+            .build();
+        ZeroRateCurve converted = new ZeroRateCurve(rates, BASIS, BASE).withBasis(BASIS);
+        assertThat(converted.getAtYear(2.0)).isCloseTo(0.04, within(TOLERANCE));
+        // Stepwise: the rate at 1 year holds to 2 years. Linear interpolation would give 0.035.
+        assertThat(converted.getAtYear(1.5)).isCloseTo(0.03, within(TOLERANCE));
+        // Linear beyond 3 years, along the last two knots: 0.04 + (4 - 2) * (0.045 - 0.04) / (3 - 2)
+        assertThat(converted.getAtYear(4.0)).isCloseTo(0.05, within(TOLERANCE));
+    }
 }

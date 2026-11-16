@@ -1,9 +1,5 @@
 package com.soliscode.quant.model.curve.interpolate;
 
-import java.util.List;
-
-import com.soliscode.quant.model.curve.CurvePoint;
-
 /**
  * Interface for extrapolation method builder classes. Instances of these classes are provided to curve
  * builders so that the extrapolation method can be specified while delaying the construction of the
@@ -18,10 +14,13 @@ import com.soliscode.quant.model.curve.CurvePoint;
 public interface ExtrapolationMethod {
 
     /**
-     * Builds an instance of the extrapolator for this methodology.
+     * Builds an instance of the extrapolator for this methodology on a curve's points, given as their x-coordinates
+     * in strictly ascending order and their y-coordinates. The extrapolator must not keep the arrays it is given
+     * without copying them.
      *
-     * @param points the curve points to extrapolate between.
+     * @param xValues the x-coordinates of the curve points, strictly ascending.
+     * @param yValues the y-coordinates of the curve points.
      * @return an instance of the extrapolator.
      */
-    Extrapolator build(List<? extends CurvePoint> points);
+    Extrapolator build(double[] xValues, double[] yValues);
 }

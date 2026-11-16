@@ -28,7 +28,7 @@ public interface DateCurve {
      * @param date the date to get the value for.
      * @return the value at the date.
      */
-    Double getAtDate(LocalDate date);
+    double getAtDate(LocalDate date);
 
     /**
      * Gets the value for he curve for a number of years.

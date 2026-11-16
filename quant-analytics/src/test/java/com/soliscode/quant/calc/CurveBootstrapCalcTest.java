@@ -17,7 +17,6 @@
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
-import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,8 +28,9 @@ import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.curve.Curve;
+import com.soliscode.quant.model.curve.DiscreteCurve;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-import com.soliscode.quant.model.termstructure.YieldTerm;
 import com.soliscode.quant.model.termstructure.YieldTermStructure;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -40,6 +40,7 @@ import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.within;
 
 /// The bootstrap of a zero curve from par bonds, against the closed-form discount factors.
@@ -150,8 +151,9 @@ public class CurveBootstrapCalcTest {
     void parBondsReprice() {
         YieldTermStructure terms = parTerms(ANNUAL, PAR_COUPONS);
         ZeroRateCurve curve = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty());
-        for (final Map.Entry<LocalDate, YieldTerm> point : terms.getTerms().entrySet()) {
-            assertThat(priceOffCurve(point.getValue().getInstrument(), curve)).as("price to %s", point.getKey())
+        for (int i = 0; i < terms.getTerms().size(); i++) {
+            assertThat(priceOffCurve(terms.getTerms().valueAt(i).getInstrument(), curve))
+                .as("price to %s", terms.getTerms().dateAt(i))
                 .isCloseTo(100.0, within(PRICE_TOLERANCE));
         }
     }
@@ -163,8 +165,9 @@ public class CurveBootstrapCalcTest {
             new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
         YieldTermStructure terms = parTerms(semiannual, PAR_COUPONS);
         ZeroRateCurve curve = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty());
-        for (final Map.Entry<LocalDate, YieldTerm> point : terms.getTerms().entrySet()) {
-            assertThat(priceOffCurve(point.getValue().getInstrument(), curve)).as("price to %s", point.getKey())
+        for (int i = 0; i < terms.getTerms().size(); i++) {
+            assertThat(priceOffCurve(terms.getTerms().valueAt(i).getInstrument(), curve))
+                .as("price to %s", terms.getTerms().dateAt(i))
                 .isCloseTo(100.0, within(PRICE_TOLERANCE));
         }
     }
@@ -270,5 +273,29 @@ public class CurveBootstrapCalcTest {
             assertThat(curve.getAtYear(n)).as("zero rate at %d years", n)
                 .isCloseTo(zeroRates[n - 1], within(RATE_TOLERANCE));
         }
+    }
+
+    @Test
+    @DisplayName("a curve builder given to the bootstrap with a point after the first term is refused")
+    void builderWithALaterPointIsRefused() {
+        // The bootstrap moves the last knot of its working curve; a point already in the builder beyond the first
+        // term would be that knot instead of the term's.
+        Curve.Builder builder = new DiscreteCurve.Builder().addPoint(30.0, 0.05);
+        YieldTermStructure terms = parTerms(ANNUAL, PAR_COUPONS);
+        assertThatIllegalArgumentException()
+            .isThrownBy(() -> CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty(), builder))
+            .withMessageStartingWith("builder: ");
+    }
+
+    @Test
+    @DisplayName("a curve built from a reused builder is unchanged when the builder bootstraps again")
+    void bootstrapLeavesEarlierCurvesUnchanged() {
+        Curve.Builder builder = new DiscreteCurve.Builder();
+        ZeroRateCurve first = CurveBootstrapCalculations.bootstrapZeroRateCurve(
+            parTerms(ANNUAL, PAR_COUPONS[0]), Scenario.empty(), builder);
+        double oneYear = first.getAtYear(1.0);
+        builder.setLastPoint(1.0, 0.09);
+        assertThat(first.getAtYear(1.0)).isEqualTo(oneYear);
+        assertThat(oneYear).isCloseTo(closedFormZeroRates(new double[] {PAR_COUPONS[0]})[0], within(RATE_TOLERANCE));
     }
 }

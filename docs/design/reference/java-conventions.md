@@ -14,7 +14,7 @@ Related: [build-and-test.md](build-and-test.md) for how the gates run, [dependen
 
 ## Packages
 
-Built. Every package is under `com.soliscode.quant` (the table in [architecture.md](../system/architecture.md) section 3). Package names are lowercase. Most packages have a `package-info.java` that says what it holds (30 in `quant-analytics`'s main sources today); a new package gets one. The packages of soliscode-common and soliscode-test, which this project uses, are `com.soliscode.common.*` and `com.soliscode.test.*`.
+Built. Every package is under `com.soliscode.quant` (the table in [architecture.md](../system/architecture.md) section 3). Package names are lowercase. Most packages have a `package-info.java` that says what it holds (31 in `quant-analytics`'s main sources today); a new package gets one. The packages of soliscode-common and soliscode-test, which this project uses, are `com.soliscode.common.*` and `com.soliscode.test.*`.
 
 ## Public API
 
@@ -59,7 +59,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 ## Value types
 
 - Values (instruments, quotes, curves, schedules, results) are final classes with final fields, most of them made by builders. No value type is a record: main code has no public record, and six private helper records. A record suits a new small value.
-- The rule, not yet checked across the existing code: collections and arrays given to a constructor are copied, and getters return unmodifiable views or copies.
+- The rule, not yet checked across the existing code: collections and arrays given to a constructor are copied, and getters return unmodifiable views or copies. Since #33 the curves, interpolators, rate and factor paths, term structures and `CustomScenario` follow it, and each builder's `build()` copies what the builder holds, so a later change to the builder does not reach the value.
 - Built (#5): no arrays in records (ErrorProne `ArrayRecordComponent`).
 - Builders build the larger values, on `common-core`'s `com.soliscode.common.core.builder` (`Builder`, `NestedBuilder`, `NestedAdder`). A builder refuses an incomplete value with `IncompleteBuilderException`.
 
@@ -92,7 +92,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 - A convention's source is cited in the doc comment of the type that implements it.
 - Inline comments say why, not what.
 - Built (#4): `TODO` is allowed; `FIXME:`, `HACK:` and `XXX:` fail Checkstyle (`TodoComment`). Empty blocks need a comment. An empty `catch` is allowed only if its variable is named `expected`, `ignore` or `ignored`.
-- 36 of the 341 Java source files carry the Apache 2.0 licence header (the licence is `LICENSE.txt` at the root, `quant-core/LICENSE.txt` until #40). Put it on new files.
+- 131 of the 433 Java source files carry the Apache 2.0 licence header (the licence is `LICENSE.txt` at the root, `quant-core/LICENSE.txt` until #40). Put it on new files.
 
 ## Imports
 

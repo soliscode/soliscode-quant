@@ -20,7 +20,7 @@ Built. `quant-analytics` declares each library its code uses, at the version the
 | Library | Version | Scope | Why |
 |---------|---------|-------|-----|
 | `com.soliscode:common-core` (soliscode-common) | 0.1.3 (was 0.1.2, #58) | compile | `Preconditions`, `Initializer`, the builders (`Builder`, `NestedBuilder`, `NestedAdder`, `IncompleteBuilderException`). Was this project's `quant-core` until #40 |
-| `com.soliscode:common-collection` (soliscode-common) | 0.1.3 (was 0.1.2, #58) | compile | `Series`, `ParallelArraySeries` (`ArraySeries` and `DateSeries` until #58), `TypedHashMap`, `TypedKey`, `Views`, `ArrayOps`, `MappedListCursor`, `Compare`. Was `quant-collection` until #40 |
+| `com.soliscode:common-collection` (soliscode-common) | 0.1.3 (was 0.1.2, #58) | compile | `TypedHashMap`, `TypedKey`, `Views`, `ArrayOps`, `MappedListCursor`, `Compare` (and `Series` and `ParallelArraySeries` until #33, `ArraySeries` and `DateSeries` until #58). Was `quant-collection` until #40 |
 | Hipparchus (`org.hipparchus:hipparchus-core`) | 4.0.3, the root POM's `hipparchus.version` (#30) | compile | The solvers, derivatives (`DerivativeStructure`) and their exceptions, in place of Apache Commons Math 3.6.1 (#30) |
 | JSpecify (`org.jspecify:jspecify`) | 1.0.1 | compile | `@NullMarked` and `@Nullable` ([java-conventions.md](java-conventions.md), "Nullness"); at compile scope so that users' tools see them. Replaced the JetBrains annotations in #5 |
 | `com.soliscode:soliscode-test` | 0.1.3 (was 0.1.1, #58) | test | Declared for the tests (architecture.md section 2), which do not use it yet. It replaces this project's `quant-test` (#40), which they did not use either |

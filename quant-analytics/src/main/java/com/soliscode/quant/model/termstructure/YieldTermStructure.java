@@ -3,7 +3,6 @@ package com.soliscode.quant.model.termstructure;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import com.soliscode.common.collection.series.Series;
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.CurveBootstrapCalculations;
@@ -18,6 +17,7 @@ import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.Curve;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.time.series.DateSeries;
 
 /**
  * A term structure of yields for debt instruments. A yield term structure represents the rates
@@ -40,7 +40,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
      * @param basisArg the interest rate basis for the term structure.
      * @throws NullPointerException if the {@code baseDate}, {@code terms}, or {@code basis} arguments are null.
      */
-    protected YieldTermStructure(final LocalDate baseDate, final Series<LocalDate, YieldTerm> terms,
+    protected YieldTermStructure(final LocalDate baseDate, final DateSeries<YieldTerm> terms,
             final InterestRateBasis basisArg) {
         super(baseDate, terms);
         Preconditions.notNull(basisArg);
@@ -55,6 +55,8 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
      * @return the zero rate curve.
      * @throws NullPointerException if the {@code scenario} argument is null.
      * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
+     * @throws IllegalArgumentException if two terms are at the same number of years in the term structure's day
+     *         count.
      * @see CurveBootstrapCalculations#bootstrapZeroRateCurve
      */
     public ZeroRateCurve getZeroRateCurve(final Scenario scenario) {
@@ -71,6 +73,8 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
      * @return the zero rate curve.
      * @throws NullPointerException if the {@code scenario} argument is null.
      * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
+     * @throws IllegalArgumentException if {@code builder} holds a point at or after the first term, or two terms are
+     *         at the same number of years in the term structure's day count.
      * @see CurveBootstrapCalculations#bootstrapZeroRateCurve
      */
     public ZeroRateCurve getZeroRateCurve(final Scenario scenario, final Curve.Builder builder) {

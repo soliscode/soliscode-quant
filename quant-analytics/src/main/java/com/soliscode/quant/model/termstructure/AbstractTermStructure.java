@@ -1,13 +1,11 @@
 package com.soliscode.quant.model.termstructure;
 
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.soliscode.common.collection.series.ParallelArraySeries;
-import com.soliscode.common.collection.series.Series;
 import com.soliscode.common.core.util.Preconditions;
+import com.soliscode.quant.time.series.DateSeries;
 
 /**
  * A base class for classes that implement the {@link TermStructure} interface that assists in
@@ -20,7 +18,7 @@ import com.soliscode.common.core.util.Preconditions;
 public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
 
     private final LocalDate baseDate;
-    private final Series<LocalDate, T> terms;
+    private final DateSeries<T> terms;
 
     /**
      * Fields constructor for subclasses of {@code AbstractTermStructure}.
@@ -29,14 +27,9 @@ public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
      *                 from the base date.
      * @param termsArg the instruments in the term structure.
      * @throws NullPointerException if the {@code baseDateArg} or {@code termsArg} arguments are null.
-     * @throws IllegalArgumentException if the terms are not in ascending date order (a descending view, or a
-     *         series with a comparator other than the natural order).
      */
-    protected AbstractTermStructure(final LocalDate baseDateArg, final Series<LocalDate, T> termsArg) {
+    protected AbstractTermStructure(final LocalDate baseDateArg, final DateSeries<T> termsArg) {
         Preconditions.notNull(baseDateArg, termsArg);
-        if (termsArg.comparator() != null && !Comparator.naturalOrder().equals(termsArg.comparator())) {
-            throw new IllegalArgumentException("termsArg: the terms must be in ascending date order");
-        }
         this.baseDate = baseDateArg;
         this.terms = termsArg;
     }
@@ -54,10 +47,10 @@ public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
     /**
      * Gets the terms for the term structure.
      *
-     * @return the terms for the term structure.
+     * @return the terms for the term structure, in date order.
      */
     @Override
-    public Series<LocalDate, T> getTerms() {
+    public DateSeries<T> getTerms() {
        return terms;
     }
 
@@ -72,14 +65,14 @@ public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
             implements com.soliscode.common.core.builder.Builder<B, C> {
 
         private Optional<LocalDate> baseDateOption;
-        private final Series<LocalDate, T> terms;
+        private final DateSeries.Builder<T> terms;
 
         /**
          * Default constructor.
          */
         protected Builder() {
             this.baseDateOption = Optional.empty();
-            this.terms = new ParallelArraySeries<>();
+            this.terms = DateSeries.builder();
         }
 
         /**
@@ -88,7 +81,7 @@ public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
          */
         protected Builder(final Builder<T, B, C> other) {
             this.baseDateOption = other.baseDateOption;
-            this.terms = new ParallelArraySeries<>(other.terms);
+            this.terms = other.terms.copy();
         }
 
         /**
@@ -126,19 +119,20 @@ public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
         protected B addTerm(final LocalDate date, final T term) {
             Objects.requireNonNull(date);
             Objects.requireNonNull(term);
-            if (terms.putIfAbsent(date, term) != null) {
+            if (terms.contains(date)) {
                 throw new IllegalArgumentException("date: a term was already added at " + date);
             }
+            terms.add(date, term);
             return self();
         }
 
         /**
-         * Gets the terms for the term structure.
+         * Gets the terms added so far, as a series that later changes to the builder do not reach.
          *
-         * @return a {@link Series} of the terms, by date, for the term structure.
+         * @return a {@link DateSeries} of the terms, by date, for the term structure.
          */
-        protected Series<LocalDate, T> getTerms() {
-            return terms;
+        protected DateSeries<T> getTerms() {
+            return terms.build();
         }
     }
 }

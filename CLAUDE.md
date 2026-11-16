@@ -163,7 +163,7 @@ A task for `common-core`, `common-collection` or soliscode-test is filed in [sol
   There is no formatter configuration: match the surrounding code.
 - **Nullness:** JSpecify (Built, #5). Every main package is `@NullMarked`; mark what may be null `@Nullable` (`org.jspecify.annotations.Nullable`, a type annotation: `Map.@Nullable Entry`, `String @Nullable []`). There is no `@NotNull`; the rules are in `java-conventions.md`, "Nullness".
 - **Javadoc:** every public and protected type, method and field (the Javadoc gate, #4). Write it in the style of the file you are in, Markdown `///` or classic `/** */`; a new file uses `///`.
-- **Licence:** Apache 2.0 (`LICENSE.txt`). 36 of the 341 Java source files carry its header; put it on new files.
+- **Licence:** Apache 2.0 (`LICENSE.txt`). 131 of the 433 Java source files carry its header; put it on new files.
 - **Mermaid:** no semicolons in diagrams (node text, edge labels, `Note over`); Mermaid reads `;` as a statement end.
 - **Commits:** stage explicitly (no `git add -A`, `git commit -a` or bare `git stash`), and end the message with the `Co-Authored-By:` trailer.
 - **Public API changes** that a user of the libraries would see go under `## Unreleased` in `RELEASES.md`, in the task that makes them.

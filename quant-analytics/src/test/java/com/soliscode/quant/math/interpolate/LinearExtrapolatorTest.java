@@ -1,7 +1,5 @@
 package com.soliscode.quant.math.interpolate;
 
-import java.util.Collections;
-import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -10,7 +8,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.soliscode.quant.model.curve.CurvePoint;
 import com.soliscode.quant.model.curve.interpolate.ExtrapolationMethods;
 import com.soliscode.quant.model.curve.interpolate.Extrapolator;
 import com.soliscode.quant.model.curve.interpolate.LinearExtrapolator;
@@ -20,28 +17,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LinearExtrapolatorTest {
     private Extrapolator testExtrapolator = ExtrapolationMethods.LINEAR.build(
-        List.of(
-            CurvePoint.of(1.0, 2.0),
-            CurvePoint.of(2.0, 4.0),
-            CurvePoint.of(3.0, 5.0),
-            CurvePoint.of(4.0, 6.0),
-            CurvePoint.of(5.0, 8.0)
-        )
+        new double[] {1.0, 2.0, 3.0, 4.0, 5.0}, new double[] {2.0, 4.0, 5.0, 6.0, 8.0}
     );
 
     @Test
-    @DisplayName("Constructor fails on null list")
+    @DisplayName("Constructor fails on null x-coordinates")
     void testFailureOnNullList() {
         assertThrows(NullPointerException.class, () -> {
-            new LinearExtrapolator(null);
+            new LinearExtrapolator(null, new double[] {1.0});
         });
     }
 
     @Test
-    @DisplayName("Constructor fails on empty list")
+    @DisplayName("Constructor fails on no points")
     void testFailureOnEmptyList() {
         assertThrows(IllegalArgumentException.class, () -> {
-            new LinearExtrapolator(Collections.emptyList());
+            new LinearExtrapolator(new double[0], new double[0]);
         });
     }
 
@@ -56,7 +47,7 @@ class LinearExtrapolatorTest {
     @Test
     @DisplayName("Extrapolation works with an array length of one")
     void testExtrapolationOnSingleValue() {
-        Extrapolator extrapolator = new LinearExtrapolator(List.of(CurvePoint.of(1.0, 2.0)));
+        Extrapolator extrapolator = new LinearExtrapolator(new double[] {1.0}, new double[] {2.0});
         assertEquals(2.0, extrapolator.extrapolate(3.0));
         assertEquals(2.0, extrapolator.extrapolate(0.0));
     }

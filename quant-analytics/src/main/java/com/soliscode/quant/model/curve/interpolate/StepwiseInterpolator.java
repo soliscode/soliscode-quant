@@ -1,10 +1,5 @@
 package com.soliscode.quant.model.curve.interpolate;
 
-import java.util.List;
-
-import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.model.curve.CurvePoint;
-
 /**
  * A stepwise interpolation methodology used to interpolate a set of curve points. The two points bracketing the
  * point to be interpolated will be found and the y-coordinate of the first point will be used for all the points
@@ -19,19 +14,23 @@ import com.soliscode.quant.model.curve.CurvePoint;
  */
 public class StepwiseInterpolator implements Interpolator {
 
-    private final List<? extends CurvePoint> points;
+    private final double[] xValues;
+    private final double[] yValues;
 
     /**
-     * Constructs a stepwise extrapolator for a set of curve points.
+     * Constructs a stepwise interpolator for a set of curve points, given as their x-coordinates and y-coordinates.
+     * The arrays are copied.
      *
-     * @param pointsArg the point on the curve to be extrapolated.
-     * @throws NullPointerException if the {@code points} argument is null.
-     * @throws IllegalArgumentException if the {@code points} argument is empty.
+     * @param xValuesArg the x-coordinates of the curve points, strictly ascending.
+     * @param yValuesArg the y-coordinates of the curve points.
+     * @throws NullPointerException if either argument is null.
+     * @throws IllegalArgumentException if the arrays are empty or of different lengths, or the x-coordinates are not
+     *         finite and strictly ascending.
      */
-    public StepwiseInterpolator(final List<? extends CurvePoint> pointsArg) {
-        Preconditions.notNull(pointsArg);
-        Preconditions.notEmpty(pointsArg);
-        this.points = pointsArg;
+    public StepwiseInterpolator(final double[] xValuesArg, final double[] yValuesArg) {
+        Knots.check(xValuesArg, yValuesArg);
+        this.xValues = xValuesArg.clone();
+        this.yValues = yValuesArg.clone();
     }
 
     /**
@@ -42,14 +41,13 @@ public class StepwiseInterpolator implements Interpolator {
      * @param higherIndex the index of the point with the higher x-coordinate.
      * @param x the x-coordinate of the point to be interpolated.
      * @return The y-coordinate of the interpolated point.
-     * @throws IndexOutOfBoundsException if either the {@code lowerIndex} is invalid.
+     * @throws IllegalArgumentException if either index is out of range.
      */
     @Override
     public final double interpolate(final int lowerIndex, final int higherIndex, final double x) {
-        if (lowerIndex < 0 || higherIndex >= points.size()) {
-            throw new IllegalArgumentException("Value " + x + "is outside the range [" + points.getFirst().getX()
-            + "," + points.getLast().getX() + "], use extrapolation instead of interpolation");
+        if (lowerIndex < 0 || higherIndex >= xValues.length) {
+            throw Knots.outside(x, xValues[0], xValues[xValues.length - 1]);
         }
-        return points.get(lowerIndex).getY();
+        return yValues[lowerIndex];
     }
 }

@@ -1,5 +1,7 @@
 package com.soliscode.quant.model;
 
+import java.util.Objects;
+
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.common.collection.map.TypedHashMap;
@@ -27,11 +29,13 @@ public class CustomScenario implements Scenario {
     }
 
     /**
-     * Constructs a scenario based upon a map of factors.
+     * Constructs a scenario based upon a map of factors. The scenario holds a copy of the map, so later changes to
+     * the map do not change the scenario.
      * @param factorMapArg the factor map to use to construct the scenario.
+     * @throws NullPointerException if the {@code factorMapArg} argument is null.
      */
     public CustomScenario(final TypedHashMap<String> factorMapArg) {
-        this.factorMap = factorMapArg;
+        this.factorMap = new TypedHashMap<>(Objects.requireNonNull(factorMapArg, "factorMap"));
     }
 
     /**

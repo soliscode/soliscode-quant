@@ -138,7 +138,7 @@ public interface Scenario {
          */
         @Override
         public Scenario build() {
-            return new CustomScenario(new TypedHashMap<>(factorMap));
+            return new CustomScenario(factorMap);
         }
 
         /**

@@ -55,7 +55,7 @@ public class AbstractRateCurve implements RateCurve {
      * @throws NullPointerException if the {@code date} argument is null.
      */
     @Override
-    public Double getAtDate(final LocalDate date) {
+    public double getAtDate(final LocalDate date) {
         return getAtYear(basis.getDayCount().yearFraction(baseDate, date));
     }
 
@@ -139,12 +139,13 @@ public class AbstractRateCurve implements RateCurve {
         }
 
         /**
-         * Copy constructor for {@code AbstractRateCurve.Builder}.
+         * Copy constructor for {@code AbstractRateCurve.Builder}. The copy has a copy of the other builder's curve
+         * builder, so a point added to either does not reach the other.
          *
          * @param other the builder to copy.
          */
         protected Builder(final Builder<B, C> other) {
-            this.curveBuilder = other.curveBuilder;
+            this.curveBuilder = other.curveBuilder.copy();
             this.basisOption = other.basisOption;
             this.baseDateOption = other.baseDateOption;
         }
@@ -170,8 +171,8 @@ public class AbstractRateCurve implements RateCurve {
          * <p>
          * The interest rate basis will be used to convert the date to a number of years for the point in the
          * underlying curve. For some day count conventions and base dates, multiple dates could map to the same
-         * number of years. In these cases, there is no guarantee which point will be used for that number of
-         * years.
+         * number of years (the 30th and 31st of a month under 30/360, say). The curve refuses two points at one
+         * number of years when it is built.
          *
          * @param date the date to add the rate point for.
          * @param value the rate to use for the new rate point.

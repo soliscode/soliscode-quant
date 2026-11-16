@@ -9,7 +9,7 @@ package com.soliscode.quant.model.curve.interpolate;
 public final class InterpolationMethods {
 
     /** Builds an interpolator for a curve that does not support interpolation. */
-    public static final InterpolationMethod NONE = points -> new NoInterpolator();
+    public static final InterpolationMethod NONE = (xValues, yValues) -> new NoInterpolator();
 
     /** Builds a stepwise interpolator for a curve. */
     public static final InterpolationMethod STEPWISE = StepwiseInterpolator::new;

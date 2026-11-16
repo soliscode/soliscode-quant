@@ -241,13 +241,14 @@ public class ZeroRateCurve extends AbstractRateCurve {
 
     /**
      * Creates a new zero rate curve with a different basis. all the rates in this curve are
-     * converted to equivalent rate in the new basis.
+     * converted to equivalent rate in the new basis. The new curve has this curve's points, at the converted rates,
+     * and its interpolation and extrapolation methods.
      *
      * @param newBasis The basis for the new curve.
      * @return A new zero orate curve with the new basis.
      */
     public final ZeroRateCurve withBasis(final InterestRateBasis newBasis) {
-        Curve.Builder builder = getRates().builder();
+        Curve.Builder builder = getRates().builder().clearPoints();
         for (final double years : getRates().getKnotXValues()) {
             double newRate = getBasis().convertRateToBasis(getRates().getY(years), years, newBasis);
             builder.addPoint(years, newRate);

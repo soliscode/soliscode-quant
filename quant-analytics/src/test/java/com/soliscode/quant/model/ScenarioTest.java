@@ -19,6 +19,7 @@ package com.soliscode.quant.model;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.soliscode.common.collection.map.TypedHashMap;
 import com.soliscode.quant.market.Symbol;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,5 +57,18 @@ public class ScenarioTest {
                 .isInstanceOfSatisfying(MissingFactorException.class,
                         e -> assertThat(e.getFactorKey()).isEqualTo(RATE))
                 .hasMessageContaining(RATE.getKey());
+    }
+
+    /// A [CustomScenario] holds a copy of the map it is given (#33): until then a later change to the map changed the
+    /// scenario.
+    @Test
+    @DisplayName("a custom scenario does not change when the map it was made from changes")
+    public void testCustomScenarioCopiesItsMap() {
+        final TypedHashMap<String> factors = new TypedHashMap<>();
+        factors.put(RATE, 0.05);
+        final Scenario scenario = new CustomScenario(factors);
+        factors.put(RATE, 0.07);
+
+        assertThat(scenario.getFactor(RATE)).isEqualTo(0.05);
     }
 }

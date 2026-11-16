@@ -21,12 +21,9 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.common.collection.series.ParallelArraySeries;
-import com.soliscode.common.collection.series.Series;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.rate.InterestRateBases;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -51,7 +48,7 @@ public class YieldTermStructureTest {
             .addTerm(BASE.plusYears(2), bond(2), Quote.ofYield(0.03, BASE))
             .addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03, BASE))
             .build();
-        assertThat(terms.getTerms().navigableKeySet()).containsExactly(BASE.plusYears(1), BASE.plusYears(2));
+        assertThat(terms.getTerms().dates()).containsExactly(BASE.plusYears(1), BASE.plusYears(2));
     }
 
     @Test
@@ -75,17 +72,19 @@ public class YieldTermStructureTest {
             .addTerm(BASE.plusYears(2), bond(2), Quote.ofYield(0.03, BASE));
         YieldTermStructure.Builder copy = original.copy()
             .addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03, BASE));
-        assertThat(copy.build().getTerms().navigableKeySet()).containsExactly(BASE.plusYears(1), BASE.plusYears(2));
-        assertThat(original.build().getTerms().navigableKeySet()).containsExactly(BASE.plusYears(2));
+        assertThat(copy.build().getTerms().dates()).containsExactly(BASE.plusYears(1), BASE.plusYears(2));
+        assertThat(original.build().getTerms().dates()).containsExactly(BASE.plusYears(2));
     }
 
     @Test
-    @DisplayName("a term structure refuses terms in descending date order, naming them")
-    void refusesTermsInDescendingOrder() {
-        Series<LocalDate, YieldTerm> terms = new ParallelArraySeries<>();
-        terms.put(BASE.plusYears(1), new YieldTerm(bond(1), Quote.ofYield(0.03, BASE)));
-        assertThatIllegalArgumentException()
-            .isThrownBy(() -> new YieldTermStructure(BASE, terms.descendingMap(), InterestRateBases.DEFAULT))
-            .withMessageStartingWith("termsArg: ");
+    @DisplayName("a built term structure does not change when its builder gets another term")
+    void builtTermStructureDoesNotChangeWithItsBuilder() {
+        YieldTermStructure.Builder builder = new YieldTermStructure.Builder()
+            .setBaseDate(BASE)
+            .addTerm(BASE.plusYears(2), bond(2), Quote.ofYield(0.03, BASE));
+        YieldTermStructure built = builder.build();
+        builder.addTerm(BASE.plusYears(1), bond(1), Quote.ofYield(0.03, BASE));
+        assertThat(built.getTerms().dates()).containsExactly(BASE.plusYears(2));
+        assertThat(builder.build().getTerms().dates()).containsExactly(BASE.plusYears(1), BASE.plusYears(2));
     }
 }

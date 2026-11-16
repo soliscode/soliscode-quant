@@ -1,9 +1,5 @@
 package com.soliscode.quant.model.curve.interpolate;
 
-import java.util.List;
-
-import com.soliscode.quant.model.curve.CurvePoint;
-
 /**
  * A constant extrapolation methodology used to extrapolate a set of curve points. The y-coordinates of the points at
  * each end of the curve will be used for any points beyond that end of the curve. If there is only one
@@ -19,20 +15,27 @@ import com.soliscode.quant.model.curve.CurvePoint;
  */
 public class ConstantExtrapolator implements Extrapolator {
 
-    private final List<? extends CurvePoint> points;
+    private final double firstX;
+    private final double firstY;
+    private final double lastX;
+    private final double lastY;
 
     /**
-     * Constructs a constant extrapolator for a set of curve points.
+     * Constructs a constant extrapolator for a set of curve points, given as their x-coordinates and y-coordinates.
+     * It keeps only the points at each end.
      *
-     * @param pointsArg the point on the curve to be extrapolated.
-     * @throws NullPointerException if the {@code points} argument is null.
-     * @throws IllegalArgumentException if the {@code points} argument is empty.
+     * @param xValues the x-coordinates of the curve points, strictly ascending.
+     * @param yValues the y-coordinates of the curve points.
+     * @throws NullPointerException if either argument is null.
+     * @throws IllegalArgumentException if the arrays are empty or of different lengths, or the x-coordinates are not
+     *         finite and strictly ascending.
      */
-    public ConstantExtrapolator(final List<? extends CurvePoint> pointsArg) {
-        if (pointsArg.isEmpty()) {
-            throw new IllegalArgumentException("Point list must be non-empty");
-        }
-        this.points = pointsArg;
+    public ConstantExtrapolator(final double[] xValues, final double[] yValues) {
+        Knots.check(xValues, yValues);
+        this.firstX = xValues[0];
+        this.firstY = yValues[0];
+        this.lastX = xValues[xValues.length - 1];
+        this.lastY = yValues[yValues.length - 1];
     }
 
     /**
@@ -52,17 +55,12 @@ public class ConstantExtrapolator implements Extrapolator {
      */
     @Override
     public double extrapolate(final double x) {
-        CurvePoint firstPoint = points.getFirst();
-        if (x < firstPoint.getX()) {
-            return firstPoint.getY();
+        if (x < firstX) {
+            return firstY;
+        } else if (x > lastX) {
+            return lastY;
         } else {
-            CurvePoint lastPoint = points.getLast();
-            if (x > lastPoint.getX()) {
-                return lastPoint.getY();
-            } else {
-                throw new IllegalArgumentException("Value " + x + "is inside the range []" + firstPoint.getX()
-                        + "," + lastPoint.getX() + "], use interpolation instead of extrapolation");
-            }
+            throw Knots.inside(x, firstX, lastX);
         }
     }
 }

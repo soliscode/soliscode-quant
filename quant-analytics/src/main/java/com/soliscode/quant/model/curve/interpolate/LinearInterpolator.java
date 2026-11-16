@@ -1,10 +1,5 @@
 package com.soliscode.quant.model.curve.interpolate;
 
-import java.util.List;
-
-import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.model.curve.CurvePoint;
-
 /**
  * A linear interpolation methodology used to interpolate a set of curve points. The two points bracketing the
  * point to be interpolated will be found and a linear interpolation will be plotted between them. This methodology
@@ -19,18 +14,31 @@ import com.soliscode.quant.model.curve.CurvePoint;
  */
 public class LinearInterpolator implements Interpolator {
 
-    private final List<? extends CurvePoint> points;
+    private final double[] xValues;
+    private final double[] yValues;
+    private final double[] rises;
+    private final double[] runs;
 
     /**
-     * Constructs a linear extrapolator for a set of curve points.
+     * Constructs a linear interpolator for a set of curve points, given as their x-coordinates and y-coordinates.
+     * The arrays are copied, and the rise and run of each segment between two points are computed once, here.
      *
-     * @param pointsArg the point on the curve to be extrapolated.
-     * @throws NullPointerException if the {@code points} argument is null.
-     * @throws IllegalArgumentException if the {@code points} argument is empty.
+     * @param xValuesArg the x-coordinates of the curve points, strictly ascending.
+     * @param yValuesArg the y-coordinates of the curve points.
+     * @throws NullPointerException if either argument is null.
+     * @throws IllegalArgumentException if the arrays are empty or of different lengths, or the x-coordinates are not
+     *         finite and strictly ascending.
      */
-    public LinearInterpolator(final List<? extends CurvePoint> pointsArg) {
-        Preconditions.notEmpty(pointsArg);
-        this.points = pointsArg;
+    public LinearInterpolator(final double[] xValuesArg, final double[] yValuesArg) {
+        Knots.check(xValuesArg, yValuesArg);
+        this.xValues = xValuesArg.clone();
+        this.yValues = yValuesArg.clone();
+        this.rises = new double[xValues.length - 1];
+        this.runs = new double[xValues.length - 1];
+        for (int i = 0; i < rises.length; i++) {
+            rises[i] = yValues[i + 1] - yValues[i];
+            runs[i] = xValues[i + 1] - xValues[i];
+        }
     }
 
     /**
@@ -42,23 +50,23 @@ public class LinearInterpolator implements Interpolator {
      * @param higherIndex the index of the point with the higher x-coordinate.
      * @param x the x-coordinate of the point to be interpolated.
      * @return The y-coordinate of the interpolated point.
-     * @throws IndexOutOfBoundsException if either the {@code lowerIndex} or {@code higherIndex} arguments are invalid.
-     * @throws IllegalArgumentException if the curve points do not bracket the interpolated point.
+     * @throws IllegalArgumentException if either index is out of range, or the curve points do not bracket the
+     *         interpolated point.
      */
     @Override
     public final double interpolate(final int lowerIndex, final int higherIndex, final double x) {
-        if (lowerIndex < 0 || higherIndex >= points.size()) {
-            throw new IllegalArgumentException("Value " + x + "is outside the range [" + points.getFirst().getX()
-            + "," + points.getLast().getX() + "], use extrapolation instead of interpolation");
+        if (lowerIndex < 0 || higherIndex >= xValues.length || lowerIndex >= higherIndex) {
+            throw Knots.outside(x, xValues[0], xValues[xValues.length - 1]);
         }
-
-        CurvePoint p0 = points.get(lowerIndex);
-        CurvePoint p1 = points.get(higherIndex);
-        if (p0.getX() > x || p1.getX() < x) {
-            throw new IllegalArgumentException("The points [" + p0.getX() + "," + p1.getX() + "] do not bracket " + x);
+        final double x0 = xValues[lowerIndex];
+        final double x1 = xValues[higherIndex];
+        if (x0 > x || x1 < x) {
+            throw new IllegalArgumentException("The points [" + x0 + "," + x1 + "] do not bracket " + x);
         }
-
-        double y = p0.getY() + (x - p0.getX()) * (p1.getY() - p0.getY()) / (p1.getX() - p0.getX());
-        return y;
+        // The same order of operations as before #33, so that every result is unchanged to the last bit.
+        if (higherIndex == lowerIndex + 1) {
+            return yValues[lowerIndex] + (x - x0) * rises[lowerIndex] / runs[lowerIndex];
+        }
+        return yValues[lowerIndex] + (x - x0) * (yValues[higherIndex] - yValues[lowerIndex]) / (x1 - x0);
     }
 }

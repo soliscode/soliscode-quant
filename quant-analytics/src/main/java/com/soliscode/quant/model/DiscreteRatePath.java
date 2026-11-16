@@ -3,23 +3,24 @@ package com.soliscode.quant.model;
 import java.time.LocalDate;
 import java.util.Optional;
 
-import com.soliscode.common.collection.series.ParallelArraySeries;
-import com.soliscode.common.collection.series.Series;
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.time.series.DoubleDateSeries;
 
 /**
  * A time series of values for rates sampled at discrete time points. This class does not do any interpolation of
  * the rate values. Each rate is considered valid and constant until the next sampled rate.
+ * <p>
+ * The rates are held in an immutable {@link DoubleDateSeries}, so nothing can change a path once it is made.
  *
  * @author evanbergstrom
  * @since 1.0.0
  */
 public class DiscreteRatePath implements RatePath {
 
-    private final Series<LocalDate, Double> rateSeries;
+    private final DoubleDateSeries rateSeries;
     private final InterestRateBasis basis;
     private final LocalDate baseDate;
 
@@ -30,15 +31,10 @@ public class DiscreteRatePath implements RatePath {
      * @param baseDateArg The based date for the rate path.
      * @param basisArg The interest rate basis for the rate path.
      * @throws NullPointerException if the {@code rateSeries}, {@code baseDate}, or {@code basis} arguments are null.
-     * @throws IllegalArgumentException if the series is not in ascending date order (a descending view, or a
-     *         series with a comparator other than the natural order).
      */
-    public DiscreteRatePath(final Series<LocalDate, Double> rateSeriesArg, final LocalDate baseDateArg,
+    public DiscreteRatePath(final DoubleDateSeries rateSeriesArg, final LocalDate baseDateArg,
                             final InterestRateBasis basisArg) {
         Preconditions.notNull(rateSeriesArg, baseDateArg, basisArg);
-        if (!DiscreteFactorPath.inDateOrder(rateSeriesArg)) {
-            throw new IllegalArgumentException("rateSeriesArg: the series must be in ascending date order");
-        }
         this.rateSeries = rateSeriesArg;
         this.basis = basisArg;
         this.baseDate = baseDateArg;
@@ -53,12 +49,12 @@ public class DiscreteRatePath implements RatePath {
      */
     @Override
     public Double getAtDate(final LocalDate date) {
-        final Double rate = rateSeries.valueAsOf(date);
-        if (rate == null) {
+        final int index = rateSeries.floorIndex(date);
+        if (index < 0) {
             throw new IllegalArgumentException(
                 "date: " + date + " is before the first rate of the path, or the path is empty");
         }
-        return rate;
+        return rateSeries.valueAt(index);
     }
 
     /**
@@ -104,7 +100,7 @@ public class DiscreteRatePath implements RatePath {
      */
     public static class Builder {
 
-        private final Series<LocalDate, Double> rateSeries = new ParallelArraySeries<>();
+        private final DoubleDateSeries.Builder rateSeries = DoubleDateSeries.builder();
         private Optional<LocalDate> baseDate = Optional.empty();
         private Optional<InterestRateBasis> basis = Optional.empty();
 
@@ -119,12 +115,14 @@ public class DiscreteRatePath implements RatePath {
          * @param date the date to add the rate for.
          * @param value the rate value to add.
          * @return An instance of the builder.
-         * @throws IllegalArgumentException if a rate was already added at {@code date}.
+         * @throws IllegalArgumentException if a rate was already added at {@code date}, or {@code value} is not
+         *         finite.
          */
-        public Builder add(final LocalDate date, final Double value) {
-            if (rateSeries.putIfAbsent(date, value) != null) {
+        public Builder add(final LocalDate date, final double value) {
+            if (rateSeries.contains(date)) {
                 throw new IllegalArgumentException("date: a rate was already added at " + date);
             }
+            rateSeries.add(date, value);
             return this;
         }
 
@@ -158,7 +156,7 @@ public class DiscreteRatePath implements RatePath {
             if (baseDate.isEmpty() || basis.isEmpty()) {
                 throw new IncompleteBuilderException();
             }
-            return new DiscreteRatePath(rateSeries, baseDate.get(), basis.get());
+            return new DiscreteRatePath(rateSeries.build(), baseDate.get(), basis.get());
         }
     }
 }

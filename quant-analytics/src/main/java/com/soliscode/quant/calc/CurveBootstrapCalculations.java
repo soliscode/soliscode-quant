@@ -3,7 +3,6 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.DoubleUnaryOperator;
 
 import org.hipparchus.analysis.differentiation.Derivative;
@@ -27,6 +26,7 @@ import com.soliscode.quant.model.curve.interpolate.InterpolationMethods;
 import com.soliscode.quant.model.termstructure.YieldTerm;
 import com.soliscode.quant.model.termstructure.YieldTermStructure;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.time.series.DateSeries;
 
 /**
  * This class contains methods using the bootstrapping methodology for curve construction to derive the zero-coupon
@@ -119,6 +119,8 @@ public final class CurveBootstrapCalculations {
      * @param scenario the market scenario to use.
      * @return a zero rate curve for the term structure.
      * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
+     * @throws IllegalArgumentException if two terms are at the same number of years in the term structure's day
+     *         count.
      */
     public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure,
             final Scenario scenario) {
@@ -136,9 +138,12 @@ public final class CurveBootstrapCalculations {
      *
      * @param termStructure the term structure of instruments to use to construct the curve.
      * @param scenario the market scenario to use.
-     * @param builder the builder to use to construct the underlying curve.
+     * @param builder the builder to use to construct the underlying curve. The bootstrap adds a point to it for each
+     *                term, in date order, so a point it already holds must come before the first term.
      * @return a zero rate curve for the term structure.
      * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
+     * @throws IllegalArgumentException if {@code builder} holds a point at or after the first term, or two terms are
+     *         at the same number of years in the term structure's day count.
      */
     public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure, final Scenario scenario,
             final Curve.Builder builder) {
@@ -146,21 +151,29 @@ public final class CurveBootstrapCalculations {
         final InterestRateBasis basis = termStructure.getBasis();
         final List<Input> inputs = new ArrayList<>();
 
-        for (final Map.Entry<LocalDate, YieldTerm> point : termStructure.getTerms().entrySet()) {
-            final Bond bond = point.getValue().getInstrument();
-            final Quote quote = settlingOn(point.getValue().getQuote(), baseDate);
-            final Input input = new Input(point.getKey(), bond, bond.presentValueFromQuote(quote, scenario),
+        final DateSeries<YieldTerm> terms = termStructure.getTerms();
+        for (int i = 0; i < terms.size(); i++) {
+            final LocalDate date = terms.dateAt(i);
+            final Bond bond = terms.valueAt(i).getInstrument();
+            final Quote quote = settlingOn(terms.valueAt(i).getQuote(), baseDate);
+            final Input input = new Input(date, bond, bond.presentValueFromQuote(quote, scenario),
                     Quote.ofZSpread(0.0, quote.getTradeDate(), quote.getSettleDate(), bond.getMarket()));
 
-            final double years = basis.getDayCount().yearFraction(baseDate, point.getKey());
+            final double years = basis.getDayCount().yearFraction(baseDate, date);
             final double yield = bond.yieldFromQuote(quote, scenario);
             builder.addPoint(years, yield);
 
+            // The working curve: the knots solved so far and this term's knot, at the yield to start. The solver
+            // moves only this knot, the last, on a new curve each time; the working curve itself never changes.
             // TODO: Avoid constructing the ZeroRateCurve for each iteration.
-            final double zeroRate = solveForKnot(input, yield, knotRate -> {
-                builder.setLastPoint(years, knotRate);
-                return input.presentValueOff(new ZeroRateCurve(builder.build(), basis, baseDate), scenario);
-            });
+            final Curve working = builder.build();
+            final double[] knots = working.getKnotXValues();
+            if (knots[knots.length - 1] != years) {
+                throw new IllegalArgumentException("builder: the curve has a point after the term at " + date
+                    + " (" + years + " years), so the term's knot is not its last");
+            }
+            final double zeroRate = solveForKnot(input, yield, knotRate ->
+                input.presentValueOff(new ZeroRateCurve(working.withLastKnot(knotRate), basis, baseDate), scenario));
             builder.setLastPoint(years, zeroRate);
             inputs.add(input);
         }

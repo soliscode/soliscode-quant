@@ -18,13 +18,15 @@ package com.soliscode.quant.model;
 
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.Map;
+import java.util.TreeMap;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.common.collection.series.ParallelArraySeries;
-import com.soliscode.common.collection.series.Series;
 import com.soliscode.quant.rate.InterestRateBases;
+import com.soliscode.quant.time.series.DateSeries;
+import com.soliscode.quant.time.series.DoubleDateSeries;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -39,13 +41,13 @@ public class DiscretePathTest {
     private static final LocalDate SECOND = LocalDate.of(2024, 7, 1);
 
     private static DiscreteFactorPath<Double> factorPath(final LocalDate... dates) {
-        Series<LocalDate, Double> series = new ParallelArraySeries<>();
+        DateSeries.Builder<Double> series = DateSeries.builder();
         double value = 0.20;
         for (final LocalDate date : dates) {
-            series.put(date, value);
+            series.add(date, value);
             value += 0.05;
         }
-        return new DiscreteFactorPath<>(series);
+        return new DiscreteFactorPath<>(series.build());
     }
 
     private static DiscreteRatePath ratePath(final LocalDate... dates) {
@@ -131,26 +133,51 @@ public class DiscretePathTest {
     }
 
     @Test
-    @DisplayName("the paths refuse a series in descending date order, naming it")
-    void pathsRefuseASeriesInDescendingOrder() {
-        Series<LocalDate, Double> series = new ParallelArraySeries<>();
-        series.put(FIRST, 0.20);
-        series.put(SECOND, 0.25);
-        assertThatIllegalArgumentException().isThrownBy(() -> new DiscreteFactorPath<>(series.descendingMap()))
-            .withMessageStartingWith("factorSeriesArg: ");
-        assertThatIllegalArgumentException()
-            .isThrownBy(() -> new DiscreteRatePath(series.descendingMap(), FIRST, InterestRateBases.DEFAULT))
-            .withMessageStartingWith("rateSeriesArg: ");
-        Series<LocalDate, Double> reversed = new ParallelArraySeries<>(Comparator.<LocalDate>reverseOrder());
-        assertThatIllegalArgumentException().isThrownBy(() -> new DiscreteFactorPath<>(reversed))
-            .withMessageStartingWith("factorSeriesArg: ");
+    @DisplayName("a path holds its values in date order whatever order they were given in")
+    void pathsHoldValuesInDateOrder() {
+        Map<LocalDate, Double> descending = new TreeMap<>(Comparator.reverseOrder());
+        descending.put(FIRST, 0.20);
+        descending.put(SECOND, 0.25);
+        assertThat(new DiscreteFactorPath<>(DateSeries.copyOf(descending)).getAtDate(SECOND.minusDays(1)))
+            .isEqualTo(0.20);
+        assertThat(new DiscreteRatePath(DoubleDateSeries.copyOf(descending), FIRST, InterestRateBases.DEFAULT)
+            .getAtDate(SECOND)).isEqualTo(0.25);
+        assertThat(DiscreteFactorPath.ofDoubles(DoubleDateSeries.copyOf(descending)).getAtDate(SECOND.plusDays(1)))
+            .isEqualTo(0.25);
     }
 
     @Test
-    @DisplayName("the paths accept a series ordered by the natural comparator given explicitly")
-    void pathsAcceptAnExplicitNaturalOrder() {
-        Series<LocalDate, Double> series = new ParallelArraySeries<>(Comparator.<LocalDate>naturalOrder());
-        series.put(FIRST, 0.20);
-        assertThat(new DiscreteFactorPath<>(series).getAtDate(SECOND)).isEqualTo(0.20);
+    @DisplayName("a path of doubles holds each value until the next, refuses a date before the first, and is "
+        + "constant with one value")
+    void doublePath() {
+        FactorPath<Double> path = DiscreteFactorPath.ofDoubles(
+            DoubleDateSeries.builder().add(FIRST, 0.20).add(SECOND, 0.25).build());
+        assertThat(path.getAtDate(FIRST)).isEqualTo(0.20);
+        assertThat(path.getAtDate(SECOND.minusDays(1))).isEqualTo(0.20);
+        assertThat(path.getAtDate(SECOND)).isEqualTo(0.25);
+        assertThat(path.isConstant()).isFalse();
+        assertThatIllegalArgumentException().isThrownBy(() -> path.getAtDate(FIRST.minusDays(1)))
+            .withMessageContaining(FIRST.minusDays(1).toString());
+        assertThat(DiscreteFactorPath.ofDoubles(DoubleDateSeries.builder().add(FIRST, 0.2).build()).isConstant())
+            .isTrue();
+    }
+
+    @Test
+    @DisplayName("a rate path does not change when its builder or the map it was copied from changes afterwards")
+    void pathsDoNotChangeWithTheirInputs() {
+        DiscreteRatePath.Builder builder = new DiscreteRatePath.Builder()
+            .setBaseDate(FIRST)
+            .setBasis(InterestRateBases.DEFAULT)
+            .add(FIRST, 0.03);
+        DiscreteRatePath built = builder.build();
+        builder.add(SECOND, 0.05);
+        assertThat(built.getAtDate(SECOND)).isEqualTo(0.03);
+        assertThat(built.isConstant()).isTrue();
+
+        Map<LocalDate, Double> values = new TreeMap<>(Map.of(FIRST, 0.20));
+        FactorPath<Double> copied = new DiscreteFactorPath<>(DateSeries.copyOf(values));
+        values.put(FIRST, 0.99);
+        values.put(SECOND, 0.50);
+        assertThat(copied.getAtDate(SECOND)).isEqualTo(0.20);
     }
 }
