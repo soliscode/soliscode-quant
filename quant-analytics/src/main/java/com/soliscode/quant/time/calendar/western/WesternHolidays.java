@@ -1,71 +1,98 @@
 package com.soliscode.quant.time.calendar.western;
 
 import java.time.LocalDate;
+import java.time.Month;
+import java.util.Objects;
 
 import com.soliscode.quant.time.calendar.Holiday;
+import com.soliscode.quant.time.calendar.Holidays;
+import com.soliscode.quant.time.calendar.YearRange;
 
 /**
- * Holidays commonly included in western calendars. Easter follows the Gregorian computus; the table of Easter Monday
- * dates covers 1901 to 2199, and each holiday here exists only in those years.
+ * Holidays commonly included in western calendars: those set from Easter, and the fixed Christian and civil holidays.
+ * Easter follows the Gregorian computus; the table of Easter Monday dates covers 1901 to 2199, and each holiday set
+ * from Easter covers, and exists in, only those years ({@link Holiday#getCoveredYears()}). The fixed holidays are not
+ * moved at a weekend: a calendar that moves one wraps it ({@link Holidays#observedWeekendToMonday(Holiday)},
+ * {@link Holidays#substituted(String, java.util.Set, java.util.Set)}).
  */
 public final class WesternHolidays {
 
-    /**
-     * Good Friday holiday before Easter Monday.
-     */
-    public static final Holiday GOOD_FRIDAY = new Holiday() {
+    /** The years of the Easter table. */
+    public static final YearRange EASTER_YEARS = new YearRange(1901, 2199);
 
-        private static final int FRIDAY_TO_MONDAY_OFFSET = 3;
+    /** Carnival Monday, 48 days before Easter Sunday. */
+    public static final Holiday CARNIVAL_MONDAY = easter("Carnival Monday", -48);
 
-        @Override
-        public String getName() {
-            return "Good Friday";
-        }
+    /** Carnival Tuesday (Shrove Tuesday), 47 days before Easter Sunday. */
+    public static final Holiday CARNIVAL_TUESDAY = easter("Carnival Tuesday", -47);
 
-        @Override
-        public boolean isHoliday(final LocalDate date) {
-            return existsInYear(date.getYear())
-                && date.getDayOfYear() == (easterMondayDayOfYear(date.getYear()) - FRIDAY_TO_MONDAY_OFFSET);
-        }
+    /** Maundy Thursday, the Thursday before Easter Sunday. */
+    public static final Holiday MAUNDY_THURSDAY = easter("Maundy Thursday", -3);
 
-        @Override
-        public boolean existsInYear(final int year) {
-            return inTable(year);
-        }
+    /** Good Friday, the Friday before Easter Sunday. */
+    public static final Holiday GOOD_FRIDAY = easter("Good Friday", -2);
 
-        @Override
-        public LocalDate dateForYear(final int year) {
-            return LocalDate.ofYearDay(year, easterMondayDayOfYear(year) - FRIDAY_TO_MONDAY_OFFSET);
-        }
-    };
+    /** Easter Monday, the Monday after Easter Sunday. */
+    public static final Holiday EASTER_MONDAY = easter("Easter Monday", 1);
 
-    /**
-     * Monday after Easter Sunday holiday.
-     */
-    public static final Holiday EASTER_MONDAY = new Holiday() {
+    /** Ascension Day, 39 days after Easter Sunday. */
+    public static final Holiday ASCENSION_DAY = easter("Ascension Day", 39);
 
-        @Override
-        public String getName() {
-            return "Easter Monday";
-        }
+    /** Whit Monday, 50 days after Easter Sunday. */
+    public static final Holiday WHIT_MONDAY = easter("Whit Monday", 50);
 
-        @Override
-        public boolean isHoliday(final LocalDate date) {
-            return existsInYear(date.getYear()) && date.getDayOfYear() == easterMondayDayOfYear(date.getYear());
-        }
+    /** Corpus Christi, 60 days after Easter Sunday. */
+    public static final Holiday CORPUS_CHRISTI = easter("Corpus Christi", 60);
 
-        @Override
-        public boolean existsInYear(final int year) {
-            return inTable(year);
-        }
+    /** New Year's Day, 1 January. */
+    public static final Holiday NEW_YEARS_DAY = Holidays.fixed("New Year's Day", Month.JANUARY, 1);
 
-        @Override
-        public LocalDate dateForYear(final int year) {
-            return LocalDate.ofYearDay(year, easterMondayDayOfYear(year));
-        }
-    };
+    /** Epiphany, 6 January. */
+    public static final Holiday EPIPHANY = Holidays.fixed("Epiphany", Month.JANUARY, 6);
+
+    /** Labour Day, 1 May. */
+    public static final Holiday LABOUR_DAY = Holidays.fixed("Labour Day", Month.MAY, 1);
+
+    /** Assumption Day, 15 August. */
+    public static final Holiday ASSUMPTION_DAY = Holidays.fixed("Assumption Day", Month.AUGUST, 15);
+
+    /** All Saints' Day, 1 November. */
+    public static final Holiday ALL_SAINTS_DAY = Holidays.fixed("All Saints' Day", Month.NOVEMBER, 1);
+
+    /** All Souls' Day, 2 November. */
+    public static final Holiday ALL_SOULS_DAY = Holidays.fixed("All Souls' Day", Month.NOVEMBER, 2);
+
+    /** The Immaculate Conception, 8 December. */
+    public static final Holiday IMMACULATE_CONCEPTION = Holidays.fixed("Immaculate Conception", Month.DECEMBER, 8);
+
+    /** Christmas Eve, 24 December. */
+    public static final Holiday CHRISTMAS_EVE = Holidays.fixed("Christmas Eve", Month.DECEMBER, 24);
+
+    /** Christmas Day, 25 December. */
+    public static final Holiday CHRISTMAS_DAY = Holidays.fixed("Christmas Day", Month.DECEMBER, 25);
+
+    /** Boxing Day, or St Stephen's Day, 26 December. */
+    public static final Holiday BOXING_DAY = Holidays.fixed("Boxing Day", Month.DECEMBER, 26);
+
+    /** New Year's Eve, 31 December. */
+    public static final Holiday NEW_YEARS_EVE = Holidays.fixed("New Year's Eve", Month.DECEMBER, 31);
+
+    /** The days from Easter Sunday to Easter Monday. */
+    private static final int SUNDAY_TO_MONDAY = 1;
 
     private static final int START_YEAR = 1901;
+
+    /**
+     * The fewest days from Easter Sunday a holiday may be, so that it falls in Easter's year in every year of the
+     * table: the earliest Easter of 1901 to 2199 is 23 March (1913, 2008 and 2160), day 82 of 1913.
+     */
+    private static final int MIN_DAYS_FROM_EASTER = -81;
+
+    /**
+     * The most days from Easter Sunday a holiday may be: the latest Easter of the table is 25 April (1943, 2038 and
+     * 2190), day 115 of a common year of 365 days.
+     */
+    private static final int MAX_DAYS_FROM_EASTER = 250;
 
     private static final int[] EASTER_MONDAY_DAY_OF_YEAR_DATA = {
             98, 90, 103, 95, 114, 106, 91, 111, 102,     // 1901-1909
@@ -103,15 +130,70 @@ public final class WesternHolidays {
     private WesternHolidays() {
     }
 
-    private static boolean inTable(final int year) {
-        return year >= START_YEAR && year - START_YEAR < EASTER_MONDAY_DAY_OF_YEAR_DATA.length;
+    /**
+     * A holiday a number of days from Easter Sunday: Good Friday is -2, Whit Monday 50. It covers, and exists in, the
+     * years of the Easter table ({@link #EASTER_YEARS}). The days are from -81 to 250, so that the holiday falls in
+     * its Easter's year in every year of the table, however early or late Easter is.
+     *
+     * @param name the holiday's name
+     * @param daysFromEasterSunday the days after Easter Sunday, negative for the days before it, from -81 to 250
+     * @return the holiday
+     * @throws IllegalArgumentException if {@code daysFromEasterSunday} is outside -81 to 250
+     */
+    public static Holiday easter(final String name, final int daysFromEasterSunday) {
+        Objects.requireNonNull(name, "name");
+        if (daysFromEasterSunday < MIN_DAYS_FROM_EASTER || daysFromEasterSunday > MAX_DAYS_FROM_EASTER) {
+            throw new IllegalArgumentException("daysFromEasterSunday must be from " + MIN_DAYS_FROM_EASTER + " to "
+                + MAX_DAYS_FROM_EASTER + ", so that the holiday falls in its Easter's year: " + daysFromEasterSunday);
+        }
+        return new EasterOffset(name, daysFromEasterSunday);
     }
 
-    private static int easterMondayDayOfYear(final int year) {
+    private static boolean inTable(final int year) {
+        return EASTER_YEARS.contains(year);
+    }
+
+    private static LocalDate easterSunday(final int year) {
         if (!inTable(year)) {
-            throw new IllegalArgumentException("year " + year + " is outside the Easter table, " + START_YEAR
-                + " to " + (START_YEAR + EASTER_MONDAY_DAY_OF_YEAR_DATA.length - 1));
+            throw new IllegalArgumentException("year " + year + " is outside the Easter table, " + EASTER_YEARS);
         }
-        return EASTER_MONDAY_DAY_OF_YEAR_DATA[year - START_YEAR];
+        return LocalDate.ofYearDay(year, EASTER_MONDAY_DAY_OF_YEAR_DATA[year - START_YEAR] - SUNDAY_TO_MONDAY);
+    }
+
+    /** See {@link #easter(String, int)}. */
+    private record EasterOffset(String name, int days) implements Holiday {
+
+        @Override
+        public String getName() {
+            return name;
+        }
+
+        @Override
+        public YearRange getCoveredYears() {
+            return EASTER_YEARS;
+        }
+
+        @Override
+        public boolean existsInYear(final int year) {
+            return inTable(year);
+        }
+
+        @Override
+        public boolean isHoliday(final LocalDate date) {
+            return existsInYear(date.getYear()) && dateIn(date.getYear()).equals(date);
+        }
+
+        @Override
+        public LocalDate dateForYear(final int year) {
+            if (!existsInYear(year)) {
+                throw new IllegalArgumentException(name + " is not a holiday in " + year
+                    + ": the Easter table covers " + EASTER_YEARS);
+            }
+            return dateIn(year);
+        }
+
+        private LocalDate dateIn(final int year) {
+            return easterSunday(year).plusDays(days);
+        }
     }
 }

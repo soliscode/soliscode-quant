@@ -31,7 +31,7 @@ Built. Every package is under `com.soliscode.quant` (the table in [architecture.
 | Constants | `UPPER_SNAKE_CASE` |
 | Accessors | The code uses JavaBean getters: main code has more than 300 public `getX()` methods. New code follows the class and package it is in. A change of accessor style across public API (to record-style `x()`, say) stays the user's decision, before 0.1.1 too; a feature design that proposes one asks the user. Don't rename public API outside a task that asks for it ("Public API") |
 | Units in names | Suffix the unit where it is not obvious: `toleranceBps`, `days`, `yearFraction` |
-| Exceptions | `<Subject>Exception`, unchecked. `quant-analytics` has two, `MissingFactorException` and `market.quote.QuoteTypeNotSupported` (whose name breaks this rule), neither with a `serialVersionUID`; give new ones one. The builders' `IncompleteBuilderException` is `common-core`'s |
+| Exceptions | `<Subject>Exception`, unchecked. `quant-analytics` has five: `MissingFactorException` and `market.quote.QuoteTypeNotSupported` (whose name breaks this rule), neither with a `serialVersionUID`, and `calc.CurveBootstrapException`, `model.lattice.LatticeCalibrationException` and `time.calendar.YearNotCoveredException` (#62), each with one; give new ones one. The builders' `IncompleteBuilderException` is `common-core`'s |
 
 Built (#4): Checkstyle `TypeName`, `MethodName`, `ParameterName`, `LocalVariableName`, `MemberName`, `ConstantName`.
 

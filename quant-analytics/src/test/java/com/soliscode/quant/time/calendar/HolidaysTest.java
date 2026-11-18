@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import com.soliscode.quant.time.calendar.us.USHolidays;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 @DisplayName("Tests for Holidays")
@@ -71,9 +72,12 @@ class HolidaysTest {
     }
 
     @Test
-    @DisplayName("the last and first years of LocalDate are looked up without error")
+    @DisplayName("the last and first years of LocalDate are looked up without error where they are covered")
     void edgesOfLocalDate() {
-        assertThat(Calendars.SIFMA_US.isHoliday(LocalDate.of(LocalDate.MAX.getYear(), 12, 29))).isFalse();
+        // SIFMA US covers only the Easter table's years (F-008 D-5), so it refuses the last year of LocalDate.
+        assertThatExceptionOfType(YearNotCoveredException.class)
+            .isThrownBy(() -> Calendars.SIFMA_US.isHoliday(LocalDate.of(LocalDate.MAX.getYear(), 12, 29)));
+        assertThat(Calendars.US_FEDERAL_RESERVE.isHoliday(LocalDate.of(LocalDate.MAX.getYear(), 12, 29))).isFalse();
         assertThat(Calendars.US_FEDERAL_RESERVE.isHoliday(LocalDate.of(LocalDate.MIN.getYear(), 1, 3))).isFalse();
         assertThat(Holidays.observedSundayToMonday(USHolidays.CHRISTMAS_DAY)
             .isObserved(LocalDate.of(LocalDate.MAX.getYear(), 12, 29))).isFalse();

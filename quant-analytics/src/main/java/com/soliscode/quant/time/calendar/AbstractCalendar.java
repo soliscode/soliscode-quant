@@ -22,11 +22,20 @@ import com.soliscode.common.core.util.Preconditions;
  * looked up and kept for the life of the calendar. The index is safe to share between threads: a year's dates are
  * built in full before they are published, and two threads that build the same year at once build equal sets.
  * <p>
- * Two calendars are equal when they have the same rules: the same weekend days and the same holidays, whatever
- * their names or classes. The holidays a subclass returns must therefore not change, and a subclass that decides
- * holidays by more than its weekend days and holidays (an override of {@link #isHoliday(LocalDate)}) must override
- * {@code equals} and {@code hashCode} to match. The library's holidays are values: each holiday class is equal to
- * every instance of itself.
+ * A calendar covers the years all of its holidays cover ({@link Holiday#getCoveredYears()}), within the years its
+ * sources give ({@link #AbstractCalendar(String, YearRange)}). For a date in any other year
+ * {@link #isHoliday(LocalDate)} throws {@link YearNotCoveredException}, weekend days included: the calendar does not
+ * know that year.
+ * <p>
+ * A subclass may name working weekend days ({@link #getWorkingWeekendDays()}): dates on its weekend days that are
+ * business days unless a holiday falls on them. Each must fall on one of its weekend days and in the years it covers;
+ * otherwise {@link #isHoliday(LocalDate)} throws {@link IllegalStateException} for every year it builds.
+ * <p>
+ * Two calendars are equal when they have the same rules: the same weekend days, the same working weekend days, the
+ * same holidays and the same years covered, whatever their names or classes. The holidays and working weekend days a
+ * subclass returns must therefore not change, and a subclass that decides holidays by more than these (an override
+ * of {@link #isHoliday(LocalDate)}) must override {@code equals} and {@code hashCode} to match. The library's
+ * holidays are values: each holiday class is equal to every instance of itself.
  *
  * @author evanbergstrom
  * @since 1.0.0
@@ -41,13 +50,28 @@ public abstract class AbstractCalendar implements Calendar {
 
     private final String name;
 
+    /** The years the calendar's sources give, before its holidays' years are taken into account. */
+    private final YearRange years;
+
     /**
-     * Default constructor used by subclasses of {@code AbstractCalendar}.
+     * Default constructor used by subclasses of {@code AbstractCalendar}. The calendar covers the years its holidays
+     * cover.
      * @param nameArg The name of the calendar.
      */
     public AbstractCalendar(final String nameArg) {
+        this(nameArg, YearRange.ALL);
+    }
+
+    /**
+     * Constructor for a calendar whose sources give its rules only for some years. It covers the years in
+     * {@code yearsArg} that all of its holidays cover.
+     * @param nameArg The name of the calendar.
+     * @param yearsArg The years the calendar's sources give.
+     */
+    protected AbstractCalendar(final String nameArg, final YearRange yearsArg) {
         Preconditions.notNull(nameArg);
         this.name = nameArg;
+        this.years = Objects.requireNonNull(yearsArg, "years");
     }
 
     /**
@@ -56,12 +80,13 @@ public abstract class AbstractCalendar implements Calendar {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(Set.copyOf(getWeekendDays()), Set.copyOf(getHolidays()));
+        return Objects.hash(Set.copyOf(getWeekendDays()), getWorkingWeekendDays(), Set.copyOf(getHolidays()),
+            getCoveredYears());
     }
 
     /**
-     * Checks if the object is a holiday calendar with the same rules as this one: the same weekend days and the same
-     * holidays, in any order. The names are not compared.
+     * Checks if the object is a holiday calendar with the same rules as this one: the same weekend days, the same
+     * working weekend days, the same holidays, in any order, and the same years covered. The names are not compared.
      * @param obj The object to compare
      * @return {@code true} if the objects are equal, {@code false} if they are not.
      */
@@ -74,7 +99,9 @@ public abstract class AbstractCalendar implements Calendar {
             return false;
         }
         return Set.copyOf(getWeekendDays()).equals(Set.copyOf(other.getWeekendDays()))
-            && Set.copyOf(getHolidays()).equals(Set.copyOf(other.getHolidays()));
+            && getWorkingWeekendDays().equals(other.getWorkingWeekendDays())
+            && Set.copyOf(getHolidays()).equals(Set.copyOf(other.getHolidays()))
+            && getCoveredYears().equals(other.getCoveredYears());
     }
 
     /**
@@ -105,32 +132,50 @@ public abstract class AbstractCalendar implements Calendar {
 
     /**
      * {@inheritDoc}
+     * The years given to the constructor that all of the calendar's holidays cover.
+     * @throws IllegalStateException if they share no year
      */
     @Override
-    public boolean isHoliday(final LocalDate date) {
-        if (isWeekendDay(date)) {
-            return true;
+    public YearRange getCoveredYears() {
+        YearRange covered = years;
+        for (final Holiday holiday : getHolidays()) {
+            try {
+                covered = covered.intersection(holiday.getCoveredYears());
+            } catch (final IllegalArgumentException e) {
+                throw new IllegalStateException(name + ": its holidays and years share no year", e);
+            }
         }
-        return holidayIndex.computeIfAbsent(date.getYear(), this::observedDatesInYear).contains(date);
+        return covered;
     }
 
     /**
-     * The observed dates of the holidays that fall in a year. A holiday of the year before or after can be observed
-     * in this one (a Saturday January 1 observed on December 31), so those years' holidays are included too.
+     * {@inheritDoc}
+     * A holiday, or a weekend day that is not a working weekend day.
+     * @throws IllegalStateException if a working weekend day is not on a weekend day or not in the years covered
+     */
+    @Override
+    public boolean isHoliday(final LocalDate date) {
+        final Set<LocalDate> dates = holidayIndex.computeIfAbsent(date.getYear(), this::observedDatesInYear);
+        return dates.contains(date) || (isWeekendDay(date) && !getWorkingWeekendDays().contains(date));
+    }
+
+    /**
+     * The observed dates of the holidays that fall in a year, which must be one the calendar covers.
      */
     private Set<LocalDate> observedDatesInYear(final int year) {
-        final Set<LocalDate> dates = new HashSet<>();
-        final int first = Math.max(year - 1, LocalDate.MIN.getYear());
-        final int last = Math.min(year + 1, LocalDate.MAX.getYear());
-        for (int y = first; y <= last; y++) {
-            for (final Holiday holiday : getHolidays()) {
-                if (holiday.existsInYear(y)) {
-                    final LocalDate observed = holiday.observedDateForYear(y);
-                    if (observed.getYear() == year) {
-                        dates.add(observed);
-                    }
-                }
+        final YearRange covered = getCoveredYears();
+        if (!covered.contains(year)) {
+            throw new YearNotCoveredException(name, year, covered);
+        }
+        for (final LocalDate working : getWorkingWeekendDays()) {
+            if (!isWeekendDay(working) || !covered.contains(working.getYear())) {
+                throw new IllegalStateException(name + ": a working weekend day must fall on a weekend day in "
+                    + covered + ": " + working);
             }
+        }
+        final Set<LocalDate> dates = new HashSet<>();
+        for (final Holiday holiday : getHolidays()) {
+            dates.addAll(holiday.observedDatesIn(year));
         }
         return Set.copyOf(dates);
     }

@@ -98,4 +98,15 @@ public final class FollowingBusinessDayTest {
         assertThat(string2).contains(FollowingBusinessDay.class.getSimpleName());
         assertThat(string2).contains(String.valueOf(true));
     }
+
+    @Test
+    @DisplayName("Modified Following on the last day of a calendar's years asks nothing of the year after")
+    public void modifiedFollowingAtTheLastCoveredDay() {
+        // 31 December is a closing day of Japan's banks (Banking Act Enforcement Order, Art. 5(1)(ii)), and Tokyo's
+        // years end in 2099: Thursday 31 December 2099 adjusts back to Wednesday the 30th.
+        assertThat(DateAdjustments.MODIFIED_FOLLOWING.adjust(date(2099, 12, 31), Calendars.TOKYO))
+                .isEqualTo(date(2099, 12, 30));
+        assertThat(DateAdjustments.MODIFIED_FOLLOWING.adjust(date(2099, 12, 30), Calendars.TOKYO))
+                .isEqualTo(date(2099, 12, 30));
+    }
 }

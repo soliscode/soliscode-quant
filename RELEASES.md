@@ -33,6 +33,55 @@ As a task merges, it adds what a user of the libraries will see differently unde
 ## Unreleased
 
 ### Changes
+- **Holiday calendars state the years they cover, and refuse a date outside them (T-0062, F-008, the user's decisions).** It adds the calendars of the major financial centres, and the rules they are built from:
+  - New in `com.soliscode.quant.time.calendar`:
+    - `YearRange`, a range of years;
+    - `YearNotCoveredException`, an `IllegalArgumentException` that names the calendar, the year and the years covered;
+    - `Calendar.getCoveredYears()` and `Holiday.getCoveredYears()`, which default to every year;
+    - `Holiday.observedDatesIn(int)` and `Holiday.hasSeveralDates()`, for a table or a group of holidays that has several dates a year;
+    - the protected constructor `AbstractCalendar(String, YearRange)`.
+  - New in `Holidays`: `fixed`, `nthDayOfWeek` (with `LAST`), `dayOfWeekOnOrAfter`, `dayOfWeekOnOrBefore`, `endingIn`, `observedWeekendToMonday`, `observedNearestWeekday`, `substituted` (a group of holidays substituted together), `published` (a table of each year's holidays, which limits the years covered), `oneOff` (a record of one-off days, which does not) and `replacedFrom`.
+  - New in `WesternHolidays`:
+    - `easter(name, days)`, for days from -81 to 250 so that the holiday falls in its Easter's year in each of the table's years, and `EASTER_YEARS`;
+    - the Easter holidays `CARNIVAL_MONDAY`, `CARNIVAL_TUESDAY`, `MAUNDY_THURSDAY`, `ASCENSION_DAY`, `WHIT_MONDAY` and `CORPUS_CHRISTI`;
+    - the fixed holidays `NEW_YEARS_DAY`, `EPIPHANY`, `LABOUR_DAY`, `ASSUMPTION_DAY`, `ALL_SAINTS_DAY`, `ALL_SOULS_DAY` (T-0066), `IMMACULATE_CONCEPTION`, `CHRISTMAS_EVE`, `CHRISTMAS_DAY`, `BOXING_DAY` and `NEW_YEARS_EVE`.
+  - **Changed:** `isHoliday`, and every `Calendar` method that goes through it, throws `YearNotCoveredException` for a date outside the years covered, weekend days included.
+    - `SIFMA_US` covers 1901 to 2199, the Easter table's years. Outside them it answered without Good Friday before. So does a caller's own `AbstractCalendar` that holds `GOOD_FRIDAY` or `EASTER_MONDAY`.
+    - `US_FEDERAL_RESERVE`, `WEEKENDS_ONLY` and `NONE` cover every year, as before.
+  - **Changed:** `AbstractCalendar.equals` and `hashCode` compare the years covered too. `Calendars.join` refuses calendars with no year in common. `WesternHolidays.GOOD_FRIDAY` and `EASTER_MONDAY` are equal values, where each was an anonymous class.
+  - **Changed:** `MODIFIED_FOLLOWING` and `MODIFIED_PRECEDING` look for a business day only within the date's month, so a calendar's last or first covered day adjusts instead of throwing `YearNotCoveredException`. Their other answers are unchanged.
+  - **Changed:** `addYearFraction` keeps its search within the dates a day count can measure. For `Bus252DayCount`, those are its calendar's years. An answer outside them throws `YearNotCoveredException` from the calendar, and a search that only looked past them no longer throws.
+  - **Changed:** the filtering wrappers (`startingIn`, `exceptIn`) keep every date of a holiday with several dates a year. The moving wrappers (`observedSundayToMonday` and the new ones) refuse such a holiday with `IllegalArgumentException`.
+  - **New: the calendars of Europe (T-0064),** in the new package `com.soliscode.quant.time.calendar.europe`, each with a constant in `Calendars`, its sources cited, and the years it covers:
+    - `TARGET` (`TargetCalendar`, EUTA), 1999 to 2199, with the ECB's closing days of 1999, 2000 and 2001;
+    - `LONDON` (`LondonCalendar`, GBLO), 1998 to 2199, the bank holidays of England and Wales with the proclaimed one-off days; `LONDON_STOCK_EXCHANGE` is the same calendar;
+    - `FRANKFURT` (`FrankfurtCalendar`, DEFR), 2005 to 2199, Hesse's public holidays with 24 and 31 December;
+    - `PARIS` (`ParisCalendar`, FRPA), 2008 to 2199, the French public holidays and TARGET's closing days (the user's decision);
+    - `MILAN` (`MilanCalendar`, ITMI), 2020 to 2199, the Italian civil holidays; Good Friday and the banks' semi-holidays are business days;
+    - `ZURICH` (`ZurichCalendar`, CHZU), 2020 to 2199, SIX's SIC clearing days;
+    - `STOCKHOLM` (`StockholmCalendar`, SEST), 2015 to 2199, with Midsummer Eve, 24 and 31 December;
+    - `OSLO` (`OsloCalendar`, NOOS), 2018 to 2199, Norges Bank's settlement days;
+    - `COPENHAGEN` (`CopenhagenCalendar`, DKCO), 2014 to 2199, Nationalbanken's bank holidays, with Great Prayer Day until 2023.
+  - `Calendars`' class Javadoc no longer says its calendars are those of the US.
+  - **New: the calendars of Asia-Pacific (T-0065),** in the new package `com.soliscode.quant.time.calendar.asiapacific`, each with a constant in `Calendars`, its sources cited, and the years it covers:
+    - `TOKYO` (`TokyoCalendar`, JPTO), 1990 to 2099: the Cabinet Office's table to 2027, then the Act on National Holidays' rules, with the equinoxes a projection;
+    - `SYDNEY` (`SydneyCalendar`, AUSY), 2012 to 2199, the NSW public holidays and the Bank Holiday;
+    - `WELLINGTON` (`WellingtonCalendar`, NZWE) and `AUCKLAND` (`AucklandCalendar`, NZAU), 2014 to 2052, New Zealand's public holidays with each city's anniversary day;
+    - `HONG_KONG` (`HongKongCalendar`, HKHK), 2007 to 2027, the general holidays;
+    - `SINGAPORE` (`SingaporeCalendar`, SGSI), 2010 to 2027;
+    - `SEOUL` (`SeoulCalendar`, KRSE), 2021 to 2027;
+    - `BEIJING` (`BeijingCalendar`, CNBE), 2018 to 2027, the China interbank market's days, its working weekend days among them;
+    - `MUMBAI` (`MumbaiCalendar`, INMU), 2017 to 2026, the RBI's holidays under the Negotiable Instruments Act, every Saturday a weekend day (the user's decision).
+  - **New: the calendars of the Americas and Africa (T-0066),** each with a constant in `Calendars`, its sources cited, and the years it covers; in the new packages `com.soliscode.quant.time.calendar.americas` and `.africa`, and NYSE's in `.us`:
+    - `TORONTO` (`TorontoCalendar`, CATO), 2020 to 2199, Payments Canada's closures with Family Day and the Civic Holiday (the user's decision);
+    - `MONTREAL` (`MontrealCalendar`, CAMO), 2020 to 2199, Payments Canada's closures with the Fête nationale;
+    - `NEW_YORK_STOCK_EXCHANGE` (`NewYorkStockExchangeCalendar`), 1998 to 2199, NYSE Rule 7.2's holidays and its unscheduled closures;
+    - `MEXICO_CITY` (`MexicoCityCalendar`, MXMC), 2018 to 2199, the CNBV's closing days;
+    - `BRAZIL` (`BrazilCalendar`, BRBD), 2001 to 2199, ANBIMA's national holidays;
+    - `SAO_PAULO` (`SaoPauloCalendar`, for BRSP), 2022 to 2199, B3's session days: Brazil's with 24 December and the last weekday of the year (the user's decision);
+    - `JOHANNESBURG` (`JohannesburgCalendar`, ZAJO), 1995 to 2199, South Africa's public holidays with the declared days.
+  - **Changed:** `DayCounts.BUS_252` counts Brazilian business days over `Calendars.BRAZIL`, where it counted weekdays (T-0066). Its year fractions over a Brazilian holiday change (1 to 15 January 2024 is 9/252, not 10/252), and it throws `YearNotCoveredException` outside 2001 to 2199. `DayCounts.BUS_252.withCalendar(Calendars.WEEKENDS_ONLY)` counts weekdays as before.
+  - **New:** `Calendar.getWorkingWeekendDays()`, the weekend dates a calendar is open on, none by default (T-0065). `AbstractCalendar` answers them as business days unless a holiday falls on one, refuses with `IllegalStateException` one not on a weekend day or outside its years, and compares them in `equals` and `hashCode`; a `JointCalendar` keeps those on which every calendar it joins is open. `isWeekendDay` still tests the day of the week alone.
 - **Sixteen more day count conventions, for markets beyond the US (T-0061, the user's decisions).** New in `com.soliscode.quant.time.daycount`, each with a constant in `DayCounts` and listed in `DayCounts.VALUES`, and each citing its source:
   - `ONE_ONE` (`OneDayCount`, 1/1);
   - `ACTUAL_ACTUAL_AFB` (`ActualActualAFBDayCount`, the FBF's Actual/Actual);

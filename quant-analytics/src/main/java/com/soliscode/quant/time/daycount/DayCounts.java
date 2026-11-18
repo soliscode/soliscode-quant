@@ -70,11 +70,12 @@ public final class DayCounts {
     public static final Thirty360EISDADayCount THIRTY_E_360_ISDA = new Thirty360EISDADayCount();
 
     /**
-     * Business/252 over a calendar of weekends only; use {@link Bus252DayCount#withCalendar} for a market's
-     * holidays.
+     * Business/252 over the Brazilian national calendar, ANBIMA's ({@link Calendars#BRAZIL}), covering 2001 to
+     * 2199; use {@link Bus252DayCount#withCalendar} for another calendar's holidays, and
+     * {@code withCalendar(Calendars.WEEKENDS_ONLY)} for weekdays only.
      * @see Bus252DayCount
      */
-    public static final Bus252DayCount BUS_252 = new Bus252DayCount(Calendars.WEEKENDS_ONLY);
+    public static final Bus252DayCount BUS_252 = new Bus252DayCount(Calendars.BRAZIL);
 
     /**
      * 1/1, 2006 ISDA Definitions Section 4.16(a).

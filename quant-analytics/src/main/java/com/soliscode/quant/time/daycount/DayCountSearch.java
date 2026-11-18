@@ -54,21 +54,46 @@ final class DayCountSearch {
             throw new IllegalArgumentException("yearFraction must be finite: " + yearFraction);
         }
         if (yearFraction == 0.0) {
-            return date;
+            return requireMeasurable(dayCount, date, yearFraction);
         }
         final int sign = yearFraction > 0 ? 1 : -1;
         final double target = Math.abs(yearFraction);
 
-        // Bracket: |f(lo)| < target <= |f(hi)|, where lo and hi count days away from the date, never past the days
-        // left before the end of LocalDate's range.
-        final long available = sign > 0
-            ? ChronoUnit.DAYS.between(date, LocalDate.MAX) : ChronoUnit.DAYS.between(LocalDate.MIN, date);
+        final LocalDate bound = sign > 0 ? lastMeasurable(dayCount) : firstMeasurable(dayCount);
+        final long available = Math.max(0, sign > 0
+            ? ChronoUnit.DAYS.between(date, bound) : ChronoUnit.DAYS.between(bound, date));
+        // Bracket: |f(lo)| < sought <= |f(hi)|, where lo and hi count days away from the date, never past the dates
+        // the day count can measure (a calendar's years), or the end of LocalDate's range.
         long lo = 0;
         long hi = 1;
+        // The year fraction the bisection looks for: the target, or the bound's when that is the nearest it can reach.
+        double sought = target;
         while (true) {
             if (hi >= available) {
                 hi = available;
-                if (measure(dayCount, date, sign, hi, yearFraction) < target) {
+                final double atBound = measure(dayCount, date, sign, hi, yearFraction);
+                if (atBound < target) {
+                    if (!bound.equals(sign > 0 ? LocalDate.MAX : LocalDate.MIN)) {
+                        // The answer is within the bound when the target is within half a day's step of the bound's
+                        // year fraction: the search goes on, and the days checked below pick the nearest, the fewest
+                        // days on a tie. Otherwise the answer lies past the bound.
+                        if (target - atBound <= largestDayStep(dayCount) / 2 + TIE_ULPS * Math.ulp(target)) {
+                            // The nearest date is then the first to reach the bound's year fraction: holidays before
+                            // the bound (1 to 30 January of a calendar's first year) measure the same from each day,
+                            // and a bisection against the target, past them all, would not find the first of them.
+                            sought = atBound;
+                            lo = 0;
+                            if (measure(dayCount, date, sign, 0, yearFraction) >= sought) {
+                                hi = 0;
+                            }
+                            break;
+                        }
+                        // A day past the bound asks the day count about a date it cannot measure, so that its
+                        // calendar throws YearNotCoveredException, which names the years it covers.
+                        measure(dayCount, date, sign, available + 1, yearFraction);
+                        throw new IllegalArgumentException("yearFraction reaches past the dates " + dayCount
+                            + " can measure: " + yearFraction);
+                    }
                     throw new IllegalArgumentException("yearFraction reaches past the range of LocalDate: "
                         + yearFraction);
                 }
@@ -82,7 +107,7 @@ final class DayCountSearch {
         }
         while (hi - lo > 1) {
             final long mid = lo + (hi - lo) / 2;
-            if (measure(dayCount, date, sign, mid, yearFraction) < target) {
+            if (measure(dayCount, date, sign, mid, yearFraction) < sought) {
                 lo = mid;
             } else {
                 hi = mid;
@@ -102,7 +127,35 @@ final class DayCountSearch {
                 bestError = error;
             }
         }
-        return date.plusDays(sign * best);
+        return requireMeasurable(dayCount, date.plusDays(sign * best), yearFraction);
+    }
+
+    /// Returns the answer if it is a date the day count can measure from, which a calendar's years bound: from the
+    /// first date it can measure, and before the first day after its years (or to the end of `LocalDate`'s range). An
+    /// answer outside them, which a search from a start date outside them can give without asking the calendar
+    /// (31 December 2000 back over `BRAZIL`), measures the day from it, so that its calendar throws
+    /// `YearNotCoveredException` naming its year.
+    private static LocalDate requireMeasurable(final DayCount dayCount, final LocalDate answer,
+            final double yearFraction) {
+        final LocalDate last = lastMeasurable(dayCount);
+        if (answer.isBefore(firstMeasurable(dayCount)) || (!last.equals(LocalDate.MAX) && !answer.isBefore(last))) {
+            // The day after the answer, or before it at the end of LocalDate's range, a day of the same year.
+            measure(dayCount, answer, answer.equals(LocalDate.MAX) ? -1 : 1, 1, yearFraction);
+            throw new IllegalArgumentException(answer + " is outside the dates " + dayCount + " can measure");
+        }
+        return answer;
+    }
+
+    private static LocalDate firstMeasurable(final DayCount dayCount) {
+        return dayCount instanceof AbstractDayCount counted ? counted.firstMeasurableDate() : LocalDate.MIN;
+    }
+
+    private static LocalDate lastMeasurable(final DayCount dayCount) {
+        return dayCount instanceof AbstractDayCount counted ? counted.lastMeasurableDate() : LocalDate.MAX;
+    }
+
+    private static double largestDayStep(final DayCount dayCount) {
+        return dayCount instanceof AbstractDayCount counted ? counted.largestDayStep() : 0.0;
     }
 
     private static double measure(final DayCount dayCount, final LocalDate date, final int sign, final long days,

@@ -59,12 +59,13 @@ The features, each designed in its task (the folders and labels in [features/REA
 | F-005 | Portfolio analytics | 4 | #38 | Designed |
 | F-006 | Market yield conventions: each US market's convention as the parameters of the one price↔yield calculation, bill yields, the lower of call and maturity | Section 6 | #43 (first built in #29) | Built (#43) |
 | F-007 | The OAS rate lattice: a BDT tree calibrated by state prices, rooted at settlement, and the OAS walk with the present value's exercise rules | 1, section 6 | #24 | Built (#24) |
+| F-008 | The holiday calendars of the major financial centres, and the years each covers | Section 4.2, section 6 | #62 | Built (#63 to #66) |
 
 The instruments added to the scope (the user's decision, #23): floating-rate notes, amortizing and sinking-fund bonds, and interest-rate swaps, each built on F-002's parts (#35). F-003's curve instruments (deposits, FRAs, futures, OIS and swaps) are in scope as inputs to a curve (#36).
 
 Built in a task of its own: price↔yield to each market's convention (F-006, #43, section 6; #29 built an earlier version, a second calculation engine, which #43 replaced). Built in a task of its own: Hipparchus in place of Commons Math 3 (#30). Designed in a task of its own: the benchmark module and gate (#31).
 
-The markets (the user's decision, 2026-11-16, #61, which lifts the USD-only rule of #23): instruments in every major market and currency are in scope, not only the US and USD. Every cash flow, position and result carries its currency ([architecture.md](architecture.md) section 6). Built in #61: the day counts those markets use. Planned: the holiday calendars of the major financial centres (#62).
+The markets (the user's decision, 2026-11-16, #61, which lifts the USD-only rule of #23): instruments in every major market and currency are in scope, not only the US and USD. Every cash flow, position and result carries its currency ([architecture.md](architecture.md) section 6). Built in #61: the day counts those markets use. Built: the holiday calendars of the major financial centres (F-008, #62): the years covered and the shared rules (#63), the calendars of Europe (#64), of Asia-Pacific (#65), and of the Americas and Africa (#66).
 
 ### 4.3 Not goals
 - Instruments other than bonds (with or without embedded options, fixed or floating, bullet, amortizing or with a sinking fund), interest-rate swaps, and F-003's curve instruments as curve inputs, until a task asks for them.

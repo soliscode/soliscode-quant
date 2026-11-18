@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.time.temporal.TemporalUnit;
 import java.util.List;
+import java.util.Set;
 
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.time.adjust.DateAdjustment;
@@ -37,14 +38,17 @@ public interface Calendar {
     /**
      * Returns a list of weekend days that are considered holidays. For most calendars, Saturday and Sunday are
      * considered weekend days (i.e. non-business days). That is the default unless overridden by a specific calendar
-     * implementation (e.g. {@link NoHolidaysCalendar}).
+     * implementation (e.g. {@link NoHolidaysCalendar}). A working weekend day ({@link #getWorkingWeekendDays()}) falls
+     * on one of them but is not a holiday.
      *
      * @return A list of weekend days that are holidays.
      */
     List<DayOfWeek> getWeekendDays();
 
     /**
-     * Determines if a day is a weekend day that is considered a holiday.
+     * Determines if a day falls on one of the weekend days ({@link #getWeekendDays()}). It tests the day of the week
+     * alone, so it is {@code true} on a working weekend day too ({@link #getWorkingWeekendDays()}), which is not a
+     * holiday.
      *
      * @param date The date to test.
      * @return {@code true} if the date is a weekend day, {@code false} if it is not.
@@ -54,10 +58,33 @@ public interface Calendar {
     }
 
     /**
+     * The working weekend days: the dates on one of the weekend days that the weekend does not close, such as the
+     * Saturdays a government makes working days. A holiday on one still closes it. Each falls on one of the weekend
+     * days ({@link #getWeekendDays()}) and in the years covered ({@link #getCoveredYears()}).
+     *
+     * @return the working weekend days, unmodifiable; none by default
+     */
+    default Set<LocalDate> getWorkingWeekendDays() {
+        return Set.of();
+    }
+
+    /**
+     * Gets the years the calendar covers: those in which its rules and tables hold, as its sources give them. For a
+     * date in any other year, {@link #isHoliday(LocalDate)} and every method that goes through it throw
+     * {@link YearNotCoveredException}.
+     *
+     * @return the years covered; every year {@code LocalDate} holds by default
+     */
+    default YearRange getCoveredYears() {
+        return YearRange.ALL;
+    }
+
+    /**
      * Test if a date is an observed holiday in the calendar.
      *
      * @param date The date to test.
      * @return {@code true} if the date is a holiday, {@code false} is it is not.
+     * @throws YearNotCoveredException if the date's year is not one the calendar covers ({@link #getCoveredYears()})
      */
     boolean isHoliday(LocalDate date);
 

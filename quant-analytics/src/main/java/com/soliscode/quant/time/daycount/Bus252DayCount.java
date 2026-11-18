@@ -31,9 +31,11 @@ import com.soliscode.quant.time.calendar.Calendar;
 /// section 3.14, gives the same: "the number of business days (in a given calendar) from and including the start
 /// date up to and excluding the end date". The reference period plays no part.
 ///
-/// The calendar decides which days are business days. [DayCounts#BUS_252] uses
-/// [com.soliscode.quant.time.calendar.Calendars#WEEKENDS_ONLY], since the library has no Brazilian calendar yet;
-/// [#withCalendar(Calendar)] gives the day count over another calendar.
+/// The calendar decides which days are business days. [DayCounts#BUS_252] uses the Brazilian national calendar,
+/// [com.soliscode.quant.time.calendar.Calendars#BRAZIL], whose holidays are ANBIMA's; [#withCalendar(Calendar)] gives
+/// the day count over another calendar. A date outside the calendar's years
+/// ([Calendar#getCoveredYears()]) throws [com.soliscode.quant.time.calendar.YearNotCoveredException], from
+/// `daysBetween` and from `addYearFraction` when it measures a date outside them.
 ///
 /// @author evanbergstrom
 /// @since 0.1.1
@@ -79,6 +81,26 @@ public final class Bus252DayCount extends AbstractDayCount {
     @Override
     public String toString() {
         return name() + " [" + calendar.getName() + "]";
+    }
+
+    /// One business day: 1/252.
+    @Override
+    double largestDayStep() {
+        return 1 / DAYS_IN_YEAR;
+    }
+
+    /// The first day of the calendar's years.
+    @Override
+    LocalDate firstMeasurableDate() {
+        return LocalDate.of(calendar.getCoveredYears().first(), 1, 1);
+    }
+
+    /// The first day after the calendar's years, which is a date measured to but not counted, or the last of
+    /// `LocalDate`'s range for a calendar that covers every year.
+    @Override
+    LocalDate lastMeasurableDate() {
+        final int last = calendar.getCoveredYears().last();
+        return last == LocalDate.MAX.getYear() ? LocalDate.MAX : LocalDate.of(last + 1, 1, 1);
     }
 
     /// {@inheritDoc}

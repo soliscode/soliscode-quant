@@ -81,16 +81,23 @@ public class PrecedingBusinessDay implements DateAdjustment {
      * For the {@link PrecedingBusinessDay} class the value returned by this method will be the
      * previous business date base upon the holiday calendar provided. If the adjusted date would be in previous
      * month and the {@code sameMonth} attribute is set to true, then it will return the following business day
-     * instead.
+     * instead. The search for a business day in the month stops at its first day, so the calendar is asked only about
+     * the days the answer may be: the first day of a calendar's years adjusts without asking about the year before.
      * @see Calendar
      */
     @Override
     public LocalDate adjust(final LocalDate date, final Calendar calendar) {
-        LocalDate adjusted = calendar.previousBusinessDateIfHoliday(date);
-        if (sameMonth && adjusted.getMonth() != date.getMonth()) {
-            return calendar.nextBusinessDate(adjusted);
-        } else {
-            return adjusted;
+        if (!sameMonth) {
+            return calendar.previousBusinessDateIfHoliday(date);
         }
+        final LocalDate monthStart = date.withDayOfMonth(1);
+        LocalDate adjusted = date;
+        while (!calendar.isBusinessDay(adjusted)) {
+            if (adjusted.equals(monthStart)) {
+                return calendar.nextBusinessDateIfHoliday(date);
+            }
+            adjusted = adjusted.minusDays(1);
+        }
+        return adjusted;
     }
 }

@@ -1,6 +1,7 @@
 package com.soliscode.quant.time.adjust;
 
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Objects;
 
 import com.soliscode.quant.time.calendar.Calendar;
@@ -85,15 +86,22 @@ public class FollowingBusinessDay implements DateAdjustment {
      * For the {@link FollowingBusinessDay} class the value returned by this method will be the
      * next business date base upon the holiday calendar provided. If the adjusted date would be in next
      * month and the {@code sameMonth} attribute is set to true, then it will return the preceding business day
-     * instead.
+     * instead. The search for a business day in the month stops at its last day, so the calendar is asked only about
+     * the days the answer may be: the last day of a calendar's years adjusts without asking about the year after.
      */
     @Override
     public LocalDate adjust(final LocalDate date, final Calendar calendar) {
-        LocalDate adjusted = calendar.nextBusinessDateIfHoliday(date);
-        if (sameMonth && adjusted.getMonth() != date.getMonth()) {
-            return calendar.previousBusinessDate(adjusted);
-        } else {
-            return adjusted;
+        if (!sameMonth) {
+            return calendar.nextBusinessDateIfHoliday(date);
         }
+        final LocalDate monthEnd = date.with(TemporalAdjusters.lastDayOfMonth());
+        LocalDate adjusted = date;
+        while (!calendar.isBusinessDay(adjusted)) {
+            if (adjusted.equals(monthEnd)) {
+                return calendar.previousBusinessDateIfHoliday(date);
+            }
+            adjusted = adjusted.plusDays(1);
+        }
+        return adjusted;
     }
 }

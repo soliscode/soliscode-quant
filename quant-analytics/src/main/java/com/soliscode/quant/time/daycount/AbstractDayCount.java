@@ -76,6 +76,29 @@ abstract class AbstractDayCount implements DayCount {
         return name;
     }
 
+    /// The first date the day count can measure from or to, which [DayCountSearch] keeps its search within.
+    ///
+    /// @return the first date; the first of `LocalDate`'s range unless the day count says otherwise
+    LocalDate firstMeasurableDate() {
+        return LocalDate.MIN;
+    }
+
+    /// The last date the day count can measure from or to, which [DayCountSearch] keeps its search within.
+    ///
+    /// @return the last date; the last of `LocalDate`'s range unless the day count says otherwise
+    LocalDate lastMeasurableDate() {
+        return LocalDate.MAX;
+    }
+
+    /// The largest step the year fraction takes for one day, where the day count bounds its dates
+    /// ([#firstMeasurableDate()], [#lastMeasurableDate()]): [DayCountSearch] answers the bound when the target lies
+    /// within half a step past it, the nearest date within the bound.
+    ///
+    /// @return the largest step for one day; 0 unless the day count says otherwise
+    double largestDayStep() {
+        return 0.0;
+    }
+
     /// The actual number of days from the first date to the second, negative if the second is earlier.
     ///
     /// @param firstDate the first date

@@ -96,4 +96,13 @@ public class PrecedingBusinessDayTest {
         assertThat(string2).contains(PrecedingBusinessDay.class.getSimpleName());
         assertThat(string2).contains(String.valueOf(true));
     }
+
+    @Test
+    @DisplayName("Modified Preceding on the first day of a calendar's years asks nothing of the year before")
+    public void modifiedPrecedingAtTheFirstCoveredDay() {
+        // TARGET is closed on New Year's Day (the ECB's 1999 closing days), and its years start in 1999: Friday
+        // 1 January 1999 adjusts forward to Monday the 4th.
+        assertThat(DateAdjustments.MODIFIED_PRECEDING.adjust(date(1999, 1, 1), Calendars.TARGET))
+                .isEqualTo(date(1999, 1, 4));
+    }
 }
