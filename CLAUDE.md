@@ -11,7 +11,7 @@ The build's enforcer, coverage checks, version scheme and git hooks are built (#
 | [`docs/design/system/constitution.md`](docs/design/system/constitution.md) | What the project is, its goals, scope, quality requirements, gates and anti-patterns. **Read before writing code**, with `architecture.md`. |
 | [`docs/design/system/architecture.md`](docs/design/system/architecture.md) | The modules, what each may depend on (section 2), the packages, threading |
 | [`docs/design/reference/`](docs/design/reference/) | `java-conventions.md` (public API, naming, `final`, numbers, nullness, Javadoc, imports, tests), `build-and-test.md` (commands, the gates, benchmarks, releases, what the build lacks), `dependency-management.md` |
-| [`docs/design/features/`](docs/design/features/) | One folder per feature, `NNN-<name>/` with `requirements.md` and `design.md`. Five are planned, F-001 to F-005, each designed by its task (#34–#38); no folder exists yet. The README lists them and gives the format and the `quant::F-NNN` labels. **Read the feature's folder before designing or implementing it.** |
+| [`docs/design/features/`](docs/design/features/) | One folder per feature, `NNN-<name>/` with `requirements.md` and `design.md`. Five are planned, F-001 to F-005, each designed by its task (#34–#38); F-001's folder is written (#34), the others' not yet. The README lists them and gives the format and the `quant::F-NNN` labels. **Read the feature's folder before designing or implementing it.** |
 | [`RELEASES.md`](RELEASES.md) | The version scheme, and each release's entry; `## Unreleased` collects what tasks change for users |
 | `quant-analytics/` | The one module |
 | `src/site/` | The Maven site |

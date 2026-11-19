@@ -139,7 +139,7 @@ Built (#3). `scripts/install-git-hooks.sh` points the clone at `scripts/git-hook
 
 ## Benchmarks
 
-Designed (#31; the user's decision, #23). Goal 2 of the constitution (efficient, optimised calculations) is measured with JMH, in a `quant-benchmarks` module that is never deployed or released. Its benchmarks:
+Designed (#31; the user's decision, #23). #31 was superseded on 2026-11-18 by soliscode/soliscode-parent#21 (the user's decision D-7 there): the framework and the gate are built once in the parent, with baselines per host architecture and configuration, which is the machine-type key below. A quant task, filed on the user's word once soliscode/soliscode-parent#24 is released, revises this section and adds the benchmarks. Until then the rest of this section is #31's design. Goal 2 of the constitution (efficient, optimised calculations) is measured with JMH, in a `quant-benchmarks` module that is never deployed or released. Its benchmarks:
 - `yieldFromPrice` on a 30-year semiannual bullet;
 - OAS from price on a 30-year callable, with the tree's build and its walk measured separately;
 - the curve fit;

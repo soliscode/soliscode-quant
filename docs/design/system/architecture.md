@@ -48,7 +48,7 @@ Built (#30): **Hipparchus** replaced Apache Commons Math 3 in `quant-analytics`,
 
 Designed, the changes to come:
 - **`quant-benchmarks`**, a module of JMH benchmarks that depends on `quant-analytics` and is never deployed or released (#31; [build-and-test.md](../reference/build-and-test.md), "Benchmarks").
-- **`module-info.java`** in `quant-analytics`, exporting only its API (the user's decision, #23). Its exports are specified by the feature designs F-001 to F-005 (#34–#38). Until then, it is on the class path, with every package open to its users.
+- **`module-info.java`** in `quant-analytics`, exporting only its API (the user's decision, #23). Its exports are specified by the feature designs F-001 to F-005 (#34–#38): F-001 sets the first list of exported packages, without `calc`, `math`, `math.algebra` or the engine's internal package, enforced by a test until `module-info.java` can be written: common-core, common-collection and Hipparchus have no module names yet (the user's decisions D-1, D-5 and D-7, #34; [F-001 design](../features/001-pricing-engine/design.md) section 13). The others narrow it. Until then, it is on the class path, with every package open to its users.
 
 ## 3. Packages
 
@@ -60,6 +60,8 @@ Each bond market in `market` holds its price, yield and accrued-interest convent
 
 The libraries it uses are in their own packages: soliscode-common's in `com.soliscode.common.core.*` and `com.soliscode.common.collection.*` (`com.soliscode.quant.core.*` and `.collection.*` until #40), soliscode-test's in `com.soliscode.test.*`.
 
+Designed (F-001, #34): the engine's packages `pricing`, `pricing.model` and `pricing.internal`; `CurveBootstrapCalculations` moves from `calc` to `model.curve`, and the solvers to `math`. `calc`, `math`, `math.algebra` and `pricing.internal` are not exported; the jar declares the `Automatic-Module-Name` `com.soliscode.quant`, and a test enforces the exported list until `module-info.java` can (the user's decisions D-1, D-5 and D-7, #34; [F-001 design](../features/001-pricing-engine/design.md) section 13).
+
 Packages that are odd today:
 - `quant-analytics` has tests in `com.soliscode.quant.math.interpolate` with no main package of that name. The interpolators are in `model.curve.interpolate`.
 
@@ -67,7 +69,7 @@ Packages that are odd today:
 
 Built. The library starts no threads. Immutable values (constitution section 6) may be shared, except where they reach the global state in section 1. Since #26, `AbstractCalendar`'s holiday index (`time.calendar.AbstractCalendar.holidayIndex`) is a `ConcurrentHashMap` from a year to that year's observed holiday dates, each year built on first use and in full before it is published (`computeIfAbsent`), so another thread never sees a year half filled. Apart from `market.Symbols`' registries (section 1), no other main code synchronizes, locks or uses a concurrent collection, and none uses `volatile`. `common-collection`'s synchronized and locked views are made for use from several threads; `quant-analytics` uses neither (its one use of `Views` is `reverseList`).
 
-Designed: the trees of F-004 are cached per curve, volatility and time grid, and shared between threads (#37); the portfolio runs of F-005 are parallel, with results identical whatever the thread count (#38). F-005 says whether the library runs them on threads of its own or on an executor the caller gives, and section 1 changes with it.
+Designed (F-001, #34): the pricing engine's `PricingCache` is thread-safe and bounded, built in full before it publishes a value, and the engine's one mutable type; results do not depend on it ([F-001 design](../features/001-pricing-engine/design.md) section 14). Designed: the trees of F-004 are cached per curve, volatility and time grid, and shared between threads (#37); the portfolio runs of F-005 are parallel, with results identical whatever the thread count (#38). F-005 says whether the library runs them on threads of its own or on an executor the caller gives, and section 1 changes with it.
 
 ## 5. Build
 
@@ -79,7 +81,7 @@ Designed. The decisions the user made in the design review of 2026-11-03 (#23), 
 
 | Area | Decision | Where it is designed |
 |------|----------|----------------------|
-| Pricing engine | One model interface (`ValuationModel`), a pricing context that holds the scenario, the option convention, solver settings and caches, and one entry point, `analyze(instrument, quote, measures)`, over a sealed set of measures with one meaning each | F-001, #34 |
+| Pricing engine | Designed in [features/001-pricing-engine](../features/001-pricing-engine/design.md) (#34). One model interface (`ValuationModel`), a pricing context that holds the scenario, the option convention, solver settings and caches, and one entry point, `analyze(instrument, quote, measures)`, over a sealed set of measures with one meaning each | F-001, #34 |
 | Risk | Automatic differentiation for sensitivities to the solved variable (yield, spread, OAS). Bump and revalue, with the tree recalibrated, for curve and volatility measures (effective duration and convexity, key rates, vega), with bumps that are stated and configurable | F-001, #34 |
 | Instruments | Built from parts: terms, legs (fixed, floating, principal) and features (embedded options, sinking funds), with one cash-flow generator. Floating-rate notes, amortizing and sinking-fund bonds and interest-rate swaps are added; mortgage-backed securities are out for now | F-002, #35 |
 | Currency | Every major market's currency, not only USD (the user's decision, 2026-11-16, #61, in place of #23's USD only), and every cash flow, position and result carries a currency | Cash flows F-002 (#35), results F-001 (#34), positions F-005 (#38) |
