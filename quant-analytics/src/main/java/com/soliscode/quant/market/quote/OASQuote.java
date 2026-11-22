@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.market.quote;
 
 import java.time.LocalDate;
@@ -7,9 +12,9 @@ import java.util.Optional;
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.market.Market;
-import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.model.FactorPath;
+import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 
 /**

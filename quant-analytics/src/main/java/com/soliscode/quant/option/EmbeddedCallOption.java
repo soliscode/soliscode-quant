@@ -1,11 +1,14 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.option;
 
 import java.util.Optional;
 
 import com.soliscode.common.core.builder.NestedAdder;
 import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.option.style.OptionStyle;
 
 /**
  * This is a base class for all embedded call option classes. In addition to the standard options
@@ -97,7 +100,7 @@ public abstract class EmbeddedCallOption extends EmbeddedOption {
      * @param <B> The type of the builder for the call option object.
      * @param <C> The type of the call option object.
      */
-    protected abstract static class Builder<P extends Bond.Builder<P, ?>,
+    protected abstract static class Builder<P extends OptionHostBuilder,
                                          B extends EmbeddedOption.Builder<P, B, C>,
                                          C extends EmbeddedCallOption>
             extends EmbeddedOption.Builder<P, B, C> {

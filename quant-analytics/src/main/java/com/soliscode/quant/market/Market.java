@@ -1,16 +1,23 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.market;
 
 import java.time.LocalDate;
 
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.time.calendar.Calendar;
 
 /**
  * Contains the conventions and default values for a financial market. The predefined {@code Market} instances can be
- * found in the utility class {@link Markets}. Additional markets can be defined by subclassing the {@code Market}
+ * found in the utility class {@link com.soliscode.quant.market.catalog.Markets Markets}. Additional markets can be
+ * defined by subclassing the {@code Market}
  * interface.
  * <p>
  * Instances of the {@code Market} interface can be used to set all the default values for a market into a instrument
@@ -26,7 +33,7 @@ import com.soliscode.quant.time.calendar.Calendar;
  *
  * @author evanbergstrom
  * @since 1.0.0
- * @see Markets
+ * @see com.soliscode.quant.market.catalog.Markets
  */
 public interface Market {
 

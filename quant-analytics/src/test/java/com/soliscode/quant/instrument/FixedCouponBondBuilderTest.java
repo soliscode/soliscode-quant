@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
@@ -6,16 +11,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.option.AmericanOptionStyle;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.option.style.AmericanOptionStyle;
-import com.soliscode.quant.option.style.OptionStyle;
+import com.soliscode.quant.option.OptionStyle;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.schedule.RollConventions;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
-import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

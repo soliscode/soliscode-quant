@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.math;
 
 import java.io.Serial;
@@ -114,38 +104,14 @@ public final class BrentRootSolver {
                     "f(" + min + ") = " + yMin + " and f(" + max + ") = " + yMax + " have the same sign");
         }
         recorder.bracket(yMin);
-        // The ends may already locate the root, the interval being no wider than the accuracy: the one with the
-        // smaller residual is tried first.
-        final boolean minFirst = Math.abs(yMin) <= Math.abs(yMax);
-        final double first = minFirst ? min : max;
-        final double second = minFirst ? max : min;
-        if (Convergence.accepted(first, Double.NaN, minFirst ? yMin : yMax, min, max, config.getAccuracy(),
-                config.getFunctionAccuracy())) {
-            return first;
+        // The ends may already locate the root, the interval being no wider than the accuracy.
+        final double end = Convergence.acceptedEnd(min, yMin, max, yMax, config.getAccuracy(),
+                config.getFunctionAccuracy());
+        if (!Double.isNaN(end)) {
+            return end;
         }
-        if (Convergence.accepted(second, Double.NaN, minFirst ? yMax : yMin, min, max, config.getAccuracy(),
-                config.getFunctionAccuracy())) {
-            return second;
-        }
-
-        final double initial = start > min && start < max ? start : Convergence.midpoint(min, max);
-        try {
-            // Bounds with no double between them leave BrentSolver no interval; the bisection below takes them.
-            if (initial > min && initial < max) {
-                new BrentSolver(RELATIVE_ACCURACY, config.getAccuracy() / 2.0, 0.0)
-                        .solve(Integer.MAX_VALUE, recorder, min, max, initial);
-            }
-        } catch (final Accepted ignored) {
+        if (brent(recorder, config, min, max, Convergence.start(start, min, max))) {
             return recorder.accepted;
-        } catch (final Abandoned ignored) {
-            // BrentSolver's own midpoint, a - b halved, can overflow on the widest bounds: the bisection below,
-            // whose midpoint does not, goes on from the pair recorded.
-        } catch (final MathIllegalArgumentException e) {
-            if (e.getSpecifier() != LocalizedCoreFormats.NOT_BRACKETING_INTERVAL) {
-                throw e;
-            }
-            // A product of two tiny values that underflows to zero hides the sign change from BrentSolver; the
-            // bisection below finds the root within the recorded pair instead.
         }
         // Each bisection is counted and tested, an end of the pair included: where the pair is two adjacent doubles
         // and the midpoint rounds onto one, the evaluations run out unless the pair locates the root.
@@ -156,6 +122,30 @@ public final class BrentRootSolver {
         } catch (final Accepted ignored) {
             return recorder.accepted;
         }
+    }
+
+    /// Runs `BrentSolver` on the recorder from a first point, and says whether it reached a point accepted.
+    private static boolean brent(final Recorder recorder, final SolverConfig config, final double min,
+            final double max, final double initial) {
+        try {
+            // Bounds with no double between them leave BrentSolver no interval; the bisection below takes them.
+            if (initial > min && initial < max) {
+                new BrentSolver(RELATIVE_ACCURACY, config.getAccuracy() / 2.0, 0.0)
+                        .solve(Integer.MAX_VALUE, recorder, min, max, initial);
+            }
+        } catch (final Accepted ignored) {
+            return true;
+        } catch (final Abandoned ignored) {
+            // BrentSolver's own midpoint, a - b halved, can overflow on the widest bounds: the caller's bisection,
+            // whose midpoint does not, goes on from the pair recorded.
+        } catch (final MathIllegalArgumentException e) {
+            if (e.getSpecifier() != LocalizedCoreFormats.NOT_BRACKETING_INTERVAL) {
+                throw e;
+            }
+            // A product of two tiny values that underflows to zero hides the sign change from BrentSolver; the
+            // caller's bisection finds the root within the recorded pair instead.
+        }
+        return false;
     }
 
     /// Thrown by the recorder when `BrentSolver` asks for a point outside the interval, or not finite.
@@ -258,6 +248,26 @@ public final class BrentRootSolver {
                 throw new SolverException(Reason.NOT_FINITE, variable, lower, upper, evaluations,
                         "f(" + x + ") = " + y);
             }
+            narrow(x, y);
+            // No previous point: Brent's last step is no proof of location (the class description says why). The
+            // pair locates x only if it holds x, which Convergence.located tests.
+            if (Convergence.accepted(x, Double.NaN, y, lower, upper, accuracy, functionAccuracy)) {
+                accepted = x;
+                throw new Accepted();
+            }
+            // Once the pair is within the accuracy it locates both its ends, the other evaluated before it shrank. A
+            // pair x did not narrow was tested when it last did, or by Convergence.acceptedEnd before the solve.
+            final double end = Convergence.firstAccepted(lower, atLower, upper, atUpper, lower, upper, accuracy,
+                    functionAccuracy);
+            if (!Double.isNaN(end)) {
+                accepted = end;
+                throw new Accepted();
+            }
+            return y;
+        }
+
+        /// Makes a point strictly inside the sign-change pair, and not a root, the end on its own side.
+        private void narrow(final double x, final double y) {
             if (x > lower && x < upper && y != 0.0) {
                 if ((y < 0.0) == negativeAtLower) {
                     lower = x;
@@ -267,23 +277,6 @@ public final class BrentRootSolver {
                     atUpper = y;
                 }
             }
-            final boolean held = x >= lower && x <= upper;
-            // No previous point: Brent's last step is no proof of location (the class description says why).
-            if (Convergence.accepted(x, Double.NaN, y, held ? lower : Double.NaN, held ? upper : Double.NaN,
-                    accuracy, functionAccuracy)) {
-                accepted = x;
-                throw new Accepted();
-            }
-            // Once the pair is within the accuracy it locates both its ends, the other evaluated before it shrank.
-            if (held && Convergence.accepted(lower, Double.NaN, atLower, lower, upper, accuracy, functionAccuracy)) {
-                accepted = lower;
-                throw new Accepted();
-            }
-            if (held && Convergence.accepted(upper, Double.NaN, atUpper, lower, upper, accuracy, functionAccuracy)) {
-                accepted = upper;
-                throw new Accepted();
-            }
-            return y;
         }
 
         private double count(final double x) {

@@ -2,7 +2,7 @@
 
 SolisCode Quant: a Java library, built with Maven, for fixed-income analytics (`quant-analytics`). It is a library, with no application or server. It builds on the other SolisCode libraries, each a project of its own and released into `~/.m2`: soliscode-common (`common-core`, `common-collection`), soliscode-test (JUnit 6 contracts, for the tests) and soliscode-parent (the shared parent POM, which holds the build and its gates). Until #40 this project held them as its modules `quant-core`, `quant-collection` and `quant-test`. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
 
-The build's enforcer, coverage checks, version scheme and git hooks are built (#3), and so are the Checkstyle and Javadoc gates (#4) and ErrorProne and NullAway (#5); since #40 the gates are soliscode-parent's, with its licence gate. Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
+The build's enforcer, coverage checks, version scheme and git hooks are built (#3), and so are the Checkstyle and Javadoc gates (#4) and ErrorProne and NullAway (#5); since #40 the gates are soliscode-parent's, with its licence gate, and since #76 (parent 0.1.13) its architecture rules, method complexity and length limits, per-method coverage and copyright header. Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
 
 ## Where things are
 
@@ -68,7 +68,7 @@ Recommend clearing the context (`/clear`, or a new session) in one line of the c
 
 All commands run from the repository root. Detail and pitfalls are in [`build-and-test.md`](docs/design/reference/build-and-test.md); the `gates` skill says which to run. **Never run two Maven builds at once**: they share `target/` and `~/.m2`.
 
-Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older. Built (#40): the build needs `com.soliscode:soliscode-parent:0.1.8` (with `soliscode-build-tools`), `common-core` and `common-collection` 0.1.3 and `soliscode-test` 0.1.3 in `~/.m2` (#58), each installed by a release of its own project, with the parent POMs they name (`build-and-test.md`, "Prerequisites").
+Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older. Built (#40, #76): the build needs `com.soliscode:soliscode-parent:0.1.13` (with `soliscode-build-tools` and `soliscode-architecture`), `common-core` and `common-collection` 0.1.3 and `soliscode-test` 0.1.3 in `~/.m2` (#58), each installed by a release of its own project, with the parent POMs they name (`build-and-test.md`, "Prerequisites").
 
 ```bash
 mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, licences, Checkstyle, compile, Javadoc, ErrorProne and NullAway
@@ -87,14 +87,15 @@ Measure performance with `-Djacoco.skip=true`: the coverage agent slows the test
 
 ## Static-analysis gates
 
-Checkstyle, Javadoc, ErrorProne, NullAway, the licence gate and the coverage checks are **gates, not advisories**: a finding fails the task like a compile error, and "the tests pass" is no substitute. Since #40 every gate is soliscode-parent's, inherited: this project configures none of them (`build-and-test.md`, "Gates"), and a change to one is a task in soliscode-parent.
+Checkstyle, Javadoc, ErrorProne, NullAway, the licence gate, the architecture rules and the coverage checks are **gates, not advisories**: a finding fails the task like a compile error, and "the tests pass" is no substitute. Since #40 every gate is soliscode-parent's, inherited: this project configures none of them (`build-and-test.md`, "Gates"), and a change to one is a task in soliscode-parent.
 
 | Gate | State |
 |------|-------|
-| Checkstyle (soliscode-build-tools' `soliscode/checkstyle.xml`, severity error, main and test sources, at `validate`; test methods plain camelCase, soliscode/soliscode-parent#2) | Built, #4; the parent's since #40 |
+| Checkstyle (soliscode-build-tools' `soliscode/checkstyle.xml`, severity error, main and test sources, at `validate`; test methods plain camelCase, soliscode/soliscode-parent#2; `CyclomaticComplexity` at most 15, `NPathComplexity` at most 500, `MethodLength` at most 200 lines, parent 0.1.9; `[CopyrightHeader]`, parent 0.1.13) | Built, #4; the parent's since #40; the complexity, length and header rules since #76 |
 | Javadoc (`doclint` all, `failOnWarnings`, classic and Markdown `///` comments, main sources, at `verify`) | Built, #4; the parent's since #40 |
 | ErrorProne and NullAway (the parent's `error-prone` profile, each module's `.errorprone`, main sources, at `compile`; NullAway at ERROR, ErrorProne's warnings fatal through `failOnWarning`; `InvalidBlockTag` off by the user's decision), JSpecify `@NullMarked` packages | Built, #5; the parent's since #40 |
-| JaCoCo `check` per module (`jacoco.minimum.coverage`, line coverage, at `verify`), Maven enforcer (Java 25, Maven 3.9, dependency convergence, no duplicate classes, at `validate`) | Built, #3; the parent's since #40 |
+| JaCoCo `check` per module (`jacoco.minimum.coverage`, line coverage, and each method's missed complexity at most 3, parent 0.1.9, at `verify`), Maven enforcer (Java 25, Maven 3.9, dependency convergence, no duplicate classes, at `validate`) | Built, #3; the parent's since #40; the per-method rule since #76 |
+| Architecture: the parent's eight ArchUnit rules (`soliscode-architecture`), among them `noPackageCycles`, on main classes, Surefire's `soliscode-architecture` execution at `prepare-package` (so `mvn test` does not run them, and `-DskipTests` skips them) | Built, parent 0.1.9; here #76, with #77 and #78, which broke the package cycles |
 | Licences (every dependency names an OSI-approved licence, at `validate`) | Built, soliscode/soliscode-parent#3; here #40 |
 
 As each is built, the task that builds it marks it Built in every place that names its issue as Designed: `grep -rn '#<N>' CLAUDE.md AGENTS.md RELEASES.md docs .claude` lists them. Before calling Java work done, run every gate that is built and confirm zero new findings. ErrorProne findings print with an `errorprone.info` link and no `[WARNING]` prefix: count them with `grep -c 'errorprone.info' <log>`.
@@ -163,7 +164,14 @@ A task for `common-core`, `common-collection` or soliscode-test is filed in [sol
   There is no formatter configuration: match the surrounding code.
 - **Nullness:** JSpecify (Built, #5). Every main package is `@NullMarked`; mark what may be null `@Nullable` (`org.jspecify.annotations.Nullable`, a type annotation: `Map.@Nullable Entry`, `String @Nullable []`). There is no `@NotNull`; the rules are in `java-conventions.md`, "Nullness".
 - **Javadoc:** every public and protected type, method and field (the Javadoc gate, #4). Write it in the style of the file you are in, Markdown `///` or classic `/** */`; a new file uses `///`.
-- **Licence:** Apache 2.0 (`LICENSE.txt`). 131 of the 433 Java source files carry its header; put it on new files.
+- **Licence:** Apache 2.0 (`LICENSE.txt`). Every Java file, main and test, begins with the copyright header that Checkstyle's `[CopyrightHeader]` asks for (Built, #76), and a new file does too:
+
+  ```java
+  /*
+   * Copyright 2025 Evan Bergstrom
+   * SPDX-License-Identifier: Apache-2.0
+   */
+  ```
 - **Mermaid:** no semicolons in diagrams (node text, edge labels, `Note over`); Mermaid reads `;` as a statement end.
 - **Commits:** stage explicitly (no `git add -A`, `git commit -a` or bare `git stash`), and end the message with the `Co-Authored-By:` trailer.
 - **Public API changes** that a user of the libraries would see go under `## Unreleased` in `RELEASES.md`, in the task that makes them.

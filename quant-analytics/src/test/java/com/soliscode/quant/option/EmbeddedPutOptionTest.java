@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.option;
 
 import java.time.LocalDate;
@@ -22,10 +27,6 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.option.style.AmericanOptionStyle;
-import com.soliscode.quant.option.style.BermudanOptionStyle;
-import com.soliscode.quant.option.style.EuropeanOptionStyle;
-import com.soliscode.quant.option.style.OptionStyle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -231,7 +232,7 @@ public class EmbeddedPutOptionTest {
     }
 
     @ParameterizedTest(name = "initial = {0}, expiry = {1}, trade = {2}, expiration = {3}")
-    @MethodSource("com.soliscode.quant.option.style.AmericanOptionStyleTest#getExerciseDatesProvider")
+    @MethodSource("com.soliscode.quant.option.AmericanOptionStyleTest#getExerciseDatesProvider")
     public void testGetAmericanExerciseDates(final LocalDate initialExerciseDate, final LocalDate expirationDate,
             final LocalDate tradeDate, final List<LocalDate> expectedExerciseDates) {
         AmericanOptionStyle style = new AmericanOptionStyle(initialExerciseDate, expirationDate, 30);
@@ -242,7 +243,7 @@ public class EmbeddedPutOptionTest {
     }
 
     @ParameterizedTest(name = "initial = {0}, expiry = {1}, trade = {2}, expiration = {3}")
-    @MethodSource("com.soliscode.quant.option.style.EuropeanOptionStyleTest#getExerciseDatesProvider")
+    @MethodSource("com.soliscode.quant.option.EuropeanOptionStyleTest#getExerciseDatesProvider")
     public void testGetEuropeanExerciseDates(final LocalDate expirationDate, final int noticeDays,
             final LocalDate tradeDate, final List<LocalDate> expectedExerciseDates) {
         EuropeanOptionStyle style = new EuropeanOptionStyle(expirationDate, noticeDays);
@@ -253,7 +254,7 @@ public class EmbeddedPutOptionTest {
     }
 
     @ParameterizedTest(name = "initial = {0}, expiry = {1}, trade = {2}, expiration = {3}")
-    @MethodSource("com.soliscode.quant.option.style.BermudanOptionStyleTest#getExerciseDatesProvider")
+    @MethodSource("com.soliscode.quant.option.BermudanOptionStyleTest#getExerciseDatesProvider")
     public void testGetExerciseDates(final List<LocalDate> exerciseDates, final int noticeDays,
             final LocalDate tradeDate, final List<LocalDate> expectedExerciseDates) {
         BermudanOptionStyle style = new BermudanOptionStyle(exerciseDates, noticeDays);

@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
@@ -14,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.DifferentiableFunction;
@@ -32,6 +36,7 @@ import com.soliscode.quant.model.lattice.RateLatticeNode;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
 import com.soliscode.quant.option.ExerciseStrategy;
+import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.daycount.DayCount;
 
@@ -608,6 +613,56 @@ public final class CashflowOASCalculations {
             double notionalLeft, double interest, double share, double payment, double lifeYears) {
     }
 
+    /// The state of the walk at one node: its value, and the sums of its average life, `l` the principal times its
+    /// years, `m` the principal, and `x` the latest year principal is paid. Mutable, and used by one walk only, node
+    /// by node.
+    private static final class NodeState<N> {
+
+        private final Algebra<N> alg;
+        private N v;
+        private double l;
+        private double m;
+        private double x;
+
+        NodeState(final Algebra<N> algArg, final N zero) {
+            this.alg = algArg;
+            this.v = zero;
+        }
+
+        /// Starts a node with nothing.
+        void start(final N zero) {
+            v = zero;
+            l = 0.0;
+            m = 0.0;
+            x = 0.0;
+        }
+
+        /// Adds a branch's state at the next level, at its probability.
+        void expect(final double p, final N nextValue, final double nextL, final double nextM, final double nextX) {
+            v = alg.add(v, alg.multiply(nextValue, p));
+            l += p * nextL;
+            m += p * nextM;
+            if (nextM > 0.0) {
+                x = Math.max(x, nextX);
+            }
+        }
+
+        /// Discounts the value by a factor.
+        void discount(final N factor) {
+            v = alg.multiply(v, factor);
+        }
+
+        /// Adds a flow, discounted at the node's rate from its scheduled time to a time and by its gap, and its
+        /// principal to the life.
+        void add(final Flow flow, final N gap, final N rate, final double time, final InterestRateBasis basis) {
+            v = alg.add(v, alg.multiply(alg.multiply(gap, basis.discountFactor(rate, flow.time() - time)),
+                    flow.amount()));
+            l += flow.redeemed() * flow.lifeYears();
+            m += flow.redeemed();
+            x = flow.redeemed() > 0.0 ? Math.max(x, flow.lifeYears()) : x;
+        }
+    }
+
     /// The walk of F-007 design section 5 over a lattice, prepared once for a schedule, its options and a lattice,
     /// and valued at any OAS.
     private static final class LatticeWalk {
@@ -632,9 +687,6 @@ public final class CashflowOASCalculations {
 
             final List<LocalDate> dates = latticeArg.getLevelDates();
             final int levels = dates.size();
-            final LocalDate root = dates.getFirst();
-            final DayCount dayCount = latticeArg.getDayCount();
-            final DayCount lifeDayCount = curve.getDayCount();
             this.times = new double[levels];
             for (int k = 0; k < levels; k++) {
                 times[k] = latticeArg.getNode(k, 0).getTimeInYears();
@@ -662,7 +714,26 @@ public final class CashflowOASCalculations {
                         .filter(e -> e.getDate().isAfter(settleDate) && !e.getDate().isAfter(lastPayment.get()))
                         .toList();
 
-            // The checks of F-007 R-11.
+            checkReach(dates, settleDate, remaining, evals);
+
+            this.flows = new ArrayList<>(levels);
+            this.exercises = new ArrayList<>(levels);
+            for (int k = 0; k < levels; k++) {
+                flows.add(new ArrayList<>());
+                exercises.add(new ArrayList<>());
+            }
+            addFlows(remaining, notionalBefore, dates, settleDate);
+            for (final EmbeddedOptionEval eval : evals) {
+                exercise(eval, remaining, order, notionalBefore, notionalAfterAll, optionConvention, dates,
+                        settleDate);
+            }
+        }
+
+        /// The checks of F-007 R-11: the lattice starts on the settlement date and reaches the last cash flow or
+        /// exercise date.
+        private static void checkReach(final List<LocalDate> dates, final LocalDate settleDate,
+                final CashflowSchedule remaining, final List<EmbeddedOptionEval> evals) {
+            final LocalDate root = dates.getFirst();
             LocalDate reach = settleDate;
             for (final Cashflow cf : remaining) {
                 reach = cf.getScheduledDate().isAfter(reach) ? cf.getScheduledDate() : reach;
@@ -675,49 +746,55 @@ public final class CashflowOASCalculations {
                         + "; it must start on the settlement date " + settleDate
                         + " and reach the last cash flow or exercise date, " + reach);
             }
+        }
 
-            this.flows = new ArrayList<>(levels);
-            this.exercises = new ArrayList<>(levels);
-            for (int k = 0; k < levels; k++) {
-                flows.add(new ArrayList<>());
-                exercises.add(new ArrayList<>());
-            }
-            for (int i = 0; i < size; i++) {
+        /// Puts each remaining cash flow in the step that holds its scheduled date, each step's from the latest
+        /// scheduled date back.
+        private void addFlows(final CashflowSchedule remaining, final double[] notionalBefore,
+                final List<LocalDate> dates, final LocalDate settleDate) {
+            final LocalDate root = dates.getFirst();
+            final DayCount dayCount = lattice.getDayCount();
+            final DayCount lifeDayCount = curve.getDayCount();
+            for (int i = 0; i < remaining.size(); i++) {
                 final Cashflow cf = remaining.get(i);
                 final LocalDate scheduled = cf.getScheduledDate();
-                final double redeemed = cf.isPrincipal() ? cf.getNotionalAmount(scenarioArg, notionalBefore[i]) : 0.0;
+                final double redeemed = cf.isPrincipal() ? cf.getNotionalAmount(scenario, notionalBefore[i]) : 0.0;
                 flows.get(step(dates, scheduled)).add(new Flow(scheduled, cf.getDate(),
-                        dayCount.yearFraction(root, scheduled), cf.getCashAmount(scenarioArg, notionalBefore[i]),
+                        dayCount.yearFraction(root, scheduled), cf.getCashAmount(scenario, notionalBefore[i]),
                         redeemed, lifeDayCount.yearFraction(settleDate, cf.getDate())));
             }
             // Within a step the flows are taken from the latest scheduled date back.
             for (final List<Flow> step : flows) {
                 step.sort(Comparator.comparing(Flow::scheduled).reversed());
             }
-            for (final EmbeddedOptionEval eval : evals) {
-                final LocalDate date = eval.getDate();
-                final EmbeddedOption option = eval.getOption();
-                final ExerciseStrategy strategy = optionConvention.getStrategyForOption(option);
-                final double notionalLeft = notionalAt(remaining, order, notionalBefore, date, notionalAfterAll);
-                double interest = 0.0;
-                double share = 0.0;
-                double payment = 0.0;
-                if (notionalLeft > 0.0) {
-                    interest = CashflowCalculations.interestAtRedemption(remaining, date, notionalLeft, scenarioArg);
-                    final Cashflow onExercise = option.getCashflowOnExercise(date, strategy, originalNotional,
-                            notionalLeft, scenarioArg);
-                    final double redeemed = option.isFullRedemption() ? notionalLeft
-                            : onExercise.isPrincipal()
-                                ? Math.min(onExercise.getNotionalAmount(scenarioArg, notionalLeft), notionalLeft)
-                                : 0.0;
-                    share = redeemed / notionalLeft;
-                    payment = onExercise.getCashAmount(scenarioArg, notionalLeft) + share * interest;
-                }
-                // The walk goes backward: the last evaluation of a step is taken first.
-                exercises.get(step(dates, date)).addFirst(new Exercise(date, dayCount.yearFraction(root, date),
-                        option, strategy, notionalLeft, interest, share, payment,
-                        lifeDayCount.yearFraction(settleDate, date)));
+        }
+
+        /// Puts an evaluation in the step that holds its date, with what does not depend on the node.
+        private void exercise(final EmbeddedOptionEval eval, final CashflowSchedule remaining, final int[] order,
+                final double[] notionalBefore, final double notionalAfterAll,
+                final OptionConvention optionConvention, final List<LocalDate> dates, final LocalDate settleDate) {
+            final LocalDate date = eval.getDate();
+            final EmbeddedOption option = eval.getOption();
+            final ExerciseStrategy strategy = optionConvention.getStrategyForOption(option);
+            final double notionalLeft = notionalAt(remaining, order, notionalBefore, date, notionalAfterAll);
+            double interest = 0.0;
+            double share = 0.0;
+            double payment = 0.0;
+            if (notionalLeft > 0.0) {
+                interest = CashflowCalculations.interestAtRedemption(remaining, date, notionalLeft, scenario);
+                final Cashflow onExercise = option.getCashflowOnExercise(date, strategy, originalNotional,
+                        notionalLeft, scenario);
+                final double redeemed = option.isFullRedemption() ? notionalLeft
+                        : onExercise.isPrincipal()
+                            ? Math.min(onExercise.getNotionalAmount(scenario, notionalLeft), notionalLeft)
+                            : 0.0;
+                share = redeemed / notionalLeft;
+                payment = onExercise.getCashAmount(scenario, notionalLeft) + share * interest;
             }
+            // The walk goes backward: the last evaluation of a step is taken first.
+            exercises.get(step(dates, date)).addFirst(new Exercise(date,
+                    lattice.getDayCount().yearFraction(dates.getFirst(), date), option, strategy, notionalLeft,
+                    interest, share, payment, curve.getDayCount().yearFraction(settleDate, date)));
         }
 
         /// The step that holds a date: the last level on or before it.
@@ -757,6 +834,7 @@ public final class CashflowOASCalculations {
                 gaps.add(stepGaps);
             }
 
+            final NodeState<N> state = new NodeState<>(alg, zero);
             List<N> nextValues = List.of();
             double[] nextL = new double[0];
             double[] nextM = new double[0];
@@ -770,74 +848,18 @@ public final class CashflowOASCalculations {
                 final List<N> stepGaps = gaps.get(k);
                 for (int j = 0; j <= k; j++) {
                     final RateLatticeNode node = lattice.getNode(k, j);
-                    N v = zero;
-                    double l = 0.0;
-                    double m = 0.0;
-                    double x = 0.0;
+                    state.start(zero);
                     if (k < last) {
                         for (int c = 0; c < 2; c++) {
-                            final double p = node.getBranchProbability(c);
-                            v = alg.add(v, alg.multiply(nextValues.get(j + c), p));
-                            l += p * nextL[j + c];
-                            m += p * nextM[j + c];
-                            if (nextM[j + c] > 0.0) {
-                                x = Math.max(x, nextX[j + c]);
-                            }
+                            state.expect(node.getBranchProbability(c), nextValues.get(j + c), nextL[j + c],
+                                    nextM[j + c], nextX[j + c]);
                         }
                     }
-                    final N rate = alg.add(oas, node.getForwardRate());
-                    double previous = k < last ? times[k + 1] : times[last];
-                    int flowIndex = 0;
-                    for (final Exercise exercise : exercises.get(k)) {
-                        v = alg.multiply(v, basis.discountFactor(rate, previous - exercise.time()));
-                        while (flowIndex < stepFlows.size()
-                                && !stepFlows.get(flowIndex).scheduled().isBefore(exercise.date())) {
-                            final Flow flow = stepFlows.get(flowIndex);
-                            v = alg.add(v, alg.multiply(alg.multiply(stepGaps.get(flowIndex),
-                                    basis.discountFactor(rate, flow.time() - exercise.time())), flow.amount()));
-                            l += flow.redeemed() * flow.lifeYears();
-                            m += flow.redeemed();
-                            x = flow.redeemed() > 0.0 ? Math.max(x, flow.lifeYears()) : x;
-                            flowIndex++;
-                        }
-                        previous = exercise.time();
-                        final double notionalLeft = exercise.notionalLeft();
-                        if (notionalLeft <= 0.0) {
-                            continue;
-                        }
-                        final EmbeddedOption option = exercise.option();
-                        // A certain redemption is exercised on its date (F-006 design section 3.5).
-                        if (option.isCertain() || option.isExercised(alg.asDouble(v) - exercise.interest(),
-                                exercise.strategy(), originalNotional, notionalLeft, scenario)) {
-                            final double share = exercise.share();
-                            final double years = exercise.lifeYears();
-                            if (option.isFullRedemption() || share >= 1.0) {
-                                // A partial redemption of every unit left ends the stream as a full one does.
-                                v = alg.add(zero, exercise.payment());
-                                l = notionalLeft * years;
-                                m = notionalLeft;
-                                x = years;
-                            } else {
-                                v = alg.add(alg.multiply(v, 1.0 - share), exercise.payment());
-                                l = l * (1.0 - share) + share * notionalLeft * years;
-                                m = m * (1.0 - share) + share * notionalLeft;
-                                x = share > 0.0 ? Math.max(x, years) : x;
-                            }
-                        }
-                    }
-                    v = alg.multiply(v, basis.discountFactor(rate, previous - times[k]));
-                    for (; flowIndex < stepFlows.size(); flowIndex++) {
-                        final Flow flow = stepFlows.get(flowIndex);
-                        v = alg.add(v, alg.multiply(alg.multiply(stepGaps.get(flowIndex),
-                                basis.discountFactor(rate, flow.time() - times[k])), flow.amount()));
-                        l += flow.redeemed() * flow.lifeYears();
-                        m += flow.redeemed();
-                        x = flow.redeemed() > 0.0 ? Math.max(x, flow.lifeYears()) : x;
-                    }
-                    values.add(v);
-                    lifeL[j] = l;
-                    lifeM[j] = m;
-                    lifeX[j] = x;
+                    walkNode(state, oas, zero, k, node, stepFlows, stepGaps);
+                    values.add(state.v);
+                    lifeL[j] = state.l;
+                    lifeM[j] = state.m;
+                    lifeX[j] = state.x;
                 }
                 nextValues = values;
                 nextL = lifeL;
@@ -846,6 +868,59 @@ public final class CashflowOASCalculations {
             }
             final double averageLife = nextM[0] > 0.0 ? nextL[0] / nextM[0] : 0.0;
             return new WalkResult<>(nextValues.getFirst(), averageLife, nextX[0]);
+        }
+
+        /// Walks a node's step back from the next level, its state holding the expected value there: each
+        /// evaluation of the step from the last, after the flows scheduled on or after its date, then the flows
+        /// before the first, back to the node's time.
+        private <N> void walkNode(final NodeState<N> state, final N oas, final N zero, final int k,
+                final RateLatticeNode node, final List<Flow> stepFlows, final List<N> stepGaps) {
+            final int last = times.length - 1;
+            final N rate = state.alg.add(oas, node.getForwardRate());
+            double previous = k < last ? times[k + 1] : times[last];
+            int flowIndex = 0;
+            for (final Exercise exercise : exercises.get(k)) {
+                state.discount(basis.discountFactor(rate, previous - exercise.time()));
+                while (flowIndex < stepFlows.size()
+                        && !stepFlows.get(flowIndex).scheduled().isBefore(exercise.date())) {
+                    state.add(stepFlows.get(flowIndex), stepGaps.get(flowIndex), rate, exercise.time(), basis);
+                    flowIndex++;
+                }
+                previous = exercise.time();
+                exercise(state, zero, exercise);
+            }
+            state.discount(basis.discountFactor(rate, previous - times[k]));
+            for (; flowIndex < stepFlows.size(); flowIndex++) {
+                state.add(stepFlows.get(flowIndex), stepGaps.get(flowIndex), rate, times[k], basis);
+            }
+        }
+
+        /// Exercises an evaluation at a node where the convention, or its certainty, says so.
+        private <N> void exercise(final NodeState<N> state, final N zero, final Exercise exercise) {
+            final double notionalLeft = exercise.notionalLeft();
+            if (notionalLeft <= 0.0) {
+                return;
+            }
+            final EmbeddedOption option = exercise.option();
+            // A certain redemption is exercised on its date (F-006 design section 3.5).
+            if (!option.isCertain() && !option.isExercised(state.alg.asDouble(state.v) - exercise.interest(),
+                    exercise.strategy(), originalNotional, notionalLeft, scenario)) {
+                return;
+            }
+            final double share = exercise.share();
+            final double years = exercise.lifeYears();
+            if (option.isFullRedemption() || share >= 1.0) {
+                // A partial redemption of every unit left ends the stream as a full one does.
+                state.v = state.alg.add(zero, exercise.payment());
+                state.l = notionalLeft * years;
+                state.m = notionalLeft;
+                state.x = years;
+            } else {
+                state.v = state.alg.add(state.alg.multiply(state.v, 1.0 - share), exercise.payment());
+                state.l = state.l * (1.0 - share) + share * notionalLeft * years;
+                state.m = state.m * (1.0 - share) + share * notionalLeft;
+                state.x = share > 0.0 ? Math.max(state.x, years) : state.x;
+            }
         }
 
         /// The checks of F-007 R-13a: every node's rate plus the OAS is in the basis's domain over its step, and each

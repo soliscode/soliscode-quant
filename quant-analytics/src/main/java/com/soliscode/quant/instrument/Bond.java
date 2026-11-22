@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
@@ -10,9 +15,8 @@ import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.calc.ZSpreadAnalysis;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.BondMarket;
-import com.soliscode.quant.market.OptionConvention;
-import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
@@ -27,6 +31,9 @@ import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.OptionConvention;
+import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.option.OptionHostBuilder;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
@@ -983,7 +990,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * @param <B>  The builder class.
      * @param <I>  The bond class.
     */
-    interface Builder<B extends Bond.Builder<B, I>, I extends Bond> extends Instrument.Builder<B, BondMarket, I> {
+    interface Builder<B extends Bond.Builder<B, I>, I extends Bond>
+            extends Instrument.Builder<B, BondMarket, I>, OptionHostBuilder {
 
         /**
          * Set the first date the bond can settle after issuance into the builder.
@@ -1018,6 +1026,7 @@ public interface Bond  extends Instrument<BondMarket> {
          * @return an {@code Optional} containing the maturity date if it has been set into the builder
          *         and {@code Optional.empty()} if it has not.
          */
+        @Override
         Optional<LocalDate> getMaturityDate();
 
         /**
@@ -1113,7 +1122,19 @@ public interface Bond  extends Instrument<BondMarket> {
          *
          * @return the originalNotionalOption
          */
+        @Override
         Optional<Double> getOriginalNotional();
+
+        /**
+         * Gets the default number of days of notice for a call of an option built into this bond: those of the
+         * market set into the builder, or of {@link Markets#DEFAULT_BOND_MARKET} when none has been set.
+         *
+         * @return the default call notice days.
+         */
+        @Override
+        default int getDefaultCallNoticeDays() {
+            return getMarket().orElse(Markets.DEFAULT_BOND_MARKET).getDefaultCallNoticeDays();
+        }
 
         /**
          * Sets the yield at the time of the original offering.

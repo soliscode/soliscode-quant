@@ -1,24 +1,18 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.time.calendar;
 
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -70,5 +64,26 @@ class JointCalendarTest extends AbstractCalendarTest {
             .withMessageContaining("calendars");
         assertThatNullPointerException().isThrownBy(() -> Calendars.join((Calendar[]) null))
             .withMessageContaining("calendars");
+    }
+
+    @Test
+    @DisplayName("the public constructor joins as join does, and refuses as join does")
+    void constructor() {
+        assertThat(new JointCalendar(List.of(Calendars.SIFMA_US, Calendars.US_FEDERAL_RESERVE)))
+            .isEqualTo(getCalendar());
+        assertThatIllegalArgumentException().isThrownBy(() -> new JointCalendar(List.of()))
+            .withMessageContaining("calendars");
+        assertThatNullPointerException().isThrownBy(() -> new JointCalendar(null))
+            .withMessageContaining("calendars");
+        assertThatNullPointerException().isThrownBy(() -> new JointCalendar(Arrays.asList(Calendars.SIFMA_US, null)))
+            .withMessageContaining("calendars");
+        final Calendar late = new AbstractCalendar("late", new YearRange(2300, 2400)) {
+            @Override
+            public List<Holiday> getHolidays() {
+                return List.of();
+            }
+        };
+        assertThatIllegalArgumentException().isThrownBy(() -> new JointCalendar(List.of(Calendars.SIFMA_US, late)))
+            .withMessageContaining("no year in common");
     }
 }

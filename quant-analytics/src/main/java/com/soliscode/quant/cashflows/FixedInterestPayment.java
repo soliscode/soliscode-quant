@@ -1,11 +1,16 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.cashflows;
 
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
 
-import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 
 /**
  * Interface for an interest payment cashflow that is based upon a fixed rate of accrual.

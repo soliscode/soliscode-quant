@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
@@ -19,18 +24,15 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.spec.BondSpecs;
-import com.soliscode.quant.instrument.spec.DefaultFixedCouponBondSpec;
-import com.soliscode.quant.instrument.spec.FixedCouponBondSpec;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.MarketConvention;
-import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.WithOptionsBuilder;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.FixedRate;
@@ -39,8 +41,8 @@ import com.soliscode.quant.schedule.PeriodicSchedule;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.schedule.SchedulePeriod;
 import com.soliscode.quant.time.Frequency;
-import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
+import com.soliscode.quant.time.calendar.DateAdjustment;
 import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
 import com.soliscode.quant.time.daycount.DayCount;
 
@@ -69,7 +71,7 @@ import com.soliscode.quant.time.daycount.DayCount;
 /// | Maturity Date             | Yes      | None                                         |
 /// | Coupon Rate               | Yes      | None                                         |
 /// | First Settle Date         | Yes      | None                                         |
-/// | Market                    | No       | [com.soliscode.quant.market.Markets#defaultBondMarket()] |
+/// | Market                    | No       | [com.soliscode.quant.market.catalog.Markets#defaultBondMarket()] |
 /// | Settlement Date Offset    | No       | From Market (1)                              |
 /// | Calendar                  | No       | From Market (Weekends Only)                  |
 /// | YieldBasis                | No       | From Market (Semiannual, Actual/Actual)      |
@@ -582,7 +584,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      * @return An instance of the builder.
      */
     public static Builder builder() {
-        return new FixedCouponBond.Builder(BondSpecs.DEFAULT_FIXED_COUPON_BOND);
+        return new FixedCouponBond.Builder(DefaultFixedCouponBondSpec.getInstance());
     }
 
     /**
@@ -618,7 +620,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      */
     public static class Builder
             extends AbstractCouponBond.Builder<Builder, FixedCouponBond>
-            implements WithOptionsBuilder<Builder, FixedCouponBond> {
+            implements WithOptionsBuilder<Builder> {
 
         private Optional<Double> annualRateOption = Optional.empty();
         private List<EmbeddedOption> options = new ArrayList<>();
@@ -656,7 +658,7 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
          */
         public Builder(final FixedCouponBond bond) {
             super(bond);
-            this.spec = BondSpecs.DEFAULT_FIXED_COUPON_BOND;
+            this.spec = DefaultFixedCouponBondSpec.getInstance();
             this.annualRateOption = Optional.of(bond.getCouponRate().getAnnualRate());
             // The options as the caller gave them, so that the copy takes its market's days of notice after trade
             // when it is built.

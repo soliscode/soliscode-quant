@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.model.lattice;
 
 import java.time.LocalDate;
@@ -7,14 +12,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.BondCalculations;
-import com.soliscode.quant.calc.CurveBootstrapCalculations;
 import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.model.termstructure.CurveBootstrapCalculations;
 import com.soliscode.quant.model.termstructure.YieldTermStructure;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;

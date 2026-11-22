@@ -33,6 +33,42 @@ As a task merges, it adds what a user of the libraries will see differently unde
 ## Unreleased
 
 ### Changes
+- **`quant-analytics` is built on soliscode-parent 0.1.13 (T-0076).** It was built on 0.1.8. A user who installs it needs `com.soliscode:soliscode-parent:0.1.13` in `~/.m2`, with `soliscode-build-tools` and `soliscode-architecture` 0.1.13; its compile-scope dependencies and their versions are unchanged. What a user sees:
+  - every source file, main and test, begins with the header `Copyright 2025 Evan Bergstrom` / `SPDX-License-Identifier: Apache-2.0` (the parent's Checkstyle rule `[CopyrightHeader]`), where 234 of them carried the longer Apache 2.0 notice (dated 2026, one 2024) and the rest none; the licence is still Apache 2.0;
+  - the Javadoc's footer reads `Copyright © 2025 Evan Bergstrom.`, from the parent's `<organization>`;
+  - nothing else: the nine methods split for the parent's complexity limits (`PeriodicSchedule`, `BrentRootSolver`, `NewtonRaphsonWithBisectionSolver`, `DayCountSearch`, `CashflowPresentValueCalculations`, `CashflowOASCalculations`, `RateLattice`) compute what they did, and so do `BrentRootSolver`'s point test and `CashflowYieldCalculations`' closed-form yield, each of which lost a branch that could not change its result. The package moves this build needed are T-0077's and T-0078's, below.
+- **The analytics-core packages have no cycle among them (T-0078; architecture.md section 3).** Seventeen public types move package, so an import of each changes. Each is the same type, with its methods and constants as they were:
+  - `Symbol` moves from `com.soliscode.quant.market` to `com.soliscode.quant.model`. `Symbols` stays in `market`;
+  - `Markets` moves from `com.soliscode.quant.market` to the new `com.soliscode.quant.market.catalog`, with every constant and method as they were (the same objects);
+  - `OptionConvention`, `OptionConventions` and `CustomOptionConvention` move from `com.soliscode.quant.market` to `com.soliscode.quant.option`;
+  - `OptionStyle`, `AbstractOptionStyle`, `AmericanOptionStyle`, `BermudanOptionStyle` and `EuropeanOptionStyle` move from `com.soliscode.quant.option.style` to `com.soliscode.quant.option`, and the package `option.style` is removed;
+  - `InstrumentSpec`, `BondSpec`, `CouponBondSpec`, `FixedCouponBondSpec` and `DefaultFixedCouponBondSpec` move from `com.soliscode.quant.instrument.spec` to `com.soliscode.quant.instrument`. `BondSpecs` stays in `instrument.spec`, and `MunicipalFixedCouponBondSpec` in `instrument.spec.us.municipal`;
+  - `CurveBootstrapCalculations` and `CurveBootstrapException` move from `com.soliscode.quant.calc` to `com.soliscode.quant.model.termstructure`.
+
+  **Changed signatures:**
+  - `FloatingRate.getAnnualRate` and `toAverageFixedRate` take a `BenchmarkRates`, where they took a `RatePath`;
+  - `PriceQuote.builder`, `YieldQuote.builder` and `ZSpreadQuote.builder` take a `Quotable`, where they took an `Instrument<?>`.
+
+  Both accept what they accepted before, since `RatePath` extends `BenchmarkRates` and `Instrument` extends `Quotable`, so a caller's source compiles unchanged, but it must be recompiled.
+
+  **The option builders:**
+  - The parent of `EmbeddedOption.Builder`, `EmbeddedFullCallOption.Builder`, `EmbeddedPartialCallOption.Builder` and `EmbeddedPutOption.Builder` (and the protected `EmbeddedCallOption.Builder`) is bound to `OptionHostBuilder`, where it was bound to `Bond.Builder`. A bond's builder is one, so an option can now be built into another instrument's builder too.
+  - `WithOptionsBuilder<B, I>` becomes `WithOptionsBuilder<B extends OptionHostBuilder>`; no method used its `I`.
+  - **Removed (the user's decision, #78):** `EmbeddedOption.Builder.getMarket()`. It is replaced by `getDefaultCallNoticeDays()`, the parent's: the call notice days of the bond's market, or of `Markets.DEFAULT_BOND_MARKET` when none is set, which is what the exercise styles' builders read from the market. The market itself is still read from the parent: `getAdder().getParent().getMarket()` on the builder a bond's `addFullCallOption()`, `addPartialCallOption()` or `addPutOption()` returns.
+
+  **New:**
+  - `com.soliscode.quant.rate.BenchmarkRates`, a benchmark's rate at each date (`Double getAtDate(LocalDate)`), which `RatePath` now extends;
+  - `com.soliscode.quant.market.quote.Quotable`, anything a quote is made for (`Market getMarket()`), which `Instrument` now extends;
+  - `com.soliscode.quant.option.OptionHostBuilder`, what an option's builder reads from its host's builder (`getMaturityDate()`, `getOriginalNotional()`, `getDefaultCallNoticeDays()`), which `Bond.Builder` now extends, with a default `getDefaultCallNoticeDays()`.
+
+  A caller's own `RatePath`, `Instrument` or bond builder inherits these supertypes, with nothing new to implement. Nothing else changes for a caller: every option convention, exercise strategy, market, quote, curve, scenario and calculation path is still there.
+- **The calendar packages have no cycle among them (T-0077).** Three public types move package, so an import of each changes; nothing else changes for a caller:
+  - `Calendars` moves from `com.soliscode.quant.time.calendar` to `com.soliscode.quant.time.calendar.catalog`, with every constant and `join` as they were (the same objects);
+  - `DateAdjustment` moves from `com.soliscode.quant.time.adjust` to `com.soliscode.quant.time.calendar`;
+  - `NoDateAdjustment` moves from `com.soliscode.quant.time.adjust` to `com.soliscode.quant.time.calendar`, with a new constant `NoDateAdjustment.INSTANCE`, which `DateAdjustments.NONE` is and which `Calendar.moveForward(date, period)` passes to the three-argument overload, as it passed `DateAdjustments.NONE` before;
+  - new: `JointCalendar`'s constructor from a list of calendars is public. It throws `IllegalArgumentException` for an empty list or calendars with no year in common, and `NullPointerException` for a null list or a null calendar, as `Calendars.join` does.
+
+  `DateAdjustments` and the adjustments `FollowingBusinessDay`, `PrecedingBusinessDay` and `NearestBusinessDay` stay in `time.adjust`.
 - **Every solve keeps one contract and fails with `SolverException` (T-0069, F-001 R-26 to R-28a, the user's decisions).** A solve brackets its root between its bounds, stops only when the root is located within the accuracy and the residual is within a new function accuracy, and never returns an estimate it did not converge to:
   - New in `com.soliscode.quant.math.solver`:
     - `SolverException`, unchecked, with its `Reason` (`NO_BRACKET`, `MAX_EVALUATIONS`, `NOT_FINITE`), the variable solved for, the last bracket and the evaluations used;

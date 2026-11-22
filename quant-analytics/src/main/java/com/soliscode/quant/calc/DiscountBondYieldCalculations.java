@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
@@ -14,7 +19,6 @@ import com.soliscode.common.collection.view.Views;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.PrincipalPayment;
-import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.algebra.Algebra;
 import com.soliscode.quant.math.algebra.Algebras;
@@ -24,6 +28,7 @@ import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
 import com.soliscode.quant.option.ExerciseStrategy;
+import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.InterestRateBasis;
 
 /**

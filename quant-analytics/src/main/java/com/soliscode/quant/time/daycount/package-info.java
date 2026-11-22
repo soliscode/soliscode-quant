@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /**
  * <p>Classes that implement day counting (year fraction) conventions. In bond markets, a day count convention is a
  * standardized method used to calculate the amount of accrued interest between coupon payment dates. The convention

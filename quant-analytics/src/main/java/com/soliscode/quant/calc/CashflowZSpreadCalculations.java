@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
@@ -11,7 +16,6 @@ import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.DifferentiableFunction;
@@ -21,6 +25,7 @@ import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.OptionConvention;
 
 import static com.soliscode.quant.calc.CashflowCalculations.accruedInterest;
 

@@ -31,7 +31,7 @@ Built. Every package is under `com.soliscode.quant` (the table in [architecture.
 | Constants | `UPPER_SNAKE_CASE` |
 | Accessors | The code uses JavaBean getters: main code has more than 300 public `getX()` methods. New code follows the class and package it is in. A change of accessor style across public API (to record-style `x()`, say) stays the user's decision, before 0.1.1 too; a feature design that proposes one asks the user. Don't rename public API outside a task that asks for it ("Public API") |
 | Units in names | Suffix the unit where it is not obvious: `toleranceBps`, `days`, `yearFraction` |
-| Exceptions | `<Subject>Exception`, unchecked. `quant-analytics` has five: `MissingFactorException` and `market.quote.QuoteTypeNotSupported` (whose name breaks this rule), neither with a `serialVersionUID`, and `calc.CurveBootstrapException`, `model.lattice.LatticeCalibrationException` and `time.calendar.YearNotCoveredException` (#62), each with one; give new ones one. The builders' `IncompleteBuilderException` is `common-core`'s |
+| Exceptions | `<Subject>Exception`, unchecked. `quant-analytics` has five: `MissingFactorException` and `market.quote.QuoteTypeNotSupported` (whose name breaks this rule), neither with a `serialVersionUID`, and `model.termstructure.CurveBootstrapException` (in `calc` until #78), `model.lattice.LatticeCalibrationException` and `time.calendar.YearNotCoveredException` (#62), each with one; give new ones one. The builders' `IncompleteBuilderException` is `common-core`'s |
 
 Built (#4): Checkstyle `TypeName`, `MethodName`, `ParameterName`, `LocalVariableName`, `MemberName`, `ConstantName`.
 
@@ -92,7 +92,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 - A convention's source is cited in the doc comment of the type that implements it.
 - Inline comments say why, not what.
 - Built (#4): `TODO` is allowed; `FIXME:`, `HACK:` and `XXX:` fail Checkstyle (`TodoComment`). Empty blocks need a comment. An empty `catch` is allowed only if its variable is named `expected`, `ignore` or `ignored`.
-- 131 of the 433 Java source files carry the Apache 2.0 licence header (the licence is `LICENSE.txt` at the root, `quant-core/LICENSE.txt` until #40). Put it on new files.
+- Built (#76): every Java file, main and test, begins with the block comment that the parent's Checkstyle rule `[CopyrightHeader]` (soliscode-parent 0.1.13) asks for, and a new file does too: `/*`, ` * Copyright 2025 Evan Bergstrom`, ` * SPDX-License-Identifier: Apache-2.0`, ` */`, then a blank line and the `package` line. The licence is `LICENSE.txt` at the root (`quant-core/LICENSE.txt` until #40). Until #76, 234 files carried the longer Apache 2.0 notice instead, which the rule does not accept; #76 replaced it.
 
 ## Imports
 

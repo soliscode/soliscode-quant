@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.time.calendar;
 
 import java.time.DayOfWeek;
@@ -8,8 +13,6 @@ import java.util.List;
 import java.util.Set;
 
 import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.time.adjust.DateAdjustment;
-import com.soliscode.quant.time.adjust.DateAdjustments;
 
 /**
  * This is the interface and common implementation for holiday calendars. Holiday calendars are used to determine
@@ -236,8 +239,9 @@ public interface Calendar {
     }
 
     /**
-     * Moves forward from a starting date a specified time period.
-     * <p>For example, to find a business date 6 months after the starting date, this method would be used
+     * Moves forward from a starting date a specified time period, without adjusting the result to a business day: it
+     * passes {@link NoDateAdjustment#INSTANCE} to {@link #moveForward(LocalDate, Period, DateAdjustment)}.
+     * <p>For example, to find the date 6 months after the starting date, not adjusted, this method would be used
      * like this:</p>
      * ```java
      *     Period period = Period.ofMonths(6);
@@ -245,10 +249,10 @@ public interface Calendar {
      * ```
      * @param date The starting date.
      * @param period The time period to move forward.
-     * @return The business day the specified number of time units after the start date.
+     * @return The date the period after the start date, not adjusted.
      */
     default LocalDate moveForward(final LocalDate date, final Period period) {
-        return moveForward(date, period, DateAdjustments.NONE);
+        return moveForward(date, period, NoDateAdjustment.INSTANCE);
     }
 
     /**

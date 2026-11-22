@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.schedule;
 
 import java.time.LocalDate;
@@ -13,10 +18,10 @@ import org.jspecify.annotations.Nullable;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.time.Frequency;
-import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
-import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.calendar.DateAdjustment;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
 import com.soliscode.quant.time.daycount.DayCount;
 
@@ -220,90 +225,7 @@ public class PeriodicSchedule implements Schedule {
             final Period period, final Calendar calendar, final DateAdjustment adjustment,
             final RollConvention roll, final StubConvention stub, final Optional<LocalDate> first,
             final Optional<LocalDate> last) {
-        final LocalDate regularStart = first.orElse(effective);
-        final LocalDate regularEnd = last.orElse(termination);
-        final boolean backward = stub.isBackward();
-        final LocalDate anchor = backward ? regularEnd : regularStart;
-        final LocalDate far = backward ? regularStart : regularEnd;
-        final boolean farIsExplicit = backward ? first.isPresent() : last.isPresent();
-        final int step = backward ? -1 : 1;
-        final RegularDates regular = new RegularDates(anchor, period, roll);
-
-        if (!regular.at(0).equals(anchor)) {
-            throw new IllegalArgumentException("rollConvention " + roll + " does not fall on "
-                + (backward ? "the end of the regular periods, " : "the start of the regular periods, ") + anchor);
-        }
-
-        // The regular dates from the anchor towards the far end, in the order they are generated.
-        final List<LocalDate> generated = new ArrayList<>();
-        generated.add(anchor);
-        long index = 0;
-        @Nullable LocalDate overshoot = null;
-        if (!anchor.equals(far)) {
-            while (true) {
-                index += step;
-                final LocalDate date = regular.at(index);
-                if (date.equals(far)) {
-                    generated.add(far);
-                    break;
-                }
-                if (backward ? date.isBefore(far) : date.isAfter(far)) {
-                    // The rolls in RollConventions only move a date later in its month, so with them this can hold
-                    // only going forward: the roll carried the date past a far end that is a whole number of
-                    // periods from the anchor.
-                    if (regular.unrolled(index).equals(far)) {
-                        generated.add(far);
-                    } else {
-                        overshoot = date;
-                    }
-                    break;
-                }
-                generated.add(date);
-            }
-        }
-
-        // The boundary dates in chronological order, and the stub left over, if any.
-        @Nullable SchedulePeriod implicitStub = null;
-        if (overshoot != null) {
-            if (!stub.allowsStub()) {
-                throw new IllegalArgumentException("the regular periods from " + regularStart + " to " + regularEnd
-                    + " are not a whole number of " + period + "; stubConvention is NONE");
-            }
-            implicitStub = implicitStub(generated, overshoot, far, backward, stub.isLong(), calendar, adjustment);
-        }
-        // An explicit far end off the grid: its stub is measured against one period from it (offGridReference).
-        final boolean farOffGrid = overshoot != null && farIsExplicit;
-        if (backward) {
-            Collections.reverse(generated);
-        }
-
-        final List<SchedulePeriod> result = new ArrayList<>();
-        final long firstIndex = backward ? index : 0;
-        final long lastIndex = backward ? 0 : index;
-        if (first.isPresent() && effective.isBefore(first.get())) {
-            final LocalDate refStart = backward && farOffGrid
-                ? offGridReference(first.get(), period, roll, -1) : regular.at(firstIndex - 1);
-            result.add(period(effective, first.get(), refStart, first.get(),
-                PeriodLength.basedOnStartDate(refStart, effective), calendar, adjustment));
-        }
-        if (implicitStub != null && backward) {
-            result.add(implicitStub);
-        }
-        for (int i = 0; i + 1 < generated.size(); i++) {
-            final LocalDate start = generated.get(i);
-            final LocalDate end = generated.get(i + 1);
-            result.add(period(start, end, start, end, PeriodLength.REGULAR, calendar, adjustment));
-        }
-        if (implicitStub != null && !backward) {
-            result.add(implicitStub);
-        }
-        if (last.isPresent() && last.get().isBefore(termination)) {
-            final LocalDate refEnd = !backward && farOffGrid
-                ? offGridReference(last.get(), period, roll, 1) : regular.at(lastIndex + 1);
-            result.add(period(last.get(), termination, last.get(), refEnd,
-                PeriodLength.basedOnEndDate(refEnd, termination), calendar, adjustment));
-        }
-        return result;
+        return new Generator(effective, termination, period, calendar, adjustment, roll, stub, first, last).periods();
     }
 
     /**
@@ -878,6 +800,153 @@ public class PeriodicSchedule implements Schedule {
          */
         public Optional<LocalDate> getLastRegularDate() {
             return lastRegularDateOption;
+        }
+    }
+
+    /**
+     * One generation of periods, by the steps in the class description: the regular dates from the anchor towards
+     * the far end, then the periods in chronological order. Mutable, and used once.
+     */
+    private static final class Generator {
+
+        private final LocalDate effective;
+        private final LocalDate termination;
+        private final Period period;
+        private final Calendar calendar;
+        private final DateAdjustment adjustment;
+        private final RollConvention roll;
+        private final StubConvention stub;
+        private final Optional<LocalDate> first;
+        private final Optional<LocalDate> last;
+        private final LocalDate regularStart;
+        private final LocalDate regularEnd;
+        private final boolean backward;
+        private final LocalDate anchor;
+        private final LocalDate far;
+        private final boolean farIsExplicit;
+        private final int step;
+        private final RegularDates regular;
+        /** The regular dates from the anchor towards the far end, in the order they are generated. */
+        private final List<LocalDate> generated = new ArrayList<>();
+        private long index;
+        private @Nullable LocalDate overshoot;
+
+        Generator(final LocalDate effectiveArg, final LocalDate terminationArg, final Period periodArg,
+                final Calendar calendarArg, final DateAdjustment adjustmentArg, final RollConvention rollArg,
+                final StubConvention stubArg, final Optional<LocalDate> firstArg, final Optional<LocalDate> lastArg) {
+            this.effective = effectiveArg;
+            this.termination = terminationArg;
+            this.period = periodArg;
+            this.calendar = calendarArg;
+            this.adjustment = adjustmentArg;
+            this.roll = rollArg;
+            this.stub = stubArg;
+            this.first = firstArg;
+            this.last = lastArg;
+            this.regularStart = firstArg.orElse(effectiveArg);
+            this.regularEnd = lastArg.orElse(terminationArg);
+            this.backward = stubArg.isBackward();
+            this.anchor = backward ? regularEnd : regularStart;
+            this.far = backward ? regularStart : regularEnd;
+            this.farIsExplicit = backward ? firstArg.isPresent() : lastArg.isPresent();
+            this.step = backward ? -1 : 1;
+            this.regular = new RegularDates(anchor, periodArg, rollArg);
+        }
+
+        /** Generates the periods, in order. */
+        List<SchedulePeriod> periods() {
+            if (!regular.at(0).equals(anchor)) {
+                throw new IllegalArgumentException("rollConvention " + roll + " does not fall on "
+                    + (backward ? "the end of the regular periods, " : "the start of the regular periods, ") + anchor);
+            }
+            walk();
+
+            // The boundary dates in chronological order, and the stub left over, if any.
+            final @Nullable SchedulePeriod implicitStub = leftOver();
+            // An explicit far end off the grid: its stub is measured against one period from it (offGridReference).
+            final boolean farOffGrid = overshoot != null && farIsExplicit;
+            if (backward) {
+                Collections.reverse(generated);
+            }
+
+            final List<SchedulePeriod> result = new ArrayList<>();
+            firstStub(result, farOffGrid);
+            if (implicitStub != null && backward) {
+                result.add(implicitStub);
+            }
+            for (int i = 0; i + 1 < generated.size(); i++) {
+                final LocalDate start = generated.get(i);
+                final LocalDate end = generated.get(i + 1);
+                result.add(period(start, end, start, end, PeriodLength.REGULAR, calendar, adjustment));
+            }
+            if (implicitStub != null && !backward) {
+                result.add(implicitStub);
+            }
+            lastStub(result, farOffGrid);
+            return result;
+        }
+
+        /** Generates the regular dates from the anchor towards the far end, and the date past it, if any. */
+        private void walk() {
+            generated.add(anchor);
+            if (anchor.equals(far)) {
+                return;
+            }
+            while (true) {
+                index += step;
+                final LocalDate date = regular.at(index);
+                if (date.equals(far)) {
+                    generated.add(far);
+                    return;
+                }
+                if (backward ? date.isBefore(far) : date.isAfter(far)) {
+                    // The rolls in RollConventions only move a date later in its month, so with them this can hold
+                    // only going forward: the roll carried the date past a far end that is a whole number of
+                    // periods from the anchor.
+                    if (regular.unrolled(index).equals(far)) {
+                        generated.add(far);
+                    } else {
+                        overshoot = date;
+                    }
+                    return;
+                }
+                generated.add(date);
+            }
+        }
+
+        /** The stub left over at the far end, if the regular dates overshot it. */
+        private @Nullable SchedulePeriod leftOver() {
+            final LocalDate past = overshoot;
+            if (past == null) {
+                return null;
+            }
+            if (!stub.allowsStub()) {
+                throw new IllegalArgumentException("the regular periods from " + regularStart + " to " + regularEnd
+                    + " are not a whole number of " + period + "; stubConvention is NONE");
+            }
+            return implicitStub(generated, past, far, backward, stub.isLong(), calendar, adjustment);
+        }
+
+        /** Adds the explicit stub before the first regular date, if there is one. */
+        private void firstStub(final List<SchedulePeriod> result, final boolean farOffGrid) {
+            if (first.isPresent() && effective.isBefore(first.get())) {
+                final long firstIndex = backward ? index : 0;
+                final LocalDate refStart = backward && farOffGrid
+                    ? offGridReference(first.get(), period, roll, -1) : regular.at(firstIndex - 1);
+                result.add(period(effective, first.get(), refStart, first.get(),
+                    PeriodLength.basedOnStartDate(refStart, effective), calendar, adjustment));
+            }
+        }
+
+        /** Adds the explicit stub after the last regular date, if there is one. */
+        private void lastStub(final List<SchedulePeriod> result, final boolean farOffGrid) {
+            if (last.isPresent() && last.get().isBefore(termination)) {
+                final long lastIndex = backward ? 0 : index;
+                final LocalDate refEnd = !backward && farOffGrid
+                    ? offGridReference(last.get(), period, roll, 1) : regular.at(lastIndex + 1);
+                result.add(period(last.get(), termination, last.get(), refEnd,
+                    PeriodLength.basedOnEndDate(refEnd, termination), calendar, adjustment));
+            }
         }
     }
 }

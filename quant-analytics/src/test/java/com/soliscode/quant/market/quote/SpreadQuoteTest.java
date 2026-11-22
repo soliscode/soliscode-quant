@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.market.quote;
 
 import java.time.LocalDate;
@@ -8,11 +13,11 @@ import org.junit.jupiter.api.Test;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.market.BondMarket;
-import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.model.Factor;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

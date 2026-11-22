@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.model.termstructure;
 
 import java.time.LocalDate;
@@ -5,13 +10,11 @@ import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.calc.CurveBootstrapCalculations;
-import com.soliscode.quant.calc.CurveBootstrapException;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
-import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.Curve;

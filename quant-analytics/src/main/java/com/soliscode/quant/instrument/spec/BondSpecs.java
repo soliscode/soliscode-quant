@@ -1,5 +1,12 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.instrument.spec;
 
+import com.soliscode.quant.instrument.DefaultFixedCouponBondSpec;
+import com.soliscode.quant.instrument.FixedCouponBondSpec;
 import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
 
 /// The bond specifications provided by the library.

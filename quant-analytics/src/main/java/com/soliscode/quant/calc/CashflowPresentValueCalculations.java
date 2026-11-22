@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
@@ -15,14 +20,14 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.InterestPayment;
 import com.soliscode.quant.cashflows.PrincipalPayment;
-import com.soliscode.quant.market.OptionConvention;
-import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.math.algebra.Algebra;
 import com.soliscode.quant.math.algebra.Algebras;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
 import com.soliscode.quant.option.ExerciseStrategy;
+import com.soliscode.quant.option.OptionConvention;
+import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.time.daycount.DayCount;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -322,7 +327,7 @@ public final class CashflowPresentValueCalculations {
         // The maturity stream's redemption: the last principal payment, else the schedule's last day, else the
         // settle date.
         final Optional<PrincipalPayment> finalRedemption = cashflows.finalRedemption();
-        LocalDate redemptionDate = finalRedemption
+        final LocalDate redemptionDate = finalRedemption
             .map(Cashflow::getDate)
             .orElseGet(() -> cashflows.maxDate().orElse(settleDate));
 
@@ -334,120 +339,25 @@ public final class CashflowPresentValueCalculations {
             return new PVAnalysis<>(zero, settleDate, 0.0, 0.0);
         }
 
-        // The notional outstanding before each remaining cashflow, from the principal payments that precede it in the
-        // order of their scheduled dates (#50).
-        final int size = remaining.size();
-        final int[] order = CashflowCalculations.scheduledOrder(remaining);
-        final double[] notionalBefore = new double[size];
-        double running = remaining.getOriginalNotional();
-        for (final int i : order) {
-            final Cashflow cf = remaining.get(i);
-            notionalBefore[i] = running;
-            if (cf.isPrincipal()) {
-                running -= cf.getNotionalAmount(scenario, running);
-            }
-        }
-        final double notionalAfterAll = running;
-
+        final Walk<N> walk = new Walk<>(algebra, zero, cashflows, remaining, settleDate, optionConvention, scenario,
+                discountFunction, finalPeriodDiscountFunction, discountTo, lifeDayCount);
         final LocalDate maturityKey = finalRedemption.map(Cashflow::getScheduledDate).orElse(redemptionDate);
-        BiFunction<LocalDate, LocalDate, N> mainDiscount = streamDiscount(cashflows, maturityKey, settleDate,
-                discountFunction, finalPeriodDiscountFunction);
-
-        final double originalNotional = cashflows.getOriginalNotional();
+        walk.mainDiscount = streamDiscount(cashflows, maturityKey, settleDate, discountFunction,
+                finalPeriodDiscountFunction);
+        walk.redemptionDate = redemptionDate;
         // No redemption is left when nothing remains (the class description of PVAnalysis#getRedemptionPrice).
-        double redemptionPrice = remaining.isEmpty() ? 0.0 : finalRedemption
-            .map(cf -> redemptionPrice(cf, scenario, originalNotional))
+        walk.redemptionPrice = remaining.isEmpty() ? 0.0 : finalRedemption
+            .map(cf -> redemptionPrice(cf, scenario, walk.originalNotional))
             .orElse(0.0);
-        N value = zero;
-        double lifeWeighted = 0.0;
-        double lifePrincipal = 0.0;
-        // Which remaining cashflows the value holds so far: a cashflow belongs to the streams by its scheduled date
-        // (T-0027), so a coupon scheduled before a redemption date and paid on or after it is common to both branches.
-        final boolean[] valued = new boolean[size];
 
         for (final EmbeddedOptionEval eval : Views.reverseList(evals)) {
-            final LocalDate exerciseDate = eval.getDate();
-
             // The continuation's cashflows scheduled from the exercise date on, the coupon on it among them.
-            for (int i = size - 1; i >= 0; i--) {
-                final Cashflow cf = remaining.get(i);
-                if (!valued[i] && !cf.getScheduledDate().isBefore(exerciseDate)) {
-                    value = algebra.add(value, algebra.multiply(
-                            mainDiscount.apply(settleDate, discountTo.apply(cf)),
-                            cf.getCashAmount(scenario, notionalBefore[i])));
-                    if (cf.isPrincipal()) {
-                        final double redeemed = cf.getNotionalAmount(scenario, notionalBefore[i]);
-                        lifeWeighted += redeemed * lifeDayCount.yearFraction(settleDate, cf.getDate());
-                        lifePrincipal += redeemed;
-                    }
-                    valued[i] = true;
-                }
-            }
-
-            final double notionalLeft = notionalAt(remaining, order, notionalBefore, exerciseDate, notionalAfterAll);
-            if (notionalLeft <= 0.0) {
-                continue;
-            }
-
-            final EmbeddedOption option = eval.getOption();
-            final ExerciseStrategy strategy = optionConvention.getStrategyForOption(option);
-            final BiFunction<LocalDate, LocalDate, N> exerciseDiscount = streamDiscount(cashflows, exerciseDate,
-                    settleDate, discountFunction, finalPeriodDiscountFunction);
-            final N exerciseFactor = exerciseDiscount.apply(settleDate, exerciseDate);
-            final double interestAtExercise = CashflowCalculations.interestAtRedemption(remaining, exerciseDate,
-                    notionalLeft, scenario);
-
-            // A certain redemption is exercised on its date under every convention (F-006 design section 3.5).
-            final double valueAtExercise = algebra.asDouble(value) / algebra.asDouble(exerciseFactor)
-                    - interestAtExercise;
-            if (!option.isCertain()
-                    && !option.isExercised(valueAtExercise, strategy, originalNotional, notionalLeft, scenario)) {
-                continue;
-            }
-
-            final Cashflow exerciseCashflow = option.getCashflowOnExercise(exerciseDate, strategy, originalNotional,
-                    notionalLeft, scenario);
-            final double redeemed = option.isFullRedemption() ? notionalLeft
-                    : exerciseCashflow.isPrincipal()
-                        ? Math.min(exerciseCashflow.getNotionalAmount(scenario, notionalLeft), notionalLeft) : 0.0;
-            final double share = redeemed / notionalLeft;
-            final double exercisePayment = exerciseCashflow.getCashAmount(scenario, notionalLeft)
-                    + share * interestAtExercise;
-            final N exerciseValue = algebra.multiply(exerciseFactor, exercisePayment);
-            final double years = lifeDayCount.yearFraction(settleDate, exerciseDate);
-
-            if (option.isFullRedemption()) {
-                value = exerciseValue;
-                mainDiscount = exerciseDiscount;
-                redemptionDate = exerciseCashflow.getDate();
-                redemptionPrice = exerciseCashflow.getCashAmount(scenario, notionalLeft) / notionalLeft
-                        * originalNotional;
-                lifeWeighted = redeemed * years;
-                lifePrincipal = redeemed;
-            } else {
-                value = algebra.add(algebra.multiply(value, 1.0 - share), exerciseValue);
-                lifeWeighted = lifeWeighted * (1.0 - share) + redeemed * years;
-                lifePrincipal = lifePrincipal * (1.0 - share) + redeemed;
-            }
+            walk.valueFrom(eval.getDate());
+            walk.exercise(eval);
         }
-
         // The cashflows scheduled before the first exercise date.
-        for (int i = size - 1; i >= 0; i--) {
-            if (valued[i]) {
-                continue;
-            }
-            final Cashflow cf = remaining.get(i);
-            value = algebra.add(value, algebra.multiply(mainDiscount.apply(settleDate, discountTo.apply(cf)),
-                    cf.getCashAmount(scenario, notionalBefore[i])));
-            if (cf.isPrincipal()) {
-                final double redeemed = cf.getNotionalAmount(scenario, notionalBefore[i]);
-                lifeWeighted += redeemed * lifeDayCount.yearFraction(settleDate, cf.getDate());
-                lifePrincipal += redeemed;
-            }
-        }
-
-        final double averageLife = lifePrincipal > 0.0 ? lifeWeighted / lifePrincipal : 0.0;
-        return new PVAnalysis<>(value, redemptionDate, redemptionPrice, averageLife);
+        walk.valueRest();
+        return walk.analysis();
     }
 
     /// The notional outstanding on a date: before the principal payments scheduled on it, after those scheduled
@@ -489,5 +399,161 @@ public final class CashflowPresentValueCalculations {
             }
         }
         return discountFunction;
+    }
+
+    /// The state of one walk: the value so far, its average life's sums, the stream it discounts with and its
+    /// redemption. Mutable, and used by one walk only.
+    private static final class Walk<N> {
+
+        private final Algebra<N> algebra;
+        private final CashflowSchedule cashflows;
+        private final CashflowSchedule remaining;
+        private final LocalDate settleDate;
+        private final OptionConvention optionConvention;
+        private final Scenario scenario;
+        private final BiFunction<LocalDate, LocalDate, N> discountFunction;
+        private final BiFunction<LocalDate, LocalDate, N> finalPeriodDiscountFunction;
+        private final Function<Cashflow, LocalDate> discountTo;
+        private final DayCount lifeDayCount;
+        private final double originalNotional;
+        private final int size;
+        private final int[] order;
+        // The notional outstanding before each remaining cashflow, from the principal payments that precede it in
+        // the order of their scheduled dates (#50).
+        private final double[] notionalBefore;
+        private final double notionalAfterAll;
+        // Which remaining cashflows the value holds so far: a cashflow belongs to the streams by its scheduled date
+        // (T-0027), so a coupon scheduled before a redemption date and paid on or after it is common to both
+        // branches.
+        private final boolean[] valued;
+        private BiFunction<LocalDate, LocalDate, N> mainDiscount;
+        private LocalDate redemptionDate;
+        private double redemptionPrice;
+        private N value;
+        private double lifeWeighted;
+        private double lifePrincipal;
+
+        Walk(final Algebra<N> algebraArg, final N zero, final CashflowSchedule cashflowsArg,
+                final CashflowSchedule remainingArg, final LocalDate settleDateArg,
+                final OptionConvention optionConventionArg, final Scenario scenarioArg,
+                final BiFunction<LocalDate, LocalDate, N> discountFunctionArg,
+                final BiFunction<LocalDate, LocalDate, N> finalPeriodDiscountFunctionArg,
+                final Function<Cashflow, LocalDate> discountToArg, final DayCount lifeDayCountArg) {
+            this.algebra = algebraArg;
+            this.cashflows = cashflowsArg;
+            this.remaining = remainingArg;
+            this.settleDate = settleDateArg;
+            this.optionConvention = optionConventionArg;
+            this.scenario = scenarioArg;
+            this.discountFunction = discountFunctionArg;
+            this.finalPeriodDiscountFunction = finalPeriodDiscountFunctionArg;
+            this.discountTo = discountToArg;
+            this.lifeDayCount = lifeDayCountArg;
+            this.originalNotional = cashflowsArg.getOriginalNotional();
+            this.size = remainingArg.size();
+            this.order = CashflowCalculations.scheduledOrder(remainingArg);
+            this.notionalBefore = new double[size];
+            double running = remainingArg.getOriginalNotional();
+            for (final int i : order) {
+                final Cashflow cf = remainingArg.get(i);
+                notionalBefore[i] = running;
+                if (cf.isPrincipal()) {
+                    running -= cf.getNotionalAmount(scenarioArg, running);
+                }
+            }
+            this.notionalAfterAll = running;
+            this.valued = new boolean[size];
+            this.mainDiscount = discountFunctionArg;
+            this.redemptionDate = settleDateArg;
+            this.value = zero;
+        }
+
+        /// Adds the cashflows not yet valued that are scheduled on or after a date, from the last.
+        void valueFrom(final LocalDate date) {
+            for (int i = size - 1; i >= 0; i--) {
+                if (!valued[i] && !remaining.get(i).getScheduledDate().isBefore(date)) {
+                    add(i);
+                }
+            }
+        }
+
+        /// Adds every cashflow not yet valued, from the last.
+        void valueRest() {
+            for (int i = size - 1; i >= 0; i--) {
+                if (!valued[i]) {
+                    add(i);
+                }
+            }
+        }
+
+        /// Exercises an option on its date where the convention, or its certainty, says so: the value so far, which
+        /// is the continuation's, is replaced by the exercise's, in full or in the share of the notional redeemed.
+        void exercise(final EmbeddedOptionEval eval) {
+            final LocalDate exerciseDate = eval.getDate();
+            final double notionalLeft = notionalAt(remaining, order, notionalBefore, exerciseDate, notionalAfterAll);
+            if (notionalLeft <= 0.0) {
+                return;
+            }
+
+            final EmbeddedOption option = eval.getOption();
+            final ExerciseStrategy strategy = optionConvention.getStrategyForOption(option);
+            final BiFunction<LocalDate, LocalDate, N> exerciseDiscount = streamDiscount(cashflows, exerciseDate,
+                    settleDate, discountFunction, finalPeriodDiscountFunction);
+            final N exerciseFactor = exerciseDiscount.apply(settleDate, exerciseDate);
+            final double interestAtExercise = CashflowCalculations.interestAtRedemption(remaining, exerciseDate,
+                    notionalLeft, scenario);
+
+            // A certain redemption is exercised on its date under every convention (F-006 design section 3.5).
+            final double valueAtExercise = algebra.asDouble(value) / algebra.asDouble(exerciseFactor)
+                    - interestAtExercise;
+            if (!option.isCertain()
+                    && !option.isExercised(valueAtExercise, strategy, originalNotional, notionalLeft, scenario)) {
+                return;
+            }
+
+            final Cashflow exerciseCashflow = option.getCashflowOnExercise(exerciseDate, strategy, originalNotional,
+                    notionalLeft, scenario);
+            final double redeemed = option.isFullRedemption() ? notionalLeft
+                    : exerciseCashflow.isPrincipal()
+                        ? Math.min(exerciseCashflow.getNotionalAmount(scenario, notionalLeft), notionalLeft) : 0.0;
+            final double share = redeemed / notionalLeft;
+            final double exercisePayment = exerciseCashflow.getCashAmount(scenario, notionalLeft)
+                    + share * interestAtExercise;
+            final N exerciseValue = algebra.multiply(exerciseFactor, exercisePayment);
+            final double years = lifeDayCount.yearFraction(settleDate, exerciseDate);
+
+            if (option.isFullRedemption()) {
+                value = exerciseValue;
+                mainDiscount = exerciseDiscount;
+                redemptionDate = exerciseCashflow.getDate();
+                redemptionPrice = exerciseCashflow.getCashAmount(scenario, notionalLeft) / notionalLeft
+                        * originalNotional;
+                lifeWeighted = redeemed * years;
+                lifePrincipal = redeemed;
+            } else {
+                value = algebra.add(algebra.multiply(value, 1.0 - share), exerciseValue);
+                lifeWeighted = lifeWeighted * (1.0 - share) + redeemed * years;
+                lifePrincipal = lifePrincipal * (1.0 - share) + redeemed;
+            }
+        }
+
+        /// The analysis of the value, its redemption and its average life.
+        PVAnalysis<N> analysis() {
+            final double averageLife = lifePrincipal > 0.0 ? lifeWeighted / lifePrincipal : 0.0;
+            return new PVAnalysis<>(value, redemptionDate, redemptionPrice, averageLife);
+        }
+
+        /// Adds a remaining cashflow, discounted on the main stream, to the value, and its principal to the life.
+        private void add(final int i) {
+            final Cashflow cf = remaining.get(i);
+            value = algebra.add(value, algebra.multiply(mainDiscount.apply(settleDate, discountTo.apply(cf)),
+                    cf.getCashAmount(scenario, notionalBefore[i])));
+            if (cf.isPrincipal()) {
+                final double redeemed = cf.getNotionalAmount(scenario, notionalBefore[i]);
+                lifeWeighted += redeemed * lifeDayCount.yearFraction(settleDate, cf.getDate());
+                lifePrincipal += redeemed;
+            }
+            valued[i] = true;
+        }
     }
 }

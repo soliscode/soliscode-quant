@@ -1,22 +1,23 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.option;
 
 import java.util.List;
 import java.util.Optional;
 
 import com.soliscode.common.core.builder.NestedAdder;
-import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.market.OptionConvention;
-import com.soliscode.quant.market.OptionConventions;
 
 /**
  * A mix-in lass to allow builder for bond classes to include support for embedded options.
  *
- * @param <B> The builder class for the {@code Bond} class.
- * @param <I> The bond class.
+ * @param <B> The builder class for the {@code Bond} class, or for another instrument with embedded options.
  * @author evanbergstrom
  * @since 1.0.0
  */
-public interface WithOptionsBuilder<B extends Bond.Builder<B, I>, I extends Bond> {
+public interface WithOptionsBuilder<B extends OptionHostBuilder> {
 
     /**
      * Creates a nested builder for an {@code EmbeddedFullCallOption}.

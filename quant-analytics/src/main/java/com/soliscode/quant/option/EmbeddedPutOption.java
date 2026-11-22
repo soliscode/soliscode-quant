@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.option;
 
 import java.time.LocalDate;
@@ -7,9 +12,7 @@ import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.builder.NestedAdder;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.option.style.OptionStyle;
 
 /**
  * This class models a embedded put option that when exercised fully redeems the instrument.
@@ -177,7 +180,7 @@ public class EmbeddedPutOption extends EmbeddedOption {
      *
      * @param <P> The instrument builder class.
      */
-    public static class Builder<P extends Bond.Builder<P, ?>>
+    public static class Builder<P extends OptionHostBuilder>
             extends EmbeddedOption.Builder<P, Builder<P>, EmbeddedPutOption> {
 
         private Optional<Double> priceOption = Optional.empty();

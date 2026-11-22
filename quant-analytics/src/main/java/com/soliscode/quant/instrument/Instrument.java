@@ -1,15 +1,21 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.Optional;
 
 import com.soliscode.quant.market.Market;
-import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.Quotable;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.time.calendar.Calendar;
-import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 /**
  * This is the common interface for all financial instruments.
@@ -18,7 +24,7 @@ import com.soliscode.quant.time.calendar.Calendars;
  * @author evanbergstrom
  * @since 1.0.0‚
  */
-public interface Instrument<M extends Market> {
+public interface Instrument<M extends Market> extends Quotable {
 
     /**
      * The market that the instrument is traded in. The {@code Market} object contains the
@@ -26,6 +32,7 @@ public interface Instrument<M extends Market> {
      * etc.)
      * @return The market for the instrument
      */
+    @Override
     M getMarket();
 
     /**

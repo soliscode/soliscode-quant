@@ -50,8 +50,10 @@ graph LR
 | `com.soliscode.quant.pricing` (new) | yes | `PricingEngine`, `PreparedInstrument`, `PricingContext` and its `Builder`, `Priceable`, `PricingTerms` and its `Builder`, `TimeMeasure` (sealed: `CouponPeriods(periodDates)`, or `DiscountBond(periodDates, zeroCouponConvention)`, each with the period dates that bound its final periods, possibly empty; `PricingTerms`' builder refuses one whose period dates are not strictly increasing, or a `DiscountBond` whose convention is not the market convention's, as R-03 says), `CashflowInstrument`, `Measure<T>` (sealed), `Measures`, `YieldKind` (`CONVENTION`, `TO_WORST`), `KeyRateDv01s`, `Analysis`, `MeasureNote`, `MeasureResult<T>` (sealed: `Value<T>`, `Error`), `MeasureErrorKind`, `MeasureException`, `Bumps`, `PricingCache` |
 | `com.soliscode.quant.pricing.model` (new) | yes | `ValuationModel`, `ModelValuation`, `ValuationRequest`, `SpreadKind`, `ModelSensitivity`, `ModelLives`, `DiscountingModel`, `LatticeModel`, `CurveShift` (sealed: `Parallel`, `KeyRate`) |
 | `com.soliscode.quant.pricing.internal` (new) | no | `CompiledCashflows`, `QuoteToPrice`, `AnalysisRun`, `IdentityKey`, the bounded cache's implementation |
-| `com.soliscode.quant.calc` | no (D-1) | The calculations as they are, public in a package that is not exported. `CurveBootstrapCalculations` and `CurveBootstrapException` move to `model.curve`, so the bootstrap stays a public choice (F-003 redesigns it) |
-| `com.soliscode.quant.math.solver` | yes | `SolverConfig` (with a method, section 12), `SolverMethod`, `SolverException`. The Newton solver class and the Brent wrapper move to `math` (D-5), which is not exported, so that `model.lattice` and `model.curve` reach them without depending on the engine. Built (#69): these types, and in `math` `NewtonRaphsonWithBisectionSolver`, `BrentRootSolver`, `RootSolvers` (which picks the method) and `DifferentiableFunction`; `math`'s not being exported is #75's |
+| `com.soliscode.quant.calc` | no (D-1) | The calculations as they are, public in a package that is not exported. `CurveBootstrapCalculations` and `CurveBootstrapException` move to `model.termstructure`, so the bootstrap stays a public choice (F-003 redesigns it). Built (#78): the two are in `model.termstructure`, not `model.curve` as this design first said, since the bootstrap uses bonds, quotes and markets, which `model.curve` is below (architecture.md section 3, knot 6) |
+| `com.soliscode.quant.math.solver` | yes | `SolverConfig` (with a method, section 12), `SolverMethod`, `SolverException`. The Newton solver class and the Brent wrapper move to `math` (D-5), which is not exported, so that `model.lattice` and `model.termstructure` (the curve bootstrap, #78) reach them without depending on the engine. Built (#69): these types, and in `math` `NewtonRaphsonWithBisectionSolver`, `BrentRootSolver`, `RootSolvers` (which picks the method) and `DifferentiableFunction`; `math`'s not being exported is #75's |
+
+Built (#78): the packages are layered (architecture.md section 3), and the engine's packages are to fit them. `pricing`, `pricing.model` and `pricing.internal` go between `calc` and `instrument`: `instrument` uses `pricing` for the facade, and the engine, which takes `Priceable` and `CashflowInstrument` and never a bond type, uses neither `instrument`, the specs nor `model.termstructure`.
 
 Every new package has a `package-info.java` and is `@NullMarked`. New files use `///` comments and carry the licence header. The new types follow the library's accessors: JavaBean getters (`getCurrency()`), as `java-conventions.md`, "Naming", asks of new code. The measures are records with no components but those R-10 names.
 
@@ -308,7 +310,7 @@ Analysis analyze(Quote quote, Set<? extends Measure<?>> measures, Scenario scena
 | `FloatingRateBond`'s `presentValueFrom…`, `priceFrom…`, `yieldFrom…` and `zSpreadFromPrice` given a `RatePath` | kept, each calling the facade with a scenario holding the rate path under the bond's index symbol, and the curve where given (D-10) |
 | `FloatingRateBond.priceAnalysisFromYield`, `priceAnalysisFromZSpread`, `yieldAnalysisFromPrice`, `zSpreadAnalysisFromPrice` | `analyzeFromYield`, `analyzeFromZSpread` and `analyzeFromPrice`, with the `RatePath` last before the measures (D-10) |
 | A quote whose market is not the bond's | still accepted: its market gives the symbols (R-09) |
-| `CurveBootstrapCalculations` in `calc` | the same class in `model.curve` |
+| `CurveBootstrapCalculations` in `calc` | the same class in `model.termstructure`. Built (#78); this design first said `model.curve` |
 | `NewtonRaphsonWithBisectionSolver`, `math`, `math.algebra` | not exported (D-5) |
 | Hipparchus `MathIllegalArgumentException` / `MathIllegalStateException` from a solve | `SolverException`. Built (#69) |
 
@@ -339,7 +341,7 @@ It stays free of Hipparchus types. F-006 D-8 ("the yield solver is not otherwise
 
 ### 12.3 The methods
 
-Both live in `math`, which is not exported (D-5), so that `model.lattice` and `model.curve` reach them without depending on the engine.
+Both live in `math`, which is not exported (D-5), so that `model.lattice` and `model.termstructure` (the curve bootstrap, #78) reach them without depending on the engine.
 
 - **`NEWTON_BISECTION`.** `rtsafe` (Press et al., section 9.4), on primitives:
   - It takes the Newton step when it lands inside the bracket and shrinks |f| by at least half, and bisects otherwise.
@@ -453,7 +455,7 @@ A refusal at the entry point (section 4) is thrown, not reported. Any other exce
 
 The breaks, which each implementing task records in `RELEASES.md` as it makes them:
 - **The methods that go.** `Bond`'s calculation methods other than R-33's, and the analysis types `BondAnalysis`, `YieldAnalysis`, `ZSpreadAnalysis` and `OASAnalysis` (section 11).
-- **Packages no longer exported:** `calc` (D-1), and `math` and `math.algebra` with the Newton solver class (D-5). `CurveBootstrapCalculations` and `CurveBootstrapException` move to `model.curve`.
+- **Packages no longer exported:** `calc` (D-1), and `math` and `math.algebra` with the Newton solver class (D-5). `CurveBootstrapCalculations` and `CurveBootstrapException` move to `model.termstructure` (#78).
 - **The option convention** goes from the bond: `withOptionConvention`, the builders' `setOptionConvention`, and `hasRateDependentOptions()` without its argument (R-07).
 - **Currency.** `Market.getCurrency()`, a `java.util.Currency`, is added, and a custom market's builder refuses to build without a currency (D-6). The predefined markets: USD for the four US bond markets. The default markets, `DEFAULT_MARKET` and `DEFAULT_BOND_MARKET`, also take USD, the one currency #23 allowed.
 - **Durations are normalized.** A duration is now −(1/PV)·dPV/dx where it was dPV/dx, and a convexity (1/PV)·d²PV/dx² where it was d²PV/dx² (R-17, R-18).

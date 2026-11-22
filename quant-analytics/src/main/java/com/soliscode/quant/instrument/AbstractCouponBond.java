@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
@@ -9,8 +14,8 @@ import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.time.Frequency;
-import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
+import com.soliscode.quant.time.calendar.DateAdjustment;
 import com.soliscode.quant.time.daycount.DayCount;
 
 /**

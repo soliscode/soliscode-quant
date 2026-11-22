@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.market.quote;
 
 import java.time.LocalDate;
@@ -5,9 +10,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.market.Market;
-import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.catalog.Markets;
 
 /**
  * Quote for an instrument on a market by price.
@@ -156,10 +160,10 @@ public final class PriceQuote extends AbstractQuote {
 
     /**
      * Creates a builder for an instance of {@link PriceQuote} for an instrument.
-     * @param instrument The instrument to build new quote for.
+     * @param instrument The instrument, or other {@link Quotable}, to build new quote for; the quote takes its market.
      * @return An instance of the builder.
      */
-    public static Builder builder(final Instrument<?> instrument) {
+    public static Builder builder(final Quotable instrument) {
         return new Builder()
             .setMarket(instrument.getMarket());
     }

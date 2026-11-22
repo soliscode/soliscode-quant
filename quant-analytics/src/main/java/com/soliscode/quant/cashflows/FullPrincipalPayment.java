@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.cashflows;
 
 import java.time.LocalDate;
@@ -5,8 +10,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Objects;
 
-import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 
 /**
  * Represent a full repayment of all outstanding principal for the instrument. The entire remaining principal

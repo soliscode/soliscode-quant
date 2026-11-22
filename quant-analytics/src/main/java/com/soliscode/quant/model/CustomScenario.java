@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.model;
 
 import java.util.Objects;
@@ -5,7 +10,6 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.common.collection.map.TypedHashMap;
-import com.soliscode.quant.market.Symbol;
 
 /**
  * Scenario class that allows the construction of a {@link Scenario} object by incrementally

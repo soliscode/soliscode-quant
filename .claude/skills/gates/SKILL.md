@@ -1,6 +1,6 @@
 ---
 name: gates
-description: Run the build and quality gates for what the current branch changed — the install gate (enforcer, licences, Checkstyle, compile with ErrorProne and NullAway, Javadoc) with its ErrorProne count, the touched modules' tests, and the full verify through scripts/verify.sh (every test, the coverage checks, Javadoc) — one Maven build at a time, and report green or the failures. Use before saying a task is done or before "commit and merge".
+description: Run the build and quality gates for what the current branch changed — the install gate (enforcer, licences, Checkstyle, compile with ErrorProne and NullAway, Javadoc) with its ErrorProne count, the touched modules' tests, and the full verify through scripts/verify.sh (every test, the architecture rules, the coverage checks, Javadoc) — one Maven build at a time, and report green or the failures. Use before saying a task is done or before "commit and merge".
 argument-hint: "[install | verify | <module>…]"
 ---
 
@@ -31,7 +31,7 @@ Checkstyle, Javadoc, ErrorProne, NullAway, the licence gate and the JaCoCo cover
    mvn -B -Djacoco.check.skip=true -DskipTests install > <log> 2>&1; echo "exit $?"
    grep -c 'errorprone.info' <log>    # ErrorProne findings print with this link and no [WARNING]: must be 0. -Werror stops at the first, so fix and re-run
 
-   # The full verify, from clean: Checkstyle, every test, the coverage checks, Javadoc.
+   # The full verify, from clean: Checkstyle, every test, the architecture rules, the coverage checks, Javadoc.
    # verify.sh writes its own log and, when green, the record release.sh needs.
    scripts/verify.sh > <log> 2>&1; echo "exit $?"
    tail -3 <log>; grep -E 'Tests run:.*Fail|BUILD|ERROR|Rule violated' "$(git rev-parse --git-common-dir)/soliscode/verify.log" | tail -20

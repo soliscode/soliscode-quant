@@ -1,17 +1,6 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 package com.soliscode.quant.instrument;
@@ -33,8 +22,7 @@ import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FloatingCoupon;
-import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
@@ -45,6 +33,7 @@ import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.ConstantRatePath;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.rate.FloatingRate;
 import com.soliscode.quant.rate.InterestRateBases;
@@ -217,6 +206,31 @@ class ZSpreadCurveAndScenarioTest {
                 .isCloseTo(handZSpread(MARKET_RATE, price), within(SPREAD_TOLERANCE));
         assertThat(bond.priceFromZSpread(Quote.ofZSpread(zSpread, TRADE, bond.getMarket()), scenario))
                 .isCloseTo(price, within(SOLVED_PRICE_TOLERANCE));
+    }
+
+    /// Each quote type with the hand price of the zero bond it gives: a price is itself; a yield, and a spread over
+    /// the 3% benchmark, discount at that yield on the curve's basis, Actual/Actual (ISDA) compounded semiannually;
+    /// a z-spread, and an OAS on a bond with no options, discount at the 4% curve plus the spread.
+    static Stream<Arguments> pricedQuotes() {
+        final ZeroCouponBond bond = zeroBond();
+        return Stream.of(
+                Arguments.of("price", Quote.ofPrice(handPrice(MARKET_RATE, SPREAD), TRADE, bond.getMarket()),
+                        handPrice(MARKET_RATE, SPREAD)),
+                Arguments.of("yield", Quote.ofYield(0.045, TRADE, bond.getMarket()), handPrice(0.045, 0.0)),
+                Arguments.of("spread", Quote.ofSpread(0.012, BENCHMARK, TRADE, bond.getMarket()),
+                        handPrice(BENCHMARK_RATE, 0.012)),
+                Arguments.of("z-spread", Quote.ofZSpread(SPREAD, TRADE, bond.getMarket()),
+                        handPrice(MARKET_RATE, SPREAD)),
+                Arguments.of("OAS", Quote.ofOAS(SPREAD, TRADE, bond.getMarket()), handPrice(MARKET_RATE, SPREAD)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pricedQuotes")
+    @DisplayName("every quote type's price analysis has the hand price of the quote")
+    void everyQuoteGivesAPriceAnalysis(final String name, final Quote quote, final double expectedPrice) {
+        final ZeroCouponBond bond = zeroBond();
+        assertThat(bond.priceAnalysisFromQuote(quote, scenario(bond)).getPrice())
+                .isCloseTo(expectedPrice, within(PRICE_TOLERANCE));
     }
 
     /// A yield or spread quote on another market than the bond's, settled on [#QUOTE_SETTLE] as the bond's quotes are.

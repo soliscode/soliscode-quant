@@ -1,9 +1,13 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.model;
 
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.common.collection.map.TypedHashMap;
-import com.soliscode.quant.market.Symbol;
 
 /**
  * A market scenario that is used to analyze instruments with uncertain cashflows and to use

@@ -1,8 +1,11 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.model;
 
 import java.util.NoSuchElementException;
-
-import com.soliscode.quant.market.Symbol;
 
 /**
  * Exception thrown when a calculation needs a market factor that is missing from the scenario, by

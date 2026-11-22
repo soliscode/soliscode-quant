@@ -1,12 +1,18 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.market;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.schedule.RollConventions;
 import com.soliscode.quant.time.adjust.DateAdjustments;
-import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

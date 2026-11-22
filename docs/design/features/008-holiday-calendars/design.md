@@ -4,6 +4,8 @@ How the code meets [requirements.md](requirements.md). Label `quant::F-008`. Eve
 
 ## 1. What existed before #62
 
+Since #77, `Calendars` is in `time.calendar.catalog`, and `DateAdjustment` and `NoDateAdjustment` are in `time.calendar` (architecture.md section 3); this design names them as they were.
+
 `time.calendar.Calendar` is the interface: `isHoliday(LocalDate)`, and default methods (`isBusinessDay`, `nextBusinessDate`, `plusBusinessDays`, `moveForward` and the rest) that go through it. `AbstractCalendar` decides `isHoliday` from its weekend days and its `Holiday`s, through an index of each year's observed dates, built from the holidays of that year and the years either side (a holiday of one year can be observed in the next). A `Holiday` has one date a year (`dateForYear`, `observedDateForYear`) and says whether it exists in a year (`existsInYear`). `Holidays` makes holidays from others (`startingIn`, `observedSundayToMonday`, `exceptIn`), `WesternHolidays` holds Good Friday and Easter Monday from a table of Easter dates for 1901 to 2199, and `calendar.us` holds the US federal holidays and the SIFMA and Federal Reserve calendars. `JointCalendar` is the union of calendars. Outside the Easter table, the Easter holidays do not exist, so SIFMA US answers without Good Friday there.
 
 ## 2. The years a calendar covers (R-06, R-07, R-09)

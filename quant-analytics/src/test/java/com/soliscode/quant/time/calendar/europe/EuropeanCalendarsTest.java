@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.time.calendar.europe;
 
 import java.time.LocalDate;
@@ -25,9 +15,9 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.quant.time.calendar.Calendar;
-import com.soliscode.quant.time.calendar.Calendars;
 import com.soliscode.quant.time.calendar.YearNotCoveredException;
 import com.soliscode.quant.time.calendar.YearRange;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 import com.soliscode.quant.time.daycount.Bus252DayCount;
 import com.soliscode.quant.time.daycount.DayCounts;
 

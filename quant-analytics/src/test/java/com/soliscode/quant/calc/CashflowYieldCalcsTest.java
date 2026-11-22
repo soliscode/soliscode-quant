@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
@@ -16,13 +21,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.market.OptionConvention;
-import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.algebra.Algebras;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
+import com.soliscode.quant.option.OptionConvention;
+import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;

@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
@@ -27,18 +17,18 @@ import com.soliscode.quant.calc.OASAnalysis;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.DefaultBondMarket;
 import com.soliscode.quant.market.Market;
-import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.market.Symbol;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.option.BermudanOptionStyle;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
-import com.soliscode.quant.option.style.BermudanOptionStyle;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;

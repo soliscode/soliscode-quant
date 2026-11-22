@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.schedule;
 
 import java.time.LocalDate;
@@ -5,8 +10,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
-import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.calendar.Calendar;
+import com.soliscode.quant.time.calendar.DateAdjustment;
 
 /**
  * A non-periodic schedule with a single period that ends at the termination date.

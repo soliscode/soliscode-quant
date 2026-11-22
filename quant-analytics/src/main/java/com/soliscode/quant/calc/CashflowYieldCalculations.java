@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
@@ -13,7 +18,6 @@ import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.DifferentiableFunction;
@@ -23,6 +27,7 @@ import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.InterestRateBasis;
 
 /**
@@ -798,11 +803,8 @@ public final class CashflowYieldCalculations {
             return OptionalDouble.empty();
         }
 
-        // The cashflows the walk keeps: the strict cut-off at settlement.
+        // The cashflows the walk keeps: the strict cut-off at settlement, not empty (requireCashflowRemaining).
         final CashflowSchedule kept = cashflows.remaining(settleDate, scenario);
-        if (kept.isEmpty()) {
-            return OptionalDouble.empty();
-        }
         final LocalDate payDate = discountTo.apply(kept.get(0));
         for (final Cashflow cf : kept) {
             if (!discountTo.apply(cf).isEqual(payDate)) {

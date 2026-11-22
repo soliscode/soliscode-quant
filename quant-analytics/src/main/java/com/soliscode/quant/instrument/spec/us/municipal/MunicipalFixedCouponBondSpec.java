@@ -1,9 +1,14 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.instrument.spec.us.municipal;
 
 import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.spec.FixedCouponBondSpec;
+import com.soliscode.quant.instrument.FixedCouponBondSpec;
 import com.soliscode.quant.market.BondMarket;
-import com.soliscode.quant.market.Markets;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.us.USMunicipalBondMarket;
 
 /**

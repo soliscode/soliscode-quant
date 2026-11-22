@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.time.calendar.us;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,7 +66,7 @@ class USHolidaysStartYearTest {
         assertThat(USHolidays.VETERANS_DAY.isHoliday(date.withMonth(11).withDayOfMonth(11)))
             .isEqualTo(date.getMonthValue() == 11);
         assertThat(USHolidays.VETERANS_DAY.existsInYear(1937)).isFalse();
-        assertThat(com.soliscode.quant.time.calendar.Calendars.US_FEDERAL_RESERVE.isHoliday(date)).isTrue();
+        assertThat(com.soliscode.quant.time.calendar.catalog.Calendars.US_FEDERAL_RESERVE.isHoliday(date)).isTrue();
     }
 
     /// Good Friday from the US Naval Observatory's Easter dates: Easter Sunday 2024-03-31, 2025-04-20, 2026-04-05,

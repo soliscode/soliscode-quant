@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.time.adjust;
 
 import java.time.LocalDate;
@@ -9,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 import static com.soliscode.quant.time.Dates.date;
 import static org.assertj.core.api.Assertions.assertThat;

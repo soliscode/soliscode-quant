@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.rate;
 
 import java.time.LocalDate;
@@ -5,7 +10,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.time.Dates;
 import com.soliscode.quant.time.Frequency;
 
@@ -122,7 +126,7 @@ public final class FloatingRate extends InterestRate {
     /// @return the average fixed rate.
     /// @throws NullPointerException if the `benchmarkRatePath`, `startDate`, or `endDate` are null.
 
-    public FixedRate toAverageFixedRate(final RatePath benchmarkRatePath, final LocalDate startDate,
+    public FixedRate toAverageFixedRate(final BenchmarkRates benchmarkRatePath, final LocalDate startDate,
             final LocalDate endDate) {
         double weightedTotalRate = 0.0;
         double totalWeight = 0.0;
@@ -152,7 +156,7 @@ public final class FloatingRate extends InterestRate {
     /// @param resetDate the reset date to calculate the rate for.
     /// @return the annual rate for the reset date.
 
-    public double getAnnualRate(final RatePath benchmarkRatePath, final LocalDate resetDate) {
+    public double getAnnualRate(final BenchmarkRates benchmarkRatePath, final LocalDate resetDate) {
         double rate = benchmarkRatePath.getAtDate(resetDate) + spread;
         if (rateCap.isPresent()) {
             rate = Math.min(rate, rateCap.get());

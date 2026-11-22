@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.time.calendar;
 
 import java.time.DayOfWeek;
@@ -26,7 +16,8 @@ import java.util.stream.Collectors;
 
 /// The union of holiday calendars: a date is a holiday if it is a holiday in any of them, and a business day only if
 /// it is a business day in all of them. A payment that must settle in two markets uses the union of their
-/// calendars. Make one with [Calendars#join(Calendar...)]. It covers the years all of its calendars cover, and for a
+/// calendars. Make one with [com.soliscode.quant.time.calendar.catalog.Calendars#join(Calendar...)], or with its
+/// constructor from a list. It covers the years all of its calendars cover, and for a
 /// date in any other year [#isHoliday(LocalDate)] throws [YearNotCoveredException] naming the joint calendar.
 ///
 /// Its weekend days and holidays are those of every calendar it joins, and its working weekend days those on which
@@ -57,7 +48,8 @@ public final class JointCalendar extends AbstractCalendar {
     ///
     /// @param calendarsArg the calendars to join, at least one, with at least one year all of them cover
     /// @throws IllegalArgumentException if no calendar is given, or the calendars share no year
-    JointCalendar(final List<? extends Calendar> calendarsArg) {
+    /// @throws NullPointerException     if the list is null or holds a null calendar
+    public JointCalendar(final List<? extends Calendar> calendarsArg) {
         this(flatten(calendarsArg));
     }
 

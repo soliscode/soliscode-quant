@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
@@ -24,18 +14,20 @@ import org.junit.jupiter.api.Test;
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
 import com.soliscode.quant.market.BondMarket;
-import com.soliscode.quant.market.Markets;
-import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.option.style.EuropeanOptionStyle;
+import com.soliscode.quant.option.EuropeanOptionStyle;
+import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -188,5 +180,43 @@ class OnePaymentYieldTest {
         assertEquals(0.50, CashflowYieldCalculations.yieldFromPrice(bond.getCashflows(), SETTLE.minusDays(1), SETTLE,
             price, bond.getYieldBasis(), List.of(), OptionConventions.ONLY_OPTIMAL_CALLS,
             PriceConvention.CLEAN_PRICE, Scenario.empty(), Cashflow::getDate), YIELD_TOLERANCE);
+    }
+
+    @Test
+    @DisplayName("options exercisable only on settlement or after the payment leave the closed form")
+    void optionsOutsideTheWalk() {
+        // Calls on the settlement date and after maturity are not in (settlement, maturity]: the price of 50%
+        // (fiftyPercent), outside the default solver's bounds, still gives the closed form.
+        final InterestAtMaturityBond bond = note();
+        final List<EmbeddedOption> calls = List.of(
+            new EmbeddedFullCallOption(100.0, new EuropeanOptionStyle(SETTLE, 0), false),
+            new EmbeddedFullCallOption(100.0, new EuropeanOptionStyle(MATURITY.plusMonths(1), 0), false));
+        assertEquals(0.50, CashflowYieldCalculations.yieldFromPrice(bond.getCashflows(), SETTLE.minusDays(1), SETTLE,
+            81.04754633908808, bond.getYieldBasis(), calls, OptionConventions.ALL_OPTIMAL,
+            PriceConvention.CLEAN_PRICE, Scenario.empty(), Cashflow::getDate), YIELD_TOLERANCE);
+    }
+
+    @Test
+    @DisplayName("a payment outside any coupon period is discounted on the yield basis, in closed form")
+    void principalOnly() {
+        // One principal payment of 100 on 15 January 2027, no coupon: no final coupon period holds settlement, so
+        // the payment is discounted on the yield basis, Actual/365 Fixed compounded semiannually, t = 184/365. At
+        // 50%, the price is 100 / 1.25^(2 * 184/365) = 79.8534099414308449789...
+        final CashflowSchedule principal = CashflowSchedule.of(List.of(new FullPrincipalPayment(MATURITY)), 100.0);
+        assertEquals(0.50, CashflowYieldCalculations.yieldFromPrice(principal, SETTLE.minusDays(1), SETTLE,
+            79.85340994143084, note().getYieldBasis(), List.of(), OptionConventions.ONLY_OPTIMAL_CALLS,
+            PriceConvention.DIRTY_PRICE, Scenario.empty(), Cashflow::getDate), YIELD_TOLERANCE);
+    }
+
+    @Test
+    @DisplayName("a payment of nothing has no closed form, and the solver finds no bracket")
+    void paymentOfNothing() {
+        // The principal of a schedule with no notional pays 0: neither discount function carries an amount, so
+        // there is no closed form, and the present value, 0 at every yield, never reaches the price.
+        final CashflowSchedule nothing = CashflowSchedule.of(List.of(new FullPrincipalPayment(MATURITY)), 0.0);
+        assertThatThrownBy(() -> CashflowYieldCalculations.yieldFromPrice(nothing, SETTLE.minusDays(1), SETTLE,
+            90.0, note().getYieldBasis(), List.of(), OptionConventions.ONLY_OPTIMAL_CALLS,
+            PriceConvention.DIRTY_PRICE, Scenario.empty(), Cashflow::getDate))
+            .satisfies(SolverFailures::notBracketing);
     }
 }

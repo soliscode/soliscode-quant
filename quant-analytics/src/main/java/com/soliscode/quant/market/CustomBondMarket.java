@@ -1,20 +1,28 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.market;
 
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.soliscode.quant.option.OptionConvention;
+import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.schedule.RollConventions;
-import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
-import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.calendar.DateAdjustment;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 /**
- * Used to define a bond market object that is not already defined in the class {@link Markets}.
+ * Used to define a bond market object that is not already defined in the class
+ * {@link com.soliscode.quant.market.catalog.Markets Markets}.
  *
  * @author EvanBergstrom
  * @since 1.0.0
@@ -135,7 +143,7 @@ public class CustomBondMarket extends AbstractBondMarket {
 
     /**
      * Builder for {@code CustomBondMarket} objects. This builder should be used when a bond market
-     * is required that is not already defined in the class {@link Markets}.
+     * is required that is not already defined in the class {@link com.soliscode.quant.market.catalog.Markets Markets}.
      */
     public static class Builder implements com.soliscode.common.core.builder.Builder<Builder, CustomBondMarket> {
 

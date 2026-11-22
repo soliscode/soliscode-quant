@@ -1,7 +1,15 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.time.adjust;
 
 import java.util.Collection;
 import java.util.List;
+
+import com.soliscode.quant.time.calendar.DateAdjustment;
+import com.soliscode.quant.time.calendar.NoDateAdjustment;
 
 /**
  * This class contains all the most common date adjustment methodologies for
@@ -17,7 +25,7 @@ public final class DateAdjustments {
      * provided calendar.
      * @see NoDateAdjustment
      */
-    public static final DateAdjustment NONE = new NoDateAdjustment();
+    public static final DateAdjustment NONE = NoDateAdjustment.INSTANCE;
 
     /**
      * Will always return the next business date after the payment date provided.

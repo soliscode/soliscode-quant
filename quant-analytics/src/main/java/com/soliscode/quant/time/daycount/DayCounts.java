@@ -1,8 +1,13 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.time.daycount;
 
 import java.util.List;
 
-import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 /**
  *  A set of day counter instances that implement the various day count conventions used for

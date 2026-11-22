@@ -1,10 +1,15 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.cashflows;
 
 import java.time.LocalDate;
 import java.util.Collection;
 
-import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 
 /**
  * This is the base interface for all cashflow classes.

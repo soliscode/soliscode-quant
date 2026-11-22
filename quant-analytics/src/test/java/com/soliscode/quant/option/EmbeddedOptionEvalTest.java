@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.option;
 
 import java.time.LocalDate;
@@ -18,9 +23,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.quant.TestDataUtils;
-import com.soliscode.quant.option.style.AmericanOptionStyle;
-import com.soliscode.quant.option.style.EuropeanOptionStyle;
-import com.soliscode.quant.option.style.OptionStyle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;

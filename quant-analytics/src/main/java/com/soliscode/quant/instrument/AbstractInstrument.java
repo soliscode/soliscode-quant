@@ -1,9 +1,13 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.instrument;
 
 import java.util.Optional;
 
 import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.instrument.spec.InstrumentSpec;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.time.calendar.Calendar;
 

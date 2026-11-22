@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.time.daycount;
 
 import java.time.LocalDate;
@@ -32,8 +22,8 @@ import com.soliscode.quant.time.calendar.Calendar;
 /// date up to and excluding the end date". The reference period plays no part.
 ///
 /// The calendar decides which days are business days. [DayCounts#BUS_252] uses the Brazilian national calendar,
-/// [com.soliscode.quant.time.calendar.Calendars#BRAZIL], whose holidays are ANBIMA's; [#withCalendar(Calendar)] gives
-/// the day count over another calendar. A date outside the calendar's years
+/// [com.soliscode.quant.time.calendar.catalog.Calendars#BRAZIL], whose holidays are ANBIMA's;
+/// [#withCalendar(Calendar)] gives the day count over another calendar. A date outside the calendar's years
 /// ([Calendar#getCoveredYears()]) throws [com.soliscode.quant.time.calendar.YearNotCoveredException], from
 /// `daysBetween` and from `addYearFraction` when it measures a date outside them.
 ///

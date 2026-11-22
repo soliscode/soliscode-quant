@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.option;
 
 import java.time.LocalDate;
@@ -6,13 +11,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import com.soliscode.quant.market.OptionConvention;
-import com.soliscode.quant.market.OptionConventions;
-import com.soliscode.quant.option.style.AmericanOptionStyle;
-import com.soliscode.quant.option.style.BermudanOptionStyle;
-import com.soliscode.quant.option.style.EuropeanOptionStyle;
-import com.soliscode.quant.option.style.OptionStyle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

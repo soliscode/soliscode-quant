@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.option;
 
 import java.time.LocalDate;
@@ -13,16 +18,8 @@ import com.soliscode.common.core.builder.NestedAdder;
 import com.soliscode.common.core.builder.NestedBuilder;
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.market.BondMarket;
-import com.soliscode.quant.market.OptionConvention;
-import com.soliscode.quant.market.OptionConventions;
-import com.soliscode.quant.market.Symbol;
 import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.option.style.AmericanOptionStyle;
-import com.soliscode.quant.option.style.BermudanOptionStyle;
-import com.soliscode.quant.option.style.EuropeanOptionStyle;
-import com.soliscode.quant.option.style.OptionStyle;
+import com.soliscode.quant.model.Symbol;
 
 /**
  * <p>
@@ -327,7 +324,7 @@ public abstract class EmbeddedOption {
      * @param <C> The instrument class that is created by this builder.
      * @see com.soliscode.common.core.builder.Builder
      */
-    public abstract static class Builder<P extends Bond.Builder<P, ?>,
+    public abstract static class Builder<P extends OptionHostBuilder,
                                          B extends Builder<P, B, C>,
                                          C extends EmbeddedOption>
             extends NestedBuilder<P, B, C> {
@@ -392,12 +389,15 @@ public abstract class EmbeddedOption {
         }
 
         /**
-         * Gets the market that has been set into the parent builder, if any.
+         * Gets the default call notice days of the parent builder: those of its market, or of the default bond
+         * market when none has been set. An exercise style given no notice days takes these. Since #78 this
+         * replaces {@code getMarket()}: the market of a bond's builder is read from the parent,
+         * {@code getAdder().getParent().getMarket()}.
          *
-         * @return An `Optional` containing the market if it has been set, or `Optional.empty()` if it has not.
+         * @return The parent's default call notice days ({@link OptionHostBuilder#getDefaultCallNoticeDays()}).
          */
-        public Optional<BondMarket> getMarket() {
-            return getAdder().getParent().getMarket();
+        public int getDefaultCallNoticeDays() {
+            return getAdder().getParent().getDefaultCallNoticeDays();
         }
 
         /**

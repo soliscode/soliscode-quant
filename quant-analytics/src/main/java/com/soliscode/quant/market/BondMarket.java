@@ -1,21 +1,29 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.market;
 
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.soliscode.quant.option.OptionConvention;
+import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.schedule.RollConventions;
-import com.soliscode.quant.time.adjust.DateAdjustment;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
-import com.soliscode.quant.time.calendar.Calendars;
+import com.soliscode.quant.time.calendar.DateAdjustment;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 /**
  * Contains the conventions and default values for a bond market. The predefined `BondMarket` instances can be
- * found in the utility class {@link Markets}. Additional markets can be defined by subclassing the `BondMarket`
+ * found in the utility class {@link com.soliscode.quant.market.catalog.Markets Markets}. Additional markets can be
+ * defined by subclassing the `BondMarket`
  * interface.
  * <p>
  * Instances of the `BondMarket` interface can be used to set all the default values for a market into an
@@ -39,7 +47,7 @@ import com.soliscode.quant.time.calendar.Calendars;
  *
  * @author evanbergstrom
  * @since 1.0.0
- * @see Markets
+ * @see com.soliscode.quant.market.catalog.Markets
  */
 public interface BondMarket extends Market {
 

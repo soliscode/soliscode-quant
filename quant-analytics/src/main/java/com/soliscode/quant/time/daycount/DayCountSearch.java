@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.time.daycount;
 
 import java.time.DateTimeException;
@@ -56,78 +46,10 @@ final class DayCountSearch {
         if (yearFraction == 0.0) {
             return requireMeasurable(dayCount, date, yearFraction);
         }
-        final int sign = yearFraction > 0 ? 1 : -1;
-        final double target = Math.abs(yearFraction);
-
-        final LocalDate bound = sign > 0 ? lastMeasurable(dayCount) : firstMeasurable(dayCount);
-        final long available = Math.max(0, sign > 0
-            ? ChronoUnit.DAYS.between(date, bound) : ChronoUnit.DAYS.between(bound, date));
-        // Bracket: |f(lo)| < sought <= |f(hi)|, where lo and hi count days away from the date, never past the dates
-        // the day count can measure (a calendar's years), or the end of LocalDate's range.
-        long lo = 0;
-        long hi = 1;
-        // The year fraction the bisection looks for: the target, or the bound's when that is the nearest it can reach.
-        double sought = target;
-        while (true) {
-            if (hi >= available) {
-                hi = available;
-                final double atBound = measure(dayCount, date, sign, hi, yearFraction);
-                if (atBound < target) {
-                    if (!bound.equals(sign > 0 ? LocalDate.MAX : LocalDate.MIN)) {
-                        // The answer is within the bound when the target is within half a day's step of the bound's
-                        // year fraction: the search goes on, and the days checked below pick the nearest, the fewest
-                        // days on a tie. Otherwise the answer lies past the bound.
-                        if (target - atBound <= largestDayStep(dayCount) / 2 + TIE_ULPS * Math.ulp(target)) {
-                            // The nearest date is then the first to reach the bound's year fraction: holidays before
-                            // the bound (1 to 30 January of a calendar's first year) measure the same from each day,
-                            // and a bisection against the target, past them all, would not find the first of them.
-                            sought = atBound;
-                            lo = 0;
-                            if (measure(dayCount, date, sign, 0, yearFraction) >= sought) {
-                                hi = 0;
-                            }
-                            break;
-                        }
-                        // A day past the bound asks the day count about a date it cannot measure, so that its
-                        // calendar throws YearNotCoveredException, which names the years it covers.
-                        measure(dayCount, date, sign, available + 1, yearFraction);
-                        throw new IllegalArgumentException("yearFraction reaches past the dates " + dayCount
-                            + " can measure: " + yearFraction);
-                    }
-                    throw new IllegalArgumentException("yearFraction reaches past the range of LocalDate: "
-                        + yearFraction);
-                }
-                break;
-            }
-            if (measure(dayCount, date, sign, hi, yearFraction) >= target) {
-                break;
-            }
-            lo = hi;
-            hi *= 2;
-        }
-        while (hi - lo > 1) {
-            final long mid = lo + (hi - lo) / 2;
-            if (measure(dayCount, date, sign, mid, yearFraction) < sought) {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-        // A year fraction can step back by a day's worth where its denominator changes (Actual/365L at a leap
-        // year), so the days either side of the crossing are checked too: the nearest wins, the fewest days on a tie.
-        final long neighbours = NEIGHBOURS + hi / DAYS_PER_EXTRA_NEIGHBOUR;
-        long best = hi;
-        double bestError = Math.abs(measure(dayCount, date, sign, hi, yearFraction) - target);
-        final long last = Math.min(hi + neighbours, available);
-        for (long days = Math.max(0, lo - neighbours); days <= last; days++) {
-            final double error = Math.abs(measure(dayCount, date, sign, days, yearFraction) - target);
-            final boolean tie = Math.abs(error - bestError) <= TIE_ULPS * Math.ulp(target);
-            if ((error < bestError && !tie) || (tie && days < best)) {
-                best = days;
-                bestError = error;
-            }
-        }
-        return requireMeasurable(dayCount, date.plusDays(sign * best), yearFraction);
+        final Search search = new Search(dayCount, date, yearFraction);
+        search.bracket();
+        search.bisect();
+        return requireMeasurable(dayCount, date.plusDays(search.sign * search.nearest()), yearFraction);
     }
 
     /// Returns the answer if it is a date the day count can measure from, which a calendar's years bound: from the
@@ -165,6 +87,118 @@ final class DayCountSearch {
         } catch (final DateTimeException | ArithmeticException e) {
             throw new IllegalArgumentException("yearFraction reaches past the range of LocalDate: " + yearFraction,
                 e);
+        }
+    }
+
+    /// One search: the bracket `lo` and `hi`, counted in days away from the date, and the year fraction it looks for.
+    private static final class Search {
+
+        private final DayCount dayCount;
+        private final LocalDate date;
+        private final double yearFraction;
+        private final int sign;
+        private final double target;
+        private final LocalDate bound;
+        private final long available;
+        // Bracket: |f(lo)| < sought <= |f(hi)|, where lo and hi count days away from the date, never past the dates
+        // the day count can measure (a calendar's years), or the end of LocalDate's range.
+        private long lo;
+        private long hi = 1;
+        // The year fraction the bisection looks for: the target, or the bound's when that is the nearest it can reach.
+        private double sought;
+
+        Search(final DayCount dayCountArg, final LocalDate dateArg, final double yearFractionArg) {
+            this.dayCount = dayCountArg;
+            this.date = dateArg;
+            this.yearFraction = yearFractionArg;
+            this.sign = yearFractionArg > 0 ? 1 : -1;
+            this.target = Math.abs(yearFractionArg);
+            this.bound = sign > 0 ? lastMeasurable(dayCountArg) : firstMeasurable(dayCountArg);
+            this.available = Math.max(0, sign > 0
+                ? ChronoUnit.DAYS.between(dateArg, bound) : ChronoUnit.DAYS.between(bound, dateArg));
+            this.sought = target;
+        }
+
+        /// Doubles `hi` until it reaches the target, or the bound.
+        void bracket() {
+            while (true) {
+                if (hi >= available) {
+                    hi = available;
+                    atBound();
+                    return;
+                }
+                if (at(hi) >= target) {
+                    return;
+                }
+                lo = hi;
+                hi *= 2;
+            }
+        }
+
+        /// Settles the bracket at the bound, which the target lies beyond or within half a day's step of.
+        private void atBound() {
+            final double atBound = at(hi);
+            // Not `atBound >= target`: a NaN at the bound goes on to the bisection, as it did before the split.
+            if (!(atBound < target)) {
+                return;
+            }
+            if (bound.equals(sign > 0 ? LocalDate.MAX : LocalDate.MIN)) {
+                throw new IllegalArgumentException("yearFraction reaches past the range of LocalDate: "
+                    + yearFraction);
+            }
+            // The answer is within the bound when the target is within half a day's step of the bound's year
+            // fraction: the search goes on, and the days checked below pick the nearest, the fewest days on a tie.
+            // Otherwise the answer lies past the bound.
+            if (target - atBound > largestDayStep(dayCount) / 2 + TIE_ULPS * Math.ulp(target)) {
+                // A day past the bound asks the day count about a date it cannot measure, so that its calendar
+                // throws YearNotCoveredException, which names the years it covers.
+                at(available + 1);
+                throw new IllegalArgumentException("yearFraction reaches past the dates " + dayCount
+                    + " can measure: " + yearFraction);
+            }
+            // The nearest date is then the first to reach the bound's year fraction: holidays before the bound (1 to
+            // 30 January of a calendar's first year) measure the same from each day, and a bisection against the
+            // target, past them all, would not find the first of them.
+            sought = atBound;
+            lo = 0;
+            if (at(0) >= sought) {
+                hi = 0;
+            }
+        }
+
+        /// Narrows the bracket to two adjacent days.
+        void bisect() {
+            while (hi - lo > 1) {
+                final long mid = lo + (hi - lo) / 2;
+                if (at(mid) < sought) {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+        }
+
+        /// Returns the days to the nearest date. A year fraction can step back by a day's worth where its
+        /// denominator changes (Actual/365L at a leap year), so the days either side of the crossing are checked
+        /// too: the nearest wins, the fewest days on a tie.
+        long nearest() {
+            final long neighbours = NEIGHBOURS + hi / DAYS_PER_EXTRA_NEIGHBOUR;
+            long best = hi;
+            double bestError = Math.abs(at(hi) - target);
+            final long last = Math.min(hi + neighbours, available);
+            for (long days = Math.max(0, lo - neighbours); days <= last; days++) {
+                final double error = Math.abs(at(days) - target);
+                final boolean tie = Math.abs(error - bestError) <= TIE_ULPS * Math.ulp(target);
+                if ((error < bestError && !tie) || (tie && days < best)) {
+                    best = days;
+                    bestError = error;
+                }
+            }
+            return best;
+        }
+
+        private double at(final long days) {
+            return measure(dayCount, date, sign, days, yearFraction);
         }
     }
 }

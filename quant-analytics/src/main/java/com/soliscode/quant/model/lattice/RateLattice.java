@@ -1,3 +1,8 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.soliscode.quant.model.lattice;
 
 import java.time.LocalDate;
@@ -245,14 +250,7 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
     /** Brackets the level's central rate and solves for it (F-007 design section 3, "The bracket", "The solver"). */
     private static double solveLevel(final LevelFunction function, final double forward, final int k,
             final LocalDate date, final LocalDate targetDate, final double target) {
-        // A start inside the domain: the forward rate, halved toward 0 until it is inside. 0 always is.
-        double start = forward;
-        for (int i = 0; i < MAX_BRACKET_STEPS && !function.inDomain(start); i++) {
-            start /= 2.0;
-        }
-        if (!function.inDomain(start)) {
-            start = 0.0;
-        }
+        final double start = domainStart(function, forward);
         final double atStart = function.value(start);
         if (Double.isNaN(atStart)) {
             throw new LatticeCalibrationException(k, date, targetDate, target,
@@ -277,14 +275,23 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
         }
     }
 
+    /** A start inside the domain: the forward rate, halved toward 0 until it is inside. 0 always is. */
+    private static double domainStart(final LevelFunction function, final double forward) {
+        double start = forward;
+        for (int i = 0; i < MAX_BRACKET_STEPS && !function.inDomain(start); i++) {
+            start /= 2.0;
+        }
+        return function.inDomain(start) ? start : 0.0;
+    }
+
     /**
      * Searches from the start in a direction for the other end of the bracket, where f has the opposite sign: the
      * width doubles while f keeps its sign. Once a point leaves the domain, the search bisects between it and the
      * last point inside, so that it approaches the domain's bound from inside, where f tends to +&infin; at the lower
      * end. At an upper end (simple discounting) f need not change sign, and the search then fails (F-007 design
-     * section 3).
+     * section 3). Package-private for its test.
      */
-    private static double searchEnd(final LevelFunction function, final double start, final double direction,
+    static double searchEnd(final LevelFunction function, final double start, final double direction,
             final int k, final LocalDate date, final LocalDate targetDate, final double target) {
         final double startSign = Math.signum(function.value(start));
         double inside = start;
@@ -322,9 +329,10 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
 
     /**
      * The level's function of its central rate x: the sum over its nodes of the state price times the one-step
-     * discount factor at x times the node's factor, less the target.
+     * discount factor at x times the node's factor, less the target. Package-private for the test of
+     * searchEnd.
      */
-    private static final class LevelFunction extends DerivativeStructureFunction {
+    static final class LevelFunction extends DerivativeStructureFunction {
 
         private final InterestRateBasis basis;
         private final double[] statePrices;

@@ -1,18 +1,8 @@
 /*
- * Copyright 2026 Evan Bergstrom
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
  */
+
 package com.soliscode.quant.math;
 
 import java.util.Objects;
@@ -91,10 +81,7 @@ public final class NewtonRaphsonWithBisectionSolver {
         if (!(min < max)) {
             throw new IllegalArgumentException("min must be below max: [" + min + ", " + max + "]");
         }
-        final double accuracy = config.getAccuracy();
-        final double functionAccuracy = config.getFunctionAccuracy();
         final int maxEvals = config.getMaxEvals();
-
         int evaluations = 0;
         requireEvaluation(variable, min, max, evaluations, maxEvals);
         final double yMin = atBound(variable, function.value(min), min, max, ++evaluations);
@@ -107,28 +94,35 @@ public final class NewtonRaphsonWithBisectionSolver {
             return max;
         }
         // Signs are compared, not multiplied: a product of two tiny values can underflow to zero.
-        final boolean negativeAtMin = yMin < 0.0;
-        if (negativeAtMin == (yMax < 0.0)) {
+        if ((yMin < 0.0) == (yMax < 0.0)) {
             throw new SolverException(Reason.NO_BRACKET, variable, min, max, evaluations,
                     "f(" + min + ") = " + yMin + " and f(" + max + ") = " + yMax + " have the same sign");
         }
 
-        // The ends may already locate the root, the interval being no wider than the accuracy: the one with the
-        // smaller residual is tried first.
-        final boolean minFirst = Math.abs(yMin) <= Math.abs(yMax);
-        final double first = minFirst ? min : max;
-        final double second = minFirst ? max : min;
-        if (Convergence.accepted(first, Double.NaN, minFirst ? yMin : yMax, min, max, accuracy, functionAccuracy)) {
-            return first;
+        // The ends may already locate the root, the interval being no wider than the accuracy.
+        final double end = Convergence.acceptedEnd(min, yMin, max, yMax, config.getAccuracy(),
+                config.getFunctionAccuracy());
+        if (!Double.isNaN(end)) {
+            return end;
         }
-        if (Convergence.accepted(second, Double.NaN, minFirst ? yMax : yMin, min, max, accuracy, functionAccuracy)) {
-            return second;
-        }
+        return iterate(variable, function, config, evaluations, min, yMin, max, yMax,
+                Convergence.start(start, min, max));
+    }
+
+    /// The iteration from a first point inside a bracket whose ends have opposite signs and are not accepted.
+    private static double iterate(final String variable, final DifferentiableFunction function,
+            final SolverConfig config, final int endEvaluations, final double min, final double yMin,
+            final double max, final double yMax, final double first) {
+        final double accuracy = config.getAccuracy();
+        final double functionAccuracy = config.getFunctionAccuracy();
+        final int maxEvals = config.getMaxEvals();
+        final boolean negativeAtMin = yMin < 0.0;
+        int evaluations = endEvaluations;
         double lower = min;
         double upper = max;
         double atLower = yMin;
         double atUpper = yMax;
-        double x = start > min && start < max ? start : Convergence.midpoint(min, max);
+        double x = first;
         double previous = Double.NaN;
         double previousResidual = Double.POSITIVE_INFINITY;
         final double[] derivative = new double[1];
@@ -154,25 +148,31 @@ public final class NewtonRaphsonWithBisectionSolver {
             if (Convergence.accepted(x, previous, value, lower, upper, accuracy, functionAccuracy)) {
                 return x;
             }
-            // Once the bracket is within the accuracy it locates its other end too, evaluated before it shrank.
-            final double other = x == lower ? upper : lower;
-            final double atOther = x == lower ? atUpper : atLower;
-            if (Convergence.accepted(other, Double.NaN, atOther, lower, upper, accuracy, functionAccuracy)) {
+            // Once the bracket is within the accuracy it locates its other end too, evaluated before it shrank. x, one
+            // of the two ends, was not accepted with its step tested, so it is not accepted without it either.
+            final double other = Convergence.firstAccepted(lower, atLower, upper, atUpper, lower, upper, accuracy,
+                    functionAccuracy);
+            if (!Double.isNaN(other)) {
                 return other;
             }
 
             final double residual = Math.abs(value);
-            final double slope = derivative[0];
-            final double newton = x - value / slope;
             final boolean converging = residual <= 0.5 * previousResidual;
             previous = x;
             previousResidual = residual;
-            if (Math.abs(slope) >= accuracy && newton > lower && newton < upper && converging) {
-                x = newton;
-            } else {
-                x = Convergence.midpoint(lower, upper);
-            }
+            x = next(x, value, derivative[0], lower, upper, accuracy, converging);
         }
+    }
+
+    /// Returns the next point: the Newton step from x when the slope is at least the accuracy, the step lands strictly
+    /// inside the bracket and Newton is converging, else the bracket's midpoint.
+    private static double next(final double x, final double value, final double slope, final double lower,
+            final double upper, final double accuracy, final boolean converging) {
+        final double newton = x - value / slope;
+        if (Math.abs(slope) >= accuracy && newton > lower && newton < upper && converging) {
+            return newton;
+        }
+        return Convergence.midpoint(lower, upper);
     }
 
     /// Returns a value at an end of the interval, refusing NaN, whose sign cannot place the end on either side of the
