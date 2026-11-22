@@ -8,7 +8,6 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
-import java.util.OptionalDouble;
 import java.util.function.Function;
 
 import org.hipparchus.analysis.differentiation.DSFactory;
@@ -16,14 +15,13 @@ import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
+import com.soliscode.quant.calc.CompiledCashflows.Scratch;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.PriceConvention;
-import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.DifferentiableFunction;
 import com.soliscode.quant.math.RootSolvers;
 import com.soliscode.quant.math.solver.SolverConfig;
-import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -754,111 +752,35 @@ public final class CashflowYieldCalculations {
             final InterestRateBasis finalBasis, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario, final SolverConfig solverConfig,
             final boolean solverConfigGiven, final Function<Cashflow, LocalDate> discountTo) {
-
-        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "a yield");
-
-        final OptionalDouble closedForm = closedFormYield(cashflows, tradeDate, settleDate, presentValue, yieldBasis,
-                finalBasis, options, optionConvention, scenario, discountTo);
-        if (closedForm.isPresent()) {
-            final double yield = closedForm.getAsDouble();
-            // The closed form keeps to the bounds of a solver configuration given, as the solver does (F-006 design
-            // 10.4 and 3.7); with none given it is returned whatever it is.
-            final double min = solverConfig.getMinValue();
-            final double max = solverConfig.getMaxValue();
-            if (solverConfigGiven && !(yield >= min && yield <= max)) {
-                throw new SolverException(SolverException.Reason.NO_BRACKET, "yield", min, max, 0,
-                        "the closed-form yield " + yield + " is outside the bounds");
-            }
-            return yield;
-        }
-
-        return solveForYield(presentValue, solverConfig, new DerivativeStructureFunction() {
-            @Override
-            public double value(final double yield) {
-                return presentValueFromCashflows(cashflows, tradeDate, settleDate, yield, yieldBasis, finalBasis,
-                        options, optionConvention, scenario, discountTo).getPresentValue();
-            }
-
-            @Override
-            protected DerivativeStructure valueOfVariable(final DerivativeStructure yield) {
-                return presentValueFromCashflows(cashflows, tradeDate, settleDate, yield, yieldBasis, finalBasis,
-                        options, optionConvention, scenario, discountTo).getPresentValue();
-            }
-        });
-    }
-
-    /// The closed-form yield of one payment left (F-006 design 10.4), or empty where the yield must be solved: every
-    /// cashflow the walk keeps after settlement is discounted to one date T; no option has an exercise date in
-    /// (settlement, T]; the walk discounts the payment with one of the two bases, read from the walk itself by valuing
-    /// with one discount function at one and the other at zero; the payment A and the present value are positive; and
-    /// the basis's year fraction from settlement to T is positive. The yield is then the basis's implied rate of
-    /// A / PV from settlement to T.
-    private static OptionalDouble closedFormYield(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double presentValue, final InterestRateBasis yieldBasis,
-            final InterestRateBasis finalBasis, final List<EmbeddedOption> options,
-            final OptionConvention optionConvention, final Scenario scenario,
-            final Function<Cashflow, LocalDate> discountTo) {
-
-        if (!(presentValue > 0.0)) {
-            return OptionalDouble.empty();
-        }
-
-        // The cashflows the walk keeps: the strict cut-off at settlement, not empty (requireCashflowRemaining).
-        final CashflowSchedule kept = cashflows.remaining(settleDate, scenario);
-        final LocalDate payDate = discountTo.apply(kept.get(0));
-        for (final Cashflow cf : kept) {
-            if (!discountTo.apply(cf).isEqual(payDate)) {
-                return OptionalDouble.empty();
-            }
-        }
-
-        // No exercise date in the walk, T included: the test of DiscountBondYieldCalculations.
-        final boolean exercisable = EmbeddedOption.remainingEvaluations(options, tradeDate, optionConvention).stream()
-                .anyMatch(e -> e.getDate().isAfter(settleDate) && !e.getDate().isAfter(payDate));
-        if (exercisable) {
-            return OptionalDouble.empty();
-        }
-
-        // The basis the walk discounts the payment with: its amount under each discount function alone.
-        final double amountOnBond = CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate,
-                settleDate, options, optionConvention, scenario, (presentDate, futureDate) -> 1.0,
-                (presentDate, futureDate) -> 0.0, discountTo, yieldBasis.getDayCount()).getPresentValue();
-        final double amountOnFinal = CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate,
-                settleDate, options, optionConvention, scenario, (presentDate, futureDate) -> 0.0,
-                (presentDate, futureDate) -> 1.0, discountTo, yieldBasis.getDayCount()).getPresentValue();
-        final InterestRateBasis basis;
-        final double amount;
-        if (amountOnBond != 0.0 && amountOnFinal == 0.0) {
-            basis = yieldBasis;
-            amount = amountOnBond;
-        } else if (amountOnBond == 0.0 && amountOnFinal != 0.0) {
-            basis = finalBasis;
-            amount = amountOnFinal;
-        } else {
-            return OptionalDouble.empty();
-        }
-
-        if (!(amount > 0.0) || !(basis.getDayCount().yearFraction(settleDate, payDate) > 0.0)) {
-            return OptionalDouble.empty();
-        }
-        return OptionalDouble.of(basis.impliedRate(amount / presentValue, settleDate, payDate));
+        // The closed form of one payment left keeps to the bounds of a solver configuration given, as the solver
+        // does (F-006 design 10.4 and 3.7); with none given it is returned whatever it is.
+        return CompiledYield.coupon(compile(cashflows, tradeDate, settleDate, yieldBasis, options, optionConvention,
+                scenario, discountTo), options, tradeDate, optionConvention, yieldBasis, finalBasis)
+                .yieldFromPresentValue(presentValue, solverConfig, solverConfigGiven, new Scratch());
     }
 
     // ----------------------------------------------------------------------------------------------------------------
     // Calculations: Internal
     // ----------------------------------------------------------------------------------------------------------------
 
+    /// The compiled walk of the cashflows (F-001 design section 14.1), with the average life on the yield basis's
+    /// day count.
+    private static CompiledCashflows compile(final CashflowSchedule cashflows, final LocalDate tradeDate,
+            final LocalDate settleDate, final InterestRateBasis yieldBasis, final List<EmbeddedOption> options,
+            final OptionConvention optionConvention, final Scenario scenario,
+            final Function<Cashflow, LocalDate> discountTo) {
+        return CompiledCashflows.compile(cashflows, tradeDate, settleDate, options, optionConvention, scenario,
+                discountTo, List.of(), yieldBasis.getDayCount());
+    }
+
     private static PVAnalysis<Double> presentValueFromCashflows(final CashflowSchedule cashflows,
             final LocalDate tradeDate, final LocalDate settleDate, final double yield,
             final InterestRateBasis yieldBasis, final InterestRateBasis finalPeriodBasis,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo) {
-
-        return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate, options,
-                optionConvention, scenario,
-                (presentDate, futureDate) -> yieldBasis.discountFactor(yield, presentDate, futureDate),
-                (presentDate, futureDate) -> finalPeriodBasis.discountFactor(yield, presentDate, futureDate),
-                discountTo, yieldBasis.getDayCount());
+        final CompiledCashflows compiled = compile(cashflows, tradeDate, settleDate, yieldBasis, options,
+                optionConvention, scenario, discountTo);
+        return compiled.analysis(compiled.yieldDiscounting(yieldBasis, finalPeriodBasis), yield);
     }
 
     private static PVAnalysis<DerivativeStructure> presentValueFromCashflows(
@@ -867,12 +789,9 @@ public final class CashflowYieldCalculations {
             final InterestRateBasis finalPeriodBasis, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo) {
-
-        return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate, options,
-                optionConvention, scenario, yield.getFactory().constant(0.0),
-                (presentDate, futureDate) -> yieldBasis.discountFactor(yield, presentDate, futureDate),
-                (presentDate, futureDate) -> finalPeriodBasis.discountFactor(yield, presentDate, futureDate),
-                discountTo, yieldBasis.getDayCount());
+        final CompiledCashflows compiled = compile(cashflows, tradeDate, settleDate, yieldBasis, options,
+                optionConvention, scenario, discountTo);
+        return compiled.derivativeAnalysis(compiled.yieldDiscounting(yieldBasis, finalPeriodBasis), yield);
     }
 
     /// The final-period basis of a yield basis, or the basis itself when it has none.

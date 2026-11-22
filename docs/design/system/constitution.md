@@ -52,7 +52,7 @@ The features, each designed in its task (the folders and labels in [features/REA
 
 | Feature | What | Goals | Task | State |
 |---------|------|-------|------|-------|
-| F-001 | The pricing engine: one model interface, a pricing context, one entry point, the measures, the risk policy ([features/001-pricing-engine](../features/001-pricing-engine/requirements.md)) | 1, 2, 3, 4 | #34 | Designed (#34) |
+| F-001 | The pricing engine: one model interface, a pricing context, one entry point, the measures, the risk policy ([features/001-pricing-engine](../features/001-pricing-engine/requirements.md)) | 1, 2, 3, 4 | #34 | Partly built (#69, #70) |
 | F-002 | Instruments built from parts: terms, legs, features, one cash-flow generator | 3, 4 | #35 | Designed |
 | F-003 | Curves and the zero-OAS fit | 1, 2, 5 | #36 | Designed |
 | F-004 | Option models: Hull-White trinomial and a corrected BDT | 1, 2 | #37 | Designed |

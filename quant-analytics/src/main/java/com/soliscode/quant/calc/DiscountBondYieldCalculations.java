@@ -8,26 +8,18 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 
-import com.soliscode.common.collection.view.Views;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
+import com.soliscode.quant.calc.CompiledCashflows.Scratch;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.PrincipalPayment;
-import com.soliscode.quant.math.DerivativeStructureFunction;
-import com.soliscode.quant.math.algebra.Algebra;
-import com.soliscode.quant.math.algebra.Algebras;
 import com.soliscode.quant.math.solver.SolverConfig;
-import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.option.EmbeddedOptionEval;
-import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.InterestRateBasis;
 
@@ -80,9 +72,6 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * @since 1.0.0
  */
 public final class DiscountBondYieldCalculations {
-
-    /** Discount bond calculations do not support scenarios. */
-    private static final Scenario NO_SCENARIO = Scenario.empty();
 
     private DiscountBondYieldCalculations() {
     }
@@ -299,7 +288,7 @@ public final class DiscountBondYieldCalculations {
     public static double presentValueFromYield(final LocalDate maturityDate, final double notional, final double yield,
             final InterestRateBasis yieldBasis, final LocalDate settleDate, final List<EmbeddedOption> options,
             final OptionConvention optionConvention) {
-        return presentValue(Algebras.DOUBLE, 0.0, Redemption.on(maturityDate), notional, yield, yieldBasis, yieldBasis,
+        return presentValue(Redemption.on(maturityDate), notional, yield, yieldBasis, yieldBasis,
                 settleDate, settleDate, List.of(), options, optionConvention).getPresentValue();
     }
 
@@ -322,7 +311,7 @@ public final class DiscountBondYieldCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final List<LocalDate> periodDates, final List<EmbeddedOption> options,
             final OptionConvention optionConvention) {
-        return presentValue(Algebras.DOUBLE, 0.0, Redemption.on(maturityDate), notional, yield, yieldBasis,
+        return presentValue(Redemption.on(maturityDate), notional, yield, yieldBasis,
                 finalPeriodBasis(yieldBasis), tradeDate, settleDate, periodDates, options, optionConvention)
                 .getPresentValue();
     }
@@ -545,7 +534,7 @@ public final class DiscountBondYieldCalculations {
             final InterestRateBasis yieldBasis,
             final LocalDate tradeDate, final LocalDate settleDate, final List<LocalDate> periodDates,
             final List<EmbeddedOption> options, final OptionConvention optionConvention) {
-        return presentValue(Algebras.DOUBLE, 0.0, Redemption.of(redemption, discountTo), notional, yield, yieldBasis,
+        return presentValue(Redemption.of(redemption, discountTo), notional, yield, yieldBasis,
                 finalPeriodBasis(yieldBasis), tradeDate, settleDate, periodDates, options, optionConvention)
                 .getPresentValue();
     }
@@ -746,162 +735,50 @@ public final class DiscountBondYieldCalculations {
             final LocalDate tradeDate, final LocalDate settleDate, final List<LocalDate> periodDates,
             final List<EmbeddedOption> options, final OptionConvention optionConvention,
             final SolverConfig solverConfig, final boolean boundClosedForm) {
-
-        final LocalDate maturityDate = Objects.requireNonNull(redemption, "redemption").scheduled();
-        if (!settleDate.isBefore(maturityDate)) {
-            // The redemption scheduled on the settlement date is the seller's, so none remains to solve for (#54).
-            throw new IllegalArgumentException("settleDate: " + settleDate + " is on or after the maturity date "
-                    + maturityDate + ", so no cash flow remains to solve a yield for");
-        }
-
-        final InterestRateBasis maturityBasis = holdsSettlement(periodDates, maturityDate, settleDate)
-                ? finalBasis : yieldBasis;
-        // The closed form needs time to the date discounted to; a payment moved to or before settlement is solved
-        // for, as one payment left is (F-006 design 10.4 and 11.2).
-        if (evaluations(maturityDate, tradeDate, settleDate, options, optionConvention).isEmpty()
-                && maturityBasis.getDayCount().yearFraction(settleDate, redemption.discounted()) > 0.0) {
-            final double yield = maturityBasis.impliedRate(notional / presentValue, settleDate,
-                    redemption.discounted());
-            // The closed form keeps to the bounds of a solver configuration given, as the solver does (F-006 design
-            // 3.7); with none given it is returned whatever it is, as before F-006.
-            final double min = solverConfig.getMinValue();
-            final double max = solverConfig.getMaxValue();
-            if (boundClosedForm && !(yield >= min && yield <= max)) {
-                throw new SolverException(SolverException.Reason.NO_BRACKET, "yield", min, max, 0,
-                        "the closed-form yield " + yield + " is outside the bounds");
-            }
-            return yield;
-        }
-
-        return CashflowYieldCalculations.solveForYield(presentValue, solverConfig,
-            new DerivativeStructureFunction() {
-            @Override
-            public double value(final double yield) {
-                return presentValue(Algebras.DOUBLE, 0.0, redemption, notional, yield, yieldBasis, finalBasis,
-                        tradeDate, settleDate, periodDates, options, optionConvention).getPresentValue();
-            }
-
-            @Override
-            protected DerivativeStructure valueOfVariable(final DerivativeStructure yield) {
-                return presentValue(Algebras.DERIVATIVE_STRUCTURE, yield.getFactory().constant(0.0), redemption,
-                        notional, yield, yieldBasis, finalBasis, tradeDate, settleDate, periodDates, options,
-                        optionConvention).getPresentValue();
-            }
-        });
+        // The closed form keeps to the bounds of a solver configuration given, as the solver does (F-006 design
+        // 3.7); with none given it is returned whatever it is, as before F-006.
+        return compiledYield(redemption, notional, yieldBasis, finalBasis, tradeDate, settleDate, periodDates,
+                options, optionConvention)
+                .yieldFromPresentValue(presentValue, solverConfig, boundClosedForm, new Scratch());
     }
 
     private static YieldAnalysis analysis(final Redemption redemption, final double notional, final double yield,
             final InterestRateBasis yieldBasis, final InterestRateBasis finalBasis, final LocalDate tradeDate,
             final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> options,
             final OptionConvention optionConvention) {
-        DerivativeStructure yieldD = new DSFactory(1, 2).variable(0, yield);
-        PVAnalysis<DerivativeStructure> pva = presentValue(Algebras.DERIVATIVE_STRUCTURE,
-                yieldD.getFactory().constant(0.0), redemption, notional, yieldD, yieldBasis, finalBasis, tradeDate,
+        final DerivativeStructure yieldD = new DSFactory(1, 2).variable(0, yield);
+        final CompiledYield compiledYield = compiledYield(redemption, notional, yieldBasis, finalBasis, tradeDate,
                 settleDate, periodDates, options, optionConvention);
+        final PVAnalysis<DerivativeStructure> pva = compiledYield.getCompiled()
+                .derivativeAnalysis(compiledYield.getDiscounting(), yieldD);
 
-        DerivativeStructure pvD = pva.getPresentValue();
-        double price = pvD.getValue();
+        final DerivativeStructure pvD = pva.getPresentValue();
+        final double price = pvD.getValue();
         return new YieldAnalysis(pvD, price, yield, settleDate, pva.getRedemptionDate(), pva.getRedemptionPrice(),
                 0.0);
     }
 
-    /// The exercise evaluations in the walk: those remaining on the trade date under the convention, after the
-    /// settlement date and not after maturity.
-    private static List<EmbeddedOptionEval> evaluations(final LocalDate maturityDate, final LocalDate tradeDate,
-            final LocalDate settleDate, final List<EmbeddedOption> options, final OptionConvention optionConvention) {
-        return EmbeddedOption.remainingEvaluations(options, tradeDate, optionConvention).stream()
-                .filter(e -> e.getDate().isAfter(settleDate) && !e.getDate().isAfter(maturityDate))
-                .collect(Collectors.toList());
+    private static PVAnalysis<Double> presentValue(final Redemption redemption, final double notional,
+            final double yield, final InterestRateBasis yieldBasis, final InterestRateBasis finalBasis,
+            final LocalDate tradeDate, final LocalDate settleDate, final List<LocalDate> periodDates,
+            final List<EmbeddedOption> options, final OptionConvention optionConvention) {
+        final CompiledYield compiledYield = compiledYield(redemption, notional, yieldBasis, finalBasis, tradeDate,
+                settleDate, periodDates, options, optionConvention);
+        return compiledYield.getCompiled().analysis(compiledYield.getDiscounting(), yield);
     }
 
-    /// Whether settlement lies in the final period of the stream redeemed on a date, the period of the period dates
-    /// with c &lt; date &le; c': whether c &le; settlement &lt; c'.
-    private static boolean holdsSettlement(final List<LocalDate> periodDates, final LocalDate redemptionDate,
-            final LocalDate settleDate) {
-        for (int i = 1; i < periodDates.size(); i++) {
-            final LocalDate start = periodDates.get(i - 1);
-            final LocalDate end = periodDates.get(i);
-            if (start.isBefore(redemptionDate) && !end.isBefore(redemptionDate)) {
-                return !start.isAfter(settleDate) && end.isAfter(settleDate);
-            }
-        }
-        return false;
-    }
-
-    private static <N> PVAnalysis<N> presentValue(final Algebra<N> algebra, final N zero,
-            final Redemption redemption, final double notional, final N yield, final InterestRateBasis yieldBasis,
-            final InterestRateBasis finalBasis, final LocalDate tradeDate, final LocalDate settleDate,
-            final List<LocalDate> periodDates, final List<EmbeddedOption> options,
+    /// The compiled walk of the class description (F-001 design section 14.1), with the average life on the yield
+    /// basis's day count, and its yield.
+    private static CompiledYield compiledYield(final Redemption redemption, final double notional,
+            final InterestRateBasis yieldBasis, final InterestRateBasis finalBasis, final LocalDate tradeDate,
+            final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> options,
             final OptionConvention optionConvention) {
-
-        final LocalDate maturityDate = Objects.requireNonNull(redemption, "redemption").scheduled();
-        Objects.requireNonNull(tradeDate, "tradeDate");
-        Objects.requireNonNull(settleDate, "settleDate");
-        Objects.requireNonNull(periodDates, "periodDates");
-        Objects.requireNonNull(options, "options");
-        Objects.requireNonNull(optionConvention, "optionConvention");
-
-        if (!settleDate.isBefore(maturityDate)) {
-            return new PVAnalysis<>(zero, settleDate, 0.0, 0.0);
-        }
-
-        final BiFunction<LocalDate, LocalDate, N> bondDiscount = (from, to) -> yieldBasis.discountFactor(yield, from,
-                to);
-        final BiFunction<LocalDate, LocalDate, N> finalDiscount = (from, to) -> finalBasis.discountFactor(yield, from,
-                to);
-
-        // The maturity stream.
-        final BiFunction<LocalDate, LocalDate, N> maturityDiscount =
-                holdsSettlement(periodDates, maturityDate, settleDate) ? finalDiscount : bondDiscount;
-        // The maturity stream is discounted to the date the convention chooses, and reported at its payment date.
-        N value = algebra.multiply(maturityDiscount.apply(settleDate, redemption.discounted()), notional);
-        LocalDate redemptionDate = redemption.paid();
-        double redemptionPrice = notional;
-        double lifeWeighted = notional * yieldBasis.getDayCount().yearFraction(settleDate, redemption.paid());
-        double lifePrincipal = notional;
-
-        for (final EmbeddedOptionEval eval : Views.reverseList(
-                evaluations(maturityDate, tradeDate, settleDate, options, optionConvention))) {
-            final EmbeddedOption option = eval.getOption();
-            final LocalDate exerciseDate = eval.getDate();
-            final ExerciseStrategy strategy = optionConvention.getStrategyForOption(option);
-
-            final BiFunction<LocalDate, LocalDate, N> exerciseDiscount =
-                    holdsSettlement(periodDates, exerciseDate, settleDate) ? finalDiscount : bondDiscount;
-            final N exerciseFactor = exerciseDiscount.apply(settleDate, exerciseDate);
-            final double valueAtExercise = algebra.asDouble(value) / algebra.asDouble(exerciseFactor);
-            // A certain redemption is exercised on its date under every convention (F-006 design section 3.5).
-            if (!option.isCertain()
-                    && !option.isExercised(valueAtExercise, strategy, notional, notional, NO_SCENARIO)) {
-                continue;
-            }
-
-            final Cashflow exerciseCashflow = option.getCashflowOnExercise(exerciseDate, strategy, notional, notional,
-                    NO_SCENARIO);
-            final N exerciseValue = algebra.multiply(exerciseFactor,
-                    exerciseCashflow.getCashAmount(NO_SCENARIO, notional));
-            final double years = yieldBasis.getDayCount().yearFraction(settleDate, exerciseDate);
-            if (option.isFullRedemption()) {
-                value = exerciseValue;
-                redemptionDate = exerciseCashflow.getDate();
-                redemptionPrice = exerciseCashflow.getCashAmount(NO_SCENARIO, notional);
-                lifeWeighted = notional * years;
-                lifePrincipal = notional;
-            } else if (exerciseCashflow.isPrincipal()) {
-                // The portion redeemed is a stream of its own; the rest continues at the notional left. The value is
-                // the sum of the two (F-006 design section 6: the product it was is fixed).
-                final double redeemed = Math.min(exerciseCashflow.getNotionalAmount(NO_SCENARIO, notional),
-                        notional);
-                final double share = redeemed / notional;
-                value = algebra.add(algebra.multiply(value, 1.0 - share), exerciseValue);
-                lifeWeighted = lifeWeighted * (1.0 - share) + redeemed * years;
-                lifePrincipal = lifePrincipal * (1.0 - share) + redeemed;
-            } else {
-                value = algebra.add(value, exerciseValue);
-            }
-        }
-
-        final double averageLife = lifePrincipal > 0.0 ? lifeWeighted / lifePrincipal : 0.0;
-        return new PVAnalysis<>(value, redemptionDate, redemptionPrice, averageLife);
+        Objects.requireNonNull(redemption, "redemption");
+        final CompiledCashflows compiled = CompiledCashflows.compileDiscountBond(redemption.scheduled(),
+                redemption.paid(), redemption.discounted(), notional, notional, tradeDate, settleDate, periodDates,
+                options, optionConvention, Objects.requireNonNull(yieldBasis, "yieldBasis").getDayCount(),
+                Scenario.empty());
+        return CompiledYield.discountBond(compiled, redemption.scheduled(), redemption.discounted(), notional,
+                yieldBasis, Objects.requireNonNull(finalBasis, "finalBasis"));
     }
 }

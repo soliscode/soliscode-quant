@@ -33,6 +33,8 @@ import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.option.WithOptionsBuilder;
+import com.soliscode.quant.pricing.PricingTerms;
+import com.soliscode.quant.pricing.TimeMeasure;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.rate.SimpleFractionCompounding;
@@ -335,6 +337,18 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      */
     public final DateAdjustment getDateAdjustment() {
         return dateAdjustment;
+    }
+
+    /**
+     * {@inheritDoc} Its times are measured as a discount bond's, by its market's zero-coupon convention, with its
+     * quasi-coupon dates (F-001 requirements R-03).
+     */
+    @Override
+    public PricingTerms getPricingTerms() {
+        return pricingTermsBuilder()
+                .setTimeMeasure(TimeMeasure.discountBond(periodDates,
+                        getMarket().getMarketConvention().getZeroCouponConvention()))
+                .build();
     }
 
     /**

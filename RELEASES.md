@@ -28,6 +28,30 @@ Install coordinates: `com.soliscode:<module>:0.1.N`.
 
 As a task merges, it adds what a user of the libraries will see differently under `## Unreleased`, below. That covers new or changed public API, a changed calculation result, a removed or deprecated type, and a new dependency. At a release, the `release` skill writes the release's changes to a file, as bullets without a heading, starting from those under `## Unreleased`, and `release.sh --changes <file>` replaces `## Unreleased` with the release's entry made from that file.
 
+## Unreleased
+
+- **The pricing engine's primitive path, and one compiled calculation of the present value (T-0070; F-001 requirements R-36 to R-38, design section 14.1).** Nothing is removed, and no signature changes.
+  - **New types in `com.soliscode.quant.pricing`:**
+    - `Priceable` (an instrument's market and terms);
+    - `PricingTerms`, with its builder and `DateAmount`;
+    - `TimeMeasure` (`CouponPeriods`, `DiscountBond`);
+    - `PricingContext` (the scenario and the yield's and z-spread's solver settings; the rest of the context comes in T-0071);
+    - `PricingEngine` (`of`, `getContext`, `prepare`);
+    - `PreparedInstrument`, whose `priceFromYield`, `yieldFromPrice`, `priceFromZSpread` and `zSpreadFromPrice` run on primitives and, for a bond without options under the default solver, allocate nothing after a thread's first call.
+
+    A prepared instrument's solves use the context's settings, else `BondCalculations`' defaults. A market's yield settings reach it only through a context that sets them.
+  - **`AbstractBond` implements `Priceable`** (`getPricingTerms()`, with the protected `pricingTermsBuilder()`), so every bond can be prepared. The terms take the bond's own `accruedInterest`, so a subclass's convention is kept. A zero's terms measure its times as a discount bond's, and pay what its redemption pays. `Instrument` itself does not extend `Priceable` yet: that would add an abstract method to an open interface, which is the user's decision since 0.1.1.
+  - **New in `calc`:** `CompiledCashflows`, with its `Discounting` and `Scratch`, and `CompiledYield`. `calc`'s present value, yield and z-spread methods now run on these, so there is one calculation; `calc` stops being exported in T-0075. `CashflowCalculations.noCashflowRemains` is public.
+  - **New in `math`:** `NewtonRaphsonWithBisectionSolver` gains an overload that takes the derivative's array.
+  - **Results.** A present value or price from a yield or a z-spread is bit for bit what it was.
+    - **Solved values.** A yield or a z-spread solved from a price can move within the solver's accuracy: Newton's derivative now comes from the compounding's closed form (`discountFactorDerivative`) where it came from `DerivativeStructure`.
+    - **Analyses.** An analysis's price and derivatives (`YieldAnalysis`, `ZSpreadAnalysis`) can differ in their last place: the value is now the `double` walk's, and the derivatives are summed in another order.
+  - **A caller's own `Compounding`** that does not override `discountFactorDerivative`, or whose override throws `UnsupportedOperationException`:
+    - `calc`'s methods solve it by Newton through `DerivativeStructure`, as before;
+    - `PreparedInstrument`, which uses no automatic differentiation, solves it by `BRENT`, even where the solver settings name `NEWTON_BISECTION`. The engine's note of this comes in T-0071.
+
+    This is the user's decision on T-0070.
+
 ## 0.1.2 — 2026-11-22
 
 Commit `0ab376b`. Full verify: Tests run: 27392, Failures: 0, Errors: 0.

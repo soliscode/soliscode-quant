@@ -75,11 +75,35 @@ public final class NewtonRaphsonWithBisectionSolver {
     /// @throws SolverException          if the solve does not converge.
     public static double solve(final String variable, final DifferentiableFunction function,
             final SolverConfig config, final double min, final double max, final double start) {
+        return solve(variable, function, config, min, max, start, new double[1]);
+    }
+
+    /// Solves `f(x) = 0` within a bracket given in place of the configuration's bounds, with an array of the caller's
+    /// for the derivative, so that a solve allocates nothing (F-001 design section 14.1). The solver writes the
+    /// derivative at each point into its first element; the caller must not share the array with another solve that
+    /// runs at the same time.
+    ///
+    /// @param variable   the name of the variable solved for, for a failure's message.
+    /// @param function   the function, with its derivative.
+    /// @param config     the accuracies and the most evaluations; its bounds are not used.
+    /// @param min        the lower end of the bracket.
+    /// @param max        the upper end of the bracket.
+    /// @param start      the first point inside the bracket to evaluate.
+    /// @param derivative an array of at least one element, for the derivative at each point.
+    /// @return the root.
+    /// @throws IllegalArgumentException if `min < max` does not hold, or `derivative` is empty.
+    /// @throws SolverException          if the solve does not converge.
+    public static double solve(final String variable, final DifferentiableFunction function,
+            final SolverConfig config, final double min, final double max, final double start,
+            final double[] derivative) {
         Objects.requireNonNull(variable, "variable");
         Objects.requireNonNull(function, "function");
         Objects.requireNonNull(config, "config");
         if (!(min < max)) {
             throw new IllegalArgumentException("min must be below max: [" + min + ", " + max + "]");
+        }
+        if (Objects.requireNonNull(derivative, "derivative").length < 1) {
+            throw new IllegalArgumentException("derivative must have at least one element");
         }
         final int maxEvals = config.getMaxEvals();
         int evaluations = 0;
@@ -106,13 +130,13 @@ public final class NewtonRaphsonWithBisectionSolver {
             return end;
         }
         return iterate(variable, function, config, evaluations, min, yMin, max, yMax,
-                Convergence.start(start, min, max));
+                Convergence.start(start, min, max), derivative);
     }
 
     /// The iteration from a first point inside a bracket whose ends have opposite signs and are not accepted.
     private static double iterate(final String variable, final DifferentiableFunction function,
             final SolverConfig config, final int endEvaluations, final double min, final double yMin,
-            final double max, final double yMax, final double first) {
+            final double max, final double yMax, final double first, final double[] derivative) {
         final double accuracy = config.getAccuracy();
         final double functionAccuracy = config.getFunctionAccuracy();
         final int maxEvals = config.getMaxEvals();
@@ -125,7 +149,6 @@ public final class NewtonRaphsonWithBisectionSolver {
         double x = first;
         double previous = Double.NaN;
         double previousResidual = Double.POSITIVE_INFINITY;
-        final double[] derivative = new double[1];
         while (true) {
             requireEvaluation(variable, lower, upper, evaluations, maxEvals);
             final double value = function.valueAndDerivative(x, derivative);

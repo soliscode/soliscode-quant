@@ -184,10 +184,19 @@ public final class CashflowCalculations {
     static void requireCashflowRemaining(final CashflowSchedule cashflows, final LocalDate settleDate,
             final Scenario scenario, final String what) {
         if (cashflows.remaining(settleDate, scenario).isEmpty()) {
-            throw new IllegalArgumentException("settleDate: " + settleDate
-                    + " is on or after the last cash flow's scheduled date, so no cash flow remains to solve " + what
-                    + " for");
+            throw noCashflowRemains(settleDate, what);
         }
+    }
+
+    /// The refusal of [#requireCashflowRemaining], for a caller that knows already that no cashflow remains.
+    ///
+    /// @param settleDate the settlement date.
+    /// @param what       what would be solved for, such as "a yield".
+    /// @return the exception to throw.
+    public static IllegalArgumentException noCashflowRemains(final LocalDate settleDate, final String what) {
+        return new IllegalArgumentException("settleDate: " + settleDate
+                + " is on or after the last cash flow's scheduled date, so no cash flow remains to solve " + what
+                + " for");
     }
 
     /// The interest a stream redeemed on a date pays with its redemption price (F-006 design section 3.3, R-06),

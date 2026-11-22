@@ -1,0 +1,1370 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.soliscode.quant.calc;
+
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+import org.jspecify.annotations.Nullable;
+
+import com.soliscode.common.collection.view.Views;
+import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.InterestPayment;
+import com.soliscode.quant.cashflows.PrincipalPayment;
+import com.soliscode.quant.math.BrentRootSolver;
+import com.soliscode.quant.math.DifferentiableFunction;
+import com.soliscode.quant.math.NewtonRaphsonWithBisectionSolver;
+import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverMethod;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedOptionEval;
+import com.soliscode.quant.option.ExerciseStrategy;
+import com.soliscode.quant.option.OptionConvention;
+import com.soliscode.quant.rate.Compounding;
+import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.daycount.DayCount;
+
+/// The walk of the present value with options (F-006 design section 2; [CashflowPresentValueCalculations]),
+/// compiled once into arrays and evaluated for any rate or spread (F-001 requirements R-36, design sections 5 and
+/// 14.1). It is the one calculation of the present value: the present value, yield and z-spread methods of this
+/// package, and the engine's primitive path, all run on it.
+///
+/// ## The compile step
+///
+/// [#compile] and [#compileDiscountBond] read every date and amount of the walk once:
+/// - the **slots**, each date something is discounted to: each remaining cash flow's date discounted to, then each
+///   exercise date in the walk. A [Discounting] gives the discount factor from settlement to a slot;
+/// - the **cash flows** the buyer receives, in the schedule's order: their amounts on the notional outstanding before
+///   each (a floating amount read from the scenario here), and for a principal payment the notional it redeems and
+///   its years from settlement to its payment date on the life's day count;
+/// - the **order of the walk**: at each exercise date from the last back, the cash flows not yet added that are
+///   scheduled on or after it, from the last index down, then the rest. Which those are depends on dates alone, never
+///   on an exercise decision, so it is one array of indices with the index where each date's additions start;
+/// - **each exercise date**, from the last back: its option and strategy, the notional left there, its slot, whether
+///   its stream is discounted with the final-period basis, the interest it pays at redemption, and its years on the
+///   life's day count. The cash flow an exercise pays is read in the evaluation, where the option is exercised;
+/// - the **maturity stream**: whether it is discounted with the final-period basis, and its redemption's date and
+///   price.
+///
+/// ## The evaluation step
+///
+/// One walk over the arrays, in the order and with the arithmetic of the walk it replaces, so that a present value
+/// is bit for bit what that walk gave. It has three forms: the value ([#presentValue(Discounting, double)]); the
+/// value with its first derivative in the same pass ([#presentValue(Discounting, double, double[])]), for Newton;
+/// and an analysis ([#analysis], [#derivativeAnalysis]), which also records the redemption, the average life and
+/// each slot's weight. Once its decisions are made, the walk is linear in the discount factors, so its value is the
+/// sum over the slots of a weight times the slot's factor; the `DerivativeStructure` of an analysis is that sum over
+/// the discounting's `DerivativeStructure` factors, and its value the `double` walk's.
+///
+/// The compiled form is immutable, and safe to share between threads; it holds the options, the strategies and the
+/// scenario it was compiled with, and asks them for the exercise decisions as the walk does.
+///
+/// @see CashflowPresentValueCalculations
+public final class CompiledCashflows {
+
+    private final LocalDate settleDate;
+    private final Scenario scenario;
+    private final DayCount lifeDayCount;
+    private final double originalNotional;
+    private final boolean discountBond;
+    // Nothing left to walk: the walk's result is a value of zero at the settlement date.
+    private final boolean settled;
+    private final LocalDate[] slotDates;
+    private final int flows;
+    private final double[] amounts;
+    private final boolean[] principal;
+    private final double[] redeemed;
+    private final double[] lifeYears;
+    private final LocalDate[] paymentDates;
+    private final int[] addOrder;
+    private final int[] stepEnd;
+    private final int exercises;
+    private final EmbeddedOption[] options;
+    private final ExerciseStrategy[] strategies;
+    private final LocalDate[] exerciseDates;
+    private final boolean[] skipped;
+    private final double[] notionalLeft;
+    private final boolean[] exerciseFinal;
+    private final double[] interestAtExercise;
+    private final double[] exerciseLifeYears;
+    private final boolean mainFinal;
+    private final LocalDate redemptionDate;
+    private final double redemptionPrice;
+
+    private CompiledCashflows(final Compiler compiler) {
+        this.settleDate = compiler.settleDate;
+        this.scenario = compiler.scenario;
+        this.lifeDayCount = compiler.lifeDayCount;
+        this.originalNotional = compiler.originalNotional;
+        this.discountBond = compiler.discountBond;
+        this.settled = compiler.settled;
+        this.flows = compiler.flows;
+        this.exercises = compiler.exercises;
+        this.slotDates = compiler.slotDates;
+        this.amounts = compiler.amounts;
+        this.principal = compiler.principal;
+        this.redeemed = compiler.redeemed;
+        this.lifeYears = compiler.lifeYears;
+        this.paymentDates = compiler.paymentDates;
+        this.addOrder = compiler.addOrder;
+        this.stepEnd = compiler.stepEnd;
+        this.options = compiler.options;
+        this.strategies = compiler.strategies;
+        this.exerciseDates = compiler.exerciseDates;
+        this.skipped = compiler.skipped;
+        this.notionalLeft = compiler.notionalLeft;
+        this.exerciseFinal = compiler.exerciseFinal;
+        this.interestAtExercise = compiler.interestAtExercise;
+        this.exerciseLifeYears = compiler.exerciseLifeYears;
+        this.mainFinal = compiler.mainFinal;
+        this.redemptionDate = compiler.redemptionDate;
+        this.redemptionPrice = compiler.redemptionPrice;
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // The compile step
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// Compiles the walk of a cash-flow schedule, with the exercise dates that [EmbeddedOption#remainingEvaluations]
+    /// gives on the trade date under the convention.
+    ///
+    /// @param cashflows        the bond's cash flows.
+    /// @param tradeDate        the trade date, which decides the options remaining.
+    /// @param settleDate       the settlement date.
+    /// @param embeddedOptions  the embedded options.
+    /// @param optionConvention the option convention.
+    /// @param scenario         the scenario that floating amounts are read from.
+    /// @param discountTo       the date each cash flow is discounted to.
+    /// @param periodDates      the dates that bound the streams' final periods, in increasing order, or empty to read
+    ///                         them from the coupons' accrual periods, as the walk does for a coupon schedule.
+    /// @param lifeDayCount     the day count of the average life.
+    /// @return the compiled walk.
+    /// @throws NullPointerException if an argument is `null`.
+    public static CompiledCashflows compile(final CashflowSchedule cashflows, final LocalDate tradeDate,
+            final LocalDate settleDate, final List<EmbeddedOption> embeddedOptions,
+            final OptionConvention optionConvention, final Scenario scenario,
+            final Function<Cashflow, LocalDate> discountTo, final List<LocalDate> periodDates,
+            final DayCount lifeDayCount) {
+        Objects.requireNonNull(tradeDate, "tradeDate");
+        return compile(cashflows, settleDate,
+                EmbeddedOption.remainingEvaluations(Objects.requireNonNull(embeddedOptions, "options"), tradeDate,
+                        Objects.requireNonNull(optionConvention, "optionConvention")),
+                optionConvention, scenario, discountTo, periodDates, lifeDayCount);
+    }
+
+    /// Compiles the walk of a cash-flow schedule over the exercise evaluations given.
+    ///
+    /// @param cashflows        the bond's cash flows.
+    /// @param settleDate       the settlement date.
+    /// @param evaluations      the exercise evaluations, in increasing date order.
+    /// @param optionConvention the option convention.
+    /// @param scenario         the scenario that floating amounts are read from.
+    /// @param discountTo       the date each cash flow is discounted to.
+    /// @param periodDates      the dates that bound the streams' final periods, or empty, as [#compile] says.
+    /// @param lifeDayCount     the day count of the average life.
+    /// @return the compiled walk.
+    /// @throws NullPointerException if an argument is `null`.
+    public static CompiledCashflows compile(final CashflowSchedule cashflows, final LocalDate settleDate,
+            final List<EmbeddedOptionEval> evaluations, final OptionConvention optionConvention,
+            final Scenario scenario, final Function<Cashflow, LocalDate> discountTo,
+            final List<LocalDate> periodDates, final DayCount lifeDayCount) {
+        final Compiler compiler = new Compiler(Objects.requireNonNull(settleDate, "settleDate"),
+                Objects.requireNonNull(scenario, "scenario"), Objects.requireNonNull(lifeDayCount, "lifeDayCount"),
+                Objects.requireNonNull(periodDates, "periodDates"), false);
+        compiler.schedule(Objects.requireNonNull(cashflows, "cashflows"),
+                Objects.requireNonNull(evaluations, "evaluations"),
+                Objects.requireNonNull(optionConvention, "optionConvention"),
+                Objects.requireNonNull(discountTo, "discountTo"));
+        return new CompiledCashflows(compiler);
+    }
+
+    /// Compiles the walk of a discount bond, as [DiscountBondYieldCalculations] values one: its redemption at
+    /// maturity, of an amount that redeems the notional, and the exercise dates after settlement and not after the
+    /// scheduled maturity. Its options read the scenario given, and their amounts are on the notional.
+    ///
+    /// @param scheduled        the redemption's scheduled date, the maturity.
+    /// @param paid             the date it is paid on.
+    /// @param discounted       the date it is discounted to.
+    /// @param notional         the notional.
+    /// @param amount           the amount the redemption pays, the notional at par.
+    /// @param tradeDate        the trade date, which decides the options remaining.
+    /// @param settleDate       the settlement date.
+    /// @param periodDates      the dates that bound the streams' final periods, in increasing order.
+    /// @param embeddedOptions  the embedded options.
+    /// @param optionConvention the option convention.
+    /// @param lifeDayCount     the day count of the average life.
+    /// @param scenario         the scenario the options read: the empty one for `DiscountBondYieldCalculations`,
+    ///                         which takes none.
+    /// @return the compiled walk.
+    /// @throws NullPointerException if an argument is `null`.
+    public static CompiledCashflows compileDiscountBond(final LocalDate scheduled, final LocalDate paid,
+            final LocalDate discounted, final double notional, final double amount, final LocalDate tradeDate,
+            final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> embeddedOptions,
+            final OptionConvention optionConvention, final DayCount lifeDayCount, final Scenario scenario) {
+        final Compiler compiler = new Compiler(Objects.requireNonNull(settleDate, "settleDate"),
+                Objects.requireNonNull(scenario, "scenario"),
+                Objects.requireNonNull(lifeDayCount, "lifeDayCount"),
+                Objects.requireNonNull(periodDates, "periodDates"), true);
+        compiler.discountBond(Objects.requireNonNull(scheduled, "scheduled"), Objects.requireNonNull(paid, "paid"),
+                Objects.requireNonNull(discounted, "discounted"), notional, amount,
+                EmbeddedOption.remainingEvaluations(Objects.requireNonNull(embeddedOptions, "options"),
+                        Objects.requireNonNull(tradeDate, "tradeDate"),
+                        Objects.requireNonNull(optionConvention, "optionConvention")),
+                optionConvention);
+        return new CompiledCashflows(compiler);
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // What was compiled
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// Returns the settlement date, which every slot is discounted from.
+    ///
+    /// @return the settlement date.
+    public LocalDate getSettleDate() {
+        return settleDate;
+    }
+
+    /// Returns the number of slots.
+    ///
+    /// @return the number of slots.
+    public int getSlotCount() {
+        return slotDates.length;
+    }
+
+    /// Returns the date of a slot.
+    ///
+    /// @param slot the slot.
+    /// @return its date.
+    public LocalDate getSlotDate(final int slot) {
+        return slotDates[slot];
+    }
+
+    /// Returns the number of cash flows the buyer receives, which are the first slots.
+    ///
+    /// @return the number of cash flows.
+    public int getCashflowCount() {
+        return flows;
+    }
+
+    /// Returns the number of exercise dates in the walk, after settlement, those skipped for want of notional among
+    /// them.
+    ///
+    /// @return the number of exercise dates.
+    public int getExerciseCount() {
+        return exercises;
+    }
+
+    /// Whether the maturity stream is discounted with the final-period basis: whether settlement lies in its final
+    /// period.
+    ///
+    /// @return `true` if the maturity stream's final period holds settlement.
+    public boolean isMaturityOnFinalPeriod() {
+        return mainFinal;
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // The evaluation step
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// Returns the present value at settlement for a value of the discounting's variable.
+    ///
+    /// @param discounting the discounting, made by this compiled form.
+    /// @param x           the yield or spread.
+    /// @return the present value.
+    public double presentValue(final Discounting discounting, final double x) {
+        return walk(discounting, x, null, null);
+    }
+
+    /// Returns the present value at settlement for a value of the discounting's variable, and puts its derivative in
+    /// that variable in `derivative[0]`, from the discounting's derivative, in the same pass.
+    ///
+    /// @param discounting the discounting, made by this compiled form, which must have a derivative.
+    /// @param x           the yield or spread.
+    /// @param derivative  an array of at least one element.
+    /// @return the present value.
+    /// @throws UnsupportedOperationException if the discounting has no derivative.
+    public double presentValue(final Discounting discounting, final double x, final double[] derivative) {
+        return walk(discounting, x, Objects.requireNonNull(derivative, "derivative"), null);
+    }
+
+    /// Returns an analysis of the present value: the value, the redemption it is to and the average life.
+    ///
+    /// @param discounting the discounting, made by this compiled form.
+    /// @param x           the yield or spread.
+    /// @return the analysis.
+    public PVAnalysis<Double> analysis(final Discounting discounting, final double x) {
+        final Outcome outcome = new Outcome(0);
+        final double value = walk(discounting, x, null, outcome);
+        return new PVAnalysis<>(value, outcome.date(), outcome.redemptionPrice, outcome.averageLife());
+    }
+
+    /// Returns an analysis of the present value as a `DerivativeStructure` in the discounting's variable: the sum over
+    /// the slots of each weight of the walk at `x`'s value times the slot's `DerivativeStructure` factor, with the
+    /// value of the `double` walk. The structure has `x`'s factory, so its order and its parameters.
+    ///
+    /// @param discounting the discounting, made by this compiled form.
+    /// @param x           the yield or spread, as a `DerivativeStructure`.
+    /// @return the analysis.
+    public PVAnalysis<DerivativeStructure> derivativeAnalysis(final Discounting discounting,
+            final DerivativeStructure x) {
+        final Outcome outcome = new Outcome(slotDates.length);
+        final double value = walk(discounting, x.getValue(), null, outcome);
+        DerivativeStructure sum = x.getFactory().constant(0.0);
+        for (int j = 0; j < slotDates.length; j++) {
+            if (outcome.bondWeights[j] != 0.0) {
+                sum = sum.add(discounting.discountFactor(j, false, x).multiply(outcome.bondWeights[j]));
+            }
+            if (outcome.finalWeights[j] != 0.0) {
+                sum = sum.add(discounting.discountFactor(j, true, x).multiply(outcome.finalWeights[j]));
+            }
+        }
+        // The value is the `double` walk's, the derivatives the sum's.
+        final double[] all = sum.getAllDerivatives();
+        all[0] = value;
+        final DerivativeStructure pv = x.getFactory().build(all);
+        return new PVAnalysis<>(pv, outcome.date(), outcome.redemptionPrice, outcome.averageLife());
+    }
+
+    /// Returns the weights of the walk at a value of the variable: for each slot, on the bond's stream and on the
+    /// final-period one, the amount that the slot's factor multiplies in the present value. The present value is the
+    /// sum of each weight times its factor.
+    ///
+    /// @param discounting the discounting, made by this compiled form.
+    /// @param x           the yield or spread.
+    /// @return the weights: `[0]` on the bond's stream, `[1]` on the final-period one, each indexed by slot.
+    public double[][] weights(final Discounting discounting, final double x) {
+        final Outcome outcome = new Outcome(slotDates.length);
+        walk(discounting, x, null, outcome);
+        return new double[][] {outcome.bondWeights, outcome.finalWeights};
+    }
+
+    /// Solves for the value of the discounting's variable at which the present value is a target, as `calc`'s
+    /// methods solve (F-001 design section 12.3). The method is the configuration's, by default Newton with
+    /// bisection, its derivative from the compiled form in the same pass as the value. Where the discounting has no
+    /// closed-form derivative (a caller's `Compounding` without `discountFactorDerivative`), Newton takes it from the
+    /// compiled form's `DerivativeStructure`, as `calc`'s methods did before #70 (the user's decision on #70,
+    /// 2026-11-22). The solve starts from [BondCalculations#INITIAL_YIELD_GUESS].
+    ///
+    /// @param discounting the discounting, made by this compiled form.
+    /// @param variable    the variable's name, for a failure's message.
+    /// @param target      the present value to solve for.
+    /// @param config      the solver's configuration; its bounds are the bracket.
+    /// @param scratch     the solve's scratch, which the caller does not share with a solve on another thread.
+    /// @return the root.
+    /// @throws com.soliscode.quant.math.solver.SolverException if the solve does not converge.
+    public double solve(final Discounting discounting, final String variable, final double target,
+            final SolverConfig config, final Scratch scratch) {
+        return solve(discounting, variable, target, config, config.getMethod().orElse(SolverMethod.NEWTON_BISECTION),
+                true, scratch);
+    }
+
+    /// Solves as the engine's primitive path solves (F-001 design section 14.1), with the method resolved by the
+    /// caller, so that a solve by Newton with bisection allocates nothing. The path uses no automatic
+    /// differentiation (R-37), so where the discounting has no closed-form derivative it solves by
+    /// [SolverMethod#BRENT], whatever the method.
+    ///
+    /// @param discounting the discounting, made by this compiled form.
+    /// @param variable    the variable's name, for a failure's message.
+    /// @param target      the present value to solve for.
+    /// @param config      the solver's configuration; its bounds are the bracket, and its method is not read.
+    /// @param method      the method; [SolverMethod#BRENT] where the discounting has no derivative, whatever this is.
+    /// @param scratch     the solve's scratch, which the caller does not share with a solve on another thread.
+    /// @return the root.
+    /// @throws com.soliscode.quant.math.solver.SolverException if the solve does not converge.
+    public double solve(final Discounting discounting, final String variable, final double target,
+            final SolverConfig config, final SolverMethod method, final Scratch scratch) {
+        return solve(discounting, variable, target, config, method, false, scratch);
+    }
+
+    /// The solve: by `BRENT` where asked; by Newton with the closed-form derivative where there is one; otherwise by
+    /// Newton through `DerivativeStructure` for `calc`, or by `BRENT` for the primitive path.
+    private double solve(final Discounting discounting, final String variable, final double target,
+            final SolverConfig config, final SolverMethod method, final boolean differentiate,
+            final Scratch scratch) {
+        if (method == SolverMethod.BRENT) {
+            return brent(discounting, variable, target, config);
+        }
+        if (!discounting.hasDerivative()) {
+            return withoutClosedForm(discounting, variable, target, config, differentiate);
+        }
+        scratch.set(this, discounting, target);
+        try {
+            return NewtonRaphsonWithBisectionSolver.solve(variable, scratch, config, config.getMinValue(),
+                    config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS, scratch.derivative);
+        } catch (final NoDerivativeException e) {
+            // An override that delegates to a compounding without the derivative, say, has none after all. Only the
+            // derivative's refusal is caught: one from the value path propagates.
+            return withoutClosedForm(discounting, variable, target, config, differentiate);
+        } finally {
+            scratch.clear();
+        }
+    }
+
+    /// A solve whose discounting has no closed-form derivative: Newton through `DerivativeStructure` of order 1, the
+    /// value the `double` walk's, for `calc`; `BRENT` for the primitive path.
+    private double withoutClosedForm(final Discounting discounting, final String variable, final double target,
+            final SolverConfig config, final boolean differentiate) {
+        // A discounting of functions or constants has no DerivativeStructure form to differentiate.
+        if (!differentiate || discounting instanceof FunctionDiscounting
+                || discounting instanceof ConstantDiscounting) {
+            return brent(discounting, variable, target, config);
+        }
+        final DSFactory factory = new DSFactory(1, 1);
+        final DifferentiableFunction function = new DifferentiableFunction() {
+            @Override
+            public double value(final double x) {
+                return presentValue(discounting, x) - target;
+            }
+
+            @Override
+            public double valueAndDerivative(final double x, final double[] slope) {
+                final DerivativeStructure pv = derivativeAnalysis(discounting, factory.variable(0, x))
+                        .getPresentValue();
+                slope[0] = pv.getPartialDerivative(1);
+                return pv.getValue() - target;
+            }
+        };
+        return NewtonRaphsonWithBisectionSolver.solve(variable, function, config, config.getMinValue(),
+                config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS);
+    }
+
+    private double brent(final Discounting discounting, final String variable, final double target,
+            final SolverConfig config) {
+        return BrentRootSolver.solve(variable, x -> presentValue(discounting, x) - target, config,
+                config.getMinValue(), config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS);
+    }
+
+    /// The walk of the class description. With a derivative array it also sums the derivative; with an outcome it
+    /// records the redemption, the life and, where the outcome has room for them, the weights.
+    private double walk(final Discounting discounting, final double x, final double @Nullable [] derivative,
+            final @Nullable Outcome outcome) {
+        if (settled) {
+            if (derivative != null) {
+                derivative[0] = 0.0;
+            }
+            if (outcome != null) {
+                outcome.redemptionDate = settleDate;
+            }
+            return 0.0;
+        }
+        if (exercises == 0 && outcome == null) {
+            return withoutExercise(discounting, x, derivative);
+        }
+        final State state = new State(mainFinal, derivative != null, outcome);
+        int position = 0;
+        for (int k = 0; k < exercises; k++) {
+            for (; position < stepEnd[k]; position++) {
+                add(state, discounting, x, addOrder[position]);
+            }
+            exercise(state, discounting, x, k);
+        }
+        for (; position < flows; position++) {
+            add(state, discounting, x, addOrder[position]);
+        }
+        if (derivative != null) {
+            derivative[0] = state.slope;
+        }
+        if (outcome != null) {
+            outcome.finish(state, this);
+        }
+        return state.value;
+    }
+
+    /// The walk with no exercise date and nothing to record, its state in locals so that it allocates nothing: the
+    /// additions of [#add], in the same order and with the same arithmetic, all on the maturity stream.
+    private double withoutExercise(final Discounting discounting, final double x,
+            final double @Nullable [] derivative) {
+        double value = 0.0;
+        double slope = 0.0;
+        for (int position = 0; position < flows; position++) {
+            final int i = addOrder[position];
+            value = value + discounting.discountFactor(i, mainFinal, x) * amounts[i];
+            if (derivative != null) {
+                slope = slope + discounting.discountFactorDerivative(i, mainFinal, x) * amounts[i];
+            }
+        }
+        if (derivative != null) {
+            derivative[0] = slope;
+        }
+        return value;
+    }
+
+    /// Adds a cash flow, discounted on the current stream.
+    private void add(final State state, final Discounting discounting, final double x, final int i) {
+        final boolean onFinal = state.onFinal;
+        state.value = state.value + discounting.discountFactor(i, onFinal, x) * amounts[i];
+        if (state.withSlope) {
+            state.slope = state.slope + discounting.discountFactorDerivative(i, onFinal, x) * amounts[i];
+        }
+        if (state.outcome != null) {
+            state.outcome.weigh(i, onFinal, amounts[i]);
+        }
+        if (principal[i]) {
+            state.lifeWeighted += redeemed[i] * lifeYearsOf(i);
+            state.lifePrincipal += redeemed[i];
+        }
+    }
+
+    /// Exercises the option of a step where its certainty, or its test against the value, says so: the value so far,
+    /// which is the continuation's, is replaced by the exercise's, in full or in the share of the notional redeemed.
+    private void exercise(final State state, final Discounting discounting, final double x, final int k) {
+        if (skipped[k]) {
+            return;
+        }
+        final int slot = flows + k;
+        final boolean onFinal = exerciseFinal[k];
+        final double factor = discounting.discountFactor(slot, onFinal, x);
+        final double left = notionalLeft[k];
+        final EmbeddedOption option = options[k];
+        final ExerciseStrategy strategy = strategies[k];
+        final double valueAtExercise = state.value / factor - interestAtExercise[k];
+        if (!option.isCertain()
+                && !option.isExercised(valueAtExercise, strategy, originalNotional, left, scenario)) {
+            return;
+        }
+
+        final Cashflow cashflow = option.getCashflowOnExercise(exerciseDates[k], strategy, originalNotional, left,
+                scenario);
+        final double redeemedHere = option.isFullRedemption() ? left
+                : cashflow.isPrincipal() ? Math.min(cashflow.getNotionalAmount(scenario, left), left) : 0.0;
+        // No share is formed from nothing redeemed: a discount bond of no notional exercises without one (0/0).
+        final double share = redeemedHere == 0.0 ? 0.0 : redeemedHere / left;
+        final double cash = cashflow.getCashAmount(scenario, left);
+        final double payment = cash + share * interestAtExercise[k];
+        final double slope = state.withSlope ? discounting.discountFactorDerivative(slot, onFinal, x) * payment
+                : 0.0;
+        if (option.isFullRedemption()) {
+            state.value = factor * payment;
+            state.slope = slope;
+            state.onFinal = onFinal;
+            state.lifeWeighted = redeemedHere * exerciseYears(k);
+            state.lifePrincipal = redeemedHere;
+            if (state.outcome != null) {
+                state.outcome.redeem(cashflow.getDate(), discountBond ? cash : cash / left * originalNotional);
+                state.outcome.replace(slot, onFinal, payment);
+            }
+        } else {
+            redeemInPart(state, slot, onFinal, share, factor * payment, slope, redeemedHere * exerciseYears(k),
+                    redeemedHere, payment);
+        }
+    }
+
+    /// A partial exercise: the value so far scaled by the share not redeemed, and the exercise's added.
+    private static void redeemInPart(final State state, final int slot, final boolean onFinal, final double share,
+            final double exerciseValue, final double slope, final double lifeAdded, final double redeemedHere,
+            final double payment) {
+        state.value = state.value * (1.0 - share) + exerciseValue;
+        state.slope = state.slope * (1.0 - share) + slope;
+        state.lifeWeighted = state.lifeWeighted * (1.0 - share) + lifeAdded;
+        state.lifePrincipal = state.lifePrincipal * (1.0 - share) + redeemedHere;
+        if (state.outcome != null) {
+            state.outcome.scale(1.0 - share);
+            state.outcome.weigh(slot, onFinal, payment);
+        }
+    }
+
+    /// A principal payment's years from settlement to its payment date on the life's day count, asked again where
+    /// it was refused at compile: a closed-form yield, which reads no life, does not need it.
+    private double lifeYearsOf(final int i) {
+        final double years = lifeYears[i];
+        return Double.isNaN(years) ? lifeDayCount.yearFraction(settleDate, paymentDates[i]) : years;
+    }
+
+    /// An exercise's years from settlement on the life's day count, asked again where it was refused at compile.
+    private double exerciseYears(final int k) {
+        final double years = exerciseLifeYears[k];
+        return Double.isNaN(years) ? lifeDayCount.yearFraction(settleDate, exerciseDates[k]) : years;
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // The discountings
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// Returns the discounting of a yield on a basis and its final-period basis: a slot's factor is the basis's
+    /// discount factor at the yield over its day count's years from settlement to the slot's date, which is what
+    /// [InterestRateBasis#discountFactor(double, LocalDate, LocalDate)] computes.
+    ///
+    /// @param yieldBasis  the bond's basis.
+    /// @param finalBasis  the basis of a stream whose final period holds settlement.
+    /// @return the discounting.
+    public Discounting yieldDiscounting(final InterestRateBasis yieldBasis, final InterestRateBasis finalBasis) {
+        return new YieldDiscounting(Objects.requireNonNull(yieldBasis, "yieldBasis"),
+                Objects.requireNonNull(finalBasis, "finalBasis"));
+    }
+
+    /// Returns the discounting of a spread over a zero-rate curve, every stream alike: a slot's factor is the one
+    /// [ZeroRateCurve#discountFactor(LocalDate, LocalDate, double)] gives from settlement to the slot's date.
+    ///
+    /// @param curve the curve.
+    /// @return the discounting.
+    public Discounting curveDiscounting(final ZeroRateCurve curve) {
+        return new CurveDiscounting(Objects.requireNonNull(curve, "curve"));
+    }
+
+    /// Returns the discounting of two functions of two dates, the bond's and the final-period one, each applied to
+    /// the settlement date and a slot's date. It has no derivative, and no `DerivativeStructure` form.
+    ///
+    /// @param bond        the bond's discount function.
+    /// @param finalPeriod the discount function of a stream whose final period holds settlement.
+    /// @return the discounting.
+    public Discounting functionDiscounting(final BiFunction<LocalDate, LocalDate, Double> bond,
+            final BiFunction<LocalDate, LocalDate, Double> finalPeriod) {
+        return new FunctionDiscounting(Objects.requireNonNull(bond, "bond"),
+                Objects.requireNonNull(finalPeriod, "finalPeriod"));
+    }
+
+    /// Returns the discounting of one constant factor on each stream, whatever the slot and the variable: valued at
+    /// one on a stream and zero on the other, the walk gives the amounts it discounts on that stream alone.
+    ///
+    /// @param bond        the factor on the bond's stream.
+    /// @param finalPeriod the factor on the final-period stream.
+    /// @return the discounting.
+    public static Discounting constantDiscounting(final double bond, final double finalPeriod) {
+        return new ConstantDiscounting(bond, finalPeriod);
+    }
+
+    /// The discount factor from settlement to a slot, as a function of one variable, a yield or a spread: one of the
+    /// four that the compiled form makes.
+    public sealed interface Discounting permits YieldDiscounting, CurveDiscounting, FunctionDiscounting,
+            ConstantDiscounting {
+
+        /// Returns the factor from settlement to a slot.
+        ///
+        /// @param slot    the slot.
+        /// @param onFinal whether the stream is discounted with the final-period basis.
+        /// @param x       the yield or spread.
+        /// @return the discount factor.
+        double discountFactor(int slot, boolean onFinal, double x);
+
+        /// Whether the factor has a closed-form derivative in the variable.
+        ///
+        /// @return `true` if [#discountFactorDerivative] gives one.
+        boolean hasDerivative();
+
+        /// Returns the factor's derivative in the variable.
+        ///
+        /// @param slot    the slot.
+        /// @param onFinal whether the stream is discounted with the final-period basis.
+        /// @param x       the yield or spread.
+        /// @return the derivative.
+        /// @throws UnsupportedOperationException if the discounting has none, as by default.
+        default double discountFactorDerivative(final int slot, final boolean onFinal, final double x) {
+            throw new NoDerivativeException(new UnsupportedOperationException("the discounting has no derivative"));
+        }
+
+        /// Returns the factor as a `DerivativeStructure` in the variable.
+        ///
+        /// @param slot    the slot.
+        /// @param onFinal whether the stream is discounted with the final-period basis.
+        /// @param x       the yield or spread.
+        /// @return the discount factor and its derivatives.
+        /// @throws UnsupportedOperationException if the discounting has none, as by default.
+        default DerivativeStructure discountFactor(final int slot, final boolean onFinal,
+                final DerivativeStructure x) {
+            throw new UnsupportedOperationException("the discounting has no DerivativeStructure form");
+        }
+    }
+
+    /// The mutable scratch of one solve: the function less its target, and Newton's derivative array. A caller keeps
+    /// one per thread, so that a solve allocates nothing; it is read and written within one solve only, cleared when
+    /// the solve ends, and never decides a result.
+    public static final class Scratch implements DifferentiableFunction {
+
+        private final double[] derivative = new double[1];
+        private @Nullable CompiledCashflows compiled;
+        private @Nullable Discounting discounting;
+        private double target;
+
+        /// Makes an empty scratch.
+        public Scratch() {
+            // Set by each solve.
+        }
+
+        /// Returns the present value at a point less the target.
+        ///
+        /// @param x the point.
+        /// @return the residual.
+        @Override
+        public double value(final double x) {
+            return owner().presentValue(on(), x) - target;
+        }
+
+        /// Returns the present value at a point less the target, and puts its derivative in `slope[0]`.
+        ///
+        /// @param x     the point.
+        /// @param slope an array of at least one element.
+        /// @return the residual.
+        @Override
+        public double valueAndDerivative(final double x, final double[] slope) {
+            return owner().presentValue(on(), x, slope) - target;
+        }
+
+        private void set(final CompiledCashflows compiledArg, final Discounting discountingArg,
+                final double targetArg) {
+            this.compiled = compiledArg;
+            this.discounting = discountingArg;
+            this.target = targetArg;
+        }
+
+        /// Whether a solve is using the scratch: a caller's code that the walk runs (an option's exercise test, a
+        /// caller's `Compounding`) may start another solve on the same thread, which must then take a scratch of its
+        /// own.
+        ///
+        /// @return `true` while a solve holds it.
+        public boolean isInUse() {
+            return compiled != null;
+        }
+
+        private void clear() {
+            this.compiled = null;
+            this.discounting = null;
+        }
+
+        private CompiledCashflows owner() {
+            return Objects.requireNonNull(compiled, "compiled");
+        }
+
+        private Discounting on() {
+            return Objects.requireNonNull(discounting, "discounting");
+        }
+    }
+
+    /// A yield's discounting: each slot's years on each basis's day count from settlement.
+    private final class YieldDiscounting implements Discounting {
+
+        private final InterestRateBasis bondBasis;
+        private final InterestRateBasis finalBasis;
+        private final double[] bondYears;
+        private final double[] finalYears;
+        private final boolean derivative;
+
+        YieldDiscounting(final InterestRateBasis bondBasisArg, final InterestRateBasis finalBasisArg) {
+            this.bondBasis = bondBasisArg;
+            this.finalBasis = finalBasisArg;
+            this.bondYears = years(bondBasisArg.getDayCount());
+            this.finalYears = years(finalBasisArg.getDayCount());
+            this.derivative = closedFormDerivative(bondBasisArg) && closedFormDerivative(finalBasisArg);
+        }
+
+        @Override
+        public double discountFactor(final int slot, final boolean onFinal, final double x) {
+            return onFinal ? finalBasis.discountFactor(x, yearsOf(finalBasis, finalYears, slot))
+                    : bondBasis.discountFactor(x, yearsOf(bondBasis, bondYears, slot));
+        }
+
+        @Override
+        public boolean hasDerivative() {
+            return derivative;
+        }
+
+        @Override
+        public double discountFactorDerivative(final int slot, final boolean onFinal, final double x) {
+            return onFinal ? closedForm(finalBasis, x, yearsOf(finalBasis, finalYears, slot))
+                    : closedForm(bondBasis, x, yearsOf(bondBasis, bondYears, slot));
+        }
+
+        @Override
+        public DerivativeStructure discountFactor(final int slot, final boolean onFinal,
+                final DerivativeStructure x) {
+            return onFinal ? finalBasis.discountFactor(x, yearsOf(finalBasis, finalYears, slot))
+                    : bondBasis.discountFactor(x, yearsOf(bondBasis, bondYears, slot));
+        }
+
+        /// Each slot's years on a day count, or NaN where the day count refuses the dates (a calendar day count
+        /// outside the years it covers): the walk may never discount that slot on that basis, as the walk it
+        /// replaces asked only the basis each stream used.
+        private double[] years(final DayCount dayCount) {
+            final double[] years = new double[slotDates.length];
+            for (int j = 0; j < years.length; j++) {
+                final LocalDate date = slotDates[j];
+                years[j] = attempt(() -> dayCount.yearFraction(settleDate, date));
+            }
+            return years;
+        }
+
+        /// A slot's years on a basis; where they were refused, asked again, so that the day count's own refusal is
+        /// thrown where the walk uses them.
+        private double yearsOf(final InterestRateBasis basis, final double[] years, final int slot) {
+            final double y = years[slot];
+            return Double.isNaN(y) ? basis.getDayCount().yearFraction(settleDate, slotDates[slot]) : y;
+        }
+    }
+
+    /// A spread's discounting over a zero-rate curve: each slot's zero rate and years from the curve's date, and
+    /// settlement's.
+    private final class CurveDiscounting implements Discounting {
+
+        private final ZeroRateCurve curve;
+        private final InterestRateBasis basis;
+        private final DayCount dayCount;
+        private final LocalDate baseDate;
+        private final double[] rates;
+        private final double[] years;
+        private final boolean fromBase;
+        private final double settleRate;
+        private final double settleYears;
+        private final boolean datedSettle;
+        private final boolean derivative;
+
+        /// Each rate and year fraction is read once, here, but for the slot of an exercise skipped for want of
+        /// notional, which the walk never discounts. One the curve or its day count refuses is marked NaN and asked
+        /// again where the walk uses it, so that the refusal is thrown only where the walk it replaces asked too.
+        CurveDiscounting(final ZeroRateCurve curveArg) {
+            this.curve = curveArg;
+            this.basis = curveArg.getBasis();
+            this.dayCount = basis.getDayCount();
+            this.baseDate = curveArg.getBaseDate();
+            this.rates = new double[slotDates.length];
+            this.years = new double[slotDates.length];
+            for (int j = 0; j < slotDates.length; j++) {
+                final LocalDate date = slotDates[j];
+                final boolean unused = j >= flows && skipped[j - flows];
+                rates[j] = unused ? Double.NaN : attempt(() -> curveArg.getAtDate(date));
+                years[j] = unused ? Double.NaN : attempt(() -> dayCount.yearFraction(baseDate, date));
+            }
+            // With no slot, nothing is discounted, and the curve is not asked for settlement's rate.
+            this.fromBase = settleDate.isEqual(baseDate) || slotDates.length == 0;
+            this.settleRate = fromBase ? 0.0 : attempt(() -> curveArg.getAtDate(settleDate));
+            this.settleYears = fromBase ? 0.0 : attempt(() -> dayCount.yearFraction(baseDate, settleDate));
+            this.datedSettle = overridesDatedCompoundFactor(basis);
+            // A dated compound factor of a caller's own has no derivative this discounting knows: Brent solves.
+            this.derivative = closedFormDerivative(basis) && (fromBase || !datedSettle);
+        }
+
+        @Override
+        public double discountFactor(final int slot, final boolean onFinal, final double x) {
+            final double factor = basis.discountFactor(rate(slot) + x, years(slot));
+            if (fromBase) {
+                return factor;
+            }
+            // The compound factor to settlement by its dates is the overload ZeroRateCurve calls. A caller's
+            // InterestRateBasis may override it; otherwise it is the factor over the years computed once.
+            return factor * (datedSettle ? basis.compoundFactor(settleRate() + x, baseDate, settleDate)
+                    : basis.compoundFactor(settleRate() + x, settleYears()));
+        }
+
+        @Override
+        public boolean hasDerivative() {
+            return derivative;
+        }
+
+        @Override
+        public double discountFactorDerivative(final int slot, final boolean onFinal, final double x) {
+            final double slope = closedForm(basis, rate(slot) + x, years(slot));
+            if (fromBase) {
+                return slope;
+            }
+            // The compound factor to settlement is the reciprocal of the discount factor there: C' = -D'/D^2.
+            final double atSettle = basis.discountFactor(settleRate() + x, settleYears());
+            final double settleSlope = closedForm(basis, settleRate() + x, settleYears());
+            return slope / atSettle - basis.discountFactor(rate(slot) + x, years(slot)) * settleSlope
+                    / (atSettle * atSettle);
+        }
+
+        @Override
+        public DerivativeStructure discountFactor(final int slot, final boolean onFinal,
+                final DerivativeStructure x) {
+            final DerivativeStructure factor = basis.discountFactor(x.add(rate(slot)), years(slot));
+            return fromBase ? factor : factor.multiply(basis.compoundFactor(x.add(settleRate()), settleYears()));
+        }
+
+        private double rate(final int slot) {
+            final double r = rates[slot];
+            return Double.isNaN(r) ? curve.getAtDate(slotDates[slot]) : r;
+        }
+
+        private double years(final int slot) {
+            final double y = years[slot];
+            return Double.isNaN(y) ? dayCount.yearFraction(baseDate, slotDates[slot]) : y;
+        }
+
+        private double settleRate() {
+            return Double.isNaN(settleRate) ? curve.getAtDate(settleDate) : settleRate;
+        }
+
+        private double settleYears() {
+            return Double.isNaN(settleYears) ? dayCount.yearFraction(baseDate, settleDate) : settleYears;
+        }
+    }
+
+    /// A value read from a caller's code, a curve or a day count, at compile time, or NaN where it is refused: the
+    /// walk asks again where it uses it, so that the refusal is thrown only where the walk it replaces asked too.
+    private static double attempt(final java.util.function.DoubleSupplier read) {
+        try {
+            return read.getAsDouble();
+        } catch (final RuntimeException e) {
+            return Double.NaN;
+        }
+    }
+
+    /// The discounting of one constant factor on each stream.
+    private static final class ConstantDiscounting implements Discounting {
+
+        private final double bond;
+        private final double finalPeriod;
+
+        ConstantDiscounting(final double bondArg, final double finalPeriodArg) {
+            this.bond = bondArg;
+            this.finalPeriod = finalPeriodArg;
+        }
+
+        @Override
+        public double discountFactor(final int slot, final boolean onFinal, final double x) {
+            return onFinal ? finalPeriod : bond;
+        }
+
+        @Override
+        public boolean hasDerivative() {
+            return false;
+        }
+    }
+
+    /// The discounting of two functions of two dates.
+    private final class FunctionDiscounting implements Discounting {
+
+        private final BiFunction<LocalDate, LocalDate, Double> bond;
+        private final BiFunction<LocalDate, LocalDate, Double> finalPeriod;
+
+        FunctionDiscounting(final BiFunction<LocalDate, LocalDate, Double> bondArg,
+                final BiFunction<LocalDate, LocalDate, Double> finalPeriodArg) {
+            this.bond = bondArg;
+            this.finalPeriod = finalPeriodArg;
+        }
+
+        @Override
+        public double discountFactor(final int slot, final boolean onFinal, final double x) {
+            return (onFinal ? finalPeriod : bond).apply(settleDate, slotDates[slot]);
+        }
+
+        @Override
+        public boolean hasDerivative() {
+            return false;
+        }
+    }
+
+    /// A compounding's closed-form derivative of its discount factor, its refusal marked as the derivative's own, so
+    /// that a solve falls back on it alone: a refusal from any other call, a factor's on the value path or in the
+    /// derivative's own arithmetic, propagates.
+    private static double closedForm(final InterestRateBasis basis, final double rate, final double years) {
+        try {
+            return basis.getCompounding().discountFactorDerivative(rate, years, basis.getFrequency());
+        } catch (final UnsupportedOperationException e) {
+            throw new NoDerivativeException(e);
+        }
+    }
+
+    /// Whether a basis's class overrides the compound factor between two dates, which [ZeroRateCurve] calls: the
+    /// library's bases do not, and the factor is then the one over the day count's years.
+    private static boolean overridesDatedCompoundFactor(final InterestRateBasis basis) {
+        try {
+            return basis.getClass().getMethod("compoundFactor", double.class, LocalDate.class, LocalDate.class)
+                    .getDeclaringClass() != InterestRateBasis.class;
+        } catch (final NoSuchMethodException e) {
+            // InterestRateBasis declares it, so every basis has it.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /// Whether a basis's compounding has a closed-form derivative: whether its class overrides
+    /// [Compounding#discountFactorDerivative], whose default has none. It is read from the class, not by evaluating
+    /// the method, which a caller's `Compounding` may refuse at some rates.
+    private static boolean closedFormDerivative(final InterestRateBasis basis) {
+        try {
+            return basis.getCompounding().getClass().getMethod("discountFactorDerivative", double.class,
+                    double.class, Frequency.class).getDeclaringClass() != Compounding.class;
+        } catch (final NoSuchMethodException e) {
+            // The interface declares it, so every implementation has it.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /// The refusal of a discount factor's derivative, told apart from one that the value path throws.
+    private static final class NoDerivativeException extends UnsupportedOperationException {
+
+        private static final long serialVersionUID = 1L;
+
+        NoDerivativeException(final UnsupportedOperationException cause) {
+            super(cause.getMessage(), cause);
+        }
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // The walk's state
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// The state of one evaluation. Mutable, and used by one walk only.
+    private static final class State {
+
+        private final boolean withSlope;
+        private final @Nullable Outcome outcome;
+        private boolean onFinal;
+        private double value;
+        private double slope;
+        private double lifeWeighted;
+        private double lifePrincipal;
+
+        State(final boolean onFinalArg, final boolean withSlopeArg, final @Nullable Outcome outcomeArg) {
+            this.onFinal = onFinalArg;
+            this.withSlope = withSlopeArg;
+            this.outcome = outcomeArg;
+        }
+    }
+
+    /// What an analysis records beside the value: the redemption, the life and the weights. Mutable, and used by one
+    /// walk only.
+    private static final class Outcome {
+
+        private final double[] bondWeights;
+        private final double[] finalWeights;
+        private @Nullable LocalDate redemptionDate;
+        private double redemptionPrice;
+        private boolean redeemed;
+        private double lifeWeighted;
+        private double lifePrincipal;
+
+        Outcome(final int slots) {
+            this.bondWeights = new double[slots];
+            this.finalWeights = new double[slots];
+        }
+
+        void weigh(final int slot, final boolean onFinal, final double amount) {
+            if (slot < bondWeights.length) {
+                if (onFinal) {
+                    finalWeights[slot] += amount;
+                } else {
+                    bondWeights[slot] += amount;
+                }
+            }
+        }
+
+        void replace(final int slot, final boolean onFinal, final double amount) {
+            Arrays.fill(bondWeights, 0.0);
+            Arrays.fill(finalWeights, 0.0);
+            weigh(slot, onFinal, amount);
+        }
+
+        void scale(final double factor) {
+            for (int j = 0; j < bondWeights.length; j++) {
+                bondWeights[j] *= factor;
+                finalWeights[j] *= factor;
+            }
+        }
+
+        void redeem(final LocalDate date, final double price) {
+            this.redemptionDate = date;
+            this.redemptionPrice = price;
+            this.redeemed = true;
+        }
+
+        void finish(final State state, final CompiledCashflows compiled) {
+            if (!redeemed) {
+                redemptionDate = compiled.redemptionDate;
+                redemptionPrice = compiled.redemptionPrice;
+            }
+            lifeWeighted = state.lifeWeighted;
+            lifePrincipal = state.lifePrincipal;
+        }
+
+        LocalDate date() {
+            return Objects.requireNonNull(redemptionDate, "redemptionDate");
+        }
+
+        double averageLife() {
+            return lifePrincipal > 0.0 ? lifeWeighted / lifePrincipal : 0.0;
+        }
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // The compiler
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// Reads a walk into arrays: the two front ends, a schedule's and a discount bond's, fill the same ones.
+    private static final class Compiler {
+
+        private final LocalDate settleDate;
+        private final Scenario scenario;
+        private final DayCount lifeDayCount;
+        private final List<LocalDate> periodDates;
+        private final boolean discountBond;
+        private boolean settled;
+        private double originalNotional;
+        private int flows;
+        private int exercises;
+        private LocalDate[] slotDates = new LocalDate[0];
+        private double[] amounts = new double[0];
+        private boolean[] principal = new boolean[0];
+        private double[] redeemed = new double[0];
+        private double[] lifeYears = new double[0];
+        private LocalDate[] paymentDates = new LocalDate[0];
+        private int[] addOrder = new int[0];
+        private int[] stepEnd = new int[0];
+        private EmbeddedOption[] options = new EmbeddedOption[0];
+        private ExerciseStrategy[] strategies = new ExerciseStrategy[0];
+        private LocalDate[] exerciseDates = new LocalDate[0];
+        private boolean[] skipped = new boolean[0];
+        private double[] notionalLeft = new double[0];
+        private boolean[] exerciseFinal = new boolean[0];
+        private double[] interestAtExercise = new double[0];
+        private double[] exerciseLifeYears = new double[0];
+        private boolean mainFinal;
+        private LocalDate redemptionDate;
+        private double redemptionPrice;
+
+        Compiler(final LocalDate settleDateArg, final Scenario scenarioArg, final DayCount lifeDayCountArg,
+                final List<LocalDate> periodDatesArg, final boolean discountBondArg) {
+            this.settleDate = settleDateArg;
+            this.scenario = scenarioArg;
+            this.lifeDayCount = lifeDayCountArg;
+            this.periodDates = List.copyOf(periodDatesArg);
+            this.discountBond = discountBondArg;
+            this.redemptionDate = settleDateArg;
+        }
+
+        /// The front end of a cash-flow schedule: the walk of [CashflowPresentValueCalculations].
+        void schedule(final CashflowSchedule cashflows, final List<EmbeddedOptionEval> allEvals,
+                final OptionConvention optionConvention, final Function<Cashflow, LocalDate> discountTo) {
+            // The cashflows the buyer receives (a cashflow scheduled on the settlement date is the seller's).
+            final CashflowSchedule remaining = cashflows.remaining(settleDate, scenario);
+            final Optional<PrincipalPayment> finalRedemption = cashflows.finalRedemption();
+            final LocalDate maturityDate = finalRedemption.map(Cashflow::getDate)
+                    .orElseGet(() -> cashflows.maxDate().orElse(settleDate));
+            final Optional<LocalDate> lastDate = remaining.maxDate();
+            final List<EmbeddedOptionEval> evals = lastDate.isEmpty() ? List.of() : allEvals.stream()
+                    .filter(e -> e.getDate().isAfter(settleDate) && !e.getDate().isAfter(lastDate.get()))
+                    .toList();
+            if (remaining.isEmpty() && !allEvals.isEmpty()) {
+                settled = true;
+                return;
+            }
+
+            originalNotional = cashflows.getOriginalNotional();
+            final int[] order = CashflowCalculations.scheduledOrder(remaining);
+            final double[] notionalBefore = notionalsBefore(remaining, order);
+            final double notionalAfterAll = afterAll(remaining, order, notionalBefore);
+            readCashflows(remaining, notionalBefore, discountTo);
+
+            final LocalDate maturityKey = finalRedemption.map(Cashflow::getScheduledDate).orElse(maturityDate);
+            mainFinal = holdsSettlement(cashflows, maturityKey);
+            redemptionDate = maturityDate;
+            redemptionPrice = remaining.isEmpty() ? 0.0 : finalRedemption
+                    .map(cf -> redemptionPrice(cf, scenario, originalNotional))
+                    .orElse(0.0);
+
+            final List<EmbeddedOptionEval> walkOrder = Views.reverseList(evals);
+            sizeExercises(walkOrder.size());
+            orderAdditions(remaining, walkOrder);
+            for (int k = 0; k < exercises; k++) {
+                final EmbeddedOptionEval eval = walkOrder.get(k);
+                final LocalDate date = eval.getDate();
+                exerciseDates[k] = date;
+                slotDates[flows + k] = date;
+                final double left = notionalAt(remaining, order, notionalBefore, date, notionalAfterAll);
+                notionalLeft[k] = left;
+                if (left <= 0.0) {
+                    skipped[k] = true;
+                    continue;
+                }
+                exercise(k, eval, optionConvention, holdsSettlement(cashflows, date),
+                        CashflowCalculations.interestAtRedemption(remaining, date, left, scenario));
+            }
+        }
+
+        /// The front end of a discount bond: the walk of [DiscountBondYieldCalculations].
+        void discountBond(final LocalDate scheduled, final LocalDate paid, final LocalDate discounted,
+                final double notional, final double amount, final List<EmbeddedOptionEval> allEvals,
+                final OptionConvention optionConvention) {
+            if (!settleDate.isBefore(scheduled)) {
+                settled = true;
+                return;
+            }
+            originalNotional = notional;
+            flows = 1;
+            slotDates = new LocalDate[] {discounted};
+            amounts = new double[] {amount};
+            principal = new boolean[] {true};
+            redeemed = new double[] {notional};
+            lifeYears = new double[] {attempt(() -> lifeDayCount.yearFraction(settleDate, paid))};
+            paymentDates = new LocalDate[] {paid};
+            mainFinal = holdsSettlement(periodDates, scheduled, settleDate);
+            redemptionDate = paid;
+            redemptionPrice = amount;
+
+            final List<EmbeddedOptionEval> walkOrder = Views.reverseList(allEvals.stream()
+                    .filter(e -> e.getDate().isAfter(settleDate) && !e.getDate().isAfter(scheduled))
+                    .toList());
+            sizeExercises(walkOrder.size());
+            // The one redemption is scheduled at maturity, on or after every exercise date: the first date adds it.
+            addOrder = new int[] {0};
+            Arrays.fill(stepEnd, 1);
+            for (int k = 0; k < exercises; k++) {
+                final EmbeddedOptionEval eval = walkOrder.get(k);
+                exerciseDates[k] = eval.getDate();
+                notionalLeft[k] = notional;
+                exercise(k, eval, optionConvention, holdsSettlement(periodDates, eval.getDate(), settleDate), 0.0);
+            }
+        }
+
+        private void readCashflows(final CashflowSchedule remaining, final double[] notionalBefore,
+                final Function<Cashflow, LocalDate> discountTo) {
+            flows = remaining.size();
+            slotDates = new LocalDate[flows];
+            amounts = new double[flows];
+            principal = new boolean[flows];
+            redeemed = new double[flows];
+            lifeYears = new double[flows];
+            paymentDates = new LocalDate[flows];
+            for (int i = 0; i < flows; i++) {
+                final Cashflow cf = remaining.get(i);
+                slotDates[i] = Objects.requireNonNull(discountTo.apply(cf), "discountTo");
+                amounts[i] = cf.getCashAmount(scenario, notionalBefore[i]);
+                if (cf.isPrincipal()) {
+                    principal[i] = true;
+                    redeemed[i] = cf.getNotionalAmount(scenario, notionalBefore[i]);
+                    paymentDates[i] = cf.getDate();
+                    lifeYears[i] = attempt(() -> lifeDayCount.yearFraction(settleDate, cf.getDate()));
+                }
+            }
+        }
+
+        private void sizeExercises(final int count) {
+            exercises = count;
+            stepEnd = new int[count];
+            options = new EmbeddedOption[count];
+            strategies = new ExerciseStrategy[count];
+            exerciseDates = new LocalDate[count];
+            skipped = new boolean[count];
+            notionalLeft = new double[count];
+            exerciseFinal = new boolean[count];
+            interestAtExercise = new double[count];
+            exerciseLifeYears = new double[count];
+            final LocalDate[] withExercises = Arrays.copyOf(slotDates, flows + count);
+            slotDates = withExercises;
+        }
+
+        private void exercise(final int k, final EmbeddedOptionEval eval, final OptionConvention optionConvention,
+                final boolean onFinal, final double interest) {
+            final EmbeddedOption option = eval.getOption();
+            options[k] = option;
+            strategies[k] = optionConvention.getStrategyForOption(option);
+            slotDates[flows + k] = eval.getDate();
+            exerciseFinal[k] = onFinal;
+            interestAtExercise[k] = interest;
+            // Asked again where the option is exercised if refused: the walk replaced asked only then.
+            exerciseLifeYears[k] = attempt(() -> lifeDayCount.yearFraction(settleDate, eval.getDate()));
+        }
+
+        /// The order of the additions: at each exercise date, from the last back, the cash flows not yet added that
+        /// are scheduled on or after it, from the last index down; then the rest, from the last index down.
+        private void orderAdditions(final CashflowSchedule remaining, final List<EmbeddedOptionEval> walkOrder) {
+            final boolean[] added = new boolean[flows];
+            addOrder = new int[flows];
+            int position = 0;
+            for (int k = 0; k < walkOrder.size(); k++) {
+                final LocalDate date = walkOrder.get(k).getDate();
+                for (int i = flows - 1; i >= 0; i--) {
+                    if (!added[i] && !remaining.get(i).getScheduledDate().isBefore(date)) {
+                        added[i] = true;
+                        addOrder[position++] = i;
+                    }
+                }
+                stepEnd[k] = position;
+            }
+            for (int i = flows - 1; i >= 0; i--) {
+                if (!added[i]) {
+                    addOrder[position++] = i;
+                }
+            }
+        }
+
+        /// Whether settlement lies in the final period of the stream redeemed on a date: from the period dates where
+        /// there are any, otherwise from the coupons' accrual periods.
+        private boolean holdsSettlement(final CashflowSchedule cashflows, final LocalDate date) {
+            if (!periodDates.isEmpty()) {
+                return holdsSettlement(periodDates, date, settleDate);
+            }
+            for (final Cashflow cf : cashflows) {
+                if (cf instanceof InterestPayment ip) {
+                    final LocalDate start = ip.getAccrualStartDate();
+                    final LocalDate end = ip.getAccrualEndDate();
+                    if (start.isBefore(date) && !end.isBefore(date)) {
+                        return !start.isAfter(settleDate) && end.isAfter(settleDate);
+                    }
+                }
+            }
+            return false;
+        }
+
+        private double[] notionalsBefore(final CashflowSchedule remaining, final int[] order) {
+            final double[] before = new double[remaining.size()];
+            double running = remaining.getOriginalNotional();
+            for (final int i : order) {
+                final Cashflow cf = remaining.get(i);
+                before[i] = running;
+                if (cf.isPrincipal()) {
+                    running -= cf.getNotionalAmount(scenario, running);
+                }
+            }
+            return before;
+        }
+
+        private double afterAll(final CashflowSchedule remaining, final int[] order, final double[] before) {
+            if (order.length == 0) {
+                return remaining.getOriginalNotional();
+            }
+            final int last = order[order.length - 1];
+            final Cashflow cf = remaining.get(last);
+            return cf.isPrincipal() ? before[last] - cf.getNotionalAmount(scenario, before[last]) : before[last];
+        }
+
+        /// The price of a principal payment that redeems the bond, for the original notional: its cash per unit of
+        /// the notional it redeems, times the original notional.
+        private static double redemptionPrice(final Cashflow redemption, final Scenario scenario,
+                final double originalNotional) {
+            final double redeemed = redemption.getNotionalAmount(scenario, originalNotional);
+            return redeemed > 0.0 ? redemption.getCashAmount(scenario, originalNotional) / redeemed * originalNotional
+                    : 0.0;
+        }
+
+        /// The notional outstanding on a date: before the principal payments scheduled on it, after those scheduled
+        /// before it.
+        private static double notionalAt(final CashflowSchedule remaining, final int[] order,
+                final double[] notionalBefore, final LocalDate date, final double notionalAfterAll) {
+            for (final int i : order) {
+                if (!remaining.get(i).getScheduledDate().isBefore(date)) {
+                    return notionalBefore[i];
+                }
+            }
+            return notionalAfterAll;
+        }
+
+        /// Whether settlement lies in the final period of the stream redeemed on a date, the period of the period
+        /// dates with c &lt; date &le; c': whether c &le; settlement &lt; c'.
+        private static boolean holdsSettlement(final List<LocalDate> periodDates, final LocalDate date,
+                final LocalDate settleDate) {
+            for (int i = 1; i < periodDates.size(); i++) {
+                final LocalDate start = periodDates.get(i - 1);
+                final LocalDate end = periodDates.get(i);
+                if (start.isBefore(date) && !end.isBefore(date)) {
+                    return !start.isAfter(settleDate) && end.isAfter(settleDate);
+                }
+            }
+            return false;
+        }
+    }
+}

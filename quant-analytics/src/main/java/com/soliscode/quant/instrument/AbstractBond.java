@@ -37,6 +37,8 @@ import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.pricing.Priceable;
+import com.soliscode.quant.pricing.PricingTerms;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -50,7 +52,7 @@ import com.soliscode.quant.time.daycount.DayCount;
  * @author evanbergstrom
  * @since 1.0.0
  */
-public abstract class AbstractBond extends AbstractInstrument<BondMarket> implements Bond {
+public abstract class AbstractBond extends AbstractInstrument<BondMarket> implements Bond, Priceable {
 
     private final LocalDate firstSettleDate;
     private final LocalDate maturityDate;
@@ -751,6 +753,34 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         final Calendar paymentCalendar = calendar.equals(market.getDefaultCalendar())
                 ? market.getDefaultPaymentCalendar() : calendar;
         return dateAdjustment.adjust(scheduledDate, paymentCalendar);
+    }
+
+    /**
+     * The terms the pricing engine prices the bond by (F-001 requirements R-03, design section 14.1): its cash flows,
+     * options, option convention, yield basis, price convention, market convention, discount-to function and accrued
+     * interest ({@link #accruedInterest(LocalDate, Scenario)}, so a subclass's own convention is kept), with its times
+     * measured in coupon periods.
+     *
+     * @return the terms.
+     */
+    @Override
+    public PricingTerms getPricingTerms() {
+        return pricingTermsBuilder().build();
+    }
+
+    /**
+     * A builder of the bond's terms, with what {@link #getPricingTerms()} sets, for a subclass to complete: a zero's
+     * time measure, say.
+     *
+     * @return a builder of the bond's terms.
+     */
+    protected final PricingTerms.Builder pricingTermsBuilder() {
+        return PricingTerms.builder(getCashflows(), getMarket().getMarketConvention(), getPriceConvention())
+                .setOptions(getOptions())
+                .setDefaultOptionConvention(getOptionConvention())
+                .setYieldBasis(getYieldBasis())
+                .setDiscountTo(discountTo())
+                .setAccruedInterest(this::accruedInterest);
     }
 
     /**

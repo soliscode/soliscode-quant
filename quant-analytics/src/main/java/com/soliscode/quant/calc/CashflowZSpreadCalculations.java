@@ -7,21 +7,16 @@ package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.function.BiFunction;
 
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
-import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
+import com.soliscode.quant.calc.CompiledCashflows.Scratch;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.PriceConvention;
-import com.soliscode.quant.math.DerivativeStructureFunction;
-import com.soliscode.quant.math.DifferentiableFunction;
-import com.soliscode.quant.math.RootSolvers;
 import com.soliscode.quant.math.solver.SolverConfig;
-import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -236,19 +231,10 @@ public final class CashflowZSpreadCalculations {
             final SolverConfig solverConfig) {
 
         CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "a z-spread");
-        return solveForZSpread(presentValue, solverConfig, new DerivativeStructureFunction() {
-            @Override
-            public double value(final double zSpread) {
-                return presentValueFromZSpread(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
-                        options, optionConvention, scenario);
-            }
-
-            @Override
-            protected DerivativeStructure valueOfVariable(final DerivativeStructure zSpread) {
-                return presentValueFromZSpread(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
-                        options, optionConvention, scenario);
-            }
-        });
+        final CompiledCashflows compiled = compile(cashflows, tradeDate, settleDate, zeroCurve, options,
+                optionConvention, scenario);
+        return compiled.solve(compiled.curveDiscounting(zeroCurve), "z-spread", presentValue, solverConfig,
+                new Scratch());
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -315,58 +301,31 @@ public final class CashflowZSpreadCalculations {
 
     // Internal Calculations
 
-    /**
-     * Analyze the present value from the z-spread for a set of cashflows and return the present value and it's
-     * derivatives with respect to the z-spread. Each cashflow will be discounted to the settlement date using
-     * the z-spread applied to the rate curve. Any embedded options will be considered based upon the provided
-     * option convention.
-     *
-     * @param cashflows         The cashflows to discount.
-     * @param tradeDate        The date that the bond is traded.
-     * @param settleDate       The date that the trade is settled.
-     * @param zSpread           The z-spread used to calculate the discount rate.
-     * @param zeroCurve         The rate curve used to calculate the discount rate.
-     * @param options           The embedded options.
-     * @param optionConvention  The convention for considering the options.
-     * @param scenario          The market scenario to use.
-     * @return The present value for the cashflows based upon the z-spread.
-     */
-    private static DerivativeStructure presentValueFromZSpread(final CashflowSchedule cashflows,
-            final LocalDate tradeDate, final LocalDate settleDate, final DerivativeStructure zSpread,
-            final ZeroRateCurve zeroCurve, final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final Scenario scenario) {
-        return presentValueFromZSpreadToOptionExercise(cashflows, tradeDate, settleDate, zSpread, zeroCurve, options,
-                optionConvention, scenario).getPresentValue();
+    /// The compiled walk of the cashflows (F-001 design section 14.1), each discounted to its payment date, with the
+    /// average life on the curve's day count.
+    private static CompiledCashflows compile(final CashflowSchedule cashflows, final LocalDate tradeDate,
+            final LocalDate settleDate, final ZeroRateCurve zeroCurve, final List<EmbeddedOption> options,
+            final OptionConvention optionConvention, final Scenario scenario) {
+        return CompiledCashflows.compile(cashflows, tradeDate, settleDate, options, optionConvention, scenario,
+                Cashflow::getDate, List.of(), zeroCurve.getDayCount());
     }
 
     private static PVAnalysis<Double> presentValueFromZSpreadToOptionExercise(final CashflowSchedule cashflows,
             final LocalDate tradeDate, final LocalDate settleDate, final double zSpread, final ZeroRateCurve zeroCurve,
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario) {
-
-        // A curve discounts every stream alike: the same function serves as the final-period one (F-006 design
-        // section 2), and discounting directly from settlement equals discounting in steps along the curve.
-        final BiFunction<LocalDate, LocalDate, Double> discount = (currentDate, futureDate) ->
-                zeroCurve.discountFactor(currentDate, futureDate, zSpread);
-        return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate,
-                options, optionConvention, scenario, discount, discount, Cashflow::getDate, zeroCurve.getDayCount());
+        // A curve discounts every stream alike (F-006 design section 2), and discounting directly from settlement
+        // equals discounting in steps along the curve.
+        final CompiledCashflows compiled = compile(cashflows, tradeDate, settleDate, zeroCurve, options,
+                optionConvention, scenario);
+        return compiled.analysis(compiled.curveDiscounting(zeroCurve), zSpread);
     }
 
     private static PVAnalysis<DerivativeStructure> presentValueFromZSpreadToOptionExercise(
             final CashflowSchedule cashflows, final LocalDate tradeDate, final LocalDate settleDate,
             final DerivativeStructure zSpread, final ZeroRateCurve zeroCurve, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
-
-        final BiFunction<LocalDate, LocalDate, DerivativeStructure> discount = (currentDate, futureDate) ->
-                zeroCurve.discountFactor(currentDate, futureDate, zSpread);
-        return CashflowPresentValueCalculations.presentValueFromCashflows(cashflows, tradeDate, settleDate,
-                options, optionConvention, scenario, zSpread.getFactory().constant(0.0), discount, discount,
-                Cashflow::getDate, zeroCurve.getDayCount());
-    }
-
-    private static double solveForZSpread(final double presentValue, final SolverConfig solverConfig,
-            final UnivariateDifferentiableFunction pvFunction) {
-
-        return RootSolvers.solve("z-spread", DifferentiableFunction.lessTarget(pvFunction, presentValue),
-                solverConfig, SolverMethod.NEWTON_BISECTION, BondCalculations.INITIAL_YIELD_GUESS);
+        final CompiledCashflows compiled = compile(cashflows, tradeDate, settleDate, zeroCurve, options,
+                optionConvention, scenario);
+        return compiled.derivativeAnalysis(compiled.curveDiscounting(zeroCurve), zSpread);
     }
 }

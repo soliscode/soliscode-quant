@@ -2,7 +2,7 @@
 
 What the pricing engine must do, and the source of each rule. Label `quant::F-001`. The design is in [design.md](design.md).
 
-Status: Designed (#34). The implementation tasks that #34 proposes build it, and each one marks what it builds. Built (#69): R-27, R-28 and R-28a, and R-26's `SolverConfig` with its method, residual and defaults; the context that sets a solver for each variable is #71's (the user's decision on #69, 2026-11-19). The rest is Designed.
+Status: Designed (#34). The implementation tasks that #34 proposes build it, and each one marks what it builds. Built (#69): R-27, R-28 and R-28a, and R-26's `SolverConfig` with its method, residual and defaults; the context that sets a solver for each variable is #71's (the user's decision on #69, 2026-11-19), but for the yield's and the z-spread's, which #70 builds. Built (#70): R-36, R-37 and R-38, and R-03 in part, as each says. The rest is Designed.
 
 ## Why
 
@@ -28,7 +28,7 @@ Each goal's criterion as it applies to F-001. Each can be tested:
   - The same instrument is analysed under two models by changing only the pricing context (R-05).
   - At zero volatility, the lattice model with `Scope.ALL` gives the discounting model's present value to within 1e-10 per 100, for a European callable and an option-free bond (R-08, from F-007 R-16).
 - **Goal 2.**
-  - `priceFromYield` and `yieldFromPrice` on a `PreparedInstrument` (R-37), for a 30-year semiannual bullet, allocate less than 1,024 bytes over 10,000 calls once warm (R-38). A test measures it the way `DoubleDateSeriesTest` does (#33), with the thread's allocation counter.
+  - `priceFromYield` and `yieldFromPrice` on a `PreparedInstrument` (R-37), for a 30-year semiannual bullet, allocate less than 1,024 bytes in all over 10,000 calls of each once warm (R-38). A test measures it the way `DoubleDateSeriesTest` does (#33), with the thread's allocation counter.
   - The benchmark under JMH with `-prof gc` measures what F-001 adds to the shared benchmark gate: soliscode/soliscode-parent#21, which supersedes #31.
 - **Goal 3.**
   - A caller's own instrument, implementing only the public `Priceable` interface, is priced through `analyze` (R-03).
@@ -96,7 +96,7 @@ The task's own scope (#34) moves the option convention off the instrument and in
 
   It returns one `Analysis` (R-30) holding each measure asked for. Its pricing context (R-06) is part of the engine, so changing a context changes the engine, never the instrument.
 - **R-02. The quote becomes a price once.** The quote is converted to a price once per call, and every measure is computed from that price. A measure that needs a solved variable (the yield, the z-spread, the model's spread) solves it once per call, and every measure that needs it shares it (design section 5). If the quote has the variable a measure needs, the measure takes it from the quote and solves nothing: the OAS of an `OASQuote` valued on the model, the z-spread of a `ZSpreadQuote`, and the yield of a `YieldQuote` without a basis of its own, or with one that is the measure's.
-- **R-03. A public instrument interface.** The engine prices any `Priceable`: a public interface giving the instrument's currency, market and `PricingTerms`. `PricingTerms` gives:
+- **R-03. A public instrument interface.** Partly built (#70): `Priceable` with its market and terms, `PricingTerms` with every item below, `TimeMeasure` and its refusals, and `AbstractBond` implementing `Priceable`. The currency is #71's, with D-6, and so is `Instrument extends Priceable`, which since 0.1.1 breaks a caller's own `Instrument` and so is the user's decision (design section 14.1). The engine prices any `Priceable`: a public interface giving the instrument's currency, market and `PricingTerms`. `PricingTerms` gives:
   - the cash flows, projected for a scenario where they float;
   - the embedded options;
   - the default option convention;
@@ -220,7 +220,7 @@ The task's own scope (#34) moves the option convention off the instrument and in
   - the volatility shift (0.01).
 
   Each must be positive and finite; the key tenors must be positive, finite and strictly increasing. Any other value is refused with an `IllegalArgumentException` naming it.
-- **R-26. The solver for each variable.** Partly built (#69): `SolverConfig`, `SolverMethod` and the defaults of design section 12.4; the context's setting for each variable is built by #71 (the user's decision on #69). The context sets the solver for each solved variable (the yield, the yield to worst, the z-spread, the model's spread) as a `SolverConfig`. Each sets:
+- **R-26. The solver for each variable.** Partly built (#69): `SolverConfig`, `SolverMethod` and the defaults of design section 12.4; the context's settings for the other variables are built by #71 (the user's decision on #69). Built (#70): the context's settings for the yield and the z-spread, which the primitive path uses; those for the yield to worst and the model's spread are #71's. The context sets the solver for each solved variable (the yield, the yield to worst, the z-spread, the model's spread) as a `SolverConfig`. Each sets:
   - the method, `NEWTON_BISECTION` or `BRENT` (`SolverMethod`);
   - the accuracy on the variable;
   - the accuracy on the residual;
@@ -293,14 +293,14 @@ The task's own scope (#34) moves the option convention off the instrument and in
 
 ### Performance
 
-- **R-36. Precompiled cash flows.** For each instrument and every input of the compile step (the trade and settlement dates, the option convention, the yield basis, and the scenario where the cash flows depend on it), the engine compiles the cash flows that the buyer receives into primitive arrays once:
+- **R-36. Precompiled cash flows.** Built (#70), but for the reuse across calls through the cache, which is #71's, with its key built here (design section 14.1). For each instrument and every input of the compile step (the form compiled, the yield's or the z-spread's, the trade and settlement dates, the option convention, the yield basis or the identity of the z-spread's curve, and the scenario where the cash flows depend on it or the instrument has options, which read it), the engine compiles the cash flows that the buyer receives into primitive arrays once:
   - the payment times on the yield basis;
   - the amounts;
   - the notional outstanding before each.
 
   It reuses them across the measures of a call, and across calls through the cache (R-40).
-- **R-37. A primitive path.** `PricingEngine.prepare(instrument, tradeDate, settleDate)` returns a `PreparedInstrument`: the terms read and the cash flows compiled once. Its methods `priceFromYield`, `yieldFromPrice`, `priceFromZSpread` and `zSpreadFromPrice` each take a `double` and return one, use no automatic differentiation, solve with the context's `SolverConfig` for their variable, and give the same value as `analyze`'s measure, bit for bit.
-- **R-38. No allocation on the primitive path.** On a `PreparedInstrument` for a 30-year semiannual bullet with no options, under the default solver settings, `priceFromYield` and `yieldFromPrice` allocate less than 1,024 bytes over 10,000 calls in total, measured by the thread's allocation counter (`ThreadMXBean.getCurrentThreadAllocatedBytes`) as `DoubleDateSeriesTest` does (#33).
+- **R-37. A primitive path.** Built (#70); the bit-for-bit comparison with `analyze`'s measure is #71's, which builds `analyze` on the same compiled form and solve. `PricingEngine.prepare(instrument, tradeDate, settleDate)` returns a `PreparedInstrument`: the terms read and the cash flows compiled once. Its methods `priceFromYield`, `yieldFromPrice`, `priceFromZSpread` and `zSpreadFromPrice` each take a `double` and return one, use no automatic differentiation, solve with the context's `SolverConfig` for their variable, and give the same value as `analyze`'s measure, bit for bit.
+- **R-38. No allocation on the primitive path.** Built (#70): `PreparedInstrumentAllocationTest`. On a `PreparedInstrument` for a 30-year semiannual bullet with no options, under the default solver settings, `priceFromYield` and `yieldFromPrice` allocate less than 1,024 bytes in all over 10,000 calls of each, after 10,000 to warm the path, measured by the thread's allocation counter (`ThreadMXBean.getCurrentThreadAllocatedBytes`) as `DoubleDateSeriesTest` does (#33).
   - The JMH benchmark with `-prof gc` is the shared gate's: soliscode/soliscode-parent#21, which supersedes #31.
   - Its task is filed once soliscode/soliscode-parent#24 is released.
 - **R-39. Automatic differentiation only when asked.** A call computes derivatives only when a measure needs them (R-17, R-18), once per solved variable at its solved value.
