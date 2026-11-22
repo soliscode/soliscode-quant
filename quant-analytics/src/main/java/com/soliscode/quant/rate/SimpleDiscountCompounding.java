@@ -107,6 +107,13 @@ public final class SimpleDiscountCompounding implements Compounding {
     }
 
     /// {@inheritDoc}
+    /// The discount factor is 1 &minus; d&middot;t, so its derivative is &minus;t; the frequency is not used.
+    @Override
+    public double discountFactorDerivative(final double annualRate, final double years, final Frequency frequency) {
+        return -years;
+    }
+
+    /// {@inheritDoc}
     /// The rate is d = (1 &minus; 1/C)/t, VI.C's "\[(100 &minus; P)/100 &times; 360/r\]" with C = 100/P; the
     /// frequency is not used.
     ///

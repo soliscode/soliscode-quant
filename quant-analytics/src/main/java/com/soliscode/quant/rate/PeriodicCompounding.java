@@ -196,6 +196,23 @@ public class PeriodicCompounding implements Compounding {
 
     /**
      * {@inheritDoc}
+     * The derivative is \\( D' = -t\\left(1 + \\dfrac{r}{n}\\right)^{-n t - 1} \\), as for
+     * {@link #discountFactor(Object, double, Frequency)}; where {@link #compoundFactor(double, double, Frequency)}
+     * compounds simply (\\( 1 + r/n &lt; 0 \\) within one period), it is the simple factor's,
+     * \\( -t/(1 + r t)^2 \\).
+     */
+    @Override
+    public double discountFactorDerivative(final double annualRate, final double years, final Frequency frequency) {
+        final double periodRate = 1.0 + (annualRate / frequency.getTimesPerYear());
+        final double periods = years * frequency.getTimesPerYear();
+        if (periodRate < 0.0 && periods > 0.0 && periods < 1.0) {
+            return CompoundingMethod.SIMPLE.discountFactorDerivative(annualRate, years, frequency);
+        }
+        return -years * pow(periodRate, -periods - 1.0);
+    }
+
+    /**
+     * {@inheritDoc}
      * The formula for the implied rate is:
      *
      * \\[ r = n\\left(C^{1/(n t)} - 1\\right) \\]

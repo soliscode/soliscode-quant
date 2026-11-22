@@ -53,7 +53,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
  *
  * The price from a yield to worst is the lowest price over the redemptions. The yield to worst from a price is the
  * yield at which the lowest price is the price given, solved once within the solver configuration's bounds: it is
- * refused with the solver's {@code MathIllegalArgumentException} (specifier {@code NOT_BRACKETING_INTERVAL}) only
+ * refused with the solver's {@code SolverException} ({@code NO_BRACKET}) only
  * when the yield to worst itself lies outside them. With
  * no redemption but maturity, it is the yield to maturity, with its closed form for one payment left (F-006 design
  * 10.4). Where two redemptions give the same lowest price, the later is reported (requirements D-5).
@@ -263,8 +263,7 @@ public final class CashflowYieldToWorstCalculations {
      * {@link #yieldToWorstFromPrice(CashflowSchedule, double, InterestRateBasis, LocalDate, LocalDate,
      * PriceConvention, List, Scenario, Function)} does, solved within the accuracy, evaluations and bounds of the
      * solver configuration. A yield to worst outside the bounds is refused with the solver's
-     * {@code MathIllegalArgumentException} (specifier
-     * {@code NOT_BRACKETING_INTERVAL}).
+     * {@code SolverException} ({@code NO_BRACKET}).
      *
      * @param cashflows       The cashflows to discount.
      * @param price           The price of the bond.
@@ -432,8 +431,7 @@ public final class CashflowYieldToWorstCalculations {
      * Calculate the yield to worst from the price for a discount bond, as
      * {@link #yieldToWorstFromPrice(PrincipalPayment, Function, double, double, InterestRateBasis, LocalDate,
      * LocalDate, List, List)} does, solved within the accuracy, evaluations and bounds of the solver configuration. A
-     * yield to worst outside the bounds is refused with the solver's {@code MathIllegalArgumentException} (specifier
-     * {@code NOT_BRACKETING_INTERVAL}).
+     * yield to worst outside the bounds is refused with the solver's {@code SolverException} ({@code NO_BRACKET}).
      *
      * @param redemption   The redemption at maturity, whose scheduled date is the maturity.
      * @param discountTo   The date the redemption is discounted to.

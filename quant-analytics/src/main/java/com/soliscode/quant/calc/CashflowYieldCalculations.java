@@ -9,8 +9,6 @@ import java.util.function.Function;
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.hipparchus.exception.LocalizedCoreFormats;
-import org.hipparchus.exception.MathIllegalArgumentException;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
@@ -18,9 +16,11 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.DerivativeStructureFunction;
-import com.soliscode.quant.math.ZeroAtValueFunction;
-import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
+import com.soliscode.quant.math.DifferentiableFunction;
+import com.soliscode.quant.math.RootSolvers;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverException;
+import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -69,7 +69,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * Where one payment is left after settlement and no option can be exercised before it (F-006 design 10.4), the
  * yield is not solved: it is the yield basis's implied rate of the payment over the present value, the basis the walk
  * discounts the payment with. A method given a {@link SolverConfig} refuses such a yield outside its bounds with the
- * solver's {@code MathIllegalArgumentException} (specifier {@code NOT_BRACKETING_INTERVAL}); a method given none
+ * solver's {@code SolverException} ({@code NO_BRACKET}); a method given none
  * returns it whatever it is.
  *
  * @author evanbergstrom
@@ -239,8 +239,7 @@ public final class CashflowYieldCalculations {
      * Calculate the yield from the price for a set of cashflows, each discounted to the date the discount-to
      * function gives, with the yield basis and its final-period basis as the class description says. The yield is
      * solved within the accuracy, evaluations and bounds of the solver configuration; a price that no yield within
-     * the bounds gives is refused with the solver's {@code MathIllegalArgumentException} (specifier
-     * {@code NOT_BRACKETING_INTERVAL}).
+     * the bounds gives is refused with the solver's {@code SolverException} ({@code NO_BRACKET}).
      *
      * @param cashflows         The cashflows to discount.
      * @param tradeDate         The date that the bond is traded.
@@ -762,11 +761,8 @@ public final class CashflowYieldCalculations {
             final double min = solverConfig.getMinValue();
             final double max = solverConfig.getMaxValue();
             if (solverConfigGiven && !(yield >= min && yield <= max)) {
-                throw new MathIllegalArgumentException(LocalizedCoreFormats.NOT_BRACKETING_INTERVAL, min, max,
-                        presentValueFromCashflows(cashflows, tradeDate, settleDate, min, yieldBasis, finalBasis,
-                                options, optionConvention, scenario, discountTo).getPresentValue() - presentValue,
-                        presentValueFromCashflows(cashflows, tradeDate, settleDate, max, yieldBasis, finalBasis,
-                                options, optionConvention, scenario, discountTo).getPresentValue() - presentValue);
+                throw new SolverException(SolverException.Reason.NO_BRACKET, "yield", min, max, 0,
+                        "the closed-form yield " + yield + " is outside the bounds");
             }
             return yield;
         }
@@ -885,12 +881,7 @@ public final class CashflowYieldCalculations {
     static double solveForYield(final double presentValue, final SolverConfig solverConfig,
             final UnivariateDifferentiableFunction pvFunction) {
 
-        NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(solverConfig.getAccuracy());
-        UnivariateDifferentiableFunction rootFunction = new ZeroAtValueFunction(presentValue, pvFunction);
-
-        // todo: Catch and handle unlikely yield values
-
-        return solver.solve(solverConfig.getMaxEvals(), rootFunction, solverConfig.getMinValue(),
-                solverConfig.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS);
+        return RootSolvers.solve("yield", DifferentiableFunction.lessTarget(pvFunction, presentValue), solverConfig,
+                SolverMethod.NEWTON_BISECTION, BondCalculations.INITIAL_YIELD_GUESS);
     }
 }

@@ -15,17 +15,11 @@
  */
 package com.soliscode.quant.math.solver;
 
-import org.hipparchus.exception.Localizable;
-import org.hipparchus.exception.LocalizedCoreFormats;
-import org.hipparchus.exception.MathIllegalArgumentException;
-import org.hipparchus.exception.MathIllegalStateException;
-import org.hipparchus.exception.MathRuntimeException;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Assertions on the failures the solvers throw: Hipparchus's `MathIllegalArgumentException` or
-/// `MathIllegalStateException`, told apart by their `LocalizedCoreFormats` specifier. Each takes the exception a test
-/// caught, for AssertJ's `satisfies` or around JUnit's `assertThrows`.
+/// Assertions on the failures the solvers throw: a [SolverException], told apart by its [SolverException.Reason]
+/// (F-001 requirements R-28), or an `IllegalArgumentException` for bounds that are not an interval. Each takes the
+/// exception a test caught, for AssertJ's `satisfies` or around JUnit's `assertThrows`.
 public final class SolverFailures {
 
     private SolverFailures() {
@@ -35,33 +29,32 @@ public final class SolverFailures {
     ///
     /// @param thrown the exception caught
     public static void notBracketing(final Throwable thrown) {
-        assertSpecifier(thrown, MathIllegalArgumentException.class, LocalizedCoreFormats.NOT_BRACKETING_INTERVAL);
+        assertReason(thrown, SolverException.Reason.NO_BRACKET);
     }
 
     /// Asserts that the evaluations ran out.
     ///
     /// @param thrown the exception caught
     public static void tooManyEvaluations(final Throwable thrown) {
-        assertSpecifier(thrown, MathIllegalStateException.class, LocalizedCoreFormats.MAX_COUNT_EXCEEDED);
+        assertReason(thrown, SolverException.Reason.MAX_EVALUATIONS);
     }
 
-    /// Asserts that the function's value was not a number.
+    /// Asserts that the function's value was not finite.
     ///
     /// @param thrown the exception caught
     public static void notFinite(final Throwable thrown) {
-        assertSpecifier(thrown, MathIllegalArgumentException.class, LocalizedCoreFormats.NOT_FINITE_NUMBER);
+        assertReason(thrown, SolverException.Reason.NOT_FINITE);
     }
 
     /// Asserts that the bounds given are not an interval.
     ///
     /// @param thrown the exception caught
     public static void notAnInterval(final Throwable thrown) {
-        assertSpecifier(thrown, MathIllegalArgumentException.class, LocalizedCoreFormats.ENDPOINTS_NOT_AN_INTERVAL);
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("min must be below max");
     }
 
-    private static void assertSpecifier(final Throwable thrown, final Class<? extends MathRuntimeException> type,
-            final Localizable specifier) {
-        assertThat(thrown).isInstanceOf(type);
-        assertThat(((MathRuntimeException) thrown).getSpecifier()).isEqualTo(specifier);
+    private static void assertReason(final Throwable thrown, final SolverException.Reason reason) {
+        assertThat(thrown).isInstanceOf(SolverException.class);
+        assertThat(((SolverException) thrown).getReason()).isEqualTo(reason);
     }
 }

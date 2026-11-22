@@ -19,7 +19,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.hipparchus.exception.MathIllegalArgumentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +30,7 @@ import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
@@ -223,7 +223,7 @@ class OASLatticeBulletTest {
         assertTrue(high < 0.0, "the OAS of a higher price is negative: " + high);
         // A price below the value at the solver's upper bound, 20%, needs an OAS above it: the solver's own exception,
         // not a refusal that blames the raised lower bound.
-        notBracketing(assertThrows(MathIllegalArgumentException.class,
+        notBracketing(assertThrows(SolverException.class,
                 () -> CashflowOASCalculations.oasFromPrice(thirtyYear, SETTLE, SETTLE, 5.0, curve, volatility,
                         List.of(), OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty(), PriceConvention.DIRTY_PRICE,
                         BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG)));

@@ -18,7 +18,6 @@ package com.soliscode.quant.instrument.convention;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import org.hipparchus.exception.MathIllegalArgumentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +31,7 @@ import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.us.MsrbRounding;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -240,7 +240,7 @@ class MsrbConventionBondTest {
             .setOfferingYield(0.04)
             .build();
         final PriceQuote quote = priceQuote(73.48044396701568, LocalDate.of(2027, 8, 20));
-        notBracketing(assertThrows(MathIllegalArgumentException.class,
+        notBracketing(assertThrows(SolverException.class,
             () -> zero.yieldFromPrice(quote, Scenario.empty(), new SolverConfig(1e-12, 200, 0.0, 0.01))));
         // Within bounds that hold it, the yield is the closed form's.
         assertEquals(0.04, zero.yieldFromPrice(quote, Scenario.empty(), new SolverConfig(1e-12, 200, 0.0, 0.05)),

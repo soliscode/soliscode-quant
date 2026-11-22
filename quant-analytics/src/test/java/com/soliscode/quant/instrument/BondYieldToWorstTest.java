@@ -18,7 +18,6 @@ package com.soliscode.quant.instrument;
 import java.time.LocalDate;
 import java.util.List;
 
-import org.hipparchus.exception.MathIllegalArgumentException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -34,6 +33,7 @@ import com.soliscode.quant.market.OptionConventions;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -289,7 +289,7 @@ class BondYieldToWorstTest {
     @DisplayName("a yield to worst outside the solver's bounds is refused")
     void yieldToWorstOutsideBounds() {
         final SolverConfig belowWorst = new SolverConfig(1e-12, 200, -0.5, 0.03);
-        notBracketing(assertThrows(MathIllegalArgumentException.class,
+        notBracketing(assertThrows(SolverException.class,
             () -> ift().yieldToWorstFromPrice(priceQuote(101.75), Scenario.empty(), belowWorst)));
     }
 

@@ -27,6 +27,8 @@ import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.Markets;
 import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.math.solver.SolverException;
+import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.Curve;
 import com.soliscode.quant.model.curve.DiscreteCurve;
@@ -228,7 +230,9 @@ public class CurveBootstrapCalcTest {
             .build();
         assertThatExceptionOfType(CurveBootstrapException.class)
             .isThrownBy(() -> CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty()))
-            .withMessageContaining("2020-11-01");
+            .withMessageContaining("2020-11-01")
+            .withCauseInstanceOf(SolverException.class)
+            .satisfies(e -> SolverFailures.notBracketing(e.getCause()));
     }
 
     @Test

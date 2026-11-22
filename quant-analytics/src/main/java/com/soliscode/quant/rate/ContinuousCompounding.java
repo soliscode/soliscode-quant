@@ -137,6 +137,19 @@ public class ContinuousCompounding implements Compounding {
     /**
      * {@inheritDoc}
      * <p>
+     * For continuous compounding, D = e^(-r t), so dD/dr = -t e^(-r t).
+     * </p>
+     *
+     * @param frequency The frequency parameter is not used.
+     */
+    @Override
+    public double discountFactorDerivative(final double annualRate, final double years, final Frequency frequency) {
+        return -years * Math.exp(-annualRate * years);
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
      * For continuous compounding, the implied rate formula is:
      * </p>
      * <p>

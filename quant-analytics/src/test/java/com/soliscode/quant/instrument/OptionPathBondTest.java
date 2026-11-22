@@ -236,7 +236,10 @@ class OptionPathBondTest {
     void oasAnalysisFromQuote() {
         final FixedCouponBond bond = callable();
         final OASAnalysis analysis = bond.oasAnalysisFromQuote(oasQuote(), scenario());
-        assertEquals(CALLABLE_AT_35, analysis.getPrice(), HAND_TOLERANCE);
+        // The analysis solves the OAS back from the quote's price and reprices at the OAS solved, so its price is
+        // the hand figure to the OAS solver's accuracy on the residual, 1e-6 per 100 (F-001 design section 12.4).
+        assertEquals(CALLABLE_AT_35, analysis.getPrice(),
+                BondCalculations.DEFAULT_OAS_SOLVER_CONFIG.getFunctionAccuracy());
         assertEquals(OAS, analysis.getOas(), SOLVED_TOLERANCE);
     }
 }

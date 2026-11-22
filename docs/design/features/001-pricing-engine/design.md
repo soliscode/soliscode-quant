@@ -1,6 +1,6 @@
 # F-001: The pricing engine, design
 
-How the code will meet [requirements.md](requirements.md). Label `quant::F-001`. Every part is Designed (#34). The implementation tasks that #34 proposes, once filed, build it, and each one marks here what it builds.
+How the code will meet [requirements.md](requirements.md). Label `quant::F-001`. Every part is Designed (#34) unless marked Built. The implementation tasks that #34 proposes build it, and each one marks here what it builds. Built (#69): section 12, but for the parts of 12.3 and 12.4 it names as #70's and #71's.
 
 ## 1. The code as it stands
 
@@ -17,11 +17,11 @@ How the code will meet [requirements.md](requirements.md). Label `quant::F-001`.
 
   No modified, effective, key-rate or vega measure exists, and no DV01.
 - **Derivatives** come from `math.algebra`'s `Algebra<N>`, which runs the same present-value code over `Double` and over `DerivativeStructure`. The `Double` algebra boxes each value.
-- **The solver.** `math.solver.NewtonRaphsonWithBisectionSolver` extends Hipparchus's `AbstractUnivariateDifferentiableSolver`. `SolverConfig` gives its accuracy, its most evaluations and its bounds (#8, #9). A failure throws Hipparchus's `MathIllegalArgumentException` or `MathIllegalStateException` (#30).
+- **The solver.** `math.solver.NewtonRaphsonWithBisectionSolver` extends Hipparchus's `AbstractUnivariateDifferentiableSolver`. `SolverConfig` gives its accuracy, its most evaluations and its bounds (#8, #9). A failure threw Hipparchus's `MathIllegalArgumentException` or `MathIllegalStateException` (#30) until #69.
 - **The lattice.** A bond's OAS builds a `RateLattice` per call unless the scenario holds one (F-007 R-10). `AbstractBond` notes that the lattice is not reused between the price and the analysis.
 - **Zero-coupon bonds** price through `DiscountBondYieldCalculations`, with their quasi-coupon period dates and the market's zero-coupon convention (F-006 D-2), and a closed form for one payment left (F-006 design section 10.4).
 - **`FixedRateBond` and `FloatingRateBond`** add 15 and 14 default methods. They take a `ZeroRateCurve` or an index `RatePath` directly, or no scenario at all, and call `Bond`'s methods. Some return `YieldAnalysis` or `ZSpreadAnalysis`.
-- **Other solves.** `RateLattice`'s calibration and `CurveBootstrapCalculations` use the same Newton solver. `SimpleFractionCompounding.impliedRate` throws Hipparchus's `MathIllegalStateException`.
+- **Other solves.** `RateLattice`'s calibration and `CurveBootstrapCalculations` use the same Newton solver. `SimpleFractionCompounding.impliedRate` threw Hipparchus's `MathIllegalStateException` until #69.
 - **Markets.** No market has a currency. A quote's market picks the curve and volatility symbols; nothing checks it against the instrument's.
 
 ## 2. Packages and types
@@ -51,7 +51,7 @@ graph LR
 | `com.soliscode.quant.pricing.model` (new) | yes | `ValuationModel`, `ModelValuation`, `ValuationRequest`, `SpreadKind`, `ModelSensitivity`, `ModelLives`, `DiscountingModel`, `LatticeModel`, `CurveShift` (sealed: `Parallel`, `KeyRate`) |
 | `com.soliscode.quant.pricing.internal` (new) | no | `CompiledCashflows`, `QuoteToPrice`, `AnalysisRun`, `IdentityKey`, the bounded cache's implementation |
 | `com.soliscode.quant.calc` | no (D-1) | The calculations as they are, public in a package that is not exported. `CurveBootstrapCalculations` and `CurveBootstrapException` move to `model.curve`, so the bootstrap stays a public choice (F-003 redesigns it) |
-| `com.soliscode.quant.math.solver` | yes | `SolverConfig` (with a method, section 12), `SolverMethod`, `SolverException`. The Newton solver class and the Brent wrapper move to `math` (D-5), which is not exported, so that `model.lattice` and `model.curve` reach them without depending on the engine |
+| `com.soliscode.quant.math.solver` | yes | `SolverConfig` (with a method, section 12), `SolverMethod`, `SolverException`. The Newton solver class and the Brent wrapper move to `math` (D-5), which is not exported, so that `model.lattice` and `model.curve` reach them without depending on the engine. Built (#69): these types, and in `math` `NewtonRaphsonWithBisectionSolver`, `BrentRootSolver`, `RootSolvers` (which picks the method) and `DifferentiableFunction`; `math`'s not being exported is #75's |
 
 Every new package has a `package-info.java` and is `@NullMarked`. New files use `///` comments and carry the licence header. The new types follow the library's accessors: JavaBean getters (`getCurrency()`), as `java-conventions.md`, "Naming", asks of new code. The measures are records with no components but those R-10 names.
 
@@ -310,11 +310,13 @@ Analysis analyze(Quote quote, Set<? extends Measure<?>> measures, Scenario scena
 | A quote whose market is not the bond's | still accepted: its market gives the symbols (R-09) |
 | `CurveBootstrapCalculations` in `calc` | the same class in `model.curve` |
 | `NewtonRaphsonWithBisectionSolver`, `math`, `math.algebra` | not exported (D-5) |
-| Hipparchus `MathIllegalArgumentException` / `MathIllegalStateException` from a solve | `SolverException` |
+| Hipparchus `MathIllegalArgumentException` / `MathIllegalStateException` from a solve | `SolverException`. Built (#69) |
 
 Section 16 lists these for `RELEASES.md`.
 
 ## 12. Solvers (R-26 to R-28a)
+
+Built (#69), but for what 12.3 and 12.4 mark as #70's and #71's (the user's decision on #69, 2026-11-19: those parts need the compiled cash flows and the pricing context, which #70 and #71 build). Every solve the library makes today goes through `math.RootSolvers`: `calc`'s yield, yield to worst, z-spread and OAS, `RateLattice`'s calibration, the curve bootstrap and `SimpleFractionCompounding.impliedRate`.
 
 ### 12.1 `SolverConfig`
 
@@ -327,7 +329,7 @@ It gains:
 - `getFunctionAccuracy()`, the accuracy on the residual, in the units of the function solved: per 100 of present value for a price↔yield or spread solve, and a discount factor for a lattice level. A constructor without it gives `Double.POSITIVE_INFINITY`, which is no residual test. Every config the library defines sets one (section 12.4).
 - `getMethod()`, an `Optional<SolverMethod>`. Empty means the variable's default (section 12.4).
 
-It stays free of Hipparchus types. F-006 D-8 ("the yield solver is not otherwise changed") gains a line saying that F-001 adds the residual stop and the method.
+It stays free of Hipparchus types. F-006 D-8 ("the yield solver is not otherwise changed") gains a line saying that F-001 adds the residual stop and the method. Built (#69), with `withFunctionAccuracy`, which the curve bootstrap uses for a residual that scales with each input's present value. A function accuracy that is not positive is refused.
 
 ### 12.2 The bracket and the stop
 
@@ -343,14 +345,17 @@ Both live in `math`, which is not exported (D-5), so that `model.lattice` and `m
   - It takes the Newton step when it lands inside the bracket and shrinks |f| by at least half, and bisects otherwise.
   - It updates the bracket with the value just computed (#8's fix kept).
   - The derivative comes from the compiled cash flows' derivative evaluation, in the same pass as the value, so the primitive path allocates nothing. Each cash flow's derivative is the basis's `Compounding.discountFactorDerivative(rate, years, frequency)`, a new default method of the open interface `rate.Compounding`. Its default throws `UnsupportedOperationException`, and every `Compounding` in `rate` overrides it with its closed form.
-  - For a caller's own `Compounding` without the method, the solve uses `BRENT`, and the result's notes hold `SOLVER_FALLBACK`.
+    - Built (#69): the solver on primitives, over a `DifferentiableFunction` that gives the value and the derivative in one call, with the stop of 12.2; and `discountFactorDerivative` with its five closed forms. A zero-length step, which a bisection between two adjacent doubles gives, is not a location test. Once the bracket is no wider than the accuracy, its other end, evaluated before it shrank, is accepted if its residual is within the function accuracy, in both methods (Codex's review): without that, bounds of two adjacent doubles whose upper end meets both tests ran out of evaluations. Today's solves give the solver their `DerivativeStructure` evaluation through `DifferentiableFunction.lessTarget`, the curve bootstrap its central difference, and `impliedRate` a closed-form derivative of its residual: the difference of the factor's and the target's logarithms, finite where the factor overflows, while they differ by more than 1e-3, and the factor's relative residual (cf − C)/C within that, where two rounded logarithms could be equal away from the root (Codex's reviews: 10,000 over 2,000 years overflows at the bracket's midpoint, and 2^100 over two years has equal logarithms a whole unit from the root). Ends that already meet both tests are accepted before any other point is evaluated, in both methods (Codex's review). `impliedRate`'s residual accuracy is 1e-12, or a few times the factor's change over a rounding of 1 + y/M where that is wider, near y = −M, where the nearest doubles cannot meet 1e-12 (Codex's review: a factor of 1e-12 over two years). The Brent wrapper goes on by its own bisection when `BrentSolver` asks for a point outside the bounds, which its midpoint can give by overflowing on the widest bounds (Codex's review).
+    - Built by #70 (the user's decision on #69): the derivative from the compiled cash flows, with `discountFactorDerivative`, which needs them.
+  - For a caller's own `Compounding` without the method, the solve uses `BRENT`, and the result's notes hold `SOLVER_FALLBACK`. Built by #70 and #71, with the evaluation that needs the method and the notes (the user's decision on #69). Today's solves take their derivative from `DerivativeStructure`, which any `Compounding` gives.
 - **`BRENT`.** Hipparchus's `BrentSolver`, wrapped:
   - The wrapper records each point it evaluates, and keeps the tightest pair with a sign change, since `BrentSolver` returns only a root.
   - It maps the solver's exceptions to `SolverException`.
   - It applies R-27's stop itself, to the points it recorded, with one predicate for its return and for its bisection fallback. A point x is accepted when both of these hold:
-    - the location test: the last two points are within the accuracy of each other, or f(x) = 0 exactly, or a recorded sign-change pair that holds x is no wider than the accuracy;
+    - the location test: f(x) = 0 exactly, or a recorded sign-change pair that holds x is no wider than the accuracy. *Built reading (#69):* the last step is not a location test for `BRENT`. When its interpolation stalls, `BrentSolver` steps by its own tolerance, so two points within the accuracy of each other can lie far from the root: under an infinite function accuracy, `OASLatticeBulletTest.widestSolverBounds` was answered −5e-6 for an OAS of −0.01. R-27's stop is an "only when", so a test stricter than its three ways of location keeps to it. The wrapper gives `BrentSolver` half the accuracy, so its own stop leaves a pair no wider than the accuracy;
     - the residual test: |f(x)| is within the function accuracy, which is no test when that accuracy is infinite (a `SolverConfig` made without one).
   - A small residual alone is never enough: near a flat root it can hold far from the root, which is what the two-part stop refuses. A narrow bracket that does not hold x within the accuracy is no proof either. So an exact root reached on a long step is kept (Codex's review: f(x) = x − 0.3, reached from 1 with two evaluations left), and a near-zero residual far from the root is not.
+  - Built (#69): it stops `BrentSolver` at the first point accepted.
   - Otherwise it goes on by bisection within the recorded pair. Each bisection halves the pair, so the location test is met once the pair is no wider than the accuracy. It uses the evaluations left of the one budget, `getMaxEvals()`, and throws `MAX_EVALUATIONS` when they run out.
 
 ### 12.4 The defaults
@@ -371,7 +376,9 @@ Today's accuracies, evaluations and bounds (`BondCalculations.DEFAULT_YIELD_SOLV
 - **Why these residuals.** A residual of 1e-6 per 100 is a hundredth of a cent per 100. A 30-year bond's dP/dy is near 1,500, so the residual holds the yield to about 1e-9, which Newton reaches within the 20 evaluations. Section 18's solver tests show a 30-year bullet and the Fabozzi callable converge within them.
 - **The OAS's 100 evaluations.** `BRENT` needs more than Newton.
 - **The yield to worst** uses `NEWTON_BISECTION` like the yield. Under `ONLY_OPTIMAL_CALLS` the two are the same function (F-006 design section 12), so they give the same value.
-- **A market's settings.** A market's `getYieldSolverConfig()` sets the yield's and the yield to worst's settings for its instruments' facade context, and their method only if it sets one.
+- **A market's settings.** A market's `getYieldSolverConfig()` sets the yield's and the yield to worst's settings for its instruments' facade context, and their method only if it sets one. The facade context is #71's and #74's.
+
+Built (#69): the table's methods, residuals, evaluations and bounds, in `BondCalculations` (with `DEFAULT_OAS_SOLVER_CONFIG` new, which the bond's OAS methods take in place of the spread's), `RateLattice.CALIBRATION_SOLVER_CONFIG`, `CurveBootstrapCalculations` and `USMarketConventions.YIELD_SOLVER_CONFIG`. A caller's `SolverConfig` without a method takes the variable's: `NEWTON_BISECTION` for the yield, the yield to worst and the z-spread, `BRENT` for the OAS on a lattice. The context that sets one per variable is #71's.
 
 ## 13. The exported API (R-34, R-35, D-7)
 
@@ -450,14 +457,14 @@ The breaks, which each implementing task records in `RELEASES.md` as it makes th
 - **The option convention** goes from the bond: `withOptionConvention`, the builders' `setOptionConvention`, and `hasRateDependentOptions()` without its argument (R-07).
 - **Currency.** `Market.getCurrency()`, a `java.util.Currency`, is added, and a custom market's builder refuses to build without a currency (D-6). The predefined markets: USD for the four US bond markets. The default markets, `DEFAULT_MARKET` and `DEFAULT_BOND_MARKET`, also take USD, the one currency #23 allowed.
 - **Durations are normalized.** A duration is now −(1/PV)·dPV/dx where it was dPV/dx, and a convexity (1/PV)·d²PV/dx² where it was d²PV/dx² (R-17, R-18).
-- **The solver's failures** are `SolverException`, not Hipparchus's exceptions (R-28). Its stop also needs the residual within the function accuracy, so a result can move by up to the old accuracy.
-- **An OAS on a lattice** solves with `BRENT` by default, so its value moves within the solver's accuracy.
+- **The solver's failures** are `SolverException`, not Hipparchus's exceptions (R-28). Its stop also needs the residual within the function accuracy, so a result can move by up to the old accuracy. Built (#69).
+- **An OAS on a lattice** solves with `BRENT` by default, so its value moves within the solver's accuracy. Built (#69).
 - **The facade's exceptions.** A scalar facade method throws `MeasureException`, with the original exception as its cause, where today it throws `MissingFactorException`, `IllegalArgumentException`, `LatticeCalibrationException` or Hipparchus's exceptions. A caller that catches those types catches `MeasureException` and reads its `Error`'s kind.
 - **The model the facade uses** is the context's, by default BDT as today.
 - **The OAS of a bond with no rate-dependent option**, quoted by price, yield or benchmark spread (`SpreadQuote`), is its z-spread (D-8), where today it is a lattice OAS. From a `ZSpreadQuote` it is the quoted spread, unchanged. A lattice OAS for any bond is `LatticeModel.bdt(Scope.ALL)`.
 - **`Market.getCurrency()`** is a new abstract method of the open interfaces `Market` and `BondMarket`, so a caller's own implementation of either must add it (D-6).
-- **`Compounding.discountFactorDerivative`** is a new default method of the open interface `rate.Compounding`. A caller's own `Compounding` keeps working without it, falling back to `BRENT` (section 12.3).
-- **`LatticeCalibrationException`'s cause** is a `SolverException` where it was Hipparchus's exception (R-28a). So is the exception of the curve bootstrap and of `SimpleFractionCompounding.impliedRate`.
+- **`Compounding.discountFactorDerivative`** is a new default method of the open interface `rate.Compounding`. A caller's own `Compounding` keeps working without it, falling back to `BRENT` (section 12.3). Built (#69): the method; the `BRENT` fallback is #70's and #71's, and until then a caller's `Compounding` is solved through `DerivativeStructure`, as before.
+- **`LatticeCalibrationException`'s cause** is a `SolverException` where it was Hipparchus's exception (R-28a). So is the exception of the curve bootstrap and of `SimpleFractionCompounding.impliedRate`. Built (#69).
 - **`FixedRateBond` and `FloatingRateBond`**: their methods returning an analysis type become `analyzeFrom…` methods (D-10, section 11).
 - **The jar** declares `Automatic-Module-Name: com.soliscode.quant` (D-7).
 
@@ -501,7 +508,7 @@ The breaks, which each implementing task records in `RELEASES.md` as it makes th
   - an uncalibratable level gives `CALIBRATION_FAILED`;
   - settlement after the last cash flow gives `INVALID_INPUT`;
   - each refusal of section 4 is thrown.
-- **The solver** (R-27, R-28, R-28a):
+- **The solver** (R-27, R-28, R-28a). Built (#69), but the yield to worst's risk measures, whose measures #71 builds; the Brent cases are `BrentRootSolverTest` and `ConvergenceTest`, the 30-year bullet `SolverDefaultsTest`, and the Fabozzi callable's OAS `OptionPathBondTest`, under `DEFAULT_OAS_SOLVER_CONFIG`:
   - a 30-year bullet's yield and the Fabozzi callable's OAS converge within section 12.4's defaults;
   - a lattice level that cannot be calibrated keeps a `SolverException` as the cause of its `LatticeCalibrationException`;
   - a function with no root in the bounds gives `NO_BRACKET`;

@@ -113,6 +113,23 @@ public interface Compounding {
         return alg.reciprocal(compoundFactor(annualRate, years, frequency));
     }
 
+    /// Returns the derivative of the discount factor with respect to the annual rate, dD/dr, in closed form: the
+    /// derivative the solvers' [com.soliscode.quant.math.solver.SolverMethod#NEWTON_BISECTION] takes on primitives
+    /// (F-001 design section 12.3). Every compounding of this package overrides it with its closed form. The default
+    /// throws `UnsupportedOperationException`, so a compounding of a caller's own that does not override it is
+    /// solved without it.
+    ///
+    /// @param annualRate The annual interest rate.
+    /// @param years      The number of years in the future that interest accrues over.
+    /// @param frequency  The frequency at which the interest is compounded. Only used for periodic compounding
+    ///                   formulae.
+    /// @return dD/dr at the rate, over the time.
+    /// @throws UnsupportedOperationException if the compounding has no closed form, as by default.
+    default double discountFactorDerivative(final double annualRate, final double years, final Frequency frequency) {
+        throw new UnsupportedOperationException(name() + " compounding gives no closed-form derivative of its "
+                + "discount factor");
+    }
+
     /// Returns the rate that would be needed over the specified period and frequency to arrive at a compounding factor.
     /// It is used to figure out the rate implied by a current valuation of future cashflows. It is the reflexive form
     /// of the compounding formula.

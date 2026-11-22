@@ -23,10 +23,16 @@ import java.util.function.DoubleUnaryOperator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.soliscode.quant.math.algebra.Algebra;
+import com.soliscode.quant.math.algebra.Algebras;
+import com.soliscode.quant.math.solver.SolverException;
+import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.rate.PeriodicCompounding;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -240,6 +246,30 @@ class RateLatticeCalibrationTest {
         assertEquals(1, e.getLevel());
         assertTrue(e.getMessage().contains("level 1 (" + ROOT.plusMonths(6) + ")"), e.getMessage());
         assertTrue(e.getMessage().contains(ROOT.plusMonths(9).toString()), e.getMessage());
+    }
+
+    /// A caller's compounding, periodic but NaN in its `DerivativeStructure` form, which the solver's Newton steps
+    /// evaluate: the bracket is found on the `double` form, then the solver meets the NaN and throws, and the
+    /// calibration keeps its exception as the cause (F-001 requirements R-28a; F-007 R-08).
+    @Test
+    @DisplayName("a level the solver cannot solve keeps the SolverException as the cause")
+    void solverFailureIsTheCause() {
+        final Compounding nanDerivatives = new PeriodicCompounding() {
+            @Override
+            public <N> N compoundFactor(final N annualRate, final double years, final Frequency frequency) {
+                final Algebra<N> alg = Algebras.of(annualRate);
+                return alg.multiply(super.compoundFactor(annualRate, years, frequency), Double.NaN);
+            }
+        };
+        final InterestRateBasis basis = new InterestRateBasis(DayCounts.THIRTY_360_ISDA, nanDerivatives,
+                Frequency.SEMIANNUAL);
+        final ZeroRateCurve curve = new ZeroRateCurve.Builder().setBaseDate(ROOT).setBasis(basis)
+                .addPoint(0.5, 0.05).addPoint(1.0, 0.05).build();
+        final LatticeCalibrationException e = assertThrows(LatticeCalibrationException.class,
+                () -> new RateLattice(halfYears(2), curve, new ConstantFactorPath<>(0.1)));
+        assertTrue(e.getCause() instanceof SolverException, () -> String.valueOf(e.getCause()));
+        SolverFailures.notFinite(e.getCause());
+        assertEquals("lattice level", ((SolverException) e.getCause()).getVariable());
     }
 
     @Test

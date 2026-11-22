@@ -14,9 +14,10 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.DerivativeStructureFunction;
-import com.soliscode.quant.math.ZeroAtValueFunction;
-import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
+import com.soliscode.quant.math.DifferentiableFunction;
+import com.soliscode.quant.math.RootSolvers;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -360,10 +361,7 @@ public final class CashflowZSpreadCalculations {
     private static double solveForZSpread(final double presentValue, final SolverConfig solverConfig,
             final UnivariateDifferentiableFunction pvFunction) {
 
-        NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(solverConfig.getAccuracy());
-        UnivariateDifferentiableFunction rootFunction = new ZeroAtValueFunction(presentValue, pvFunction);
-        double zSpread = solver.solve(solverConfig.getMaxEvals(), rootFunction, solverConfig.getMinValue(),
-                solverConfig.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS);
-        return zSpread;
+        return RootSolvers.solve("z-spread", DifferentiableFunction.lessTarget(pvFunction, presentValue),
+                solverConfig, SolverMethod.NEWTON_BISECTION, BondCalculations.INITIAL_YIELD_GUESS);
     }
 }

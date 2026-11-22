@@ -67,7 +67,7 @@ An ordinary method parameter that would hide a field takes a different word inst
 
 - Habit: rates, prices and year fractions are `double`. A `double` is compared in tests with a tolerance that the test states, `assertEquals(expected, actual, 1e-10)` or AssertJ's `isCloseTo(expected, within(1e-10))`. Never compare with `==`.
 - An expected figure in a test comes from an independent source (a published worked example, a hand calculation shown in the test, or another library's result) and the test names it.
-- Solvers (`math.solver`) take a tolerance and a maximum number of iterations, and say what they do when either is reached.
+- Solvers (`math`'s, configured by `math.solver.SolverConfig`) take a tolerance on the variable and on the residual and a maximum number of evaluations, and say what they do when either is reached: they throw `math.solver.SolverException` (F-001 R-27, R-28; #69).
 - Dates are `java.time.LocalDate`. Day counts, calendars and adjustments are in `time.*`, each citing its source.
 
 ## Nullness

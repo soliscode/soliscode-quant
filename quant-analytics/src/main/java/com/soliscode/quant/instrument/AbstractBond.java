@@ -665,7 +665,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         final RateLattice lattice = getLatticeFromScenario(quote, curveSymbol, volatilitySymbol, scenario);
         return CashflowOASCalculations.oasFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention(),
-                BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
+                BondCalculations.DEFAULT_OAS_SOLVER_CONFIG);
     }
 
     /**
@@ -686,7 +686,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
         final RateLattice lattice = getLatticeFromScenario(quote, curveSymbol, volatilitySymbol, scenario);
         return CashflowOASCalculations.oasAnalysisFromPrice(getCashflows(), quote.getTradeDate(), quote.getSettleDate(),
                 quote.getValue(), lattice, getOptions(), getOptionConvention(), scenario, getPriceConvention(),
-                BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
+                BondCalculations.DEFAULT_OAS_SOLVER_CONFIG);
     }
 
     // ----------------------------------------------------------------------------------------------------------------

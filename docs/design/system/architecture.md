@@ -60,7 +60,7 @@ Each bond market in `market` holds its price, yield and accrued-interest convent
 
 The libraries it uses are in their own packages: soliscode-common's in `com.soliscode.common.core.*` and `com.soliscode.common.collection.*` (`com.soliscode.quant.core.*` and `.collection.*` until #40), soliscode-test's in `com.soliscode.test.*`.
 
-Designed (F-001, #34): the engine's packages `pricing`, `pricing.model` and `pricing.internal`; `CurveBootstrapCalculations` moves from `calc` to `model.curve`, and the solvers to `math`. `calc`, `math`, `math.algebra` and `pricing.internal` are not exported; the jar declares the `Automatic-Module-Name` `com.soliscode.quant`, and a test enforces the exported list until `module-info.java` can (the user's decisions D-1, D-5 and D-7, #34; [F-001 design](../features/001-pricing-engine/design.md) section 13).
+Designed (F-001, #34): the engine's packages `pricing`, `pricing.model` and `pricing.internal`; `CurveBootstrapCalculations` moves from `calc` to `model.curve`, and the solvers to `math` (Built, #69: `NewtonRaphsonWithBisectionSolver`, `BrentRootSolver` and `RootSolvers` are in `math`; `math.solver` keeps `SolverConfig`, `SolverMethod` and `SolverException`). `calc`, `math`, `math.algebra` and `pricing.internal` are not exported; the jar declares the `Automatic-Module-Name` `com.soliscode.quant`, and a test enforces the exported list until `module-info.java` can (the user's decisions D-1, D-5 and D-7, #34; [F-001 design](../features/001-pricing-engine/design.md) section 13).
 
 Packages that are odd today:
 - `quant-analytics` has tests in `com.soliscode.quant.math.interpolate` with no main package of that name. The interpolators are in `model.curve.interpolate`.

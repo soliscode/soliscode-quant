@@ -160,6 +160,18 @@ public class SimpleCompounding implements Compounding {
 
     /**
      * {@inheritDoc}
+     * <p>The discount factor is 1/(1 + r t), so its derivative is -t/(1 + r t)<sup>2</sup>.</p>
+     *
+     * @param frequency The frequency parameter is not used.
+     */
+    @Override
+    public double discountFactorDerivative(final double annualRate, final double years, final Frequency frequency) {
+        final double factor = 1.0 + annualRate * years;
+        return -years / (factor * factor);
+    }
+
+    /**
+     * {@inheritDoc}
      * <p>
      * For simple compounding, the implied rate formula is:
      * </p>

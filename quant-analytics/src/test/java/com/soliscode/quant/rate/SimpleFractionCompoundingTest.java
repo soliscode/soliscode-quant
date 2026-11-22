@@ -20,6 +20,7 @@ import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.ActualOverYDayCount;
 
@@ -108,6 +109,80 @@ class SimpleFractionCompoundingTest {
         // a high rate, which widens the bracket: 200% over 5 years quarterly is (1.5)^20 = 3325.256730079651
         assertThat(compounding.impliedRate(3325.256730079651, 5.0, Frequency.QUARTERLY)).isCloseTo(2.0,
             within(1e-11));
+    }
+
+    /// Above a rate of about 8,192 the doubles are further apart than 1e-12, so the rate is located to their
+    /// spacing: 9,000% semiannual over 1.3 years, n = 2, phi = 0.6, is the factor (1 + 4500)^2 (1 + 4500 * 0.6) =
+    /// 4501^2 * 2701 = 54,719,561,701 exactly.
+    @Test
+    @DisplayName("A rate whose doubles are further apart than the accuracy is still found")
+    void largeRate() {
+        assertThat(compounding.impliedRate(54_719_561_701.0, 1.3, Frequency.SEMIANNUAL)).isCloseTo(9000.0,
+            within(1e-11 * 9000.0));
+    }
+
+    /// A factor of 10,000 over 2,000 whole years is the periodic (1 + y)^2000, so y = 10000^(1/2000) - 1, about
+    /// 0.0046158. The factor at the bracket's midpoint, 1.5^2000, overflows a double, which the solve on the
+    /// factor's logarithm does not meet (Codex's review).
+    @Test
+    @DisplayName("A factor that overflows between the bracket's ends does not stop the solve")
+    void factorOverflowingInsideTheBracket() {
+        assertThat(compounding.impliedRate(10_000.0, 2000.0, Frequency.ANNUAL))
+            .isCloseTo(Math.pow(10_000.0, 1.0 / 2000.0) - 1.0, within(1e-12));
+    }
+
+    /// A factor of 2^100 over two whole years annually is (1 + y)^2, so y = 2^50 - 1 exactly. The search stops at
+    /// 2^50, where the doubles are 0.25 apart, and where the two logarithms round to the same double though the rate
+    /// is a whole unit off; the residual relative to the factor, 2^-49 there, tells them apart (Codex's review).
+    @Test
+    @DisplayName("A rate where the factor's logarithms round together is still located")
+    void roundedLogarithmsDoNotStopTheSolve() {
+        assertThat(compounding.impliedRate(Math.pow(2.0, 100), 2.0, Frequency.ANNUAL))
+            .isCloseTo(Math.pow(2.0, 50) - 1.0, within(0.25));
+    }
+
+    /// A factor of Double.MAX_VALUE over 100 whole years annually is (1 + y)^100, so y = MAX^(1/100) - 1, about
+    /// 1208.34. Near it the factor can overflow, so the residual stays on the logarithms there (the stand-in's
+    /// review).
+    @Test
+    @DisplayName("A factor at the top of the doubles is still solved")
+    void factorAtTheTopOfTheDoubles() {
+        final double expected = Math.pow(Double.MAX_VALUE, 1.0 / 100.0) - 1.0;
+        assertThat(compounding.impliedRate(Double.MAX_VALUE, 100.0, Frequency.ANNUAL))
+            .isCloseTo(expected, within(1e-12 * expected));
+    }
+
+    /// A factor of 1e-12 over two whole years annually is (1 + y)^2, so y = 1e-6 - 1. Near -1 the nearest doubles
+    /// miss the factor by about 6e-11 relative, so the residual's accuracy is scaled to what they can meet; the rate
+    /// is still located to 1e-12 (Codex's review).
+    @Test
+    @DisplayName("A tiny factor near the domain's bound is still solved")
+    void tinyFactor() {
+        assertThat(compounding.impliedRate(1e-12, 2.0, Frequency.ANNUAL)).isCloseTo(1e-6 - 1.0, within(1e-12));
+    }
+
+    /// Factors so small that the rate is next to -M, where one double moves the factor by more than any residual test
+    /// can ask: 1e-100 over two years annually is (1 + y)^2, so 1 + y = 1e-50 and y is -1 to a double; 1e-30 over 2.4
+    /// years is (1 + y)^2 (1 + 0.4y), and with 1 + 0.4y within 1e-15 of 0.6, 1 + y = (1e-30 / 0.6)^(1/2), about
+    /// 1.29e-15. Each is located to 1e-12, with no residual test (the stand-in's review).
+    @Test
+    @DisplayName("A factor next to the domain's bound is located without a residual test")
+    void factorNextToTheBound() {
+        assertThat(compounding.impliedRate(1e-100, 2.0, Frequency.ANNUAL)).isCloseTo(-1.0, within(1e-12));
+        assertThat(compounding.impliedRate(1e-30, 2.4, Frequency.ANNUAL))
+            .isCloseTo(Math.sqrt(1e-30 / 0.6) - 1.0, within(1e-12));
+    }
+
+    /// The factor 1e300 over 1.3 years semiannually needs a rate near 1e100, which the search, doubling from 1,
+    /// does not reach within the 200 evaluations: it throws MAX_EVALUATIONS, counting them all.
+    @Test
+    @DisplayName("A rate beyond the evaluations' reach throws SolverException, counting the search's evaluations")
+    void searchRunsOut() {
+        final SolverException e = org.junit.jupiter.api.Assertions.assertThrows(SolverException.class,
+            () -> compounding.impliedRate(1e300, 1.3, Frequency.SEMIANNUAL));
+        assertThat(e.getReason()).isEqualTo(SolverException.Reason.MAX_EVALUATIONS);
+        assertThat(e.getEvaluations()).isEqualTo(200);
+        assertThat(e.getVariable()).isEqualTo("implied rate");
     }
 
     @Test

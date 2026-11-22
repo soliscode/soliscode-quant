@@ -319,21 +319,25 @@ public final class MarketConvention {
             + ", interestAtMaturityBasis=" + interestAtMaturityBasis
             + ", interestAtMaturityAccrualCompounding=" + interestAtMaturityAccrualCompounding
             + ", zeroCouponConvention=" + zeroCouponConvention + ", yieldSolverConfig="
-            + (yieldSolverConfig == null ? "none" : "[accuracy=" + yieldSolverConfig.getAccuracy() + ", maxEvals="
-                + yieldSolverConfig.getMaxEvals() + ", bounds=[" + yieldSolverConfig.getMinValue() + ", "
-                + yieldSolverConfig.getMaxValue() + "]]") + "]";
+            + (yieldSolverConfig == null ? "none" : "[method=" + yieldSolverConfig.getMethod().map(Enum::name)
+                .orElse("default") + ", accuracy=" + yieldSolverConfig.getAccuracy() + ", functionAccuracy="
+                + yieldSolverConfig.getFunctionAccuracy() + ", maxEvals=" + yieldSolverConfig.getMaxEvals()
+                + ", bounds=[" + yieldSolverConfig.getMinValue() + ", " + yieldSolverConfig.getMaxValue() + "]]")
+            + "]";
     }
 
     private static int solverConfigHash(final @Nullable SolverConfig config) {
-        return config == null ? 0 : Objects.hash(config.getAccuracy(), config.getMaxEvals(), config.getMinValue(),
-            config.getMaxValue());
+        return config == null ? 0 : Objects.hash(config.getMethod(), config.getAccuracy(),
+            config.getFunctionAccuracy(), config.getMaxEvals(), config.getMinValue(), config.getMaxValue());
     }
 
     private static boolean sameSolverConfig(final @Nullable SolverConfig a, final @Nullable SolverConfig b) {
         if (a == null || b == null) {
             return a == null && b == null;
         }
-        return Double.compare(a.getAccuracy(), b.getAccuracy()) == 0 && a.getMaxEvals() == b.getMaxEvals()
+        return a.getMethod().equals(b.getMethod()) && Double.compare(a.getAccuracy(), b.getAccuracy()) == 0
+            && Double.compare(a.getFunctionAccuracy(), b.getFunctionAccuracy()) == 0
+            && a.getMaxEvals() == b.getMaxEvals()
             && Double.compare(a.getMinValue(), b.getMinValue()) == 0
             && Double.compare(a.getMaxValue(), b.getMaxValue()) == 0;
     }

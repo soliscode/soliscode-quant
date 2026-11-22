@@ -436,8 +436,7 @@ public interface Bond  extends Instrument<BondMarket> {
      * solved within the accuracy, evaluations and bounds of the caller's solver configuration in place of the
      * market's ({@link com.soliscode.quant.market.MarketConvention#getYieldSolverConfig()}; F-006 design section
      * 3.7). A price that no yield within the bounds gives is refused with the solver's
-     * {@code MathIllegalArgumentException} (specifier
-     * {@code NOT_BRACKETING_INTERVAL}).
+     * {@code SolverException} ({@code NO_BRACKET}).
      *
      * @param quote        The quote for the instrument in the market.
      * @param scenario     The market scenario to use.
@@ -538,8 +537,8 @@ public interface Bond  extends Instrument<BondMarket> {
      * The yield is solved as {@link #yieldFromPrice(PriceQuote, Scenario)} solves it: in the bond's yield basis,
      * with its cash flows, price convention and market convention, and the market convention's solver
      * configuration, or the default where it sets none. A yield to worst that no yield within the bounds gives is
-     * refused with the solver's {@code MathIllegalArgumentException} (specifier
-     * {@code NOT_BRACKETING_INTERVAL}); a redemption whose own yield lies outside them is not.
+     * refused with the solver's {@code SolverException} ({@code NO_BRACKET}); a redemption whose own yield lies
+     * outside them is not.
      *
      * @param quote    The quote for the instrument in the market.
      * @param scenario The market scenario to use.

@@ -9,8 +9,6 @@ import java.util.stream.Collectors;
 
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
-import org.hipparchus.exception.LocalizedCoreFormats;
-import org.hipparchus.exception.MathIllegalArgumentException;
 
 import com.soliscode.common.collection.view.Views;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
@@ -21,6 +19,7 @@ import com.soliscode.quant.math.DerivativeStructureFunction;
 import com.soliscode.quant.math.algebra.Algebra;
 import com.soliscode.quant.math.algebra.Algebras;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
@@ -374,8 +373,7 @@ public final class DiscountBondYieldCalculations {
      * date in the walk, and time from settlement to maturity, the yield is the implied rate of the maturity stream's
      * basis; otherwise it is solved within
      * the accuracy, evaluations and bounds of the solver configuration, and a present value that no yield within the
-     * bounds gives is refused with the solver's {@code MathIllegalArgumentException} (specifier
-     * {@code NOT_BRACKETING_INTERVAL}).
+     * bounds gives is refused with the solver's {@code SolverException} ({@code NO_BRACKET}).
      *
      * @param maturityDate     The maturity date.
      * @param notional         The notional amount of the bond.
@@ -552,8 +550,7 @@ public final class DiscountBondYieldCalculations {
      * of its own, as the class description says. With no exercise date in the walk, and time from settlement to the
      * date discounted to, the yield is the implied rate of the maturity stream's basis; otherwise it is solved within
      * the accuracy, evaluations and bounds of the solver configuration, and a present value that no yield within the
-     * bounds gives is refused with the solver's {@code MathIllegalArgumentException} (specifier
-     * {@code NOT_BRACKETING_INTERVAL}).
+     * bounds gives is refused with the solver's {@code SolverException} ({@code NO_BRACKET}).
      *
      * @param redemption       The redemption at maturity: its scheduled date is the maturity, and it is paid on its
      *                         payment date; only its dates are read.
@@ -765,13 +762,8 @@ public final class DiscountBondYieldCalculations {
             final double min = solverConfig.getMinValue();
             final double max = solverConfig.getMaxValue();
             if (boundClosedForm && !(yield >= min && yield <= max)) {
-                throw new MathIllegalArgumentException(LocalizedCoreFormats.NOT_BRACKETING_INTERVAL, min, max,
-                        presentValue(Algebras.DOUBLE, 0.0, redemption, notional, min, yieldBasis, finalBasis,
-                                tradeDate, settleDate, periodDates, options, optionConvention).getPresentValue()
-                                - presentValue,
-                        presentValue(Algebras.DOUBLE, 0.0, redemption, notional, max, yieldBasis, finalBasis,
-                                tradeDate, settleDate, periodDates, options, optionConvention).getPresentValue()
-                                - presentValue);
+                throw new SolverException(SolverException.Reason.NO_BRACKET, "yield", min, max, 0,
+                        "the closed-form yield " + yield + " is outside the bounds");
             }
             return yield;
         }

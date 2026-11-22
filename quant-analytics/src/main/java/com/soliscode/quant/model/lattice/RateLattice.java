@@ -6,13 +6,14 @@ import java.util.Objects;
 import java.util.function.ToDoubleBiFunction;
 
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
-import org.hipparchus.exception.MathIllegalArgumentException;
-import org.hipparchus.exception.MathIllegalStateException;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.math.DerivativeStructureFunction;
-import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
+import com.soliscode.quant.math.DifferentiableFunction;
+import com.soliscode.quant.math.RootSolvers;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverException;
+import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -42,10 +43,12 @@ import com.soliscode.quant.rate.InterestRateBasis;
 public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
 
     /**
-     * The calibration's solver settings: an absolute accuracy of 1e-12 in a level's central rate, and at most 100
-     * evaluations (F-007 design section 3).
+     * The calibration's solver settings: {@link SolverMethod#NEWTON_BISECTION}, an absolute accuracy of 1e-12 in a
+     * level's central rate and of 1e-12 on its discount factor, and at most 100 evaluations (F-007 design section 3;
+     * F-001 design section 12.4). Its bounds are not used: each level solves within the bracket it finds.
      */
-    public static final SolverConfig CALIBRATION_SOLVER_CONFIG = new SolverConfig(1e-12, 100);
+    public static final SolverConfig CALIBRATION_SOLVER_CONFIG = new SolverConfig(SolverMethod.NEWTON_BISECTION,
+            1e-12, 1e-12, 100, -Double.MAX_VALUE, Double.MAX_VALUE);
 
     /** The most times the bracket's search doubles its width, or moves an end back into the domain, on each side. */
     private static final int MAX_BRACKET_STEPS = 60;
@@ -234,7 +237,7 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
         try {
             final double rate = basis.impliedRate(levelTarget / target, step);
             return Double.isFinite(rate) ? rate : 0.0;
-        } catch (final IllegalArgumentException | MathIllegalStateException ignored) {
+        } catch (final IllegalArgumentException | SolverException ignored) {
             return 0.0;
         }
     }
@@ -265,10 +268,10 @@ public class RateLattice extends AbstractLattice<Double, RateLatticeNode> {
         final double hi = rootAbove ? end : start;
 
         final SolverConfig config = CALIBRATION_SOLVER_CONFIG;
-        final NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(config.getAccuracy());
         try {
-            return solver.solve(config.getMaxEvals(), function, lo, hi, start);
-        } catch (final MathIllegalArgumentException | MathIllegalStateException e) {
+            return RootSolvers.solve("lattice level", DifferentiableFunction.lessTarget(function, 0.0), config,
+                    SolverMethod.NEWTON_BISECTION, lo, hi, start);
+        } catch (final SolverException e) {
             throw new LatticeCalibrationException(k, date, targetDate, target, "the solver did not converge in ["
                     + lo + ", " + hi + "]", e);
         }

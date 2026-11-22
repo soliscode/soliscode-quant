@@ -10,8 +10,6 @@ import java.util.TreeSet;
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.hipparchus.exception.LocalizedCoreFormats;
-import org.hipparchus.exception.MathIllegalArgumentException;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.cashflows.Cashflow;
@@ -19,11 +17,13 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.OptionConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.DerivativeStructureFunction;
-import com.soliscode.quant.math.ZeroAtValueFunction;
+import com.soliscode.quant.math.DifferentiableFunction;
+import com.soliscode.quant.math.RootSolvers;
 import com.soliscode.quant.math.algebra.Algebra;
 import com.soliscode.quant.math.algebra.Algebras;
-import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverException;
+import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
@@ -449,8 +449,8 @@ public final class CashflowOASCalculations {
         };
         try {
             return solveForOAS(presentValue, solverConfig, lower, upper, pvFromOAS);
-        } catch (final MathIllegalArgumentException e) {
-            if (e.getSpecifier() != LocalizedCoreFormats.NOT_BRACKETING_INTERVAL) {
+        } catch (final SolverException e) {
+            if (e.getReason() != SolverException.Reason.NO_BRACKET) {
                 throw e;
             }
             // A bound moved into the domain refuses the price only on its own side: above the value at a raised
@@ -931,9 +931,7 @@ public final class CashflowOASCalculations {
    private static double solveForOAS(final double presentValue, final SolverConfig solverConfig,
             final double lower, final double upper, final UnivariateDifferentiableFunction pvFromOasFunction) {
 
-        NewtonRaphsonWithBisectionSolver solver = new NewtonRaphsonWithBisectionSolver(solverConfig.getAccuracy());
-        UnivariateDifferentiableFunction rootFunction = new ZeroAtValueFunction(presentValue, pvFromOasFunction);
-       return solver.solve(solverConfig.getMaxEvals(), rootFunction, lower, upper,
-                Math.min(Math.max(INITIAL_OAS_GUESS, lower), upper));
+        return RootSolvers.solve("OAS", DifferentiableFunction.lessTarget(pvFromOasFunction, presentValue),
+                solverConfig, SolverMethod.BRENT, lower, upper, Math.min(Math.max(INITIAL_OAS_GUESS, lower), upper));
     }
 }

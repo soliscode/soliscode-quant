@@ -5,18 +5,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.DoubleUnaryOperator;
 
-import org.hipparchus.analysis.differentiation.Derivative;
-import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
-import org.hipparchus.exception.MathIllegalArgumentException;
-import org.hipparchus.exception.MathIllegalStateException;
 
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
-import com.soliscode.quant.math.ZeroAtValueFunction;
-import com.soliscode.quant.math.solver.NewtonRaphsonWithBisectionSolver;
+import com.soliscode.quant.math.DifferentiableFunction;
+import com.soliscode.quant.math.RootSolvers;
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.math.solver.SolverException;
+import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.Curve;
 import com.soliscode.quant.model.curve.DiscreteCurve;
@@ -58,8 +56,9 @@ import com.soliscode.quant.time.series.DateSeries;
  * Each instrument adds one knot to the curve, at its term's date (its maturity, for a term added by its bond). The
  * knot's zero rate is solved so that the instrument's present value off the curve, at a z-spread of zero, equals its
  * present value from its quote; the knots before it are fixed. The solver is
- * {@link NewtonRaphsonWithBisectionSolver}, on zero rates from {@value #MIN_ZERO_RATE} to {@value #MAX_ZERO_RATE},
- * to an absolute accuracy of {@value #KNOT_ACCURACY}, in at most {@value #KNOT_MAX_EVALS} evaluations. Its
+ * {@link SolverMethod#NEWTON_BISECTION}, on zero rates from {@value #MIN_ZERO_RATE} to {@value #MAX_ZERO_RATE},
+ * to an absolute accuracy of {@value #KNOT_ACCURACY} and a residual within {@link #REPRICING_TOLERANCE} of the
+ * present value (at least 1), in at most {@value #KNOT_MAX_EVALS} evaluations. Its
  * derivative is that of the present value with respect to the knot's zero rate, by a central difference of
  * {@value #KNOT_STEP}: only the knot moves, not the whole curve.
  * <p>
@@ -103,7 +102,8 @@ public final class CurveBootstrapCalculations {
     public static final double KNOT_STEP = 1e-7;
 
     private static final SolverConfig KNOT_SOLVER_CONFIG =
-            new SolverConfig(KNOT_ACCURACY, KNOT_MAX_EVALS, MIN_ZERO_RATE, MAX_ZERO_RATE);
+            new SolverConfig(SolverMethod.NEWTON_BISECTION, KNOT_ACCURACY, Double.POSITIVE_INFINITY, KNOT_MAX_EVALS,
+                    MIN_ZERO_RATE, MAX_ZERO_RATE);
 
     private CurveBootstrapCalculations() {
     }
@@ -202,32 +202,30 @@ public final class CurveBootstrapCalculations {
     }
 
     private static double solveForKnot(final Input input, final double yield, final DoubleUnaryOperator pvAtKnot) {
-        final UnivariateDifferentiableFunction pvFunction = new UnivariateDifferentiableFunction() {
+        final double target = input.presentValue();
+        final DifferentiableFunction pvFunction = new DifferentiableFunction() {
 
             @Override
             public double value(final double zeroRate) {
-                return pvAtKnot.applyAsDouble(zeroRate);
+                return pvAtKnot.applyAsDouble(zeroRate) - target;
             }
 
             // The present value and its derivative with respect to the knot's zero rate, by a central difference.
-            // The solver asks for the first derivative only; DerivativeStructure.compose refuses a higher order.
             @Override
-            public <T extends Derivative<T>> T value(final T zeroRate) {
-                final double rate = zeroRate.getValue();
-                final double up = pvAtKnot.applyAsDouble(rate + KNOT_STEP);
-                final double down = pvAtKnot.applyAsDouble(rate - KNOT_STEP);
-                final double pv = pvAtKnot.applyAsDouble(rate);
-                return zeroRate.compose(pv, (up - down) / (2.0 * KNOT_STEP));
+            public double valueAndDerivative(final double zeroRate, final double[] derivative) {
+                final double up = pvAtKnot.applyAsDouble(zeroRate + KNOT_STEP);
+                final double down = pvAtKnot.applyAsDouble(zeroRate - KNOT_STEP);
+                derivative[0] = (up - down) / (2.0 * KNOT_STEP);
+                return pvAtKnot.applyAsDouble(zeroRate) - target;
             }
         };
 
-        final NewtonRaphsonWithBisectionSolver solver =
-                new NewtonRaphsonWithBisectionSolver(KNOT_SOLVER_CONFIG.getAccuracy());
+        // The residual is held to the tolerance the curve must reprice the instrument within (F-001 design 12.4).
+        final SolverConfig config =
+                KNOT_SOLVER_CONFIG.withFunctionAccuracy(REPRICING_TOLERANCE * Math.max(Math.abs(target), 1.0));
         try {
-            return solver.solve(KNOT_SOLVER_CONFIG.getMaxEvals(),
-                    new ZeroAtValueFunction(input.presentValue(), pvFunction), KNOT_SOLVER_CONFIG.getMinValue(),
-                    KNOT_SOLVER_CONFIG.getMaxValue(), yield);
-        } catch (final MathIllegalArgumentException | MathIllegalStateException e) {
+            return RootSolvers.solve("zero rate", pvFunction, config, SolverMethod.NEWTON_BISECTION, yield);
+        } catch (final SolverException e) {
             throw new CurveBootstrapException("Could not solve for a zero rate from " + MIN_ZERO_RATE + " to "
                     + MAX_ZERO_RATE + " that reprices the instrument of the term at " + input.termDate()
                     + " at its present value " + input.presentValue() + ": " + e.getMessage(), e);

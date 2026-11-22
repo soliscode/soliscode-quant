@@ -2,7 +2,7 @@
 
 What the pricing engine must do, and the source of each rule. Label `quant::F-001`. The design is in [design.md](design.md).
 
-Status: Designed (#34). Nothing here is built. The implementation tasks that #34 proposes build it, and each one marks what it builds.
+Status: Designed (#34). The implementation tasks that #34 proposes build it, and each one marks what it builds. Built (#69): R-27, R-28 and R-28a, and R-26's `SolverConfig` with its method, residual and defaults; the context that sets a solver for each variable is #71's (the user's decision on #69, 2026-11-19). The rest is Designed.
 
 ## Why
 
@@ -220,7 +220,7 @@ The task's own scope (#34) moves the option convention off the instrument and in
   - the volatility shift (0.01).
 
   Each must be positive and finite; the key tenors must be positive, finite and strictly increasing. Any other value is refused with an `IllegalArgumentException` naming it.
-- **R-26. The solver for each variable.** The context sets the solver for each solved variable (the yield, the yield to worst, the z-spread, the model's spread) as a `SolverConfig`. Each sets:
+- **R-26. The solver for each variable.** Partly built (#69): `SolverConfig`, `SolverMethod` and the defaults of design section 12.4; the context's setting for each variable is built by #71 (the user's decision on #69). The context sets the solver for each solved variable (the yield, the yield to worst, the z-spread, the model's spread) as a `SolverConfig`. Each sets:
   - the method, `NEWTON_BISECTION` or `BRENT` (`SolverMethod`);
   - the accuracy on the variable;
   - the accuracy on the residual;
@@ -233,25 +233,25 @@ The task's own scope (#34) moves the option convention off the instrument and in
   - an OAS on the curve (R-16): the z-spread's.
 
   A market's yield solver settings (`MarketConvention.getYieldSolverConfig`, F-006 D-8) are its instruments' default for the yield and the yield to worst (D-1).
-- **R-27. The solver contract.** Every solve is bracketed and bounded:
+- **R-27. The solver contract.** Built (#69). Every solve is bracketed and bounded:
   - it starts from a bracket that it finds within the bounds in a bounded number of evaluations;
   - it keeps the root inside that bracket;
   - it stops only when both the root is located within the accuracy on the variable (its last step is within it, or f is exactly zero there, or a sign-change bracket no wider than the accuracy holds the point) and the residual is within the accuracy on the residual;
   - it never evaluates the function more often than the most evaluations allow.
 
   It never returns an estimate it did not converge to.
-- **R-28. A typed failure.** A solve that finds no bracket, runs out of evaluations, or meets a value that is not finite throws `SolverException`. It is unchecked, it is in `math.solver`, it has a `serialVersionUID`, and it carries:
+- **R-28. A typed failure.** Built (#69). A solve that finds no bracket, runs out of evaluations, or meets a value that is not finite throws `SolverException`. It is unchecked, it is in `math.solver`, it has a `serialVersionUID`, and it carries:
   - its reason (`NO_BRACKET`, `MAX_EVALUATIONS`, `NOT_FINITE`);
   - the variable it solved for;
   - the last bracket;
   - the evaluations used.
 
-  It replaces the Hipparchus `MathIllegalArgumentException` and `MathIllegalStateException` that the solvers throw today (#30's decision left the typed exception to F-001).
-- **R-28a. The solver contract's reach.** R-27 and R-28 apply to every solve the library makes:
+  It replaces the Hipparchus `MathIllegalArgumentException` and `MathIllegalStateException` that the solvers threw until #69 (#30's decision left the typed exception to F-001).
+- **R-28a. The solver contract's reach.** Built (#69). R-27 and R-28 apply to every solve the library makes:
   - the engine's;
   - the lattice's calibration of each level (`RateLattice`), whose `LatticeCalibrationException` then keeps a `SolverException` as its cause (F-007 R-08);
   - the curve bootstrap (`CurveBootstrapCalculations`);
-  - the implied rate of `SimpleFractionCompounding` (`InterestRateBasis.impliedRate`), which throws Hipparchus's `MathIllegalStateException` today.
+  - the implied rate of `SimpleFractionCompounding` (`InterestRateBasis.impliedRate`), which threw Hipparchus's `MathIllegalStateException` until #69.
 
 ### Options, results and errors
 
