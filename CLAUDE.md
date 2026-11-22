@@ -2,7 +2,7 @@
 
 SolisCode Quant: a Java library, built with Maven, for fixed-income analytics (`quant-analytics`). It is a library, with no application or server. It builds on the other SolisCode libraries, each a project of its own and released into `~/.m2`: soliscode-common (`common-core`, `common-collection`), soliscode-test (JUnit 6 contracts, for the tests) and soliscode-parent (the shared parent POM, which holds the build and its gates). Until #40 this project held them as its modules `quant-core`, `quant-collection` and `quant-test`. It was imported on 2026-11-03 from an older, unversioned copy (commits `ef0ded7`, `7e499bf`), and is developed here with Claude Code, with Codex reviewing. [`AGENTS.md`](AGENTS.md) points Codex at this file.
 
-The build's enforcer, coverage checks, version scheme and git hooks are built (#3), and so are the Checkstyle and Javadoc gates (#4) and ErrorProne and NullAway (#5); since #40 the gates are soliscode-parent's, with its licence gate, and since #76 (parent 0.1.13) its architecture rules, method complexity and length limits, per-method coverage and copyright header. Every test passes (#2). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
+The build's enforcer, coverage checks, version scheme and git hooks are built (#3), and so are the Checkstyle and Javadoc gates (#4) and ErrorProne and NullAway (#5); since #40 the gates are soliscode-parent's, with its licence gate, and since #76 (parent 0.1.13) its architecture rules, method complexity and length limits, per-method coverage and copyright header. Every test passes (#2). Each release's Javadoc, from 0.1.2, is published to GitLab Pages, `https://soliscode.gitlab.io/soliscode-quant/latest/`, members only (Built, #80; `build-and-test.md`, "The published Javadoc"). **Don't describe a gate or anything else as existing without checking the code**: each document marks its parts Built, Partly built or Designed, and this file does the same.
 
 ## Where things are
 
@@ -15,6 +15,7 @@ The build's enforcer, coverage checks, version scheme and git hooks are built (#
 | [`RELEASES.md`](RELEASES.md) | The version scheme, and each release's entry; `## Unreleased` collects what tasks change for users |
 | `quant-analytics/` | The one module |
 | `src/site/` | The Maven site |
+| `scripts/publish-javadoc.sh`, `.gitlab-ci.yml` | Publishing a release's Javadoc to GitLab Pages (Built, #80): the parent's, copied unchanged from the tag `docs/.doc-templates-version` names |
 | `LICENSE.txt` | The Apache 2.0 licence |
 
 When the docs and the code disagree, the code says what exists; fix the doc in the task that finds it, or say why not.
@@ -27,7 +28,7 @@ When the docs and the code disagree, the code says what exists; fix the doc in t
   - `gitlab-task`: the task workflow in full.
   - `gates`.
   - `codex-review`.
-  - `release`: only on the user's `/release`.
+  - `release`: only on the user's `/release`. It pushes `main` and publishes the Javadoc (`scripts/publish-javadoc.sh 0.1.N`).
 - **Agents** (`.claude/agents/`): `design-reviewer` and `code-reviewer`. Both are read-only, run on Opus at high effort, and review to [`.claude/review-standard.md`](.claude/review-standard.md), the standard Codex reviews to as well.
 - **Reviews** (the `codex-review` skill). Every task's design is reviewed before its code, and every branch before "commit and merge".
   - The stand-in agent goes first, and runs again until it approves.
@@ -77,6 +78,7 @@ mvn -B verify                                         # the same build, unrecord
 mvn -B install                                        # build, test and install quant-analytics
 mvn -B -pl quant-analytics -Dtest='Class#method' test
 scripts/install-git-hooks.sh                          # once per clone: the pre-commit and pre-push hooks
+scripts/publish-javadoc.sh --check 0.1.N              # is the Javadoc publish ready (GitLab settings, runner); changes nothing
 ```
 
 Every test passes (#2). A failure is the branch's to fix or report. `-Dmaven.test.failure.ignore=true` is for looking at every module's result only, never for a gate. Built (#4): Checkstyle alone with `mvn -B -pl quant-analytics checkstyle:check@soliscode-checkstyle`, and Javadoc in the verify, which the install gate reaches too.

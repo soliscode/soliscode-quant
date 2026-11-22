@@ -5,7 +5,7 @@
 - `main` is `0.1-SNAPSHOT`.
 - A release is `0.1.N`: one past the highest `v0.1.*` tag, starting at `0.1.1`. It is tagged `v0.1.N`.
 - A release is installed into the local Maven repository (`~/.m2`) as `com.soliscode:quant-analytics:0.1.N`, with its parent POM `com.soliscode:soliscode-quant:0.1.N`. Until T-0040 the modules `quant-core`, `quant-collection` and `quant-test` were to be released with it; they are now released by soliscode-common and soliscode-test.
-- Releases are local. Nothing is deployed to a remote repository, and tags are pushed only when the user asks.
+- Releases are installed locally: no Maven artifact is deployed to a remote repository, and tags are pushed only when the user asks. A release pushes `main` and publishes its Javadoc to GitLab Pages, from 0.1.2 (T-0080).
 - A release is made only when the user runs `/release`, never on a merge (the `release` skill).
 - Until 0.1.1, public API may be broken freely where a task or its feature design calls for it, and each break is recorded under `## Unreleased` (the user's decision, #23; [java-conventions.md](docs/design/reference/java-conventions.md), "Public API").
 
@@ -27,6 +27,10 @@ Install coordinates: `com.soliscode:<module>:0.1.N`.
 ```
 
 As a task merges, it adds what a user of the libraries will see differently under `## Unreleased`, below. That covers new or changed public API, a changed calculation result, a removed or deprecated type, and a new dependency. At a release, the `release` skill writes the release's changes to a file, as bullets without a heading, starting from those under `## Unreleased`, and `release.sh --changes <file>` replaces `## Unreleased` with the release's entry made from that file.
+
+## Unreleased
+
+- **The Javadoc is published to GitLab Pages (T-0080).** Each release's API reference is at `https://soliscode.gitlab.io/soliscode-quant/<version>/`, and the newest release's at `https://soliscode.gitlab.io/soliscode-quant/latest/`, starting with 0.1.2 (0.1.1's site does not build: its `site.xml` named a skin the parent's site plugin refuses, fixed here). The site is readable by the project's members only while the project is private.
 
 ## 0.1.1 — 2026-11-22
 
