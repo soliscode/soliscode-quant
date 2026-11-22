@@ -28,8 +28,13 @@ Install coordinates: `com.soliscode:<module>:0.1.N`.
 
 As a task merges, it adds what a user of the libraries will see differently under `## Unreleased`, below. That covers new or changed public API, a changed calculation result, a removed or deprecated type, and a new dependency. At a release, the `release` skill writes the release's changes to a file, as bullets without a heading, starting from those under `## Unreleased`, and `release.sh --changes <file>` replaces `## Unreleased` with the release's entry made from that file.
 
-## Unreleased
+## 0.1.2 — 2026-11-22
 
+Commit `0ab376b`. Full verify: Tests run: 27392, Failures: 0, Errors: 0.
+
+Install coordinates: `com.soliscode:quant-analytics:0.1.2`, with its parent POM `com.soliscode:soliscode-quant:0.1.2`.
+
+### Changes
 - **The Javadoc is published to GitLab Pages (T-0080).** Each release's API reference is at `https://soliscode.gitlab.io/soliscode-quant/<version>/`, and the newest release's at `https://soliscode.gitlab.io/soliscode-quant/latest/`, starting with 0.1.2 (0.1.1's site does not build: its `site.xml` named a skin the parent's site plugin refuses, fixed here). The site is readable by the project's members only while the project is private.
 
 ## 0.1.1 — 2026-11-22
