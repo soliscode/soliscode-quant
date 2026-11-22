@@ -1,7 +1,5 @@
 # SolisCode Quant releases
 
-No release has been made yet.
-
 ## The version scheme
 
 - `main` is `0.1-SNAPSHOT`.
@@ -30,7 +28,11 @@ Install coordinates: `com.soliscode:<module>:0.1.N`.
 
 As a task merges, it adds what a user of the libraries will see differently under `## Unreleased`, below. That covers new or changed public API, a changed calculation result, a removed or deprecated type, and a new dependency. At a release, the `release` skill writes the release's changes to a file, as bullets without a heading, starting from those under `## Unreleased`, and `release.sh --changes <file>` replaces `## Unreleased` with the release's entry made from that file.
 
-## Unreleased
+## 0.1.1 — 2026-11-22
+
+Commit `39c9373`. Full verify: Tests run: 27392, Failures: 0, Errors: 0.
+
+Install coordinates: `com.soliscode:quant-analytics:0.1.1`, with its parent POM `com.soliscode:soliscode-quant:0.1.1`.
 
 ### Changes
 - **`quant-analytics` is built on soliscode-parent 0.1.14 (T-0079).** It was built on 0.1.13 (T-0076, below). A user who installs it needs `com.soliscode:soliscode-parent:0.1.14` in `~/.m2`, with `soliscode-build-tools` and `soliscode-architecture` 0.1.14. 0.1.14 changes no gate and no managed version, so the library, its dependencies and its results are as they were.
