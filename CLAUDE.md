@@ -68,7 +68,7 @@ Recommend clearing the context (`/clear`, or a new session) in one line of the c
 
 All commands run from the repository root. Detail and pitfalls are in [`build-and-test.md`](docs/design/reference/build-and-test.md); the `gates` skill says which to run. **Never run two Maven builds at once**: they share `target/` and `~/.m2`.
 
-Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older. Built (#40, #76): the build needs `com.soliscode:soliscode-parent:0.1.13` (with `soliscode-build-tools` and `soliscode-architecture`), `common-core` and `common-collection` 0.1.3 and `soliscode-test` 0.1.3 in `~/.m2` (#58), each installed by a release of its own project, with the parent POMs they name (`build-and-test.md`, "Prerequisites").
+Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older. Built (#40, #76, #79): the build needs `com.soliscode:soliscode-parent:0.1.14` (with `soliscode-build-tools` and `soliscode-architecture`), `common-core` and `common-collection` 0.1.3 and `soliscode-test` 0.1.3 in `~/.m2` (#58), each installed by a release of its own project, with the parent POMs they name (`build-and-test.md`, "Prerequisites").
 
 ```bash
 mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, licences, Checkstyle, compile, Javadoc, ErrorProne and NullAway

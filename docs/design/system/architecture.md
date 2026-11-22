@@ -16,7 +16,7 @@ Built (#40). The graph as the POMs declare it today:
 
 ```mermaid
 graph LR
-  parent[soliscode-parent 0.1.13]
+  parent[soliscode-parent 0.1.14]
   root[soliscode-quant]
   ana[quant-analytics]
   core[common-core 0.1.3]
@@ -188,7 +188,7 @@ The details:
   - `java-conventions.md`'s list of exceptions (`calc.CurveBootstrapException`);
   - `build-and-test.md`'s list of F-006's tests (`market.OptionConventionLookupTest` and `option.style.OptionStyleNoticeAfterTradeTest`).
 - **The check:**
-  - `noPackageCycles` reports no cycle, on parent 0.1.13 (#76);
+  - `noPackageCycles` reports no cycle, on parent 0.1.13 (#76) and 0.1.14 (#79);
   - `jdeps -verbose:class` on `target/classes`, with the cycle script, finds no strongly connected set of two packages or more.
 
   A simulation of these moves on the jdeps class graph of `c645155` finds no such set, and gives the layers above.

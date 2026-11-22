@@ -33,6 +33,7 @@ As a task merges, it adds what a user of the libraries will see differently unde
 ## Unreleased
 
 ### Changes
+- **`quant-analytics` is built on soliscode-parent 0.1.14 (T-0079).** It was built on 0.1.13 (T-0076, below). A user who installs it needs `com.soliscode:soliscode-parent:0.1.14` in `~/.m2`, with `soliscode-build-tools` and `soliscode-architecture` 0.1.14. 0.1.14 changes no gate and no managed version, so the library, its dependencies and its results are as they were.
 - **`quant-analytics` is built on soliscode-parent 0.1.13 (T-0076).** It was built on 0.1.8. A user who installs it needs `com.soliscode:soliscode-parent:0.1.13` in `~/.m2`, with `soliscode-build-tools` and `soliscode-architecture` 0.1.13; its compile-scope dependencies and their versions are unchanged. What a user sees:
   - every source file, main and test, begins with the header `Copyright 2025 Evan Bergstrom` / `SPDX-License-Identifier: Apache-2.0` (the parent's Checkstyle rule `[CopyrightHeader]`), where 234 of them carried the longer Apache 2.0 notice (dated 2026, one 2024) and the rest none; the licence is still Apache 2.0;
   - the Javadoc's footer reads `Copyright © 2025 Evan Bergstrom.`, from the parent's `<organization>`;

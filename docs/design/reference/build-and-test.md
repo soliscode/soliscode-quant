@@ -2,13 +2,13 @@
 
 How to build and test, what each gate is here, and what the build does not have yet. All commands run from the repository root. Each part is marked **Built**, **Partly built** or **Designed**, with the issue that builds it.
 
-Since #40 the gates, their switches and the flags never to use are soliscode-parent's, and every SolisCode library inherits them: [soliscode-parent's build-and-test.md](https://gitlab.com/soliscode/soliscode-parent/-/blob/v0.1.13/docs/design/reference/build-and-test.md) defines them, and its "What a child adds" says what a child must add. This document says what this project adds and how the gates stand here. Before #40 the root POM held the whole build: #3 built the enforcer, the coverage checks, the version scheme and the git hooks, #4 Checkstyle and Javadoc, #5 ErrorProne and NullAway; #40 moved them to the parent, unchanged but for what "Gates" notes; #76 moved to the parent's 0.1.13, whose 0.1.9 to 0.1.13 added the architecture rules, the method complexity and length limits, the per-method coverage rule and the copyright header. Related: [java-conventions.md](java-conventions.md), [dependency-management.md](dependency-management.md).
+Since #40 the gates, their switches and the flags never to use are soliscode-parent's, and every SolisCode library inherits them: [soliscode-parent's build-and-test.md](https://gitlab.com/soliscode/soliscode-parent/-/blob/v0.1.14/docs/design/reference/build-and-test.md) defines them, and its "What a child adds" says what a child must add. This document says what this project adds and how the gates stand here. Before #40 the root POM held the whole build: #3 built the enforcer, the coverage checks, the version scheme and the git hooks, #4 Checkstyle and Javadoc, #5 ErrorProne and NullAway; #40 moved them to the parent, unchanged but for what "Gates" notes; #76 moved to the parent's 0.1.13, whose 0.1.9 to 0.1.13 added the architecture rules, the method complexity and length limits, the per-method coverage rule and the copyright header; #79 moved to 0.1.14, which changes no gate (it adds the documentation templates and the Javadoc publishing, both optional). Related: [java-conventions.md](java-conventions.md), [dependency-management.md](dependency-management.md).
 
 ## Prerequisites
 
 - Maven 3.9 or later.
 - Built (#3): JDK 25 on the `PATH`, with no toolchains entry. No preview feature is used, so the build has no `--enable-preview`. The enforcer refuses an older JDK or Maven.
-- Built (#40, the versions #58's and #76's): in `~/.m2`, `com.soliscode:soliscode-parent:0.1.13` with `soliscode-build-tools:0.1.13` and `soliscode-architecture:0.1.13`, `com.soliscode:common-core:0.1.3` and `common-collection:0.1.3`, and `com.soliscode:soliscode-test:0.1.3`, with the parent POMs those name: `com.soliscode:soliscode-common:0.1.3` (the parent of `common-core` and `common-collection`), whose parent, like soliscode-test's, is `soliscode-parent` 0.1.8, which must be there too. None is on Maven Central: a release of each, made in its own clone (soliscode-parent, soliscode-common, soliscode-test), installs it. The root POM names the parent with an empty `<relativePath/>`, so Maven never looks for it in a sibling directory.
+- Built (#40, the versions #58's, #76's and #79's): in `~/.m2`, `com.soliscode:soliscode-parent:0.1.14` with `soliscode-build-tools:0.1.14` and `soliscode-architecture:0.1.14`, `com.soliscode:common-core:0.1.3` and `common-collection:0.1.3`, and `com.soliscode:soliscode-test:0.1.3`, with the parent POMs those name: `com.soliscode:soliscode-common:0.1.3` (the parent of `common-core` and `common-collection`), whose parent, like soliscode-test's, is `soliscode-parent` 0.1.8, which must be there too. None is on Maven Central: a release of each, made in its own clone (soliscode-parent, soliscode-common, soliscode-test), installs it. The root POM names the parent with an empty `<relativePath/>`, so Maven never looks for it in a sibling directory.
 - Never print or change `~/.m2/settings.xml`. It holds credentials, and Maven reads it without being told to.
 
 ## Commands
@@ -32,7 +32,7 @@ The full verify takes about a minute. `quant-analytics` is the only module; the 
 
 ## Gates
 
-Built (#40, #76). Every gate is inherited from soliscode-parent 0.1.13 (0.1.8 until #76, 0.1.4 until #58). This project configures none of them itself, and each passes with no finding.
+Built (#40, #76, #79). Every gate is inherited from soliscode-parent 0.1.14 (0.1.13 until #79, 0.1.8 until #76, 0.1.4 until #58). This project configures none of them itself, and each passes with no finding.
 
 | Gate | Phase | State here |
 |------|-------|------------|
@@ -51,7 +51,7 @@ A change is done only with zero findings from every gate. ErrorProne findings pr
 
 ### Flags never to use
 
-The parent's list ("Flags never to use" in its build-and-test.md, at v0.1.13) holds here in full, and `CLAUDE.md`, "Static-analysis gates", gives it. Without the user's approval in the current session, among them: `-Dcheckstyle.skip=true`, `-Dmaven.javadoc.skip=true`, `-Denforcer.skip=true`; a gate's profile deactivated (`-P '!checkstyle-main'`, `'!checkstyle-test'`, `'!error-prone'`, `'!coverage'`, `'!license-main'`, `'!license-test'`), which the gate guard cannot catch; an ErrorProne option that turns a check off or demotes it (`-XepAllErrorsAsWarnings`, `-Xep:<Check>:WARN|OFF`); `-Dmaven.test.skip=true`, and `-DskipTests` or `-Djacoco.skip=true` in a full verify; `-DforkCount=0` or a command-line `-DargLine`; in a POM here, a gate plugin's version or setting, an execution of a gate's id, a property that narrows a gate, a configuration of the guard's own executions (`soliscode-guard*`), a plugin that writes under `target/license/`, a `<build><directory>` outside `target/`, or a `system`-scope dependency; `-Dmaven.test.failure.ignore=true` in a gate, `-Djacoco.haltOnFailure=false`, a `<SuppressionSingleFilter>` for one file, or `@SuppressWarnings("NullAway"|"checkstyle:...")` in main code. `-DskipTests` is fine for the install gate. No POM here sets a property that demotes a check, and none is added; the parent's gate guard refuses one.
+The parent's list ("Flags never to use" in its build-and-test.md, at v0.1.14) holds here in full, and `CLAUDE.md`, "Static-analysis gates", gives it. Without the user's approval in the current session, among them: `-Dcheckstyle.skip=true`, `-Dmaven.javadoc.skip=true`, `-Denforcer.skip=true`; a gate's profile deactivated (`-P '!checkstyle-main'`, `'!checkstyle-test'`, `'!error-prone'`, `'!coverage'`, `'!license-main'`, `'!license-test'`), which the gate guard cannot catch; an ErrorProne option that turns a check off or demotes it (`-XepAllErrorsAsWarnings`, `-Xep:<Check>:WARN|OFF`); `-Dmaven.test.skip=true`, and `-DskipTests` or `-Djacoco.skip=true` in a full verify; `-DforkCount=0` or a command-line `-DargLine`; in a POM here, a gate plugin's version or setting, an execution of a gate's id, a property that narrows a gate, a configuration of the guard's own executions (`soliscode-guard*`), a plugin that writes under `target/license/`, a `<build><directory>` outside `target/`, or a `system`-scope dependency; `-Dmaven.test.failure.ignore=true` in a gate, `-Djacoco.haltOnFailure=false`, a `<SuppressionSingleFilter>` for one file, or `@SuppressWarnings("NullAway"|"checkstyle:...")` in main code. `-DskipTests` is fine for the install gate. No POM here sets a property that demotes a check, and none is added; the parent's gate guard refuses one.
 
 ### When a gate fires on code you did not touch
 
@@ -60,7 +60,7 @@ Stop and tell the user the gate, the file and the count, and offer: (a) fix it i
 ## What this project adds
 
 Built (#40). What the parent's "What a child adds" asks for, and what a multi-module child adds:
-1. The parent, `com.soliscode:soliscode-parent:0.1.13`, with `<relativePath/>`, in the root POM, `com.soliscode:soliscode-quant`; `quant-analytics`'s parent is the root.
+1. The parent, `com.soliscode:soliscode-parent:0.1.14`, with `<relativePath/>`, in the root POM, `com.soliscode:soliscode-quant`; `quant-analytics`'s parent is the root.
 2. `revision` `0.1-SNAPSHOT` in the root `pom.xml`; the root's and the module's version is `${revision}`.
 3. `.mvn/jvm.config`, exactly the parent's ten `--add-exports` and `--add-opens` lines, which ErrorProne needs since it runs inside javac in Maven's JVM.
 4. An empty `quant-analytics/.errorprone`, which turns ErrorProne and NullAway on for the module. The root has none, since it has no sources.
