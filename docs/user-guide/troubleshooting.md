@@ -1,0 +1,75 @@
+# Troubleshooting and FAQ
+
+## Before you start
+
+1. Check which version you use: the `<version>` of `com.soliscode:quant-analytics` in your POM, or `mvn -B dependency:tree -Dincludes=com.soliscode`.
+2. Check that the version is installed: `ls ~/.m2/repository/com/soliscode/quant-analytics/`.
+3. Search the [existing issues](https://gitlab.com/soliscode/soliscode-quant/-/issues?state=all).
+
+## Installation
+
+### Maven cannot find `com.soliscode:quant-analytics:0.1.2`
+
+**Cause:** before 1.0.0, no SolisCode release is in a remote repository, so Maven finds it only in your local repository, where you install it yourself.
+**Fix:** install it as [Installation](getting-started/installation.md) says, and use the version you installed.
+
+### Maven cannot find `com.soliscode:soliscode-parent`
+
+**Cause:** the build of SolisCode Quant needs the SolisCode parent it names, installed first, and the SolisCode libraries it uses need the parent they name, 0.1.8.
+**Fix:** install the parent at 0.1.8 and at 0.1.14 as step 1 of [Installation](getting-started/installation.md#1-the-soliscode-parent) says, then build again.
+
+### Maven cannot find `com.soliscode:common-core`, `common-collection` or `soliscode-test`
+
+**Cause:** these are SolisCode libraries too, built from their own repositories, and the install of SolisCode Quant runs tests that use soliscode-test.
+**Fix:** install each at the version step 2 of [Installation](getting-started/installation.md#2-the-soliscode-libraries-it-depends-on) shows.
+
+### The build fails while you install it
+
+**Cause:** the install runs every test and gate. On a JDK older than 25, or Maven older than 3.9, the build stops at once.
+**Fix:** check `java -version` and `mvn -version`. For any other failure, the [parent's troubleshooting page](https://gitlab.com/soliscode/soliscode-parent/-/blob/v0.1.14/docs/guide/06-troubleshooting.md) explains each gate's message.
+
+## Runtime
+
+### A yield or spread calculation throws `SolverException`
+
+**Cause:** the solve found no root between its bounds (`NO_BRACKET`), or ran out of evaluations. Most often the quoted price is far from the bond's value, so the yield it needs is outside the market's bounds ([`SolverException`](reference/errors.md#solverexception) gives them).
+**Fix:** check the price. If it is right and the solve is a yield's, call the overload that takes a `SolverConfig` with wider bounds: `yieldFromPrice(quote, scenario, solverConfig)` or `yieldToWorstFromPrice(quote, scenario, solverConfig)`. A bond's z-spread and OAS methods take none, and solve with the library's settings. See [`SolverException`](reference/errors.md#solverexception).
+
+### A z-spread throws `MissingFactorException`
+
+**Cause:** a z-spread discounts on a curve, which the scenario must hold under the quote's market's discount curve symbol. `Scenario.empty()` holds none.
+**Fix:** build the scenario with the curve, `Scenario.empty().overrideFactor(market.getDiscountCurveSymbol(), curve)`. See [`MissingFactorException`](reference/errors.md#missingfactorexception).
+
+### An OAS throws `MissingFactorException`
+
+**Cause:** a bond's OAS from a price is solved on a rate lattice, whatever its options ([F-007](../design/features/007-oas-rate-lattice/requirements.md), R-24), and the lattice needs the discount curve and a volatility, under the quote's market's `getDiscountCurveSymbol()` and `getVolatilitySymbol()`, or a lattice built already, under `getDiscountLatticeSymbol()`.
+**Fix:** put the curve and the volatility into the scenario under those two symbols, or the lattice under its own.
+
+### A yield calculation throws `IllegalArgumentException` about the settlement date
+
+**Cause:** the trade settles on or after the bond's last cash flow, so nothing remains to solve a yield for.
+**Fix:** use a trade date that settles before the bond's maturity. See [`IllegalArgumentException`](reference/errors.md#illegalargumentexception).
+
+### My price is off by the accrued interest
+
+**Cause:** the price convention. The US markets quote [clean prices](glossary.md), with no [accrued interest](glossary.md); a [present value](glossary.md) includes it.
+**Fix:** check the bond's price convention (`getPriceConvention()`), and compare clean with clean. `presentValueFromQuote` gives the value with the accrued interest.
+
+## Frequently asked questions
+
+### Which yield does a callable bond's yield calculation give?
+
+The yield to the redemption its option convention chooses: to maturity, to a call or to a put. The convention is the bond's, by default its market's. The yield to worst, the lowest over the redemptions the options allow, is `yieldToWorstFromPrice`. [F-006](../design/features/006-market-yield-conventions/requirements.md) is the design of both.
+
+### Why is a calculation's scenario empty in the examples?
+
+A price from a yield, and a yield from a price, need no market data. A scenario holds the data a calculation does need: a discount curve for a z-spread, a rate path for a floating coupon, a volatility for an OAS.
+
+## Still stuck?
+
+[Open an issue](https://gitlab.com/soliscode/soliscode-quant/-/issues/new). Include the version you use, your Java version and operating system, the code that fails, and the whole error output.
+
+## See also
+
+- [Error reference](reference/errors.md)
+- [Installation](getting-started/installation.md)

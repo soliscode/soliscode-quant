@@ -1,0 +1,64 @@
+# Configuration reference
+
+## Configuration sources
+
+SolisCode Quant reads no configuration file, no system property and no environment variable. Every setting is made in code, through a builder or a constructor:
+
+1. The instrument's own builder, such as a bond's yield basis or price convention.
+2. The market the instrument is built in, `BondMarket`, which gives each setting the instrument's builder leaves unset.
+3. For a calculation, the `SolverConfig` it is given, and on `main` the pricing context's settings.
+4. The defaults below.
+
+A setting that is a method links to its Javadoc rather than repeating it.
+
+## Settings
+
+### The market
+
+Build a market of your own with [`BondMarket.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/market/BondMarket.Builder.html), or start from a named one, `new BondMarket.Builder(Markets.US_TREASURY_BOND_MARKET)`, which copies every setting of it. The named markets are in [`Markets`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/market/catalog/Markets.html), and each US market's conventions are in its class's Javadoc.
+
+| Setting | Type | Default in a new builder | Description |
+|---|---|---|---|
+| `setName` | `String` | a generated name | The market's name |
+| `setCurrency` | `Currency` | none: required on `main` | The currency of the market's instruments. Not in 0.1.2 |
+| `setDefaultCalendar` | `Calendar` | `Calendars.NONE` | The holiday calendar settlement is counted on |
+| `setDefaultPaymentCalendar` | `Calendar` | the default calendar | The calendar payments are made on |
+| `setDefaultSettlementDateOffset` | `int` | `0` | The business days from trade to settlement |
+| `setDefaultYieldBasis` | `InterestRateBasis` | the coupon basis, else `InterestRateBases.DEFAULT` | The basis a yield is quoted on |
+| `setDefaultCouponRateBasis` | `InterestRateBasis` | the yield basis, else `InterestRateBases.DEFAULT` | The basis coupons accrue on |
+| `setBasis` | `InterestRateBasis` | | Sets the yield and the coupon basis together |
+| `setDefaultCallNoticeDays` | `int` | `0` | The days' notice a call needs |
+| `setDefaultDateAdjustment` | `DateAdjustment` | `DateAdjustments.NONE` | How a payment date on a holiday moves |
+| `setDefaultRollConvention` | `RollConvention` | `RollConventions.DEFAULT` | How a schedule rolls at the end of a month |
+| `setDefaultPriceConvention` | `PriceConvention` | `CLEAN_PRICE` | Whether a price includes accrued interest (`DIRTY_PRICE`) or not |
+| `setDefaultOptionConvention` | `OptionConvention` | `OptionConventions.FIRST_CALL` | Which embedded options a calculation exercises |
+| `setMarketConvention` | `MarketConvention` | `MarketConvention.DEFAULT` | The yield calculation's rules: the date each cash flow is discounted to, the final-period basis, the zero-coupon convention, the solver settings |
+
+[`MarketConvention`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/market/MarketConvention.html) has a builder of its own, and its Javadoc states each rule with its source. [F-006](../../design/features/006-market-yield-conventions/requirements.md) is the design of the conventions.
+
+### A bond
+
+A bond's builder takes its market with `setMarket`, and each of its other settings falls back to the market's. The settings are in the Javadoc of [`Bond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/Bond.Builder.html) (the dates, the notional, the yield basis or its day count, frequency and compounding, the offering price or yield, the price convention), [`CouponBond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/CouponBond.Builder.html) (the coupon basis, the date adjustment, the roll convention, the first and last regular dates), and each bond's own builder, such as [`FixedCouponBond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/FixedCouponBond.Builder.html) (the coupon rate, and the option convention, which a later release moves into the pricing context: [F-001](../../design/features/001-pricing-engine/requirements.md), R-07).
+
+### The solver
+
+A price-to-yield or price-to-spread conversion solves for its variable. The bonds' `yieldFromPrice` and `yieldToWorstFromPrice` have overloads that take a [`SolverConfig`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/math/solver/SolverConfig.html), and so do `calc`'s methods; their z-spread and OAS methods take none. A method given one uses its settings; one given none uses the market convention's (`MarketConvention.getYieldSolverConfig`) for a yield, else the library's default for the variable.
+
+| Setting | Type | Description |
+|---|---|---|
+| method | `SolverMethod` | `NEWTON_BISECTION` or `BRENT`; empty for the variable's default |
+| accuracy | `double` | How close to the root the variable must be |
+| function accuracy | `double` | How close to zero the residual must be, in the function's units (per 100 of face for a price-to-yield or spread solve) |
+| most evaluations | `int` | The most times the function is evaluated before the solve gives up |
+| bounds | `double`, `double` | The bracket the root is searched for in |
+
+The defaults for each variable are the table in the [F-001 design, section 12.4](../../design/features/001-pricing-engine/design.md#124-the-defaults). A solve that does not converge throws `SolverException` ([Error reference](errors.md#solverexception)).
+
+### The pricing context
+
+On `main`, the pricing engine prices under a `PricingContext`, built with `PricingContext.builder(scenario)`: the scenario, the valuation model, the option convention, the discount curve's and volatility's symbols, the solver for each solved variable, and the cache. Each setting and its default is in the [F-001 design, section 3](../../design/features/001-pricing-engine/design.md#3-the-pricing-context-r-06-r-07-r-09), as section 19.4 builds it. It comes in the next release.
+
+## See also
+
+- [API reference](api.md)
+- [Error messages](errors.md)
