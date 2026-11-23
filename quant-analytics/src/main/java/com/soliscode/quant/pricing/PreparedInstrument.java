@@ -6,7 +6,6 @@
 package com.soliscode.quant.pricing;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -17,9 +16,6 @@ import com.soliscode.quant.calc.CompiledCashflows;
 import com.soliscode.quant.calc.CompiledCashflows.Discounting;
 import com.soliscode.quant.calc.CompiledCashflows.Scratch;
 import com.soliscode.quant.calc.CompiledYield;
-import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.math.solver.SolverMethod;
@@ -37,8 +33,9 @@ import com.soliscode.quant.time.daycount.DayCounts;
 ///
 /// - The yield's methods run on the compiled walk of the terms, with their discount-to function and time measure:
 ///   F-006's one calculation, which `calc`'s yield methods run too.
-/// - The z-spread's run on the walk to payment dates, discounted on the curve the instrument's market names
-///   (`Market.getDiscountCurveSymbol()`, R-09) in the context's scenario.
+/// - The z-spread's run on the walk to payment dates, discounted on the curve the context names, else the one the
+///   instrument's market names (`Market.getDiscountCurveSymbol()`, R-09), in the context's scenario.
+/// - The options are exercised by the context's option convention, else the terms' default (R-07).
 /// - Each solve uses the context's solver settings for its variable, else design section 12.4's default. A
 ///   closed-form yield of one payment left is bounded by the yield's settings only where the context gives them.
 ///
@@ -72,26 +69,27 @@ public final class PreparedInstrument {
     PreparedInstrument(final Priceable instrument, final LocalDate tradeDate, final LocalDate settleDateArg,
             final PricingContext context) {
         final PricingTerms terms = instrument.getPricingTerms();
-        final OptionConvention convention = terms.getDefaultOptionConvention();
+        final OptionConvention convention = context.getOptionConvention().orElse(terms.getDefaultOptionConvention());
         this.settleDate = settleDateArg;
         this.scenario = context.getScenario();
         this.priceConvention = terms.getPriceConvention();
         this.accruedInterest = terms.accruedInterest(settleDateArg, scenario);
 
         final Optional<InterestRateBasis> basis = terms.getYieldBasis();
-        this.compiledYield = basis.map(b -> compileYield(terms, b, tradeDate, convention)).orElse(null);
+        this.compiledYield = basis.map(b -> Compiling.yieldWalk(terms, b, tradeDate, settleDateArg, terms.getOptions(),
+                convention, scenario)).orElse(null);
         final Optional<SolverConfig> givenYield = context.getYieldSolverConfig();
         this.yieldConfig = givenYield.orElse(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
         this.yieldMethod = yieldConfig.getMethod().orElse(SolverMethod.NEWTON_BISECTION);
         this.boundClosedForm = givenYield.isPresent();
 
-        this.curveSymbol = instrument.getMarket().getDiscountCurveSymbol();
+        this.curveSymbol = context.getDiscountCurveSymbol().orElse(instrument.getMarket().getDiscountCurveSymbol());
         final @Nullable ZeroRateCurve found = scenario.getFactor(curveSymbol);
         this.curve = found;
         // The primitive path reports no life, so the z-spread's is measured on a day count that refuses no dates,
         // and the curve is asked nothing until the first z-spread call.
-        this.spreadCompiled = CompiledCashflows.compile(terms.getCashflows(), tradeDate, settleDateArg,
-                terms.getOptions(), convention, scenario, Cashflow::getDate, List.of(), DayCounts.ACTUAL_365_FIXED);
+        this.spreadCompiled = Compiling.spreadWalk(terms, tradeDate, settleDateArg, convention, scenario,
+                DayCounts.ACTUAL_365_FIXED);
         this.spreadConfig = context.getZSpreadSolverConfig().orElse(BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
         this.spreadMethod = spreadConfig.getMethod().orElse(SolverMethod.NEWTON_BISECTION);
 
@@ -100,36 +98,15 @@ public final class PreparedInstrument {
         final @Nullable IdentityKey scenarioKey = terms.isScenarioDependent() || !terms.getOptions().isEmpty()
                 ? new IdentityKey(scenario) : null;
         this.yieldKey = new CompileKey(CompileKey.Form.YIELD, instrumentKey, tradeDate, settleDateArg, convention,
-                basis.orElse(null), scenarioKey);
+                basis.map(BasisKey::of).orElse(null), scenarioKey);
+        // The same form as `analyze`'s z-spread key, though this walk's life is on Actual/365 Fixed: harmless while
+        // `prepare` uses no cache (design section 19.7), which it must not without a form of its own.
         this.spreadKey = found == null ? null : new CompileKey(CompileKey.Form.Z_SPREAD, instrumentKey, tradeDate,
                 settleDateArg, convention, new IdentityKey(found), scenarioKey);
     }
 
-    /// The yield's compiled walk: the terms' time measure mapped onto `calc`'s plain inputs.
-    private CompiledYield compileYield(final PricingTerms terms, final InterestRateBasis basis,
-            final LocalDate tradeDate, final OptionConvention convention) {
-        final InterestRateBasis finalBasis = basis.getFinalPeriodBasis().orElse(basis);
-        final CashflowSchedule cashflows = terms.getCashflows();
-        if (terms.getTimeMeasure() instanceof TimeMeasure.DiscountBond discount) {
-            // The builder of the terms checked that the schedule is one principal payment.
-            final PrincipalPayment redemption = (PrincipalPayment) cashflows.get(0);
-            final LocalDate discounted = terms.getDiscountTo().apply(redemption);
-            final double notional = cashflows.getOriginalNotional();
-            // What the redemption pays: the notional at par, as a zero's is.
-            final double amount = redemption.getCashAmount(scenario, notional);
-            final CompiledCashflows compiled = CompiledCashflows.compileDiscountBond(redemption.getScheduledDate(),
-                    redemption.getDate(), discounted, notional, amount, tradeDate, settleDate,
-                    discount.getPeriodDates(), terms.getOptions(), convention, basis.getDayCount(), scenario);
-            return CompiledYield.discountBond(compiled, redemption.getScheduledDate(), discounted, amount, basis,
-                    finalBasis);
-        }
-        final CompiledCashflows compiled = CompiledCashflows.compile(cashflows, tradeDate, settleDate,
-                terms.getOptions(), convention, scenario, terms.getDiscountTo(),
-                terms.getTimeMeasure().getPeriodDates(), basis.getDayCount());
-        return CompiledYield.coupon(compiled, terms.getOptions(), tradeDate, convention, basis, finalBasis);
-    }
-
-    /// Returns the price from a yield on the terms' yield basis, with the terms' default option convention.
+    /// Returns the price from a yield on the terms' yield basis, with the context's option convention, else the terms'
+    /// default.
     ///
     /// @param yieldValue the yield.
     /// @return the price, by the terms' price convention.

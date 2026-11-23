@@ -6,6 +6,7 @@
 package com.soliscode.quant.market;
 
 import java.time.Period;
+import java.util.Currency;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,8 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 /// market has the values of section 4's table, and the market builders set and keep it.
 @DisplayName("Tests for MarketConvention")
 class MarketConventionTest {
+
+    private static final Currency USD = Currency.getInstance("USD");
 
     @Test
     @DisplayName("The default is the calculation before F-006")
@@ -55,8 +58,10 @@ class MarketConventionTest {
         assertThat(convention.getInterestAtMaturityAccrualCompounding()).isEmpty();
         assertThat(convention.getYieldSolverConfig()).isEmpty();
         assertThat(Markets.DEFAULT_BOND_MARKET.getMarketConvention()).isEqualTo(MarketConvention.DEFAULT);
-        assertThat(BondMarket.builder().build().getMarketConvention()).isEqualTo(MarketConvention.DEFAULT);
-        assertThat(CustomBondMarket.builder().build().getMarketConvention()).isEqualTo(MarketConvention.DEFAULT);
+        assertThat(BondMarket.builder().setCurrency(USD).build().getMarketConvention())
+            .isEqualTo(MarketConvention.DEFAULT);
+        assertThat(CustomBondMarket.builder().setCurrency(USD).build().getMarketConvention())
+            .isEqualTo(MarketConvention.DEFAULT);
     }
 
     @Test
@@ -209,14 +214,16 @@ class MarketConventionTest {
         assertThat(custom.getMarketConvention()).isEqualTo(USTreasuryBondMarket.MARKET_CONVENTION);
 
         final MarketConvention configured = MarketConvention.builder().setNoticeAfterTradeDays(2).build();
-        assertThat(BondMarket.builder().setMarketConvention(configured).build().getMarketConvention())
+        assertThat(BondMarket.builder().setCurrency(USD).setMarketConvention(configured).build().getMarketConvention())
             .isEqualTo(configured);
-        assertThat(CustomBondMarket.builder().setMarketConvention(configured).build().getMarketConvention())
+        assertThat(CustomBondMarket.builder().setCurrency(USD).setMarketConvention(configured).build()
+            .getMarketConvention())
             .isEqualTo(configured);
-        assertThat(CustomBondMarket.builder(CustomBondMarket.builder().setMarketConvention(configured)).build()
+        assertThat(CustomBondMarket.builder(CustomBondMarket.builder().setCurrency(USD)
+            .setMarketConvention(configured)).build()
             .getMarketConvention()).isEqualTo(configured);
         // two markets that differ only in their convention are not equal
-        assertThat(CustomBondMarket.builder().setName("m").setMarketConvention(configured).build())
-            .isNotEqualTo(CustomBondMarket.builder().setName("m").build());
+        assertThat(CustomBondMarket.builder().setCurrency(USD).setName("m").setMarketConvention(configured).build())
+            .isNotEqualTo(CustomBondMarket.builder().setCurrency(USD).setName("m").build());
     }
 }

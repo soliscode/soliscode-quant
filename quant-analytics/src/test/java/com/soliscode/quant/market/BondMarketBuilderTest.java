@@ -5,6 +5,8 @@
 
 package com.soliscode.quant.market;
 
+import java.util.Currency;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -19,9 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @DisplayName("Test for BondMarket.Builder")
 public class BondMarketBuilderTest {
 
+    private static final Currency USD = Currency.getInstance("USD");
+
     @Test
     public void testMinimalBuilder() {
-        BondMarket market = BondMarket.builder()
+        BondMarket market = BondMarket.builder().setCurrency(USD)
             .build();
 
         assertEquals(Calendars.NONE, market.getDefaultCalendar());
@@ -37,7 +41,7 @@ public class BondMarketBuilderTest {
 
     @Test
     public void testCompleteBuilder() {
-        BondMarket market = BondMarket.builder()
+        BondMarket market = BondMarket.builder().setCurrency(USD)
             .setName("TestMarket")
             .setDefaultCalendar(Calendars.SIFMA_US)
             .setDefaultSettlementDateOffset(2)
@@ -64,7 +68,7 @@ public class BondMarketBuilderTest {
 
     @Test
     public void testCopy() {
-        BondMarket.Builder builder = BondMarket.builder()
+        BondMarket.Builder builder = BondMarket.builder().setCurrency(USD)
             .setName("TestMarket")
             .setDefaultCalendar(Calendars.SIFMA_US)
             .setDefaultSettlementDateOffset(2)

@@ -5,10 +5,12 @@
 
 package com.soliscode.quant.market;
 
+import java.util.Currency;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.rate.InterestRateBases;
@@ -192,9 +194,11 @@ public interface BondMarket extends Market {
         private Optional<PriceConvention> defaultPriceConventionOption;
         private Optional<OptionConvention> defaultOptionConventionOption;
         private Optional<MarketConvention> marketConventionOption;
+        private Optional<Currency> currencyOption;
 
         /**
-         * Default constructor for {@code BondMarket.Builder} objects.
+         * Default constructor for {@code BondMarket.Builder} objects. It has no currency: one must be set before
+         * {@link #build()}.
          */
         public Builder() {
             this.nameOption = Optional.empty();
@@ -209,6 +213,7 @@ public interface BondMarket extends Market {
             this.defaultPriceConventionOption = Optional.empty();
             this.defaultOptionConventionOption = Optional.empty();
             this.marketConventionOption = Optional.empty();
+            this.currencyOption = Optional.empty();
         }
 
         /**
@@ -230,6 +235,7 @@ public interface BondMarket extends Market {
             this.defaultPriceConventionOption = other.defaultPriceConventionOption;
             this.defaultOptionConventionOption = other.defaultOptionConventionOption;
             this.marketConventionOption = other.marketConventionOption;
+            this.currencyOption = other.currencyOption;
         }
 
         /**
@@ -249,6 +255,7 @@ public interface BondMarket extends Market {
             this.defaultPriceConventionOption = Optional.of(market.getDefaultPriceConvention());
             this.defaultOptionConventionOption = Optional.of(market.getDefaultOptionConvention());
             this.marketConventionOption = Optional.of(market.getMarketConvention());
+            this.currencyOption = Optional.of(market.getCurrency());
         }
 
         /**
@@ -424,10 +431,13 @@ public interface BondMarket extends Market {
          * Creates an instance of {@link CustomBondMarket} based upon the values that have been set into the
          * builder.
          * @return An instance of {@code BondMarket}.
+         * @throws IncompleteBuilderException if no currency is set (F-001 requirements D-6).
          * @throws IllegalArgumentException if the default settlement date offset is negative.
          */
         @Override
         public BondMarket build() {
+            final Currency currency = currencyOption.orElseThrow(
+                    () -> new IncompleteBuilderException("currency is required: every market has a currency"));
             String name = nameOption.orElse(getAnonymousMarketName());
             Calendar calendar = defaultCalendarOption.orElse(Calendars.NONE);
             int settlementDateOffset = defaultSettlementDateOffsetOption.orElse(0);
@@ -448,7 +458,21 @@ public interface BondMarket extends Market {
 
             return new CustomBondMarket(name, calendar, paymentCalendar, settlementDateOffset, yieldBasis, couponBasis,
                     callNoticeDays, dateAdjustment, rollConvention, optionConvention, priceConvention,
-                    marketConventionOption.orElse(MarketConvention.DEFAULT));
+                    marketConventionOption.orElse(MarketConvention.DEFAULT), currency);
+        }
+
+        /**
+         * Sets the currency the market's instruments are denominated in (F-001 requirements D-6). It must be set:
+         * {@link #build()} refuses a builder without one, unless the builder was made from a market, whose currency
+         * it takes.
+         *
+         * @param currency the currency.
+         * @return this builder.
+         * @throws NullPointerException if {@code currency} is {@code null}.
+         */
+        public Builder setCurrency(final Currency currency) {
+            this.currencyOption = Optional.of(Objects.requireNonNull(currency, "currency"));
+            return self();
         }
 
         /**

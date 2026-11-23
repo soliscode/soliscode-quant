@@ -5,6 +5,8 @@
 
 package com.soliscode.quant.market.us;
 
+import java.util.Currency;
+
 import com.soliscode.quant.market.AbstractMarket;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.MarketConvention;
@@ -86,6 +88,16 @@ public class USCorporateBondMarket extends AbstractMarket implements BondMarket 
     @Override
     public final int getDefaultSettleDelay() {
         return 1;
+    }
+
+    /**
+     * Gets the currency of the market: the US dollar.
+     *
+     * @return {@code USD}.
+     */
+    @Override
+    public final Currency getCurrency() {
+        return Currency.getInstance("USD");
     }
 
     @Override

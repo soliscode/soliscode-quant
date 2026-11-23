@@ -14,6 +14,7 @@ import com.soliscode.quant.market.quote.Quotable;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.pricing.Priceable;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
 
@@ -24,7 +25,7 @@ import com.soliscode.quant.time.calendar.catalog.Calendars;
  * @author evanbergstrom
  * @since 1.0.0‚
  */
-public interface Instrument<M extends Market> extends Quotable {
+public interface Instrument<M extends Market> extends Quotable, Priceable {
 
     /**
      * The market that the instrument is traded in. The {@code Market} object contains the

@@ -11,24 +11,50 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.math.solver.SolverConfig;
+import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.option.OptionConvention;
 
-/// The settings a [PricingEngine] prices under (F-001 requirements R-06, design section 3): the scenario, and the
-/// solver for each solved variable. A setting left unset takes the default that design section 12.4 states for its
-/// variable. This is the first cut that the primitive path needs (#70); #71 adds the model, the option convention,
-/// the symbols, the other solvers, the bumps and the cache.
+/// The settings a [PricingEngine] prices under (F-001 requirements R-05 to R-07, R-09, R-26, R-40; design sections 3
+/// and 19.4). Only the scenario is required; each other setting has a default:
+///
+/// | Setting | Default |
+/// |---------|---------|
+/// | the model | [DiscountingModel#INSTANCE], until #72 makes it the lattice model (the user's decision on #71) |
+/// | the option convention | none: each instrument's default ([PricingTerms#getDefaultOptionConvention()]) |
+/// | the discount curve and volatility symbols | none: the quote's own, then the quote's market's (R-09) |
+/// | the solver of the yield, the yield to worst, the z-spread and the model's spread | none: design section 12.4's |
+/// | the cache | [PricingCache#none()] |
+///
+/// The bumps of the effective measures and vega are #73's.
 ///
 /// Instances are immutable and safe to share; build one with [#builder(Scenario)].
 public final class PricingContext {
 
     private final Scenario scenario;
+    private final ValuationModel model;
+    private final @Nullable OptionConvention optionConvention;
+    private final @Nullable Symbol<ZeroRateCurve> discountCurveSymbol;
+    private final @Nullable Symbol<FactorPath<Double>> volatilitySymbol;
     private final @Nullable SolverConfig yieldSolverConfig;
+    private final @Nullable SolverConfig yieldToWorstSolverConfig;
     private final @Nullable SolverConfig zSpreadSolverConfig;
+    private final @Nullable SolverConfig modelSpreadSolverConfig;
+    private final PricingCache cache;
 
     private PricingContext(final Builder builder) {
         this.scenario = builder.scenario;
+        this.model = builder.model;
+        this.optionConvention = builder.optionConvention;
+        this.discountCurveSymbol = builder.discountCurveSymbol;
+        this.volatilitySymbol = builder.volatilitySymbol;
         this.yieldSolverConfig = builder.yieldSolverConfig;
+        this.yieldToWorstSolverConfig = builder.yieldToWorstSolverConfig;
         this.zSpreadSolverConfig = builder.zSpreadSolverConfig;
+        this.modelSpreadSolverConfig = builder.modelSpreadSolverConfig;
+        this.cache = builder.cache;
     }
 
     /// Returns a builder of a context with a scenario and every other setting at its default.
@@ -44,8 +70,11 @@ public final class PricingContext {
     ///
     /// @return a new builder.
     public Builder toBuilder() {
-        return new Builder(scenario).setYieldSolverConfig(yieldSolverConfig)
-                .setZSpreadSolverConfig(zSpreadSolverConfig);
+        return new Builder(scenario).setModel(model).setOptionConvention(optionConvention)
+                .setDiscountCurveSymbol(discountCurveSymbol).setVolatilitySymbol(volatilitySymbol)
+                .setYieldSolverConfig(yieldSolverConfig).setYieldToWorstSolverConfig(yieldToWorstSolverConfig)
+                .setZSpreadSolverConfig(zSpreadSolverConfig).setModelSpreadSolverConfig(modelSpreadSolverConfig)
+                .setCache(cache);
     }
 
     /// Returns a copy of this context with another scenario.
@@ -66,11 +95,46 @@ public final class PricingContext {
         return scenario;
     }
 
+    /// Returns the valuation model.
+    ///
+    /// @return the model.
+    public ValuationModel getModel() {
+        return model;
+    }
+
+    /// Returns the option convention that overrides each instrument's default (R-07).
+    ///
+    /// @return the convention, or empty for each instrument's default.
+    public Optional<OptionConvention> getOptionConvention() {
+        return Optional.ofNullable(optionConvention);
+    }
+
+    /// Returns the symbol of the discount curve that overrides the quote's market's (R-09).
+    ///
+    /// @return the symbol, or empty for the quote's own, then its market's.
+    public Optional<Symbol<ZeroRateCurve>> getDiscountCurveSymbol() {
+        return Optional.ofNullable(discountCurveSymbol);
+    }
+
+    /// Returns the symbol of the volatility that overrides the quote's market's (R-09).
+    ///
+    /// @return the symbol, or empty for the quote's own, then its market's.
+    public Optional<Symbol<FactorPath<Double>>> getVolatilitySymbol() {
+        return Optional.ofNullable(volatilitySymbol);
+    }
+
     /// Returns the yield's solver settings.
     ///
     /// @return the settings, or empty for the default of design section 12.4.
     public Optional<SolverConfig> getYieldSolverConfig() {
         return Optional.ofNullable(yieldSolverConfig);
+    }
+
+    /// Returns the yield to worst's solver settings.
+    ///
+    /// @return the settings, or empty for the default of design section 12.4.
+    public Optional<SolverConfig> getYieldToWorstSolverConfig() {
+        return Optional.ofNullable(yieldToWorstSolverConfig);
     }
 
     /// Returns the z-spread's solver settings.
@@ -80,15 +144,77 @@ public final class PricingContext {
         return Optional.ofNullable(zSpreadSolverConfig);
     }
 
+    /// Returns the model spread's solver settings.
+    ///
+    /// @return the settings, or empty for the default of design section 12.4: the z-spread's under a model whose
+    ///         spread is a z-spread, the OAS's under one whose spread is an OAS.
+    public Optional<SolverConfig> getModelSpreadSolverConfig() {
+        return Optional.ofNullable(modelSpreadSolverConfig);
+    }
+
+    /// Returns the cache.
+    ///
+    /// @return the cache.
+    public PricingCache getCache() {
+        return cache;
+    }
+
     /// A builder of [PricingContext]s.
     public static final class Builder {
 
         private Scenario scenario;
+        private ValuationModel model = DiscountingModel.INSTANCE;
+        private @Nullable OptionConvention optionConvention;
+        private @Nullable Symbol<ZeroRateCurve> discountCurveSymbol;
+        private @Nullable Symbol<FactorPath<Double>> volatilitySymbol;
         private @Nullable SolverConfig yieldSolverConfig;
+        private @Nullable SolverConfig yieldToWorstSolverConfig;
         private @Nullable SolverConfig zSpreadSolverConfig;
+        private @Nullable SolverConfig modelSpreadSolverConfig;
+        private PricingCache cache = PricingCache.none();
 
         private Builder(final Scenario scenarioArg) {
             this.scenario = Objects.requireNonNull(scenarioArg, "scenario");
+        }
+
+        /// Sets the valuation model; by default [DiscountingModel#INSTANCE].
+        ///
+        /// @param modelArg the model.
+        /// @return this builder.
+        /// @throws NullPointerException if `modelArg` is `null`.
+        public Builder setModel(final ValuationModel modelArg) {
+            this.model = Objects.requireNonNull(modelArg, "model");
+            return this;
+        }
+
+        /// Sets the option convention that decides which options are exercised, for every instrument; by default
+        /// none, for each instrument's default convention (R-07).
+        ///
+        /// @param conventionArg the convention, or `null` for each instrument's default.
+        /// @return this builder.
+        public Builder setOptionConvention(final @Nullable OptionConvention conventionArg) {
+            this.optionConvention = conventionArg;
+            return this;
+        }
+
+        /// Sets the symbol of the discount curve, used where the quote names none (R-09); by default none, for the
+        /// quote's market's.
+        ///
+        /// @param symbolArg the symbol, or `null` for the quote's market's.
+        /// @return this builder.
+        public Builder setDiscountCurveSymbol(final @Nullable Symbol<ZeroRateCurve> symbolArg) {
+            this.discountCurveSymbol = symbolArg;
+            return this;
+        }
+
+        /// Sets the symbol of the volatility, used where the quote names none (R-09); by default none, for the
+        /// quote's market's.
+        ///
+        /// @param symbolArg the symbol, or `null` for the quote's market's.
+        /// @return this builder.
+        public Builder setVolatilitySymbol(final @Nullable Symbol<FactorPath<Double>> symbolArg) {
+            this.volatilitySymbol = symbolArg;
+            return this;
         }
 
         /// Sets the yield's solver settings; by default none, for the default of design section 12.4.
@@ -100,12 +226,40 @@ public final class PricingContext {
             return this;
         }
 
+        /// Sets the yield to worst's solver settings; by default none, for the default of design section 12.4.
+        ///
+        /// @param configArg the settings, or `null` for the default.
+        /// @return this builder.
+        public Builder setYieldToWorstSolverConfig(final @Nullable SolverConfig configArg) {
+            this.yieldToWorstSolverConfig = configArg;
+            return this;
+        }
+
         /// Sets the z-spread's solver settings; by default none, for the default of design section 12.4.
         ///
         /// @param configArg the settings, or `null` for the default.
         /// @return this builder.
         public Builder setZSpreadSolverConfig(final @Nullable SolverConfig configArg) {
             this.zSpreadSolverConfig = configArg;
+            return this;
+        }
+
+        /// Sets the model spread's solver settings; by default none, for the default of design section 12.4.
+        ///
+        /// @param configArg the settings, or `null` for the default.
+        /// @return this builder.
+        public Builder setModelSpreadSolverConfig(final @Nullable SolverConfig configArg) {
+            this.modelSpreadSolverConfig = configArg;
+            return this;
+        }
+
+        /// Sets the cache; by default [PricingCache#none()].
+        ///
+        /// @param cacheArg the cache.
+        /// @return this builder.
+        /// @throws NullPointerException if `cacheArg` is `null`.
+        public Builder setCache(final PricingCache cacheArg) {
+            this.cache = Objects.requireNonNull(cacheArg, "cache");
             return this;
         }
 

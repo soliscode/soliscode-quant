@@ -5,10 +5,12 @@
 
 package com.soliscode.quant.market;
 
+import java.util.Currency;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.rate.InterestRateBases;
@@ -29,6 +31,8 @@ import com.soliscode.quant.time.calendar.catalog.Calendars;
  */
 public class CustomBondMarket extends AbstractBondMarket {
 
+    private final Currency currency;
+
     /**
      * Fields constructor for {@code CustomBondMarket} objects. Consider using the builder
      * {@link BondMarket.Builder} instead of calling this constructor.
@@ -43,16 +47,20 @@ public class CustomBondMarket extends AbstractBondMarket {
      * @param defaultRollConvention the convention used when payments fall on the end of the month.
      * @param defaultOptionConvention the convention used when considering embedded options during calculations.
      * @param defaultPriceConvention the convention used when quoting the price.
+     * @param currencyArg the currency the market's instruments are denominated in.
+     * @throws NullPointerException if {@code currencyArg} is {@code null}.
      * @throws IllegalArgumentException if {@code defaultSettleDelay} is negative.
      */
     public CustomBondMarket(final String name, final Calendar defaultCalendar,
             final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
             final InterestRateBasis defaultCouponRateBasis, final int defaultCallNoticeDays,
             final DateAdjustment dateAdjustment, final RollConvention defaultRollConvention,
-            final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention) {
+            final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention,
+            final Currency currencyArg) {
         super(name, defaultCalendar, defaultSettleDelay, defaultYieldBasis, defaultCouponRateBasis,
                 defaultCallNoticeDays, dateAdjustment, defaultRollConvention, defaultOptionConvention,
                 defaultPriceConvention);
+        this.currency = Objects.requireNonNull(currencyArg, "currency");
     }
 
     /**
@@ -70,17 +78,20 @@ public class CustomBondMarket extends AbstractBondMarket {
      * @param defaultRollConvention the convention used when payments fall on the end of the month.
      * @param defaultOptionConvention the convention used when considering embedded options during calculations.
      * @param defaultPriceConvention the convention used when quoting the price.
-     * @throws NullPointerException if {@code defaultPaymentCalendar} is {@code null}.
+     * @param currencyArg the currency the market's instruments are denominated in.
+     * @throws NullPointerException if {@code defaultPaymentCalendar} or {@code currencyArg} is {@code null}.
      * @throws IllegalArgumentException if {@code defaultSettleDelay} is negative.
      */
     public CustomBondMarket(final String name, final Calendar defaultCalendar, final Calendar defaultPaymentCalendar,
             final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
             final InterestRateBasis defaultCouponRateBasis, final int defaultCallNoticeDays,
             final DateAdjustment dateAdjustment, final RollConvention defaultRollConvention,
-            final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention) {
+            final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention,
+            final Currency currencyArg) {
         super(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay, defaultYieldBasis,
                 defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
                 defaultOptionConvention, defaultPriceConvention);
+        this.currency = Objects.requireNonNull(currencyArg, "currency");
     }
 
     /**
@@ -100,7 +111,9 @@ public class CustomBondMarket extends AbstractBondMarket {
      * @param defaultOptionConvention the convention used when considering embedded options during calculations.
      * @param defaultPriceConvention the convention used when quoting the price.
      * @param marketConvention the market's convention.
-     * @throws NullPointerException if {@code defaultPaymentCalendar} or {@code marketConvention} is {@code null}.
+     * @param currencyArg the currency the market's instruments are denominated in.
+     * @throws NullPointerException if {@code defaultPaymentCalendar}, {@code marketConvention} or
+     *         {@code currencyArg} is {@code null}.
      * @throws IllegalArgumentException if {@code defaultSettleDelay} is negative.
      */
     public CustomBondMarket(final String name, final Calendar defaultCalendar, final Calendar defaultPaymentCalendar,
@@ -108,10 +121,11 @@ public class CustomBondMarket extends AbstractBondMarket {
             final InterestRateBasis defaultCouponRateBasis, final int defaultCallNoticeDays,
             final DateAdjustment dateAdjustment, final RollConvention defaultRollConvention,
             final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention,
-            final MarketConvention marketConvention) {
+            final MarketConvention marketConvention, final Currency currencyArg) {
         super(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay, defaultYieldBasis,
                 defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
                 defaultOptionConvention, defaultPriceConvention, marketConvention);
+        this.currency = Objects.requireNonNull(currencyArg, "currency");
     }
 
     /**
@@ -142,6 +156,42 @@ public class CustomBondMarket extends AbstractBondMarket {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Currency getCurrency() {
+        return currency;
+    }
+
+    /**
+     * {@inheritDoc} The currency is compared too.
+     */
+    @Override
+    public boolean equals(final Object obj) {
+        return super.equals(obj) && obj instanceof CustomBondMarket other && currency.equals(other.currency);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public int hashCode() {
+        return 31 * super.hashCode() + currency.hashCode();
+    }
+
+    /**
+     * Only another {@code CustomBondMarket} may equal a custom bond market: its {@link #equals(Object)} compares the
+     * currency too.
+     *
+     * @param other the other market
+     * @return {@code true} if {@code other} is a {@code CustomBondMarket}.
+     */
+    @Override
+    protected boolean canEqual(final Object other) {
+        return other instanceof CustomBondMarket;
+    }
+
+    /**
      * Builder for {@code CustomBondMarket} objects. This builder should be used when a bond market
      * is required that is not already defined in the class {@link com.soliscode.quant.market.catalog.Markets Markets}.
      */
@@ -164,9 +214,11 @@ public class CustomBondMarket extends AbstractBondMarket {
         private Optional<OptionConvention> defaultOptionConventionOption;
         private Optional<PriceConvention> defaultPriceConventionOption;
         private Optional<MarketConvention> marketConventionOption;
+        private Optional<Currency> currencyOption;
 
         /**
-         * Creates a builder for {@code CustomBondMarket} objects.
+         * Creates a builder for {@code CustomBondMarket} objects. It has no currency: one must be set before
+         * {@link #build()}.
          */
         public Builder() {
             nameOption = Optional.empty();
@@ -181,6 +233,7 @@ public class CustomBondMarket extends AbstractBondMarket {
             defaultOptionConventionOption = Optional.empty();
             defaultPriceConventionOption = Optional.empty();
             marketConventionOption = Optional.empty();
+            currencyOption = Optional.empty();
         }
 
         /**
@@ -201,6 +254,7 @@ public class CustomBondMarket extends AbstractBondMarket {
             defaultOptionConventionOption = other.defaultOptionConventionOption;
             defaultPriceConventionOption = other.defaultPriceConventionOption;
             marketConventionOption = other.marketConventionOption;
+            currencyOption = other.currencyOption;
         }
 
         /**
@@ -221,6 +275,7 @@ public class CustomBondMarket extends AbstractBondMarket {
             defaultOptionConventionOption = Optional.of(market.getDefaultOptionConvention());
             defaultPriceConventionOption = Optional.of(market.getDefaultPriceConvention());
             marketConventionOption = Optional.of(market.getMarketConvention());
+            currencyOption = Optional.of(market.getCurrency());
         }
 
         /**
@@ -243,10 +298,13 @@ public class CustomBondMarket extends AbstractBondMarket {
          * Creates an instance of {@link CustomBondMarket} based upon the values that have been set into the
          * builder.
          * @return An instance of {@code CustomBondMarket}.
+         * @throws IncompleteBuilderException if no currency is set (F-001 requirements D-6).
          * @throws IllegalArgumentException if the default settle delay is negative.
          */
         @Override
         public CustomBondMarket build() {
+            final Currency currency = currencyOption.orElseThrow(
+                    () -> new IncompleteBuilderException("currency is required: every market has a currency"));
             String name = nameOption.orElseGet(() -> "custom-bond-market-" + NEXT_ID.incrementAndGet());
             Calendar defaultCalendar = defaultCalendarOption.orElse(Calendars.DEFAULT);
             int defaultSettleDelay = defaultSettleDelayOption.orElse(DEFAULT_SETTLE_DELAY);
@@ -264,7 +322,7 @@ public class CustomBondMarket extends AbstractBondMarket {
             return new CustomBondMarket(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay,
                     defaultYieldBasis, defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment,
                     defaultRollConvention, defaultOptionConvention, defaultPriceConvention,
-                    marketConventionOption.orElse(MarketConvention.DEFAULT));
+                    marketConventionOption.orElse(MarketConvention.DEFAULT), currency);
         }
 
         /**
@@ -388,6 +446,20 @@ public class CustomBondMarket extends AbstractBondMarket {
          */
         public Builder setMarketConvention(final MarketConvention marketConvention) {
             this.marketConventionOption = Optional.of(Objects.requireNonNull(marketConvention, "marketConvention"));
+            return self();
+        }
+
+        /**
+         * Sets the currency the market's instruments are denominated in (F-001 requirements D-6). It must be set:
+         * {@link #build()} refuses a builder without one, unless the builder was made from a market, whose currency
+         * it takes.
+         *
+         * @param currencyArg the currency.
+         * @return An instance of the builder.
+         * @throws NullPointerException if {@code currencyArg} is {@code null}.
+         */
+        public Builder setCurrency(final Currency currencyArg) {
+            this.currencyOption = Optional.of(Objects.requireNonNull(currencyArg, "currency"));
             return self();
         }
 

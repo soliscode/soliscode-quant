@@ -5,6 +5,8 @@
 
 package com.soliscode.quant.market;
 
+import java.util.Currency;
+
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
@@ -76,5 +78,15 @@ public class DefaultMarket extends AbstractMarket {
     @Override
     public int getDefaultSettleDelay() {
         return DEFAULT_SETTLEMENT_DATE_OFFSET;
+    }
+
+    /**
+     * Gets the currency of the market: the US dollar.
+     *
+     * @return {@code USD}.
+     */
+    @Override
+    public Currency getCurrency() {
+        return Currency.getInstance("USD");
     }
 }

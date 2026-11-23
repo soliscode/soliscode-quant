@@ -5,6 +5,8 @@
 
 package com.soliscode.quant.market;
 
+import java.util.Currency;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @DisplayName("a bond market's payment calendar")
 class PaymentCalendarTest {
 
+    private static final Currency USD = Currency.getInstance("USD");
+
     @Test
     @DisplayName("is the default calendar unless the market has its own")
     void testDefaults() {
@@ -27,7 +31,7 @@ class PaymentCalendarTest {
         assertEquals(Calendars.SIFMA_US, Markets.US_MUNICIPAL_BOND_MARKET.getDefaultPaymentCalendar());
         assertEquals(Markets.DEFAULT_BOND_MARKET.getDefaultCalendar(),
             Markets.DEFAULT_BOND_MARKET.getDefaultPaymentCalendar());
-        BondMarket built = BondMarket.builder().setDefaultCalendar(Calendars.SIFMA_US).build();
+        BondMarket built = BondMarket.builder().setCurrency(USD).setDefaultCalendar(Calendars.SIFMA_US).build();
         assertEquals(Calendars.SIFMA_US, built.getDefaultPaymentCalendar());
     }
 
@@ -59,10 +63,10 @@ class PaymentCalendarTest {
     @Test
     @DisplayName("can be set, and makes markets unequal")
     void testSetAndEquals() {
-        CustomBondMarket.Builder builder = CustomBondMarket.builder().setName("m");
+        CustomBondMarket.Builder builder = CustomBondMarket.builder().setCurrency(USD).setName("m");
         CustomBondMarket plain = builder.build();
         CustomBondMarket fed = builder.copy().setDefaultPaymentCalendar(Calendars.US_FEDERAL_RESERVE).build();
-        BondMarket viaInterface = BondMarket.builder().setName("n")
+        BondMarket viaInterface = BondMarket.builder().setCurrency(USD).setName("n")
             .setDefaultPaymentCalendar(Calendars.US_FEDERAL_RESERVE).build();
 
         assertEquals(Calendars.US_FEDERAL_RESERVE, fed.getDefaultPaymentCalendar());

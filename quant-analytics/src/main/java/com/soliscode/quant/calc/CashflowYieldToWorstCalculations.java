@@ -105,7 +105,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final PriceConvention priceConvention, final List<EmbeddedOption> options) {
         return priceToWorst(beforeF006(cashflows, yieldBasis, tradeDate, settleDate, priceConvention), yield,
-                redemptions(options, tradeDate, settleDate));
+                redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -129,7 +129,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final PriceConvention priceConvention, final List<EmbeddedOption> options) {
         return priceAnalysisToWorst(beforeF006(cashflows, yieldBasis, tradeDate, settleDate, priceConvention), yield,
-                redemptions(options, tradeDate, settleDate));
+                redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -152,7 +152,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final PriceConvention priceConvention, final List<EmbeddedOption> options) {
         return yieldToWorst(beforeF006(cashflows, yieldBasis, tradeDate, settleDate, priceConvention), price,
-                redemptions(options, tradeDate, settleDate));
+                redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -177,7 +177,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final List<EmbeddedOption> options, final PriceConvention priceConvention) {
         return yieldAnalysisToWorst(beforeF006(cashflows, yieldBasis, tradeDate, settleDate, priceConvention), price,
-                redemptions(options, tradeDate, settleDate));
+                redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -206,7 +206,7 @@ public final class CashflowYieldToWorstCalculations {
             final PriceConvention priceConvention, final List<EmbeddedOption> options, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo) {
         return priceToWorst(withConventions(cashflows, yieldBasis, tradeDate, settleDate, priceConvention, scenario,
-                discountTo, null), yield, redemptions(options, tradeDate, settleDate));
+                discountTo, null), yield, redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -233,7 +233,7 @@ public final class CashflowYieldToWorstCalculations {
             final PriceConvention priceConvention, final List<EmbeddedOption> options, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo) {
         return priceAnalysisToWorst(withConventions(cashflows, yieldBasis, tradeDate, settleDate, priceConvention,
-                scenario, discountTo, null), yield, redemptions(options, tradeDate, settleDate));
+                scenario, discountTo, null), yield, redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -260,7 +260,7 @@ public final class CashflowYieldToWorstCalculations {
             final PriceConvention priceConvention, final List<EmbeddedOption> options, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo) {
         return yieldToWorst(withConventions(cashflows, yieldBasis, tradeDate, settleDate, priceConvention, scenario,
-                discountTo, null), price, redemptions(options, tradeDate, settleDate));
+                discountTo, null), price, redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -290,7 +290,7 @@ public final class CashflowYieldToWorstCalculations {
             final SolverConfig solverConfig, final Function<Cashflow, LocalDate> discountTo) {
         return yieldToWorst(withConventions(cashflows, yieldBasis, tradeDate, settleDate, priceConvention, scenario,
                 discountTo, Objects.requireNonNull(solverConfig, "solverConfig")), price,
-                redemptions(options, tradeDate, settleDate));
+                redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -318,7 +318,7 @@ public final class CashflowYieldToWorstCalculations {
             final PriceConvention priceConvention, final List<EmbeddedOption> options, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo) {
         return yieldAnalysisToWorst(withConventions(cashflows, yieldBasis, tradeDate, settleDate, priceConvention,
-                scenario, discountTo, null), price, redemptions(options, tradeDate, settleDate));
+                scenario, discountTo, null), price, redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -347,7 +347,7 @@ public final class CashflowYieldToWorstCalculations {
             final SolverConfig solverConfig, final Function<Cashflow, LocalDate> discountTo) {
         return yieldAnalysisToWorst(withConventions(cashflows, yieldBasis, tradeDate, settleDate, priceConvention,
                 scenario, discountTo, Objects.requireNonNull(solverConfig, "solverConfig")), price,
-                redemptions(options, tradeDate, settleDate));
+                redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -377,7 +377,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final List<LocalDate> periodDates, final List<EmbeddedOption> options) {
         return priceToWorst(zero(redemption, discountTo, notional, yieldBasis, tradeDate, settleDate, periodDates,
-                null), yield, redemptions(options, tradeDate, settleDate));
+                null), yield, redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -403,7 +403,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final List<LocalDate> periodDates, final List<EmbeddedOption> options) {
         return priceAnalysisToWorst(zero(redemption, discountTo, notional, yieldBasis, tradeDate, settleDate,
-                periodDates, null), yield, redemptions(options, tradeDate, settleDate));
+                periodDates, null), yield, redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -429,7 +429,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final List<LocalDate> periodDates, final List<EmbeddedOption> options) {
         return yieldToWorst(zero(redemption, discountTo, notional, yieldBasis, tradeDate, settleDate, periodDates,
-                null), price, redemptions(options, tradeDate, settleDate));
+                null), price, redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -458,7 +458,7 @@ public final class CashflowYieldToWorstCalculations {
             final List<LocalDate> periodDates, final List<EmbeddedOption> options, final SolverConfig solverConfig) {
         return yieldToWorst(zero(redemption, discountTo, notional, yieldBasis, tradeDate, settleDate, periodDates,
                 Objects.requireNonNull(solverConfig, "solverConfig")), price,
-                redemptions(options, tradeDate, settleDate));
+                redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -486,7 +486,7 @@ public final class CashflowYieldToWorstCalculations {
             final InterestRateBasis yieldBasis, final LocalDate tradeDate, final LocalDate settleDate,
             final List<LocalDate> periodDates, final List<EmbeddedOption> options) {
         return yieldAnalysisToWorst(zero(redemption, discountTo, notional, yieldBasis, tradeDate, settleDate,
-                periodDates, null), price, redemptions(options, tradeDate, settleDate));
+                periodDates, null), price, redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     /**
@@ -514,7 +514,7 @@ public final class CashflowYieldToWorstCalculations {
             final List<LocalDate> periodDates, final List<EmbeddedOption> options, final SolverConfig solverConfig) {
         return yieldAnalysisToWorst(zero(redemption, discountTo, notional, yieldBasis, tradeDate, settleDate,
                 periodDates, Objects.requireNonNull(solverConfig, "solverConfig")), price,
-                redemptions(options, tradeDate, settleDate));
+                redemptionsToWorst(options, tradeDate, settleDate));
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -523,7 +523,20 @@ public final class CashflowYieldToWorstCalculations {
 
     /// A redemption the buyer may be redeemed on, as the option set that forces it in the walk and the convention it
     /// is valued under (F-006 design section 12.2).
-    private record Redemption(List<EmbeddedOption> options, OptionConvention convention) {
+    ///
+    /// @param options    the options that force the redemption: the forced call, if any, and the certain options.
+    /// @param convention the convention the walk to it is valued under.
+    public record Redemption(List<EmbeddedOption> options, OptionConvention convention) {
+
+        /// Makes the redemption, copying the options.
+        ///
+        /// @param options    the options that force the redemption.
+        /// @param convention the convention the walk to it is valued under.
+        /// @throws NullPointerException if an argument, or an option, is `null`.
+        public Redemption {
+            options = List.copyOf(Objects.requireNonNull(options, "options"));
+            Objects.requireNonNull(convention, "convention");
+        }
     }
 
     /// The walk one redemption is valued by: the cash-flow present value or the zero's.
@@ -723,10 +736,17 @@ public final class CashflowYieldToWorstCalculations {
                 solverConfig);
     }
 
-    /// The redemptions to worst (F-006 design sections 12.1 and 12.2), calls in the walk's order and maturity last:
-    /// for each exercise date after settlement of an in-whole call that is not certain, that call alone, forced, with
-    /// the certain redemptions; and maturity, with the certain redemptions alone.
-    private static List<Redemption> redemptions(final List<EmbeddedOption> options, final LocalDate tradeDate,
+    /// Returns the redemptions to worst (F-006 design sections 12.1 and 12.2), calls in the walk's order and maturity
+    /// last: for each exercise date after settlement of an in-whole call that is not certain, that call alone,
+    /// forced, with the certain redemptions; and maturity, with the certain redemptions alone. The pricing engine's
+    /// yield to worst is over these (F-001 design section 19.6).
+    ///
+    /// @param options    the embedded options.
+    /// @param tradeDate  the trade date, which decides the options remaining.
+    /// @param settleDate the settlement date.
+    /// @return the redemptions, maturity last.
+    /// @throws NullPointerException if an argument is `null`.
+    public static List<Redemption> redemptionsToWorst(final List<EmbeddedOption> options, final LocalDate tradeDate,
             final LocalDate settleDate) {
         Objects.requireNonNull(options, "options");
         final List<EmbeddedOption> certain = options.stream().filter(EmbeddedOption::isCertain).toList();

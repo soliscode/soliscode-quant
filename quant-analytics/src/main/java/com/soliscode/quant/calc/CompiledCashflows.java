@@ -397,23 +397,28 @@ public final class CompiledCashflows {
     private double solve(final Discounting discounting, final String variable, final double target,
             final SolverConfig config, final SolverMethod method, final boolean differentiate,
             final Scratch scratch) {
+        scratch.fellBack = false;
         if (method == SolverMethod.BRENT) {
             return brent(discounting, variable, target, config);
         }
         if (!discounting.hasDerivative()) {
+            scratch.fellBack = !differentiate;
             return withoutClosedForm(discounting, variable, target, config, differentiate);
         }
         scratch.set(this, discounting, target);
+        boolean noDerivative = false;
         try {
             return NewtonRaphsonWithBisectionSolver.solve(variable, scratch, config, config.getMinValue(),
                     config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS, scratch.derivative);
         } catch (final NoDerivativeException e) {
             // An override that delegates to a compounding without the derivative, say, has none after all. Only the
             // derivative's refusal is caught: one from the value path propagates.
-            return withoutClosedForm(discounting, variable, target, config, differentiate);
+            noDerivative = true;
         } finally {
             scratch.clear();
         }
+        scratch.fellBack = noDerivative && !differentiate;
+        return withoutClosedForm(discounting, variable, target, config, differentiate);
     }
 
     /// A solve whose discounting has no closed-form derivative: Newton through `DerivativeStructure` of order 1, the
@@ -690,6 +695,7 @@ public final class CompiledCashflows {
         private @Nullable CompiledCashflows compiled;
         private @Nullable Discounting discounting;
         private double target;
+        private boolean fellBack;
 
         /// Makes an empty scratch.
         public Scratch() {
@@ -729,6 +735,15 @@ public final class CompiledCashflows {
         /// @return `true` while a solve holds it.
         public boolean isInUse() {
             return compiled != null;
+        }
+
+        /// Whether the last solve made with this scratch fell back from Newton with bisection to `BRENT`, which the
+        /// primitive path does where the discounting has no closed-form derivative (F-001 design section 19.6). It is
+        /// read on the solve's own thread, once the solve returns.
+        ///
+        /// @return `true` if it fell back.
+        public boolean fellBack() {
+            return fellBack;
         }
 
         private void clear() {
@@ -994,8 +1009,10 @@ public final class CompiledCashflows {
         }
     }
 
-    /// The refusal of a discount factor's derivative, told apart from one that the value path throws.
-    private static final class NoDerivativeException extends UnsupportedOperationException {
+    /// The refusal of a discount factor's derivative, told apart from one that the value path throws: the
+    /// compiled form's derivative evaluation throws it where a compounding has no closed-form derivative after all.
+    /// The pricing engine's model-spread solve falls back to `BRENT` on it, as this class's solves do.
+    public static final class NoDerivativeException extends UnsupportedOperationException {
 
         private static final long serialVersionUID = 1L;
 

@@ -153,6 +153,20 @@ public final class PricingTerms {
         return scenarioDependent;
     }
 
+    /// Returns whether an option of the terms has an exercise that depends on rates under a convention: one that is
+    /// not defeased, that the convention considers, and whose exercise under the convention's strategy for it
+    /// depends on rates (F-001 requirements R-16, design section 19.3). A model that values no such option gives no
+    /// OAS for terms that have one.
+    ///
+    /// @param convention the option convention.
+    /// @return `true` if an option's exercise depends on rates.
+    /// @throws NullPointerException if `convention` is `null`.
+    public boolean hasRateDependentOptions(final OptionConvention convention) {
+        Objects.requireNonNull(convention, "convention");
+        return options.stream().anyMatch(option -> !option.isDefeased() && option.isConsideredBy(convention, options)
+                && option.isExerciseRateDependent(convention.getStrategyForOption(option)));
+    }
+
     /// An amount of an instrument at a date, under a scenario.
     @FunctionalInterface
     public interface DateAmount {

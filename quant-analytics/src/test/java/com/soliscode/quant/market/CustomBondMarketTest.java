@@ -5,6 +5,8 @@
 
 package com.soliscode.quant.market;
 
+import java.util.Currency;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -26,13 +28,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @DisplayName("Tests for CustomBondMarket")
 public class CustomBondMarketTest {
 
+    private static final Currency USD = Currency.getInstance("USD");
+
     private static final Symbol<ZeroRateCurve> DISCOUNT_CURVE_SYMBOL = Symbol.of("ExpectedSymbol", ZeroRateCurve.class);
     private static final Symbol<FactorPath<Double>> VOLATILITY_SYMBOL =
             Symbol.ofGenericType("Vol Symbol", FactorPath.class);
 
     private final BondMarket market = new CustomBondMarket("TestMarket", Calendars.SIFMA_US,
         5, InterestRateBases.US_MUNI_BOND, InterestRateBases.US_TREASURY_BOND, 10, DateAdjustments.NEAREST,
-        RollConventions.END_OF_MONTH, OptionConventions.ALL_ALWAYS, PriceConvention.DIRTY_PRICE);
+        RollConventions.END_OF_MONTH, OptionConventions.ALL_ALWAYS, PriceConvention.DIRTY_PRICE, USD);
 
     @Test
     public void testGetName() {
@@ -166,7 +170,7 @@ public class CustomBondMarketTest {
         assertThat(market.equals(differentSettleDelay)).isFalse();
 
         Market defaultMarket = new DefaultMarket();
-        BondMarket bondMarket = CustomBondMarket.builder()
+        BondMarket bondMarket = CustomBondMarket.builder().setCurrency(USD)
             .setName(defaultMarket.getName())
             .setDefaultSettleDelay(defaultMarket.getDefaultSettleDelay())
             .build();
@@ -197,7 +201,7 @@ public class CustomBondMarketTest {
 
         @Test
         public void testMinimalBuilder() {
-            final CustomBondMarket minimal = CustomBondMarket.builder().build();
+            final CustomBondMarket minimal = CustomBondMarket.builder().setCurrency(USD).build();
             assertThat(minimal.getDefaultCalendar()).isEqualTo(Calendars.DEFAULT);
             assertThat(minimal.getDefaultCallNoticeDays()).isEqualTo(0);
             assertThat(minimal.getDefaultCouponRateBasis()).isEqualTo(InterestRateBases.DEFAULT);
@@ -211,7 +215,7 @@ public class CustomBondMarketTest {
 
         @Test
         public void testMaximalBuilder() {
-            final CustomBondMarket maximal = CustomBondMarket.builder()
+            final CustomBondMarket maximal = CustomBondMarket.builder().setCurrency(USD)
                 .setDefaultCalendar(Calendars.SIFMA_US)
                 .setDefaultCallNoticeDays(20)
                 .setDefaultCouponRateBasis(InterestRateBases.US_TREASURY_BOND)
@@ -236,7 +240,7 @@ public class CustomBondMarketTest {
 
         @Test
         public void testCopyConstructor() {
-            final CustomBondMarket.Builder original = CustomBondMarket.builder()
+            final CustomBondMarket.Builder original = CustomBondMarket.builder().setCurrency(USD)
                 .setDefaultCalendar(Calendars.SIFMA_US)
                 .setDefaultCallNoticeDays(20)
                 .setDefaultCouponRateBasis(InterestRateBases.US_TREASURY_BOND)
@@ -261,7 +265,7 @@ public class CustomBondMarketTest {
 
         @Test
         public void testExampleConstructor() {
-            final CustomBondMarket original = CustomBondMarket.builder()
+            final CustomBondMarket original = CustomBondMarket.builder().setCurrency(USD)
                 .setDefaultCalendar(Calendars.SIFMA_US)
                 .setDefaultCallNoticeDays(20)
                 .setDefaultCouponRateBasis(InterestRateBases.US_TREASURY_BOND)
@@ -287,7 +291,7 @@ public class CustomBondMarketTest {
 
         @Test
         public void testCopy() {
-            final CustomBondMarket.Builder original = CustomBondMarket.builder()
+            final CustomBondMarket.Builder original = CustomBondMarket.builder().setCurrency(USD)
                 .setDefaultCalendar(Calendars.SIFMA_US)
                 .setDefaultCallNoticeDays(20)
                 .setDefaultCouponRateBasis(InterestRateBases.US_TREASURY_BOND)

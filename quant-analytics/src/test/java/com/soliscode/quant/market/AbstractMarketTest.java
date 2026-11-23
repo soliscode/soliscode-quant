@@ -5,6 +5,8 @@
 
 package com.soliscode.quant.market;
 
+import java.util.Currency;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -40,6 +42,11 @@ public class AbstractMarketTest {
         @Override
         public int getDefaultSettleDelay() {
             return settleDelay;
+        }
+
+        @Override
+        public Currency getCurrency() {
+            return Currency.getInstance("USD");
         }
     }
 

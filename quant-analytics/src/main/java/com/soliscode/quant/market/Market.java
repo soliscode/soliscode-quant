@@ -6,6 +6,7 @@
 package com.soliscode.quant.market;
 
 import java.time.LocalDate;
+import java.util.Currency;
 
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
@@ -43,6 +44,14 @@ public interface Market {
      * @return the name of the market.
     */
     String getName();
+
+    /**
+     * Gets the currency the market's instruments are denominated in (F-001 requirements D-6, R-30): the currency of
+     * an instrument's amounts and of the results the pricing engine gives for it.
+     *
+     * @return the currency.
+     */
+    Currency getCurrency();
 
     /**
      * Gets the default holiday calendar used to determine business days for the market.

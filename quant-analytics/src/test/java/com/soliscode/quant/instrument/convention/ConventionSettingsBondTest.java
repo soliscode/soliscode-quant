@@ -7,6 +7,7 @@ package com.soliscode.quant.instrument.convention;
 
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.Currency;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -58,6 +59,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /// working is in each test's comment.
 @DisplayName("The settings of a bond reach its price, yield and accrued interest")
 class ConventionSettingsBondTest {
+
+    private static final Currency USD = Currency.getInstance("USD");
 
     /// The double arithmetic of a price summed over a few dozen discount factors.
     private static final double PRICE_TOLERANCE = 1e-10;
@@ -614,7 +617,7 @@ class ConventionSettingsBondTest {
         //   P = 103 v^(143/360) - 3 * 217/360 = 99.79374358665993.
         final InterestRateBasis annual = new InterestRateBasis(DayCounts.THIRTY_E_360, CompoundingMethod.PERIODIC,
             Frequency.ANNUAL);
-        final BondMarket market = CustomBondMarket.builder()
+        final BondMarket market = CustomBondMarket.builder().setCurrency(USD)
             .setName("30E/360 annual")
             .setDefaultCalendar(Calendars.WEEKENDS_ONLY)
             .setDefaultYieldBasis(annual)
@@ -659,7 +662,7 @@ class ConventionSettingsBondTest {
         //   y = (100/98 - 1)(365/245) = 0.030403998334027522;
         //   a zero, 15 March 2025 to 15 March 2030, settled 21 June 2027, 96 days (30E/360) into the quasi-coupon
         //   year from 15 March 2027: P = 100 v^(2 + 264/360), v = 1/1.035, = 91.02549386347449 at 3.5%.
-        final BondMarket market = CustomBondMarket.builder()
+        final BondMarket market = CustomBondMarket.builder().setCurrency(USD)
             .setName("Actual/365 bills")
             .setDefaultCalendar(Calendars.WEEKENDS_ONLY)
             .setMarketConvention(MarketConvention.builder()

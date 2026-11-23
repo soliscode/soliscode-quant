@@ -5,9 +5,13 @@
 
 /**
  * The pricing engine (F-001): the instruments it prices ({@link com.soliscode.quant.pricing.Priceable} and their
- * {@link com.soliscode.quant.pricing.PricingTerms}), its context and its entry points. Built so far (#70): the terms,
- * a first cut of the context and the engine, and the primitive path,
- * {@link com.soliscode.quant.pricing.PreparedInstrument}.
+ * {@link com.soliscode.quant.pricing.PricingTerms}, {@link com.soliscode.quant.pricing.CashflowInstrument}), its
+ * context, its models ({@link com.soliscode.quant.pricing.ValuationModel},
+ * {@link com.soliscode.quant.pricing.DiscountingModel}), its measures and results
+ * ({@link com.soliscode.quant.pricing.Measures}, {@link com.soliscode.quant.pricing.Analysis}), its cache, and its
+ * entry points, {@link com.soliscode.quant.pricing.PricingEngine#analyze} and the primitive path,
+ * {@link com.soliscode.quant.pricing.PreparedInstrument}. The engine's internals are package-private here (the user's
+ * decision on #71). Built (#70, #71); the lattice model is #72's and the bump measures #73's.
  */
 @NullMarked
 package com.soliscode.quant.pricing;

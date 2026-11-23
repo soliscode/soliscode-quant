@@ -210,6 +210,13 @@ public final class CompiledYield {
                 : compiled.solve(discounting, "yield", presentValue, config, method, scratch);
     }
 
+    /// Refuses a yield where no cash flow remains to solve one for (#54), as [#yieldFromPresentValue] does.
+    ///
+    /// @throws IllegalArgumentException if no cash flow remains.
+    public void requireRemaining() {
+        refuseIfNothingRemains();
+    }
+
     private void refuseIfNothingRemains() {
         if (refusal != null) {
             throw new IllegalArgumentException(refusal);

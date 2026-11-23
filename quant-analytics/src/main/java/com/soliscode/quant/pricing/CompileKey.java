@@ -21,7 +21,8 @@ import com.soliscode.quant.option.OptionConvention;
 /// @param tradeDate        the trade date.
 /// @param settleDate       the settlement date.
 /// @param optionConvention the option convention.
-/// @param basis            the yield basis, or the curve's identity, or `null` for terms with no yield basis.
+/// @param basis            the yield basis with its class ([BasisKey]), or the curve's identity, or `null` for terms
+///                         with no yield basis.
 /// @param scenario         the scenario's identity, or `null` where neither the cash flows nor options read it.
 record CompileKey(Form form, IdentityKey instrument, LocalDate tradeDate, LocalDate settleDate,
         OptionConvention optionConvention, @Nullable Object basis, @Nullable IdentityKey scenario) {

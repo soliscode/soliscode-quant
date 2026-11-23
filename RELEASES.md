@@ -52,6 +52,27 @@ As a task merges, it adds what a user of the libraries will see differently unde
 
     This is the user's decision on T-0070.
 
+- **The pricing engine's `analyze`, its measures, the discounting model and the cache; every market has a currency (T-0071; F-001 requirements R-01 to R-18, R-22, R-24, R-26, R-29 to R-32, R-40, R-41; design section 19).**
+  - **New in `com.soliscode.quant.pricing`:**
+    - `PricingEngine.analyze(instrument, quote, measures)`, in two overloads: the quote becomes a price once, each solved variable is solved once, and each measure gets a `MeasureResult`, a value or a typed failure.
+    - The measures: the sealed `Measure` (records `ValueMeasure`, `DateMeasure`, `YieldMeasure`, `RedemptionDateMeasure`, `RedemptionPriceMeasure`, `YieldRiskMeasure`), `Measures` with their constants and factories, and `YieldKind`. The bump measures and vega come in T-0073, and growing the sealed set then will break a caller's exhaustive `switch` over it.
+    - The results: `Analysis`, `MeasureResult` (`Value`, `Failure`), `MeasureErrorKind`, `MeasureNote` (`SOLVER_FALLBACK`) and `MeasureException`.
+    - The models: `ValuationModel`, `ModelValuation`, `ValuationRequest`, `SpreadKind`, `ModelSensitivity`, `ModelLives` and `DiscountingModel`.
+    - `PricingCache` (`none()`, `bounded(n)`) and `CashflowInstrument`.
+    - Everything is in the one package `pricing`, with no `pricing.model` or `pricing.internal`, as the user decided on T-0071.
+  - **`PricingContext`** gains the model (by default `DiscountingModel` until T-0072, which makes it the lattice model, as the user decided on T-0071), the option convention, the curve and volatility symbols, the yield to worst's and the model spread's solvers, and the cache.
+  - **`PricingEngine.prepare`** takes the context's option convention and curve symbol, where the context sets them. Before, it took the terms' default and the market's curve. A context that sets neither gives what it gave.
+  - **Durations are normalized.** `MODIFIED_DURATION`, `Z_SPREAD_DURATION` and `OAS_DURATION` are −(1/PV)·dPV/dx, and the convexities (1/PV)·d²PV/dx², where the analysis types' `getDuration()` and `getConvexity()` give the raw derivatives (Tuckman and Serrat, chapter 4). `DV01` is −dPV/dy × 0.0001. The analysis types stay until T-0074.
+  - **Breaks** (the user's decisions D-6, and on T-0071):
+    - `Market.getCurrency()` is a new abstract method of `Market` and `BondMarket`, so a caller's own market must implement it. The predefined markets give USD.
+    - `CustomBondMarket`'s three public constructors take a `Currency` as a new last parameter.
+    - `BondMarket.Builder` and `CustomBondMarket.Builder` gain `setCurrency`. Their `build()` throws `IncompleteBuilderException` without a currency, unless the builder was made from a market. `CustomBondMarket`'s equality compares the currency.
+    - `Instrument` extends `Priceable`, so a caller's own `Instrument` must implement `getPricingTerms()`. `Priceable.getCurrency()` defaults to the market's.
+  - **Also new:**
+    - `PricingTerms.hasRateDependentOptions(OptionConvention)`.
+    - In `calc`, `CashflowYieldToWorstCalculations.redemptionsToWorst` and its `Redemption`, `CompiledYield.requireRemaining`, the public `CompiledCashflows.NoDerivativeException`, and `CompiledCashflows.Scratch.fellBack()`. `calc` stops being exported in T-0075.
+  - **Results.** Every value of the existing methods is unchanged. `analyze`'s yield to worst agrees with `calc`'s within the solver's accuracy: its Newton derivative is the compounding's closed form, where `calc`'s comes from `DerivativeStructure`.
+
 ## 0.1.2 — 2026-11-22
 
 Commit `0ab376b`. Full verify: Tests run: 27392, Failures: 0, Errors: 0.
