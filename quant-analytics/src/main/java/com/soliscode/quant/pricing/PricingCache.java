@@ -12,10 +12,10 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Supplier;
 
 /// A memo of what the engine computes for a call and can reuse in the next (F-001 requirements R-40, design
-/// sections 14 and 19.7): the compiled cash flows, each under a key of every input it is computed from. **This is
-/// the engine's one mutable type.** It is thread-safe, bounded by a stated number of entries, and optional:
-/// [#none()] holds nothing. A result never depends on whether a value came from the cache, since the cache holds
-/// only values the engine's pure functions produce.
+/// sections 14, 19.7 and 20.3): the compiled cash flows and the lattices the lattice model builds, each under a key
+/// of every input it is computed from. **This is the engine's one mutable type.** It is thread-safe, bounded by a
+/// stated number of entries, and optional: [#none()] holds nothing. A result never depends on whether a value came
+/// from the cache, since the cache holds only values the engine's pure functions produce.
 ///
 /// A value is computed in full, outside the map, before it is published, so another thread never sees half a
 /// value; two threads that miss the same key at once each compute it, and both return the one published first. Once

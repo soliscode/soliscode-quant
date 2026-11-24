@@ -162,7 +162,8 @@ class AnalyzeErrorsTest {
     void oasOfACallable() {
         final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
-        final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario).build());
+        final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario)
+                .setModel(DiscountingModel.INSTANCE).build());
         final Analysis analysis = engine.analyze(bond, Quote.ofPrice(101.0, TRADE, bond.getMarket()), Measures.OAS,
                 Measures.OAS_DURATION, Measures.OAS_CONVEXITY, Measures.AVERAGE_LIFE, Measures.Z_SPREAD);
         for (final Measure<Double> measure : List.of(Measures.OAS, Measures.OAS_DURATION, Measures.OAS_CONVEXITY)) {
@@ -202,7 +203,8 @@ class AnalyzeErrorsTest {
                                 .build();
             }
         };
-        final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty()).build()).analyze(
+        final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty())
+                .setModel(DiscountingModel.INSTANCE).build()).analyze(
                 needsIndex, Quote.ofOAS(0.01, TRADE, callable.getMarket()), Measures.PRICE, Measures.OAS);
         for (final Measure<?> measure : analysis.getMeasures()) {
             assertEquals(MeasureErrorKind.NOT_APPLICABLE, assertInstanceOf(MeasureResult.Failure.class,

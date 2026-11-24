@@ -36,7 +36,7 @@ class PricingContextTest {
     @DisplayName("only the scenario is required; the rest have their defaults")
     void defaults() {
         final PricingContext context = PricingContext.builder(Scenario.empty()).build();
-        assertSame(DiscountingModel.INSTANCE, context.getModel());
+        assertSame(LatticeModel.bdt(), context.getModel());
         assertSame(PricingCache.none(), context.getCache());
         assertThat(context.getOptionConvention()).isEmpty();
         assertThat(context.getDiscountCurveSymbol()).isEmpty();

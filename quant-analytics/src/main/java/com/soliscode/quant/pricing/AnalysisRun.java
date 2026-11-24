@@ -67,6 +67,8 @@ final class AnalysisRun {
 
     private static final DSFactory SECOND_ORDER = new DSFactory(1, 2);
     private static final double DV01_SHIFT = 0.0001;
+    // The lattice OAS's start, calc's INITIAL_OAS_GUESS (design section 20.4).
+    private static final double LATTICE_START = 0.0;
 
     private final PricingContext context;
     private final Priceable instrument;
@@ -94,6 +96,8 @@ final class AnalysisRun {
     // The yield's compiled walks of this call, per basis, so that a call compiles each once whatever its cache.
     private final Map<BasisKey, CompiledYield> compiledYields = new HashMap<>();
     private @Nullable FactorPath<Double> usedVolatility;
+    // The held lattice's curve, which the analysis reports where no step read the scenario's.
+    private @Nullable ZeroRateCurve latticeCurve;
 
     AnalysisRun(final PricingContext contextArg, final Priceable instrumentArg, final Quote quoteArg) {
         this.context = contextArg;
@@ -140,7 +144,7 @@ final class AnalysisRun {
         }
         final ResolvedCurve curve = resolvedCurve.valueIfDone();
         return new Analysis(instrument.getCurrency(), tradeDate, settleDate, model.getName(),
-                curve == null ? null : curve.curve(), usedVolatility, results, notes);
+                curve == null ? latticeCurve : curve.curve(), usedVolatility, results, notes);
     }
 
     /// The order of section 7's table, which the steps follow.
@@ -510,12 +514,17 @@ final class AnalysisRun {
 
     /// The curve of R-09: the quote's own, else the context's, else the quote's market's.
     private ResolvedCurve resolveCurve() {
-        final Symbol<ZeroRateCurve> symbol = switch (quote) {
+        final Symbol<ZeroRateCurve> symbol = curveSymbol();
+        return new ResolvedCurve(symbol, scenario.requireFactor(symbol));
+    }
+
+    /// The curve's symbol (R-09).
+    private Symbol<ZeroRateCurve> curveSymbol() {
+        return switch (quote) {
             case ZSpreadQuote zSpreadQuote -> zSpreadQuote.getDiscountCurveSymbol();
             case OASQuote oas -> oas.getDiscountCurveSymbol();
             default -> context.getDiscountCurveSymbol().orElse(quote.getMarket().getDiscountCurveSymbol());
         };
-        return new ResolvedCurve(symbol, scenario.requireFactor(symbol));
     }
 
     /// The z-spread's compiled walk on the curve, made only when a measure or the discounting model needs it, so that
@@ -549,7 +558,7 @@ final class AnalysisRun {
         }
         // Under the discounting model, for terms with no rate-dependent option, an OAS quote is a z-spread quote
         // (section 9).
-        if (quote instanceof OASQuote oas && quotedSpreadIsTheOtherSpread()) {
+        if (quote instanceof OASQuote oas && onCurve()) {
             return SpreadSolve.onCurve(oas.getValue(), curve, false);
         }
         requireCashflows(curve.compiled(), "a z-spread");
@@ -561,11 +570,20 @@ final class AnalysisRun {
         return SpreadSolve.onCurve(spread, curve, scratch.fellBack());
     }
 
-    /// Whether a quoted z-spread is the model's spread and a quoted OAS the z-spread (D-8): under the discounting
-    /// model, whose value is the curve walk's, for terms with no rate-dependent option. A caller's model whose spread
-    /// is a z-spread need not value on the plain curve, so its spread is solved.
-    private boolean quotedSpreadIsTheOtherSpread() {
-        return model == DiscountingModel.INSTANCE && !terms.hasRateDependentOptions(convention);
+    /// Whether the model values the instrument on the curve, as the discounting model does (design section 20.2):
+    /// the discounting model, or the lattice model with [LatticeModel.Scope#RATE_DEPENDENT_OPTIONS], for terms with
+    /// no rate-dependent option. Then a quoted z-spread is the model's spread and a quoted OAS the z-spread (D-8), and
+    /// the model's spread is solved as the z-spread is. A caller's model whose spread is a z-spread need not value on
+    /// the plain curve, so its spread is solved.
+    private boolean onCurve() {
+        final boolean libraryOnCurve = model == DiscountingModel.INSTANCE || (model instanceof LatticeModel lattice
+                && lattice.getScope() == LatticeModel.Scope.RATE_DEPENDENT_OPTIONS);
+        return libraryOnCurve && !terms.hasRateDependentOptions(convention);
+    }
+
+    /// Whether the model values the instrument on its lattice: the lattice model, not on the curve.
+    private boolean onLattice() {
+        return model instanceof LatticeModel && !onCurve();
     }
 
     private void requireCashflows(final CompiledCashflows compiled, final String what) {
@@ -574,21 +592,55 @@ final class AnalysisRun {
         }
     }
 
-    /// The model prepared for the instrument (design section 19.5), on the curve and volatility of R-09.
+    /// The model prepared for the instrument (design sections 19.5 and 20.3), on the curve and volatility of R-09.
     private ModelValuation prepareModel() {
         requireModelApplies();
+        if (onLattice()) {
+            return prepareOnLattice();
+        }
         final ResolvedCurve curve = resolvedCurve.get();
         @Nullable FactorPath<Double> volatility = null;
-        if (model.hasVolatility()) {
-            final Symbol<FactorPath<Double>> symbol = quote instanceof OASQuote oas ? oas.getVolatilitySymbol()
-                    : context.getVolatilitySymbol().orElse(quote.getMarket().getVolatilitySymbol());
-            volatility = scenario.requireFactor(symbol);
-            usedVolatility = volatility;
+        if (onCurve()) {
+            // On the curve the value depends on no volatility: the scenario's is reported where it holds one.
+            volatility = model.hasVolatility() ? scenario.getFactor(volatilitySymbol()) : null;
+        } else if (model.hasVolatility()) {
+            volatility = scenario.requireFactor(volatilitySymbol());
         }
-        final @Nullable RateLattice lattice = scenario.getFactor(Symbol.of(curve.symbol().getKey(),
-                RateLattice.class));
+        usedVolatility = volatility;
+        final @Nullable RateLattice lattice = onCurve() ? null
+                : scenario.getFactor(Symbol.of(curve.symbol().getKey(), RateLattice.class));
         return model.prepare(new ValuationRequest(terms, tradeDate, settleDate, convention, scenario, curve.curve(),
                 volatility, lattice, cache, () -> curve().compiled()));
+    }
+
+    /// The lattice model on its lattice (design section 20.3): the lattice the scenario holds under the curve's
+    /// lattice symbol, whose curve and volatility then stand in for the scenario's where it holds none, else the
+    /// scenario's curve and volatility, which the model builds a lattice on.
+    private ModelValuation prepareOnLattice() {
+        final Symbol<ZeroRateCurve> curveSymbol = curveSymbol();
+        final Symbol<RateLattice> latticeSymbol = curveSymbol.equals(quote.getMarket().getDiscountCurveSymbol())
+                ? quote.getMarket().getDiscountLatticeSymbol()
+                : Symbol.of(curveSymbol.getKey(), RateLattice.class);
+        final @Nullable RateLattice lattice = scenario.getFactor(latticeSymbol);
+        final ZeroRateCurve curve;
+        final FactorPath<Double> volatility;
+        if (lattice != null) {
+            curve = scenario.hasFactor(curveSymbol) ? resolvedCurve.get().curve() : lattice.getRateCurve();
+            latticeCurve = lattice.getRateCurve();
+            volatility = lattice.getVolatility();
+        } else {
+            curve = resolvedCurve.get().curve();
+            volatility = scenario.requireFactor(volatilitySymbol());
+        }
+        usedVolatility = volatility;
+        return model.prepare(new ValuationRequest(terms, tradeDate, settleDate, convention, scenario, curve,
+                volatility, lattice, cache, () -> curve().compiled()));
+    }
+
+    /// The volatility's symbol (R-09): the quote's own, else the context's, else the quote's market's.
+    private Symbol<FactorPath<Double>> volatilitySymbol() {
+        return quote instanceof OASQuote oas ? oas.getVolatilitySymbol()
+                : context.getVolatilitySymbol().orElse(quote.getMarket().getVolatilitySymbol());
     }
 
     private SpreadSolve modelSpread(final Set<MeasureNote> notes) {
@@ -607,20 +659,24 @@ final class AnalysisRun {
         }
         final boolean zSpreadKind = model.getSpreadKind() == SpreadKind.Z_SPREAD;
         // Under the same condition, a z-spread quote's OAS is the quoted spread (D-8).
-        if (quote instanceof ZSpreadQuote zSpreadQuote && quotedSpreadIsTheOtherSpread()) {
+        if (quote instanceof ZSpreadQuote zSpreadQuote && onCurve()) {
             return SpreadSolve.onModel(zSpreadQuote.getValue(), prepared, false);
         }
-        // The discounting model values the compiled walk, so it refuses one with nothing left as the z-spread does; a
-        // caller's model reports its own failure.
-        if (model == DiscountingModel.INSTANCE) {
+        // On the curve the model values the compiled walk, so it refuses one with nothing left as the z-spread does;
+        // on the lattice, as calc's OAS refuses it (#54), since the walk's value is then 0 at every OAS; a caller's
+        // model reports its own failure.
+        final boolean asZSpread = zSpreadKind || onCurve();
+        if (onCurve()) {
             requireCashflows(curve().compiled(), "a model's spread");
+        } else if (onLattice() && terms.getCashflows().remaining(settleDate, scenario).isEmpty()) {
+            throw CashflowCalculations.noCashflowRemains(settleDate, "an OAS");
         }
         // An OAS on the curve takes the z-spread's settings (R-26).
-        final SolverConfig config = context.getModelSpreadSolverConfig().orElseGet(() -> zSpreadKind
+        final SolverConfig config = context.getModelSpreadSolverConfig().orElseGet(() -> asZSpread
                 ? context.getZSpreadSolverConfig().orElse(BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG)
                 : BondCalculations.DEFAULT_OAS_SOLVER_CONFIG);
         final SolverMethod method = config.getMethod()
-                .orElse(zSpreadKind ? SolverMethod.NEWTON_BISECTION : SolverMethod.BRENT);
+                .orElse(asZSpread ? SolverMethod.NEWTON_BISECTION : SolverMethod.BRENT);
         final double target = priced.get().presentValue();
         final DifferentiableFunction function = new DifferentiableFunction() {
             @Override
@@ -633,23 +689,33 @@ final class AnalysisRun {
                 return prepared.presentValue(x, slope) - target;
             }
         };
-        if (method == SolverMethod.NEWTON_BISECTION && prepared.hasDerivative()) {
-            try {
-                return SpreadSolve.onModel(NewtonRaphsonWithBisectionSolver.solve("OAS", function, config,
-                        config.getMinValue(), config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS),
-                        prepared, false);
-            } catch (final CompiledCashflows.NoDerivativeException e) {
-                // A compounding that delegates to one without the derivative, as the z-spread's solve allows.
-                return brentModelSpread(function, config, prepared, true);
+        // The solve keeps to the spreads at which the valuation is defined (design section 20.4; the user's decision,
+        // #24), from the lattice's start of 0 as calc's OAS solve starts, or else the yield's.
+        final Bracket bracket = new Bracket(prepared.getAllowedSpread(config.getMinValue()),
+                prepared.getAllowedSpread(config.getMaxValue()), config);
+        final double start = onLattice() ? Math.min(Math.max(LATTICE_START, bracket.lower()), bracket.upper())
+                : BondCalculations.INITIAL_YIELD_GUESS;
+        try {
+            if (method == SolverMethod.NEWTON_BISECTION && prepared.hasDerivative()) {
+                try {
+                    return SpreadSolve.onModel(NewtonRaphsonWithBisectionSolver.solve("OAS", function, config,
+                            bracket.lower(), bracket.upper(), start), prepared, false);
+                } catch (final CompiledCashflows.NoDerivativeException e) {
+                    // A compounding that delegates to one without the derivative, as the z-spread's solve allows.
+                    return brentModelSpread(function, config, bracket, start, prepared, true);
+                }
             }
+            return brentModelSpread(function, config, bracket, start, prepared,
+                    method == SolverMethod.NEWTON_BISECTION);
+        } catch (final SolverException e) {
+            throw bracket.refusal(e, prepared, target);
         }
-        return brentModelSpread(function, config, prepared, method == SolverMethod.NEWTON_BISECTION);
     }
 
     private static SpreadSolve brentModelSpread(final DifferentiableFunction function, final SolverConfig config,
-            final ModelValuation prepared, final boolean fellBack) {
-        return SpreadSolve.onModel(BrentRootSolver.solve("OAS", function::value, config, config.getMinValue(),
-                config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS), prepared, fellBack);
+            final Bracket bracket, final double start, final ModelValuation prepared, final boolean fellBack) {
+        return SpreadSolve.onModel(BrentRootSolver.solve("OAS", function::value, config, bracket.lower(),
+                bracket.upper(), start), prepared, fellBack);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -662,6 +728,28 @@ final class AnalysisRun {
 
     /// The curve and its symbol.
     private record ResolvedCurve(Symbol<ZeroRateCurve> symbol, ZeroRateCurve curve) {
+    }
+
+    /// The bounds of the model's spread solve, each narrowed to the spreads the valuation is defined at.
+    private record Bracket(double lower, double upper, SolverConfig config) {
+
+        /// A solve that found no bracket refuses the present value only on a narrowed bound's side: above the value
+        /// at a raised lower bound, or below the value at a lowered upper one, as calc's OAS refuses it. Otherwise
+        /// the solver's own exception says the price is out of the configured range.
+        RuntimeException refusal(final SolverException e, final ModelValuation prepared, final double target) {
+            if (e.getReason() != SolverException.Reason.NO_BRACKET) {
+                return e;
+            }
+            if (lower > config.getMinValue() && prepared.presentValue(lower) < target) {
+                return new IllegalArgumentException("presentValue: " + target + " needs a spread below " + lower
+                        + ", the lowest at which the model's valuation is defined", e);
+            }
+            if (upper < config.getMaxValue() && prepared.presentValue(upper) > target) {
+                return new IllegalArgumentException("presentValue: " + target + " needs a spread above " + upper
+                        + ", the highest at which the model's valuation is defined", e);
+            }
+            return e;
+        }
     }
 
     /// The curve and the z-spread's compiled walk on it.

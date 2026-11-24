@@ -10,8 +10,8 @@ package com.soliscode.quant.pricing;
 /// model is the [PricingContext]'s, so changing it changes nothing in the instrument or the call. A model holds no
 /// mutable state.
 ///
-/// The library's models: [DiscountingModel], the curve with the options applied by the convention at settlement.
-/// F-007's lattice model is #72's; F-004 adds others behind this interface.
+/// The library's models: [DiscountingModel], the curve with the options applied by the convention at settlement,
+/// and [LatticeModel], F-007's rate lattice; F-004 adds others behind this interface.
 public interface ValuationModel {
 
     /// Returns the model's name, which an [Analysis] reports.

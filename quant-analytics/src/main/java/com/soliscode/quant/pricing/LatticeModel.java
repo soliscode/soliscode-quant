@@ -1,0 +1,235 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.soliscode.quant.pricing;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+
+import com.soliscode.quant.calc.CashflowOASCalculations;
+import com.soliscode.quant.calc.CashflowOASCalculations.LatticeWalk;
+import com.soliscode.quant.model.FactorPath;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.model.lattice.RateLattice;
+
+/// The lattice model (F-001 requirements R-08, R-16, design sections 6 and 20): F-007's Black–Derman–Toy rate
+/// lattice, calibrated to the discount curve and the volatility, with the OAS added to its short rates and the
+/// instrument's options exercised at each node by the convention (F-007 requirements R-13 to R-15; Black, Derman and
+/// Toy, "A One-Factor Model of Interest Rates and Its Application to Treasury Bond Options", *Financial Analysts
+/// Journal* 46(1), 1990, pp. 33–39). Its spread is an OAS; it values options whose exercise depends on rates, and
+/// has a volatility.
+///
+/// The lattice is rooted at settlement (F-007 R-10), or is the one the scenario holds under the curve's lattice
+/// symbol (F-007 R-11). A lattice it builds is cached in the request's cache, by the curve's and the volatility's
+/// identity, its level dates and its rate basis (R-40).
+///
+/// Its [Scope] says what it values on the lattice. With [Scope#RATE_DEPENDENT_OPTIONS], the default, an instrument
+/// with no option whose exercise depends on rates under the convention is valued on the curve, as
+/// [DiscountingModel] values it (F-007 R-22, R-23; D-8), so its OAS is its z-spread. With [Scope#ALL], every
+/// instrument is valued on the lattice (F-007 R-24). At zero volatility with [Scope#ALL] the model gives the
+/// discounting model's value for a bond with no options or with European, Bermudan or certain ones (F-007 R-16).
+public final class LatticeModel implements ValuationModel {
+
+    /// What the lattice model values on the lattice.
+    public enum Scope {
+
+        /// An instrument with an option whose exercise depends on rates under the convention is valued on the
+        /// lattice, and any other on the curve (F-007 requirements R-22, R-23).
+        RATE_DEPENDENT_OPTIONS,
+
+        /// Every instrument is valued on the lattice (F-007 requirements R-24).
+        ALL
+    }
+
+    private static final LatticeModel RATE_DEPENDENT = new LatticeModel(Scope.RATE_DEPENDENT_OPTIONS, "BDT");
+    private static final LatticeModel ALL = new LatticeModel(Scope.ALL, "BDT (all)");
+
+    private final Scope scope;
+    private final String name;
+
+    private LatticeModel(final Scope scopeArg, final String nameArg) {
+        this.scope = scopeArg;
+        this.name = nameArg;
+    }
+
+    /// Returns the BDT lattice model with [Scope#RATE_DEPENDENT_OPTIONS].
+    ///
+    /// @return the model.
+    public static LatticeModel bdt() {
+        return RATE_DEPENDENT;
+    }
+
+    /// Returns the BDT lattice model with a scope.
+    ///
+    /// @param scope what the model values on the lattice.
+    /// @return the model.
+    /// @throws NullPointerException naming `scope` if it is null.
+    public static LatticeModel bdt(final Scope scope) {
+        return switch (Objects.requireNonNull(scope, "scope")) {
+            case RATE_DEPENDENT_OPTIONS -> RATE_DEPENDENT;
+            case ALL -> ALL;
+        };
+    }
+
+    /// Returns what the model values on the lattice.
+    ///
+    /// @return the scope.
+    public Scope getScope() {
+        return scope;
+    }
+
+    /// Returns `"BDT"`, or `"BDT (all)"` with [Scope#ALL].
+    ///
+    /// @return the name.
+    @Override
+    public String getName() {
+        return name;
+    }
+
+    /// Returns [SpreadKind#OAS].
+    ///
+    /// @return the spread's kind.
+    @Override
+    public SpreadKind getSpreadKind() {
+        return SpreadKind.OAS;
+    }
+
+    /// Returns `true`.
+    ///
+    /// @return `true`.
+    @Override
+    public boolean valuesRateDependentOptions() {
+        return true;
+    }
+
+    /// Returns `true`: the lattice's volatility.
+    ///
+    /// @return `true`.
+    @Override
+    public boolean hasVolatility() {
+        return true;
+    }
+
+    /// Prepares the valuation: on the curve, where the scope values the instrument there, else the OAS walk on the
+    /// request's lattice, or on one built and cached for it.
+    ///
+    /// @param request what the model needs.
+    /// @return the valuation.
+    /// @throws IllegalArgumentException if the request holds neither a lattice nor a volatility, or the lattice does
+    ///         not start on the settlement date or reach the last cash flow or exercise date (F-007 R-11).
+    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of a lattice built for it
+    ///         cannot be calibrated.
+    @Override
+    public ModelValuation prepare(final ValuationRequest request) {
+        final PricingTerms terms = request.getTerms();
+        if (valuesOnCurve(terms, request)) {
+            return DiscountingModel.INSTANCE.prepare(request);
+        }
+        final RateLattice lattice = request.getLattice().orElseGet(() -> buildLattice(request));
+        return new Valuation(CashflowOASCalculations.walk(terms.getCashflows(), request.getTradeDate(),
+                request.getSettleDate(), lattice, terms.getOptions(), request.getOptionConvention(),
+                request.getScenario()));
+    }
+
+    /// Whether the scope values these terms on the curve: with [Scope#RATE_DEPENDENT_OPTIONS], terms with no
+    /// rate-dependent option under the request's convention.
+    private boolean valuesOnCurve(final PricingTerms terms, final ValuationRequest request) {
+        return scope == Scope.RATE_DEPENDENT_OPTIONS && !terms.hasRateDependentOptions(request.getOptionConvention());
+    }
+
+    /// The lattice rooted at settlement (F-007 R-10), from the request's cache under every input it is built from.
+    private static RateLattice buildLattice(final ValuationRequest request) {
+        final FactorPath<Double> volatility = request.getVolatility().orElseThrow(() -> new IllegalArgumentException(
+                "request: it holds neither a lattice nor a volatility for the lattice model"));
+        final ZeroRateCurve curve = request.getCurve();
+        final PricingTerms terms = request.getTerms();
+        final List<LocalDate> dates = CashflowOASCalculations.latticeDates(terms.getCashflows(),
+                request.getTradeDate(), request.getSettleDate(), terms.getOptions(), request.getOptionConvention(),
+                request.getScenario());
+        final LatticeKey key = new LatticeKey(new IdentityKey(curve), new IdentityKey(volatility), dates,
+                BasisKey.of(curve.getBasis()));
+        return request.getCache().get(key, RateLattice.class, () -> new RateLattice(dates, curve, volatility));
+    }
+
+    @Override
+    public String toString() {
+        return "LatticeModel[" + scope + "]";
+    }
+
+    /// The key of a built lattice (R-40): the curve's and the volatility's identity, the level dates and the rate
+    /// basis, which with the curve's day count are what `RateLattice`'s constructor reads. BDT has no other
+    /// parameter.
+    ///
+    /// @param curve      the curve's identity.
+    /// @param volatility the volatility's identity.
+    /// @param levelDates the level dates.
+    /// @param rateBasis  the curve's basis.
+    record LatticeKey(IdentityKey curve, IdentityKey volatility, List<LocalDate> levelDates, BasisKey rateBasis) {
+
+        /// Makes the key, with a copy of the dates.
+        ///
+        /// @param curve      the curve's identity.
+        /// @param volatility the volatility's identity.
+        /// @param levelDates the level dates.
+        /// @param rateBasis  the curve's basis.
+        LatticeKey {
+            levelDates = List.copyOf(levelDates);
+        }
+    }
+
+    /// The valuation: the OAS walk on one lattice, valued at any OAS.
+    private static final class Valuation implements ModelValuation {
+
+        private static final DSFactory FIRST_ORDER = new DSFactory(1, 1);
+        private static final DSFactory SECOND_ORDER = new DSFactory(1, 2);
+
+        private final LatticeWalk walk;
+
+        Valuation(final LatticeWalk walkArg) {
+            this.walk = walkArg;
+        }
+
+        @Override
+        public double presentValue(final double spread) {
+            return walk.presentValue(spread);
+        }
+
+        /// Returns `true`: the walk at a `DerivativeStructure` gives the derivative.
+        @Override
+        public boolean hasDerivative() {
+            return true;
+        }
+
+        @Override
+        public double presentValue(final double spread, final double[] derivative) {
+            final DerivativeStructure pv = walk.presentValue(FIRST_ORDER.variable(0, spread));
+            derivative[0] = pv.getPartialDerivative(1);
+            return pv.getValue();
+        }
+
+        /// The OAS nearest the bound at which every node's rate is in the rate basis's domain (F-007 R-13a).
+        @Override
+        public double getAllowedSpread(final double bound) {
+            return walk.allowedOAS(bound);
+        }
+
+        @Override
+        public ModelSensitivity sensitivity(final double spread) {
+            final DerivativeStructure pv = walk.presentValue(SECOND_ORDER.variable(0, spread));
+            return new ModelSensitivity(pv.getValue(), pv.getPartialDerivative(1), pv.getPartialDerivative(2));
+        }
+
+        /// The walk's average and maximum life (F-007 R-18).
+        @Override
+        public ModelLives lives(final double spread) {
+            final CashflowOASCalculations.Lives lives = walk.lives(spread);
+            return new ModelLives(lives.averageLife(), lives.maximumLife());
+        }
+    }
+}

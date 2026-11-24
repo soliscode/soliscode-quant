@@ -101,7 +101,10 @@ public final class ValuationRequest {
         return Optional.ofNullable(volatility);
     }
 
-    /// Returns the lattice the scenario holds under the curve's lattice symbol (F-007 R-10, R-11).
+    /// Returns the lattice the scenario holds under the curve's lattice symbol (F-007 R-10, R-11): for the
+    /// [LatticeModel], the market's [com.soliscode.quant.market.Market#getDiscountLatticeSymbol()] where the curve is
+    /// the quote's market's discount curve, else the curve's key; for a caller's model, the curve's key (F-001 design
+    /// section 20.3).
     ///
     /// @return the lattice, or empty.
     public Optional<RateLattice> getLattice() {

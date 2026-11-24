@@ -20,10 +20,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
@@ -46,16 +49,41 @@ class DeterminismAndCacheTest {
             Measures.MODIFIED_DURATION, Measures.MODIFIED_CONVEXITY, Measures.DV01, Measures.YIELD_TO_WORST,
             Measures.WORST_DATE, Measures.WORST_PRICE, Measures.Z_SPREAD, Measures.Z_SPREAD_REDEMPTION_DATE,
             Measures.Z_SPREAD_DURATION, Measures.Z_SPREAD_CONVEXITY, Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE,
-            Measures.OAS);
+            Measures.OAS, Measures.OAS_DURATION, Measures.OAS_CONVEXITY);
+
+    /// The two models the determinism tests run under (design section 20.7): the curve, and every bond on the
+    /// lattice.
+    static List<ValuationModel> models() {
+        return List.of(DiscountingModel.INSTANCE, LatticeModel.bdt(LatticeModel.Scope.ALL));
+    }
+
+    /// The curve at a rate and a volatility of 10%, under the market's symbols.
+    private static Scenario withVolatility(final Market market, final double curveRate) {
+        return AnalyzeAgainstBondTest.scenario(market, curveRate).overrideFactor(market.getVolatilitySymbol(),
+                new ConstantFactorPath<>(0.1));
+    }
 
     private static Analysis analyze(final FixedCouponBond bond, final Scenario scenario, final PricingCache cache,
             final OptionConvention convention, final LocalDate trade, final List<Measure<?>> measures) {
-        return analyze(bond, scenario, cache, convention, Quote.ofPrice(101.0, trade, bond.getMarket()), measures);
+        return analyze(DiscountingModel.INSTANCE, bond, scenario, cache, convention, trade, measures);
+    }
+
+    private static Analysis analyze(final ValuationModel model, final FixedCouponBond bond, final Scenario scenario,
+            final PricingCache cache, final OptionConvention convention, final LocalDate trade,
+            final List<Measure<?>> measures) {
+        return analyze(model, bond, scenario, cache, convention, Quote.ofPrice(101.0, trade, bond.getMarket()),
+                measures);
     }
 
     private static Analysis analyze(final FixedCouponBond bond, final Scenario scenario, final PricingCache cache,
             final OptionConvention convention, final Quote quote, final List<Measure<?>> measures) {
-        final PricingContext context = PricingContext.builder(scenario).setCache(cache)
+        return analyze(DiscountingModel.INSTANCE, bond, scenario, cache, convention, quote, measures);
+    }
+
+    private static Analysis analyze(final ValuationModel model, final FixedCouponBond bond, final Scenario scenario,
+            final PricingCache cache, final OptionConvention convention, final Quote quote,
+            final List<Measure<?>> measures) {
+        final PricingContext context = PricingContext.builder(scenario).setCache(cache).setModel(model)
                 .setOptionConvention(convention).build();
         return PricingEngine.of(context).analyze(bond, quote, new LinkedHashSet<>(measures));
     }
@@ -80,44 +108,46 @@ class DeterminismAndCacheTest {
         }
     }
 
-    @Test
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("models")
     @DisplayName("with no cache, a cold cache and a warm one, the results are the same, bit for bit")
-    void cacheStates() {
+    void cacheStates(final ValuationModel model) {
         final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
-        final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
+        final Scenario scenario = withVolatility(bond.getMarket(), 0.04);
         final OptionConvention convention = OptionConventions.ALL_OPTIMAL;
-        final Analysis none = analyze(bond, scenario, PricingCache.none(), convention, TRADE, MEASURES);
+        final Analysis none = analyze(model, bond, scenario, PricingCache.none(), convention, TRADE, MEASURES);
         final PricingCache cache = PricingCache.bounded(64);
-        final Analysis cold = analyze(bond, scenario, cache, convention, TRADE, MEASURES);
+        final Analysis cold = analyze(model, bond, scenario, cache, convention, TRADE, MEASURES);
         assertThat(cache.size()).isPositive();
-        final Analysis warm = analyze(bond, scenario, cache, convention, TRADE, MEASURES);
+        final Analysis warm = analyze(model, bond, scenario, cache, convention, TRADE, MEASURES);
         assertSameResults(none, cold);
         assertSameResults(none, warm);
     }
 
-    @Test
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("models")
     @DisplayName("a warm cache keeps the option convention and the trade date apart, across a call's notice")
-    void keysTellTheInputsApart() {
+    void keysTellTheInputsApart(final ValuationModel model) {
         final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
-        final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
+        final Scenario scenario = withVolatility(bond.getMarket(), 0.04);
         final PricingCache cache = PricingCache.bounded(64);
         // The call's first exercise is 2030-03-01; the two trade dates lie either side of it.
         for (final LocalDate trade : List.of(LocalDate.of(2030, 2, 1), LocalDate.of(2030, 4, 1))) {
             for (final OptionConvention convention : List.of(OptionConventions.ALL_OPTIMAL,
                     OptionConventions.ALL_NEVER)) {
-                analyze(bond, scenario, cache, convention, trade, MEASURES);
+                analyze(model, bond, scenario, cache, convention, trade, MEASURES);
             }
         }
         for (final LocalDate trade : List.of(LocalDate.of(2030, 2, 1), LocalDate.of(2030, 4, 1))) {
             for (final OptionConvention convention : List.of(OptionConventions.ALL_OPTIMAL,
                     OptionConventions.ALL_NEVER)) {
-                assertSameResults(analyze(bond, scenario, PricingCache.none(), convention, trade, MEASURES),
-                        analyze(bond, scenario, cache, convention, trade, MEASURES));
+                assertSameResults(analyze(model, bond, scenario, PricingCache.none(), convention, trade, MEASURES),
+                        analyze(model, bond, scenario, cache, convention, trade, MEASURES));
             }
         }
         // The two conventions do give different yields, so a key missing the convention would fail above.
-        assertThat(analyze(bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL, TRADE, MEASURES)
-                .getDouble(Measures.YIELD)).isNotEqualTo(analyze(bond, scenario, PricingCache.none(),
+        assertThat(analyze(model, bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL, TRADE, MEASURES)
+                .getDouble(Measures.YIELD)).isNotEqualTo(analyze(model, bond, scenario, PricingCache.none(),
                         OptionConventions.ALL_NEVER, TRADE, MEASURES).getDouble(Measures.YIELD));
     }
 
@@ -224,38 +254,40 @@ class DeterminismAndCacheTest {
         assertThat(BasisKey.of(another)).isNotEqualTo(BasisKey.of(overriding));
     }
 
-    @Test
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("models")
     @DisplayName("the order the measures are asked in changes no value")
-    void shuffledOrders() {
+    void shuffledOrders(final ValuationModel model) {
         final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
-        final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
-        final Analysis expected = analyze(bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL, TRADE,
-                MEASURES);
+        final Scenario scenario = withVolatility(bond.getMarket(), 0.04);
+        final Analysis expected = analyze(model, bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL,
+                TRADE, MEASURES);
         final Random random = new Random(71);
         for (int i = 0; i < 5; i++) {
             final List<Measure<?>> shuffled = new ArrayList<>(MEASURES);
             Collections.shuffle(shuffled, random);
-            final Analysis actual = analyze(bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL,
+            final Analysis actual = analyze(model, bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL,
                     TRADE, shuffled);
             assertSameResults(expected, actual);
             assertEquals(shuffled, List.copyOf(actual.getMeasures()));
         }
     }
 
-    @Test
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("models")
     @DisplayName("on 8 threads at once, sharing an engine and its cache, the results are those of one thread")
-    void threads() throws Exception {
+    void threads(final ValuationModel model) throws Exception {
         final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
-        final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
-        final Analysis expected = analyze(bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL, TRADE,
-                MEASURES);
+        final Scenario scenario = withVolatility(bond.getMarket(), 0.04);
+        final Analysis expected = analyze(model, bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL,
+                TRADE, MEASURES);
         // One entry, so the threads evict each other's under contention.
         final PricingCache cache = PricingCache.bounded(1);
         final ExecutorService pool = Executors.newFixedThreadPool(8);
         try {
             final List<Callable<Analysis>> tasks = new ArrayList<>();
             for (int i = 0; i < 64; i++) {
-                tasks.add(() -> analyze(bond, scenario, cache, OptionConventions.ALL_OPTIMAL, TRADE, MEASURES));
+                tasks.add(() -> analyze(model, bond, scenario, cache, OptionConventions.ALL_OPTIMAL, TRADE, MEASURES));
             }
             for (final Future<Analysis> future : pool.invokeAll(tasks)) {
                 assertSameResults(expected, future.get());

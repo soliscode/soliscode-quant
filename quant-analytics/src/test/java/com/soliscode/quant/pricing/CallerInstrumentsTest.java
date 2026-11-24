@@ -78,7 +78,8 @@ class CallerInstrumentsTest {
 
     private static void assertSameMeasures(final AbstractBond bond, final Priceable other, final double price) {
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
-        final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario).build());
+        final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario)
+                .setModel(DiscountingModel.INSTANCE).build());
         final PriceQuote quote = Quote.ofPrice(price, TRADE, bond.getMarket());
         final Analysis expected = engine.analyze(bond, quote, new java.util.LinkedHashSet<>(MEASURES));
         final Analysis actual = engine.analyze(other, quote, new java.util.LinkedHashSet<>(MEASURES));

@@ -152,11 +152,13 @@ class AnalyzeAgainstBondTest {
         return Scenario.empty().overrideFactor(market.getDiscountCurveSymbol(), flat(settle.minusDays(10), curveRate));
     }
 
-    /// The context the bond's methods price under: its market's yield settings for the yield and the yield to worst.
+    /// The context the bond's methods price under: its market's yield settings for the yield and the yield to worst,
+    /// under `DiscountingModel`, whose lives and OAS these tests compare with the z-spread's (#71; since #72 the
+    /// default is the lattice model).
     static PricingContext marketContext(final AbstractBond bond, final Scenario scenario) {
         final var config = bond.getMarket().getMarketConvention().getYieldSolverConfig().orElse(null);
         return PricingContext.builder(scenario).setYieldSolverConfig(config).setYieldToWorstSolverConfig(config)
-                .build();
+                .setModel(DiscountingModel.INSTANCE).build();
     }
 
     static Stream<Arguments> bonds() {

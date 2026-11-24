@@ -37,6 +37,18 @@ public interface ModelValuation {
         throw new UnsupportedOperationException("the valuation has no derivative in its spread");
     }
 
+    /// Returns the spread nearest a bound of the solve, between it and 0, at which the valuation is defined (F-001
+    /// design section 20.4). The engine solves the spread within the spreads this gives for the solver's bounds, and
+    /// refuses a present value that needs one beyond a bound so narrowed. By default the valuation is defined at
+    /// every spread, and this is the bound itself; a model with a bounded domain overrides it. Where the solver's
+    /// bounds do not hold 0, a narrowed bound can lie outside them, toward 0.
+    ///
+    /// @param bound a bound of the solve.
+    /// @return the spread nearest it at which the valuation is defined.
+    default double getAllowedSpread(final double bound) {
+        return bound;
+    }
+
     /// Returns the present value at a spread, with its first and second derivatives in it.
     ///
     /// @param spread the spread.

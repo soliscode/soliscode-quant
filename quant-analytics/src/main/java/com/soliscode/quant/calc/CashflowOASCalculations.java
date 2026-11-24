@@ -554,9 +554,36 @@ public final class CashflowOASCalculations {
                 zeroCurve, volatilityPath);
     }
 
+    /// The OAS walk of F-007 design section 5 over a lattice (F-001 design section 20.3), prepared once for the
+    /// cashflows, their options and the lattice, and valued at any OAS.
+    ///
+    /// @param cashflows         The cashflows of the instrument.
+    /// @param tradeDate         The trade date.
+    /// @param settleDate        The settlement date, the lattice's root.
+    /// @param lattice           The lattice the walk discounts on.
+    /// @param options           The embedded options.
+    /// @param optionConvention  The convention for considering the options.
+    /// @param scenario          The market scenario to use.
+    /// @return the walk.
+    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
+    ///         last cashflow or exercise date (F-007 requirements R-11).
+    public static LatticeWalk walk(final CashflowSchedule cashflows, final LocalDate tradeDate,
+            final LocalDate settleDate, final RateLattice lattice, final List<EmbeddedOption> options,
+            final OptionConvention optionConvention, final Scenario scenario) {
+        return new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention, scenario);
+    }
+
     /// The dates of [#lattice]: the settlement date, the scheduled dates of the remaining cashflows, and the dates of
     /// the evaluations in the walk, distinct and in order.
-    static List<LocalDate> latticeDates(final CashflowSchedule cashflows, final LocalDate tradeDate,
+    ///
+    /// @param cashflows         The cashflows of the instrument.
+    /// @param tradeDate         The trade date.
+    /// @param settleDate        The settlement date, the lattice's root.
+    /// @param options           The embedded options.
+    /// @param optionConvention  The convention for considering the options.
+    /// @param scenario          The market scenario to use.
+    /// @return the level dates.
+    public static List<LocalDate> latticeDates(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final List<EmbeddedOption> options, final OptionConvention optionConvention,
             final Scenario scenario) {
         final CashflowSchedule remaining = cashflows.remaining(settleDate, scenario);
@@ -663,9 +690,16 @@ public final class CashflowOASCalculations {
         }
     }
 
+    /// The average and maximum life of a walk at an OAS (F-007 requirements R-18).
+    ///
+    /// @param averageLife the average life, in years on the curve's day count.
+    /// @param maximumLife the maximum life, in years on the curve's day count.
+    public record Lives(double averageLife, double maximumLife) {
+    }
+
     /// The walk of F-007 design section 5 over a lattice, prepared once for a schedule, its options and a lattice,
-    /// and valued at any OAS.
-    private static final class LatticeWalk {
+    /// and valued at any OAS ([CashflowOASCalculations#walk]). It is immutable.
+    public static final class LatticeWalk {
 
         private final RateLattice lattice;
         private final ZeroRateCurve curve;
@@ -676,7 +710,7 @@ public final class CashflowOASCalculations {
         private final List<List<Flow>> flows;
         private final List<List<Exercise>> exercises;
 
-        LatticeWalk(final CashflowSchedule cashflows, final LocalDate tradeDate, final LocalDate settleDate,
+        private LatticeWalk(final CashflowSchedule cashflows, final LocalDate tradeDate, final LocalDate settleDate,
                 final RateLattice latticeArg, final List<EmbeddedOption> options,
                 final OptionConvention optionConvention, final Scenario scenarioArg) {
             this.lattice = latticeArg;
@@ -817,8 +851,37 @@ public final class CashflowOASCalculations {
             return notionalAfterAll;
         }
 
+        /// Returns the present value at settlement at an OAS.
+        ///
+        /// @param oas the OAS.
+        /// @return the present value.
+        /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
+        ///         requirements R-13a).
+        public double presentValue(final double oas) {
+            return value(oas).presentValue();
+        }
+
+        /// Returns the present value at settlement at an OAS, with its derivatives in it to the OAS's order.
+        ///
+        /// @param oas the OAS, a variable of order 1 or 2.
+        /// @return the present value.
+        /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain.
+        public DerivativeStructure presentValue(final DerivativeStructure oas) {
+            return value(oas).presentValue();
+        }
+
+        /// Returns the average and maximum life at an OAS (F-007 requirements R-18).
+        ///
+        /// @param oas the OAS.
+        /// @return the lives.
+        /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain.
+        public Lives lives(final double oas) {
+            final WalkResult<Double> result = value(oas);
+            return new Lives(result.averageLife(), result.maxLife());
+        }
+
         /// The value of the walk at an OAS.
-        <N> WalkResult<N> value(final N oas) {
+        private <N> WalkResult<N> value(final N oas) {
             final Algebra<N> alg = Algebras.of(oas);
             final N zero = alg.zero(oas);
             checkRates(alg.asDouble(oas));
@@ -962,7 +1025,10 @@ public final class CashflowOASCalculations {
         /// if it is, else found by bisection between the bound and 0, where the calibrated rates are. The OAS the
         /// domain allows are an interval holding 0, since each library domain is an interval of rates (F-007 design
         /// section 3).
-        double allowedOAS(final double bound) {
+        ///
+        /// @param bound a bound of the OAS.
+        /// @return the OAS nearest it that the domain allows.
+        public double allowedOAS(final double bound) {
             if (rateProblem(bound) == null || bound == 0.0 || rateProblem(0.0) != null) {
                 return bound;
             }

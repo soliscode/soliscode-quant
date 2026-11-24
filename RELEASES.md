@@ -73,6 +73,19 @@ As a task merges, it adds what a user of the libraries will see differently unde
     - In `calc`, `CashflowYieldToWorstCalculations.redemptionsToWorst` and its `Redemption`, `CompiledYield.requireRemaining`, the public `CompiledCashflows.NoDerivativeException`, and `CompiledCashflows.Scratch.fellBack()`. `calc` stops being exported in T-0075.
   - **Results.** Every value of the existing methods is unchanged. `analyze`'s yield to worst agrees with `calc`'s within the solver's accuracy: its Newton derivative is the compounding's closed form, where `calc`'s comes from `DerivativeStructure`.
 
+- **The lattice model, and the pricing engine's default model is the BDT lattice (T-0072; F-001 requirements R-08, R-16, R-18, R-24, R-29, R-40; design section 20).**
+  - **New in `com.soliscode.quant.pricing`:**
+    - `LatticeModel`, F-007's Black–Derman–Toy rate lattice behind `ValuationModel`: `LatticeModel.bdt()` and `bdt(LatticeModel.Scope)`. With `Scope.RATE_DEPENDENT_OPTIONS` (the default), an instrument with no option whose exercise depends on rates is valued on the curve, as `DiscountingModel` values it, so its OAS is its z-spread; with `Scope.ALL`, every instrument is valued on the lattice. It reads the lattice the scenario holds (under the market's `getDiscountLatticeSymbol()` for the market's own curve), or builds one rooted at settlement and caches it in the context's `PricingCache`. Its names are `"BDT"` and `"BDT (all)"`.
+    - `ModelValuation.getAllowedSpread(double bound)`, a default method (the bound itself), by which a model keeps the spread solve within its domain. The lattice's keeps every node's rate in its basis's domain, and a price that needs an OAS beyond it is refused, as `calc`'s OAS refuses it.
+  - **The default model.** `PricingContext.builder` defaults the model to `LatticeModel.bdt()`, where it was `DiscountingModel.INSTANCE` (the user's decision on T-0071). For a context that sets none:
+    - the OAS, `OAS_DURATION` and `OAS_CONVEXITY` of an instrument with a rate-dependent option have values on the lattice, where they were `NOT_APPLICABLE`, and so does every measure from an `OASQuote` for one;
+    - the `AVERAGE_LIFE` and `MAXIMUM_LIFE` of such an instrument are the lattice's, where they were the z-spread walk's, so their values change;
+    - these need the scenario's volatility, or a lattice the scenario holds, else they are `MISSING_DATA`;
+    - for an instrument with no rate-dependent option every value is unchanged, bit for bit; `Analysis.getModelName()` is `"BDT"`, and `Analysis.getVolatility()` reports the scenario's volatility where it holds one.
+  - **The model's spread solve.** A caller's model is prepared and solved as before. On the curve the lattice model's spread is solved as the z-spread is, from the z-spread's settings unless the context sets the model's spread's; on the lattice, by `BRENT` from 0 within `BondCalculations.DEFAULT_OAS_SOLVER_CONFIG`, as `calc`'s OAS is.
+  - **Also new, in `calc`:** `CashflowOASCalculations.walk`, its `LatticeWalk` (`presentValue`, `lives`, `allowedOAS`) and `Lives`, and the public `latticeDates`. `calc` stops being exported in T-0075.
+  - **Results.** Every value of the existing methods is unchanged.
+
 ## 0.1.2 — 2026-11-22
 
 Commit `0ab376b`. Full verify: Tests run: 27392, Failures: 0, Errors: 0.

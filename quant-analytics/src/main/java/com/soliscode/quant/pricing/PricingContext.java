@@ -22,7 +22,7 @@ import com.soliscode.quant.option.OptionConvention;
 ///
 /// | Setting | Default |
 /// |---------|---------|
-/// | the model | [DiscountingModel#INSTANCE], until #72 makes it the lattice model (the user's decision on #71) |
+/// | the model | [LatticeModel#bdt()], since #72 (the user's decision on #71) |
 /// | the option convention | none: each instrument's default ([PricingTerms#getDefaultOptionConvention()]) |
 /// | the discount curve and volatility symbols | none: the quote's own, then the quote's market's (R-09) |
 /// | the solver of the yield, the yield to worst, the z-spread and the model's spread | none: design section 12.4's |
@@ -163,7 +163,7 @@ public final class PricingContext {
     public static final class Builder {
 
         private Scenario scenario;
-        private ValuationModel model = DiscountingModel.INSTANCE;
+        private ValuationModel model = LatticeModel.bdt();
         private @Nullable OptionConvention optionConvention;
         private @Nullable Symbol<ZeroRateCurve> discountCurveSymbol;
         private @Nullable Symbol<FactorPath<Double>> volatilitySymbol;
@@ -177,7 +177,7 @@ public final class PricingContext {
             this.scenario = Objects.requireNonNull(scenarioArg, "scenario");
         }
 
-        /// Sets the valuation model; by default [DiscountingModel#INSTANCE].
+        /// Sets the valuation model; by default [LatticeModel#bdt()].
         ///
         /// @param modelArg the model.
         /// @return this builder.
