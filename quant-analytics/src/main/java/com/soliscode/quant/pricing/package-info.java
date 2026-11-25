@@ -9,9 +9,10 @@
  * context, its models ({@link com.soliscode.quant.pricing.ValuationModel},
  * {@link com.soliscode.quant.pricing.DiscountingModel}, {@link com.soliscode.quant.pricing.LatticeModel}), its
  * measures and results ({@link com.soliscode.quant.pricing.Measures}, {@link com.soliscode.quant.pricing.Analysis}),
- * its cache, and its entry points, {@link com.soliscode.quant.pricing.PricingEngine#analyze} and the primitive path,
+ * the bumps of its effective measures, key-rate DV01s and vega ({@link com.soliscode.quant.pricing.Bumps}), its
+ * cache, and its entry points, {@link com.soliscode.quant.pricing.PricingEngine#analyze} and the primitive path,
  * {@link com.soliscode.quant.pricing.PreparedInstrument}. The engine's internals are package-private here (the user's
- * decision on #71). Built (#70, #71, #72); the bump measures are #73's.
+ * decision on #71). Built (#70, #71, #72, #73).
  */
 @NullMarked
 package com.soliscode.quant.pricing;

@@ -15,8 +15,11 @@ import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import com.soliscode.quant.calc.CashflowOASCalculations;
 import com.soliscode.quant.calc.CashflowOASCalculations.LatticeWalk;
 import com.soliscode.quant.model.FactorPath;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.curve.CurveShift;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.option.OptionConvention;
 
 /// The lattice model (F-001 requirements R-08, R-16, design sections 6 and 20): F-007's Black–Derman–Toy rate
 /// lattice, calibrated to the discount curve and the volatility, with the OAS added to its short rates and the
@@ -129,12 +132,10 @@ public final class LatticeModel implements ValuationModel {
     public ModelValuation prepare(final ValuationRequest request) {
         final PricingTerms terms = request.getTerms();
         if (valuesOnCurve(terms, request)) {
-            return DiscountingModel.INSTANCE.prepare(request);
+            return new OnCurve(DiscountingModel.INSTANCE.prepare(request));
         }
         final RateLattice lattice = request.getLattice().orElseGet(() -> buildLattice(request));
-        return new Valuation(CashflowOASCalculations.walk(terms.getCashflows(), request.getTradeDate(),
-                request.getSettleDate(), lattice, terms.getOptions(), request.getOptionConvention(),
-                request.getScenario()));
+        return new Valuation(new Walking(terms, request), lattice);
     }
 
     /// Whether the scope values these terms on the curve: with [Scope#RATE_DEPENDENT_OPTIONS], terms with no
@@ -183,16 +184,95 @@ public final class LatticeModel implements ValuationModel {
         }
     }
 
-    /// The valuation: the OAS walk on one lattice, valued at any OAS.
+    /// What the OAS walk reads but its lattice: the terms' cash flows and options, the dates, the convention and the
+    /// scenario, kept so that a recalibrated lattice is walked as the first was.
+    ///
+    /// @param terms      the terms.
+    /// @param tradeDate  the trade date.
+    /// @param settleDate the settlement date.
+    /// @param convention the option convention.
+    /// @param scenario   the scenario.
+    private record Walking(PricingTerms terms, LocalDate tradeDate, LocalDate settleDate,
+            OptionConvention convention, Scenario scenario) {
+
+        Walking(final PricingTerms termsArg, final ValuationRequest request) {
+            this(termsArg, request.getTradeDate(), request.getSettleDate(), request.getOptionConvention(),
+                    request.getScenario());
+        }
+
+        LatticeWalk on(final RateLattice lattice) {
+            return CashflowOASCalculations.walk(terms.getCashflows(), tradeDate, settleDate, lattice,
+                    terms.getOptions(), convention, scenario);
+        }
+    }
+
+    /// The valuation on the curve, as the discounting model values it (F-007 R-22, R-23), which depends on no
+    /// volatility: a volatility shift leaves it as it is, so its vega is 0 exactly (design section 21.4).
+    private static final class OnCurve implements ModelValuation {
+
+        private final ModelValuation discounting;
+
+        OnCurve(final ModelValuation discountingArg) {
+            this.discounting = discountingArg;
+        }
+
+        @Override
+        public double presentValue(final double spread) {
+            return discounting.presentValue(spread);
+        }
+
+        @Override
+        public boolean hasDerivative() {
+            return discounting.hasDerivative();
+        }
+
+        @Override
+        public double presentValue(final double spread, final double[] derivative) {
+            return discounting.presentValue(spread, derivative);
+        }
+
+        @Override
+        public double getAllowedSpread(final double bound) {
+            return discounting.getAllowedSpread(bound);
+        }
+
+        @Override
+        public ModelSensitivity sensitivity(final double spread) {
+            return discounting.sensitivity(spread);
+        }
+
+        @Override
+        public ModelLives lives(final double spread) {
+            return discounting.lives(spread);
+        }
+
+        @Override
+        public ModelValuation withCurveShift(final CurveShift shift) {
+            return new OnCurve(discounting.withCurveShift(shift));
+        }
+
+        /// Returns this valuation: its value depends on no volatility.
+        @Override
+        public ModelValuation withVolatilityShift(final double shift) {
+            return this;
+        }
+    }
+
+    /// The valuation: the OAS walk on one lattice, valued at any OAS, and recalibrated by rebuilding the lattice on
+    /// its own dates, curve and volatility with the shift (design section 21.4).
     private static final class Valuation implements ModelValuation {
 
         private static final DSFactory FIRST_ORDER = new DSFactory(1, 1);
         private static final DSFactory SECOND_ORDER = new DSFactory(1, 2);
 
+        private final Walking walking;
+        private final RateLattice lattice;
         private final LatticeWalk walk;
 
-        Valuation(final LatticeWalk walkArg) {
-            this.walk = walkArg;
+        Valuation(final Walking walkingArg, final RateLattice latticeArg) {
+            this.walking = walkingArg;
+            this.lattice = latticeArg;
+            this.walk = walkingArg.on(latticeArg);
         }
 
         @Override
@@ -230,6 +310,59 @@ public final class LatticeModel implements ValuationModel {
         public ModelLives lives(final double spread) {
             final CashflowOASCalculations.Lives lives = walk.lives(spread);
             return new ModelLives(lives.averageLife(), lives.maximumLife());
+        }
+
+        /// A lattice on the same dates and volatility, calibrated to the lattice's curve shifted.
+        @Override
+        public ModelValuation withCurveShift(final CurveShift shift) {
+            requireRebuildable();
+            return new Valuation(walking, new RateLattice(lattice.getLevelDates(),
+                    lattice.getRateCurve().shifted(shift), lattice.getVolatility()));
+        }
+
+        /// A lattice on the same dates and curve, with every volatility shifted.
+        @Override
+        public ModelValuation withVolatilityShift(final double shift) {
+            requireRebuildable();
+            return new Valuation(walking, new RateLattice(lattice.getLevelDates(), lattice.getRateCurve(),
+                    new ShiftedVolatility(lattice.getVolatility(), shift)));
+        }
+
+        /// Whether the volatility at each level's date, shifted, is at least 0, as `RateLattice` requires.
+        @Override
+        public boolean allowsVolatilityShift(final double shift) {
+            final FactorPath<Double> volatility = lattice.getVolatility();
+            for (final LocalDate date : lattice.getLevelDates()) {
+                if (!(volatility.getAtDate(date) + shift >= 0.0)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// A held lattice of a subclass, whose branch probabilities may be its own, is not rebuilt as BDT's.
+        private void requireRebuildable() {
+            if (lattice.getClass() != RateLattice.class) {
+                throw new UnsupportedOperationException("the lattice held, a " + lattice.getClass().getName()
+                        + ", cannot be recalibrated as the BDT lattice");
+            }
+        }
+    }
+
+    /// A volatility path with a shift added to it at every date.
+    ///
+    /// @param base  the path.
+    /// @param shift the shift.
+    private record ShiftedVolatility(FactorPath<Double> base, double shift) implements FactorPath<Double> {
+
+        @Override
+        public Double getAtDate(final LocalDate date) {
+            return base.getAtDate(date) + shift;
+        }
+
+        @Override
+        public boolean isConstant() {
+            return base.isConstant();
         }
     }
 }

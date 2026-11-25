@@ -13,6 +13,7 @@ import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.calc.CompiledCashflows;
 import com.soliscode.quant.calc.CompiledCashflows.Discounting;
+import com.soliscode.quant.model.curve.CurveShift;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 
 /// The discounting model (F-001 requirements R-08, design sections 6 and 19.5): the discount curve, with a z-spread
@@ -124,6 +125,14 @@ public final class DiscountingModel implements ValuationModel {
             final double maximumLife = Math.max(0.0,
                     curve.getDayCount().yearFraction(settleDate, analysis.getRedemptionDate()));
             return new ModelLives(analysis.getAverageLife(), maximumLife);
+        }
+
+        /// The same compiled walk discounted on the shifted curve: the walk's dates and its life day count are the
+        /// curve's, which the shift keeps, so nothing is compiled again (R-36).
+        @Override
+        public ModelValuation withCurveShift(final CurveShift shift) {
+            final ZeroRateCurve shifted = curve.shifted(shift);
+            return new Valuation(compiled, compiled.curveDiscounting(shifted), shifted, settleDate);
         }
     }
 }

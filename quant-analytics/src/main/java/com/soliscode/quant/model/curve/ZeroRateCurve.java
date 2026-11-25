@@ -6,6 +6,7 @@
 package com.soliscode.quant.model.curve;
 
 import java.time.LocalDate;
+import java.util.Objects;
 
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 
@@ -260,6 +261,48 @@ public class ZeroRateCurve extends AbstractRateCurve {
         }
         Curve newRates = builder.build();
         return new ZeroRateCurve(newRates, newBasis, getBaseDate());
+    }
+
+    /**
+     * Creates a curve whose zero rate at each time is this curve's plus a shift's (F-001 requirements R-19 to R-21,
+     * design section 21.1): r(t) + shift(t), in this curve's basis, from its base date. The shift is added to the
+     * rates this curve's own {@link #getAtYear(double)} and {@link #getAtDate(LocalDate)} give, so it is exact whatever
+     * the interpolation, and a subclass that overrides either lookup is shifted as it values. Every discount factor
+     * and forward rate of the new curve reads the shifted lookups; an override of another method of this curve is not
+     * carried over. This curve is unchanged.
+     *
+     * @param shift the shift, at times in years on this curve's day count from its base date.
+     * @return the shifted curve.
+     * @throws NullPointerException if {@code shift} is null.
+     */
+    public final ZeroRateCurve shifted(final CurveShift shift) {
+        return new Shifted(this, Objects.requireNonNull(shift, "shift"));
+    }
+
+    /**
+     * A curve shifted: the base curve's lookups plus the shift. Its points, which {@link #withBasis} reads, are the
+     * base's raw points shifted.
+     */
+    private static final class Shifted extends ZeroRateCurve {
+
+        private final ZeroRateCurve base;
+        private final CurveShift shift;
+
+        Shifted(final ZeroRateCurve baseArg, final CurveShift shiftArg) {
+            super(new ShiftedCurve(baseArg.getRates(), shiftArg), baseArg.getBasis(), baseArg.getBaseDate());
+            this.base = baseArg;
+            this.shift = shiftArg;
+        }
+
+        @Override
+        public double getAtYear(final double years) {
+            return base.getAtYear(years) + shift.shiftAt(years);
+        }
+
+        @Override
+        public double getAtDate(final LocalDate date) {
+            return base.getAtDate(date) + shift.shiftAt(getDayCount().yearFraction(getBaseDate(), date));
+        }
     }
 
     /**

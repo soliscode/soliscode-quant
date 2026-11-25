@@ -26,9 +26,8 @@ import com.soliscode.quant.option.OptionConvention;
 /// | the option convention | none: each instrument's default ([PricingTerms#getDefaultOptionConvention()]) |
 /// | the discount curve and volatility symbols | none: the quote's own, then the quote's market's (R-09) |
 /// | the solver of the yield, the yield to worst, the z-spread and the model's spread | none: design section 12.4's |
+/// | the bumps of the effective measures, the key-rate DV01s and vega | [Bumps#DEFAULT] (R-25, D-4) |
 /// | the cache | [PricingCache#none()] |
-///
-/// The bumps of the effective measures and vega are #73's.
 ///
 /// Instances are immutable and safe to share; build one with [#builder(Scenario)].
 public final class PricingContext {
@@ -42,6 +41,7 @@ public final class PricingContext {
     private final @Nullable SolverConfig yieldToWorstSolverConfig;
     private final @Nullable SolverConfig zSpreadSolverConfig;
     private final @Nullable SolverConfig modelSpreadSolverConfig;
+    private final Bumps bumps;
     private final PricingCache cache;
 
     private PricingContext(final Builder builder) {
@@ -54,6 +54,7 @@ public final class PricingContext {
         this.yieldToWorstSolverConfig = builder.yieldToWorstSolverConfig;
         this.zSpreadSolverConfig = builder.zSpreadSolverConfig;
         this.modelSpreadSolverConfig = builder.modelSpreadSolverConfig;
+        this.bumps = builder.bumps;
         this.cache = builder.cache;
     }
 
@@ -74,7 +75,7 @@ public final class PricingContext {
                 .setDiscountCurveSymbol(discountCurveSymbol).setVolatilitySymbol(volatilitySymbol)
                 .setYieldSolverConfig(yieldSolverConfig).setYieldToWorstSolverConfig(yieldToWorstSolverConfig)
                 .setZSpreadSolverConfig(zSpreadSolverConfig).setModelSpreadSolverConfig(modelSpreadSolverConfig)
-                .setCache(cache);
+                .setBumps(bumps).setCache(cache);
     }
 
     /// Returns a copy of this context with another scenario.
@@ -152,6 +153,13 @@ public final class PricingContext {
         return Optional.ofNullable(modelSpreadSolverConfig);
     }
 
+    /// Returns the bumps of the effective measures, the key-rate DV01s and vega (R-25).
+    ///
+    /// @return the bumps.
+    public Bumps getBumps() {
+        return bumps;
+    }
+
     /// Returns the cache.
     ///
     /// @return the cache.
@@ -171,6 +179,7 @@ public final class PricingContext {
         private @Nullable SolverConfig yieldToWorstSolverConfig;
         private @Nullable SolverConfig zSpreadSolverConfig;
         private @Nullable SolverConfig modelSpreadSolverConfig;
+        private Bumps bumps = Bumps.DEFAULT;
         private PricingCache cache = PricingCache.none();
 
         private Builder(final Scenario scenarioArg) {
@@ -250,6 +259,16 @@ public final class PricingContext {
         /// @return this builder.
         public Builder setModelSpreadSolverConfig(final @Nullable SolverConfig configArg) {
             this.modelSpreadSolverConfig = configArg;
+            return this;
+        }
+
+        /// Sets the bumps of the effective measures, the key-rate DV01s and vega; by default [Bumps#DEFAULT] (R-25).
+        ///
+        /// @param bumpsArg the bumps.
+        /// @return this builder.
+        /// @throws NullPointerException if `bumpsArg` is `null`.
+        public Builder setBumps(final Bumps bumpsArg) {
+            this.bumps = Objects.requireNonNull(bumpsArg, "bumps");
             return this;
         }
 

@@ -86,6 +86,26 @@ As a task merges, it adds what a user of the libraries will see differently unde
   - **Also new, in `calc`:** `CashflowOASCalculations.walk`, its `LatticeWalk` (`presentValue`, `lives`, `allowedOAS`) and `Lives`, and the public `latticeDates`. `calc` stops being exported in T-0075.
   - **Results.** Every value of the existing methods is unchanged.
 
+- **Bump and revalue: the effective measures, key-rate DV01 and vega (T-0073; F-001 requirements R-19 to R-21, R-23, R-24a, R-25; design section 21).**
+  - **New measures** in `Measures`, each with the model's spread held and the model recalibrated to the shifted curve or volatility (a lattice rebuilt):
+    - `EFFECTIVE_DURATION`, `EFFECTIVE_CONVEXITY` (±25bp parallel by default);
+    - `EFFECTIVE_DV01` (±1bp);
+    - `KEY_RATE_DV01`, whose value is the new `KeyRateDv01s` (Ho's triangles at ±1bp on the key tenors 0.25 to 30 years);
+    - `VEGA` (±0.01 of volatility), the forward difference where the shift down would make a volatility negative, with the new note `MeasureNote.FORWARD_DIFFERENCE` (D-9).
+
+    The differences are per shift as set, not scaled. A parallel shift so small that the convexity's second difference is lost to rounding gives `EFFECTIVE_CONVEXITY` `INVALID_INPUT`, not a value of noise (the user's decision on T-0073). Under `DiscountingModel` vega is `NOT_APPLICABLE`, and so is every bump measure for an instrument with a rate-dependent option. Under `LatticeModel` on the curve vega is 0 exactly. For an instrument whose cash flows depend on the scenario (a floating coupon), the curve-bump measures are `NOT_APPLICABLE` until F-002 (R-24a).
+  - **New types:**
+    - `Bumps`, with its builder (D-4's defaults in `Bumps.DEFAULT`);
+    - `KeyRateDv01s`;
+    - `Measure.KeyRateMeasure` (a seventh record of `Measure`, with `KeyRateKind`);
+    - in `com.soliscode.quant.model.curve`, the sealed `CurveShift` (`Parallel`, `KeyRate`).
+  - **New methods:**
+    - `PricingContext.getBumps()` and `Builder.setBumps(Bumps)`, by default `Bumps.DEFAULT`;
+    - `ZeroRateCurve.shifted(CurveShift)`, a curve whose zero rates are the curve's own plus the shift;
+    - three default methods of `ModelValuation`: `withCurveShift`, `withVolatilityShift` and `allowsVolatilityShift`. A caller's model that does not override them has no bump measures (`NOT_APPLICABLE`), and still compiles.
+  - **New enum constants:** `ValueKind` gains `EFFECTIVE_DURATION`, `EFFECTIVE_CONVEXITY`, `EFFECTIVE_DV01` and `VEGA`, and `MeasureNote` gains `FORWARD_DIFFERENCE`. A caller's exhaustive `switch` over `Measure`, `ValueKind` or `MeasureNote` no longer compiles. These types are new since 0.1.2 (T-0071).
+  - **Results.** Every value of the existing measures and methods is unchanged.
+
 ## 0.1.2 — 2026-11-22
 
 Commit `0ab376b`. Full verify: Tests run: 27392, Failures: 0, Errors: 0.

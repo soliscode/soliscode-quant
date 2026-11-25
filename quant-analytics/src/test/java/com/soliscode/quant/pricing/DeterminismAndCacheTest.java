@@ -49,7 +49,8 @@ class DeterminismAndCacheTest {
             Measures.MODIFIED_DURATION, Measures.MODIFIED_CONVEXITY, Measures.DV01, Measures.YIELD_TO_WORST,
             Measures.WORST_DATE, Measures.WORST_PRICE, Measures.Z_SPREAD, Measures.Z_SPREAD_REDEMPTION_DATE,
             Measures.Z_SPREAD_DURATION, Measures.Z_SPREAD_CONVEXITY, Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE,
-            Measures.OAS, Measures.OAS_DURATION, Measures.OAS_CONVEXITY);
+            Measures.OAS, Measures.OAS_DURATION, Measures.OAS_CONVEXITY, Measures.EFFECTIVE_DURATION,
+            Measures.EFFECTIVE_CONVEXITY, Measures.EFFECTIVE_DV01, Measures.KEY_RATE_DV01, Measures.VEGA);
 
     /// The two models the determinism tests run under (design section 20.7): the curve, and every bond on the
     /// lattice.

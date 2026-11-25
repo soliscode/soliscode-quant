@@ -11,6 +11,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.pricing.Measure.DateMeasure;
+import com.soliscode.quant.pricing.Measure.KeyRateMeasure;
 import com.soliscode.quant.pricing.Measure.RedemptionDateMeasure;
 import com.soliscode.quant.pricing.Measure.RedemptionPriceMeasure;
 import com.soliscode.quant.pricing.Measure.ValueMeasure;
@@ -22,7 +23,11 @@ import com.soliscode.quant.rate.InterestRateBasis;
 /// 19.8), each with one meaning. Below, PV is the present value at settlement from the quote's price, accrued
 /// interest included, and a derivative is taken at the solved value of its variable, by automatic differentiation.
 ///
-/// The measures that bump the curve or the volatility (the effective measures, key-rate DV01 and vega) are #73's.
+/// The measures that bump the curve or the volatility (R-19 to R-23) hold the model's spread at [#OAS] and revalue
+/// the instrument with the model recalibrated to each shifted curve or volatility, by the context's [Bumps]. V₀ is
+/// the model's value at that spread on the curve unshifted, and V₊ and V₋ its values with the shift added and taken
+/// away. The differences are not scaled by the shift: a DV01 is per δ as set, 1bp by default, and vega per Δσ as
+/// set, a point of volatility by default.
 ///
 /// A measure on a basis of its own is equal to another of the same kind on a basis equal by `equals`, so an analysis
 /// holds the two as one measure. A caller's `InterestRateBasis` subclass that overrides an accessor (`getDayCount()`,
@@ -93,6 +98,35 @@ public final class Measures {
 
     /// (1/PV)·d²PV/ds² at [#OAS], on the model (R-18).
     public static final Measure<Double> OAS_CONVEXITY = new ValueMeasure(ValueMeasure.ValueKind.OAS_CONVEXITY);
+
+    /// (V₋ − V₊)/(2·V₀·Δ), for a parallel shift of ±Δ to every zero rate of the curve, [Bumps#getParallelShift()]
+    /// (R-19; F. J. Fabozzi, *Bond Markets, Analysis, and Strategies*, 9th ed., Pearson, 2016, chapter 4, "The
+    /// Measurement of Interest-Rate Risk", and the CFA Institute curriculum reading "Valuation and Analysis of Bonds
+    /// with Embedded Options"; page not cited).
+    public static final Measure<Double> EFFECTIVE_DURATION =
+            new ValueMeasure(ValueMeasure.ValueKind.EFFECTIVE_DURATION);
+
+    /// (V₊ + V₋ − 2·V₀)/(V₀·Δ²), for the parallel shift of [#EFFECTIVE_DURATION] (R-19): the CFA Institute
+    /// curriculum reading's effective convexity ("Valuation and Analysis of Bonds with Embedded Options"), the central
+    /// estimate of (1/V)·d²V/dy², as [#MODIFIED_CONVEXITY] is. It is twice Fabozzi's "convexity measure" (chapter 4),
+    /// whose denominator is 2·V₀·Δ².
+    public static final Measure<Double> EFFECTIVE_CONVEXITY =
+            new ValueMeasure(ValueMeasure.ValueKind.EFFECTIVE_CONVEXITY);
+
+    /// (V₋ − V₊)/2, for a parallel shift of ±δ, [Bumps#getDv01Shift()]: the change for a shift of the curve, where
+    /// [#DV01] is the change for one of the yield (R-20, R-22, D-2).
+    public static final Measure<Double> EFFECTIVE_DV01 = new ValueMeasure(ValueMeasure.ValueKind.EFFECTIVE_DV01);
+
+    /// For each key tenor of [Bumps#getKeyTenors()], (V₋ − V₊)/2 for Ho's triangular shift of ±δ at it (R-21; Ho,
+    /// "Key Rate Durations: Measures of Interest Rate Risks", *Journal of Fixed Income* 2(2), 1992).
+    public static final Measure<KeyRateDv01s> KEY_RATE_DV01 =
+            new KeyRateMeasure(KeyRateMeasure.KeyRateKind.KEY_RATE_DV01);
+
+    /// (V(σ + Δσ) − V(σ − Δσ))/2, for a shift of ±Δσ, [Bumps#getVolatilityShift()], to every volatility of the
+    /// model's path; where σ − Δσ would be negative at a date the model reads, the forward difference
+    /// V(σ + Δσ) − V(σ), noted [MeasureNote#FORWARD_DIFFERENCE] (R-23, D-9). Not applicable under a model with no
+    /// volatility.
+    public static final Measure<Double> VEGA = new ValueMeasure(ValueMeasure.ValueKind.VEGA);
 
     /// The model's average life at [#OAS], in years (R-24).
     public static final Measure<Double> AVERAGE_LIFE = new ValueMeasure(ValueMeasure.ValueKind.AVERAGE_LIFE);

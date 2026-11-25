@@ -46,11 +46,13 @@ import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.Symbol;
+import com.soliscode.quant.model.curve.CurveShift;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.LatticeCalibrationException;
 import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.pricing.Measure.DateMeasure;
+import com.soliscode.quant.pricing.Measure.KeyRateMeasure;
 import com.soliscode.quant.pricing.Measure.RedemptionDateMeasure;
 import com.soliscode.quant.pricing.Measure.RedemptionPriceMeasure;
 import com.soliscode.quant.pricing.Measure.ValueMeasure;
@@ -67,6 +69,8 @@ final class AnalysisRun {
 
     private static final DSFactory SECOND_ORDER = new DSFactory(1, 2);
     private static final double DV01_SHIFT = 0.0001;
+    // The rounding an effective convexity's second difference must exceed, in ulps of the largest value (21.5).
+    private static final double SECOND_DIFFERENCE_ULPS = 64.0;
     // The lattice OAS's start, calc's INITIAL_OAS_GUESS (design section 20.4).
     private static final double LATTICE_START = 0.0;
 
@@ -91,6 +95,12 @@ final class AnalysisRun {
     private final Step<SpreadSolve> zSpread;
     private final Step<ModelValuation> valuation;
     private final Step<SpreadSolve> modelSpread;
+    // The bumps (design section 21.5): V0, and each pair of values (V+, V-) at the held spread.
+    private final Step<Double> unbumped;
+    private final Step<double[]> parallelBump;
+    private final Step<double[]> dv01Bump;
+    private final Step<KeyRateDv01s> keyRateBumps;
+    private final Step<Vega> volatilityBump;
     private final Map<BasisKey, Step<YieldSolve>> yields = new HashMap<>();
     private final Map<BasisKey, Step<YieldSolve>> worsts = new HashMap<>();
     // The yield's compiled walks of this call, per basis, so that a call compiles each once whatever its cache.
@@ -122,6 +132,14 @@ final class AnalysisRun {
         this.zSpread = new Step<>(this::solveZSpread);
         this.valuation = new Step<>(this::prepareModel);
         this.modelSpread = new Step<>(this::solveModelSpread);
+        final Bumps bumps = contextArg.getBumps();
+        this.unbumped = new Step<>(() -> valuation.get().presentValue(heldSpread()));
+        this.parallelBump = new Step<>(() -> bumpPair(CurveShift.parallel(bumps.getParallelShift()),
+                CurveShift.parallel(-bumps.getParallelShift())));
+        this.dv01Bump = new Step<>(() -> bumpPair(CurveShift.parallel(bumps.getDv01Shift()),
+                CurveShift.parallel(-bumps.getDv01Shift())));
+        this.keyRateBumps = new Step<>(() -> keyRates(bumps));
+        this.volatilityBump = new Step<>(() -> vega(bumps.getVolatilityShift()));
     }
 
     /// Runs the call for the measures asked for.
@@ -156,6 +174,7 @@ final class AnalysisRun {
             case RedemptionPriceMeasure price -> price.kind() == YieldKind.CONVENTION ? 5 : 8;
             case DateMeasure date -> 10;
             case YieldRiskMeasure risk -> 12;
+            case KeyRateMeasure keyRate -> 16;
         };
     }
 
@@ -168,7 +187,9 @@ final class AnalysisRun {
             case OAS -> 11;
             case Z_SPREAD_DURATION, Z_SPREAD_CONVEXITY -> 13;
             case OAS_DURATION, OAS_CONVEXITY -> 14;
-            case AVERAGE_LIFE, MAXIMUM_LIFE -> 15;
+            case EFFECTIVE_DURATION, EFFECTIVE_CONVEXITY, EFFECTIVE_DV01 -> 15;
+            case VEGA -> 17;
+            case AVERAGE_LIFE, MAXIMUM_LIFE -> 18;
         };
     }
 
@@ -218,10 +239,10 @@ final class AnalysisRun {
             case RedemptionDateMeasure date -> basis(date.basis());
             case RedemptionPriceMeasure price -> basis(price.basis());
             case YieldRiskMeasure risk -> basis(risk.basis());
-            case ValueMeasure value -> {
-                if (needsModel(value.kind())) {
-                    requireModelApplies();
-                }
+            case ValueMeasure value -> notApplicable(value.kind());
+            case KeyRateMeasure keyRate -> {
+                requireModelApplies();
+                requireFixedCashflows();
             }
             case DateMeasure date -> {
                 // A z-spread's date is applicable to every instrument.
@@ -229,11 +250,32 @@ final class AnalysisRun {
         }
     }
 
-    private static boolean needsModel(final ValueMeasure.ValueKind kind) {
-        return switch (kind) {
-            case OAS, OAS_DURATION, OAS_CONVEXITY -> true;
-            default -> false;
-        };
+    private void notApplicable(final ValueMeasure.ValueKind kind) {
+        switch (kind) {
+            case OAS, OAS_DURATION, OAS_CONVEXITY -> requireModelApplies();
+            case EFFECTIVE_DURATION, EFFECTIVE_CONVEXITY, EFFECTIVE_DV01 -> {
+                requireModelApplies();
+                requireFixedCashflows();
+            }
+            case VEGA -> {
+                requireModelApplies();
+                if (!model.hasVolatility()) {
+                    throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the model " + model.getName()
+                            + " has no volatility", null);
+                }
+            }
+            default -> {
+                // The other measures need neither the model's options nor a bump.
+            }
+        }
+    }
+
+    /// The curve shifts move the discount curve, not the scenario's projection of a floating coupon (R-24a).
+    private void requireFixedCashflows() {
+        if (terms.isScenarioDependent()) {
+            throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the instrument's cash flows depend on the"
+                    + " scenario, which a shift of the discount curve does not move (R-24a)", null);
+        }
     }
 
     private void requireModelApplies() {
@@ -261,6 +303,10 @@ final class AnalysisRun {
                     .getRedemptionDate();
             case RedemptionPriceMeasure price -> yieldSolve(price.kind(), basis(price.basis()), notes).analysis()
                     .getRedemptionPrice();
+            case KeyRateMeasure keyRate -> {
+                modelSpread(notes);
+                yield keyRateBumps.get();
+            }
             case YieldRiskMeasure risk -> {
                 final DerivativeStructure pv = yieldSolve(risk.kind(), basis(risk.basis()), notes).derivatives();
                 yield switch (risk.risk()) {
@@ -283,6 +329,7 @@ final class AnalysisRun {
             case OAS -> modelSpread(notes).value();
             case OAS_DURATION -> duration(modelSpread(notes).sensitivity().getFirstDerivative());
             case OAS_CONVEXITY -> convexity(modelSpread(notes).sensitivity().getSecondDerivative());
+            case EFFECTIVE_DURATION, EFFECTIVE_CONVEXITY, EFFECTIVE_DV01, VEGA -> bumped(kind, notes);
             case AVERAGE_LIFE -> lives(notes).getAverageLife();
             case MAXIMUM_LIFE -> lives(notes).getMaximumLife();
         };
@@ -319,6 +366,136 @@ final class AnalysisRun {
                     "a duration or convexity has no meaning at a present value of zero", null);
         }
         return presentValue;
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // Bump and revalue (design section 21.5)
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// A bump measure: the model's spread held, the model revalued recalibrated to each shift.
+    private double bumped(final ValueMeasure.ValueKind kind, final Set<MeasureNote> notes) {
+        modelSpread(notes);
+        final double shift = context.getBumps().getParallelShift();
+        return switch (kind) {
+            // A value of zero decides first, before any bump, that the measure has no meaning (NOT_APPLICABLE). The
+            // divisions are taken one at a time, so that no intermediate product overflows where the result does not.
+            case EFFECTIVE_DURATION -> {
+                final double base = effectiveBase();
+                final double[] pair = parallelBump.get();
+                yield (pair[1] - pair[0]) / base / 2.0 / shift;
+            }
+            case EFFECTIVE_CONVEXITY -> {
+                final double base = effectiveBase();
+                final double[] pair = parallelBump.get();
+                yield resolvedSecondDifference(pair[0], pair[1], base, shift) / shift / shift;
+            }
+            case EFFECTIVE_DV01 -> {
+                final double[] pair = dv01Bump.get();
+                yield (pair[1] - pair[0]) / 2.0;
+            }
+            case VEGA -> {
+                final Vega vega = volatilityBump.get();
+                if (vega.forward()) {
+                    notes.add(MeasureNote.FORWARD_DIFFERENCE);
+                }
+                yield vega.value();
+            }
+            default -> throw new IllegalStateException("not a bump measure: " + kind);
+        };
+    }
+
+    /// (V+ + V- - 2·V0)/V0, refused where it is within the rounding of the three values: a parallel shift so small that
+    /// the second-order change is lost to rounding would give a convexity of noise, 0 say, and not a typed error (the
+    /// user's decision on #73). The bound, 64 ulps of the largest value, is far above the rounding of a few sums and
+    /// far below the change at the default shift (about V·C·Δ², some 7e8 times the bound for V of 100 and a
+    /// convexity of 1).
+    /// It detects a total loss of the second difference, not a partial one. A value that is not finite is left to
+    /// step 9's refusal.
+    private static double resolvedSecondDifference(final double up, final double down, final double base,
+            final double shift) {
+        // As two differences from V0, each relative to it, so that no sum overflows where the values are finite.
+        final double difference = (up - base) / base + (down - base) / base;
+        if (!Double.isFinite(up) || !Double.isFinite(down) || !Double.isFinite(base)) {
+            return difference;
+        }
+        // The rounding of the values, relative to V0 as the difference is.
+        final double rounding = SECOND_DIFFERENCE_ULPS
+                * Math.ulp(Math.max(Math.abs(base), Math.max(Math.abs(up), Math.abs(down)))) / Math.abs(base);
+        if (!(Math.abs(difference) > rounding)) {
+            throw new StepFailure(MeasureErrorKind.INVALID_INPUT, "the parallel shift (Bumps parallelShift " + shift
+                    + ") does not resolve the convexity: (V+ + V- - 2·V0)/V0 is " + difference + ", within the values'"
+                    + " rounding, " + rounding + " (the shift is too small, or the value has no curvature)", null);
+        }
+        return difference;
+    }
+
+    /// V0, which the effective duration and convexity divide by, refused where it is zero, as the durations are.
+    private double effectiveBase() {
+        final double base = unbumped.get();
+        if (base == 0.0) {
+            throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE,
+                    "an effective duration or convexity has no meaning at a value of zero", null);
+        }
+        return base;
+    }
+
+    /// The model's spread of step 8, which the bumps hold.
+    private double heldSpread() {
+        return modelSpread.get().value();
+    }
+
+    /// The values (V+, V-) at the held spread, the model recalibrated to the curve shifted up and down.
+    private double[] bumpPair(final CurveShift up, final CurveShift down) {
+        return new double[] {onCurve(up), onCurve(down)};
+    }
+
+    /// The value at the held spread, the model recalibrated to the curve shifted.
+    private double onCurve(final CurveShift shift) {
+        final ModelValuation shifted;
+        try {
+            shifted = valuation.get().withCurveShift(shift);
+        } catch (final UnsupportedOperationException e) {
+            throw StepFailure.of(MeasureErrorKind.NOT_APPLICABLE, e);
+        }
+        return shifted.presentValue(heldSpread());
+    }
+
+    /// Each key tenor's (V- - V+)/2 for its triangle of ±δ, in tenor order (R-21).
+    private KeyRateDv01s keyRates(final Bumps bumps) {
+        final double[] tenors = bumps.keyTenors();
+        final double size = bumps.getDv01Shift();
+        final double[] dv01s = new double[tenors.length];
+        for (int i = 0; i < tenors.length; i++) {
+            final double up = onCurve(CurveShift.keyRate(tenors, i, size));
+            final double down = onCurve(CurveShift.keyRate(tenors, i, -size));
+            dv01s[i] = (down - up) / 2.0;
+            // A key rate's value that is not finite is refused, as step 9 refuses a measure's (design section 21.5).
+            if (!Double.isFinite(dv01s[i])) {
+                throw new StepFailure(MeasureErrorKind.INVALID_INPUT, "the DV01 at the key tenor " + tenors[i]
+                        + " is not finite: " + dv01s[i], null);
+            }
+        }
+        return new KeyRateDv01s(tenors, dv01s);
+    }
+
+    /// Vega (R-23): the central difference, or the forward one where the shift down leaves the model's domain (D-9).
+    private Vega vega(final double shift) {
+        final double spread = heldSpread();
+        final double up = volatilityShifted(shift).presentValue(spread);
+        if (!valuation.get().allowsVolatilityShift(-shift)) {
+            return new Vega(up - unbumped.get(), true);
+        }
+        final double down = volatilityShifted(-shift).presentValue(spread);
+        return new Vega((up - down) / 2.0, false);
+    }
+
+    /// The valuation recalibrated with its volatility shifted, not applicable where it cannot be.
+    private ModelValuation volatilityShifted(final double shift) {
+        try {
+            return valuation.get().withVolatilityShift(shift);
+        } catch (final UnsupportedOperationException e) {
+            throw StepFailure.of(MeasureErrorKind.NOT_APPLICABLE, e);
+        }
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -724,6 +901,10 @@ final class AnalysisRun {
 
     /// The quote's price and present value.
     private record Priced(double price, double presentValue) {
+    }
+
+    /// Vega, and whether it is the forward difference.
+    private record Vega(double value, boolean forward) {
     }
 
     /// The curve and its symbol.

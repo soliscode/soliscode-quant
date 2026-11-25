@@ -23,7 +23,8 @@ import com.soliscode.quant.rate.InterestRateBasis;
 ///
 /// @param <T> the type of the measure's value.
 public sealed interface Measure<T> permits Measure.ValueMeasure, Measure.DateMeasure, Measure.YieldMeasure,
-        Measure.RedemptionDateMeasure, Measure.RedemptionPriceMeasure, Measure.YieldRiskMeasure {
+        Measure.RedemptionDateMeasure, Measure.RedemptionPriceMeasure, Measure.YieldRiskMeasure,
+        Measure.KeyRateMeasure {
 
     /// Returns the type of the measure's value.
     ///
@@ -84,6 +85,14 @@ public sealed interface Measure<T> permits Measure.ValueMeasure, Measure.DateMea
             OAS_DURATION,
             /// [Measures#OAS_CONVEXITY].
             OAS_CONVEXITY,
+            /// [Measures#EFFECTIVE_DURATION].
+            EFFECTIVE_DURATION,
+            /// [Measures#EFFECTIVE_CONVEXITY].
+            EFFECTIVE_CONVEXITY,
+            /// [Measures#EFFECTIVE_DV01].
+            EFFECTIVE_DV01,
+            /// [Measures#VEGA].
+            VEGA,
             /// [Measures#AVERAGE_LIFE].
             AVERAGE_LIFE,
             /// [Measures#MAXIMUM_LIFE].
@@ -236,6 +245,36 @@ public sealed interface Measure<T> permits Measure.ValueMeasure, Measure.DateMea
             MODIFIED_CONVEXITY,
             /// [Measures#DV01].
             DV01
+        }
+    }
+
+    /// A measure whose value is the key-rate DV01s, [KeyRateDv01s].
+    ///
+    /// @param kind which.
+    record KeyRateMeasure(KeyRateKind kind) implements Measure<KeyRateDv01s> {
+
+        /// Makes the measure.
+        ///
+        /// @param kind which.
+        /// @throws NullPointerException if `kind` is `null`.
+        public KeyRateMeasure {
+            Objects.requireNonNull(kind, "kind");
+        }
+
+        @Override
+        public Class<KeyRateDv01s> getValueType() {
+            return KeyRateDv01s.class;
+        }
+
+        @Override
+        public String getName() {
+            return kind.name();
+        }
+
+        /// The measures of this form, each defined by its constant in [Measures].
+        public enum KeyRateKind {
+            /// [Measures#KEY_RATE_DV01].
+            KEY_RATE_DV01
         }
     }
 }
