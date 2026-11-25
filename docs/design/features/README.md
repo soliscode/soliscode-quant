@@ -20,7 +20,7 @@ A task that adds or changes behaviour worth its own design starts a feature fold
 - **`requirements.md`**: what the feature must do and why. Each rule is numbered `R-01`, `R-02`, and so on, and is one a test could check. It names its sources: the published convention, the paper, or the user's decision. A rule that changes later keeps its number, and the text says what changed and when.
 - **`design.md`**: how the code meets the requirements. The types and where they live (module and package), the public API, the algorithm, with its precision, tolerances and convergence, the edge cases and what the caller sees for each, and the tests, with where their expected figures come from. Each part is marked Built, Partly built or Designed.
 
-The feature's design is reviewed before its code (the `codex-review` skill, "Design"). Its task's issue links the folder, and the folder never holds a to-do list.
+The feature's design is reviewed before its code (the `soliscode:codex-review` skill, "Design"). Its task's issue links the folder, and the folder never holds a to-do list.
 
 **Labels.** Feature F-NNN has the GitLab label `quant::F-NNN`, a label of this project, not of the group (the user's decision, #23). Every task that designs or builds a feature carries its label. A new feature takes the next number, and its label is made in the project with the feature's name as its description (`glab label create -n quant::F-NNN -d "Feature NNN: <name>" -c '#6699cc'`, the colour of the five).
 

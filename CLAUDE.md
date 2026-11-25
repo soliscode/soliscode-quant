@@ -11,7 +11,7 @@ The build's enforcer, coverage checks, version scheme and git hooks are built (#
 | [`docs/design/system/constitution.md`](docs/design/system/constitution.md) | What the project is, its goals, scope, quality requirements, gates and anti-patterns. **Read before writing code**, with `architecture.md`. |
 | [`docs/design/system/architecture.md`](docs/design/system/architecture.md) | The modules, what each may depend on (section 2), the packages, threading |
 | [`docs/design/reference/`](docs/design/reference/) | `java-conventions.md` (public API, naming, `final`, numbers, nullness, Javadoc, imports, tests), `build-and-test.md` (commands, the gates, benchmarks, releases, what the build lacks), `dependency-management.md` |
-| [`docs/design/features/`](docs/design/features/) | One folder per feature, `NNN-<name>/` with `requirements.md` and `design.md`. Five are planned, F-001 to F-005, each designed by its task (#34–#38); F-001's folder is written (#34), the others' not yet. The README lists them and gives the format and the `quant::F-NNN` labels. **Read the feature's folder before designing or implementing it.** |
+| [`docs/design/features/`](docs/design/features/) | One folder per feature, `NNN-<name>/` with `requirements.md` and `design.md`. Eight so far: F-001 to F-005, each designed by its task (#34–#38), of which only F-001's folder is written (#34, Partly built); and F-006 (#43), F-007 (#24) and F-008 (#62), written and Built. The README lists them and gives the format and the `quant::F-NNN` labels. **Read the feature's folder before designing or implementing it.** |
 | [`RELEASES.md`](RELEASES.md) | The version scheme, and each release's entry; `## Unreleased` collects what tasks change for users |
 | `quant-analytics/` | The one module |
 | `src/site/` | The Maven site |
@@ -22,48 +22,22 @@ When the docs and the code disagree, the code says what exists; fix the doc in t
 
 ## Claude Code setup
 
-- **Skills** (`.claude/skills/`):
-  - `proceed`: a task from start to ready-to-merge.
-  - `commit-and-merge`.
-  - `gitlab-task`: the task workflow in full.
-  - `gates`.
-  - `codex-review`.
-  - `release`: only on the user's `/release`. It pushes `main` and publishes the Javadoc (`scripts/publish-javadoc.sh 0.1.N`).
-- **Agents** (`.claude/agents/`): `design-reviewer` and `code-reviewer`. Both are read-only, run on Opus at high effort, and review to [`.claude/review-standard.md`](.claude/review-standard.md), the standard Codex reviews to as well.
-- **Reviews** (the `codex-review` skill). Every task's design is reviewed before its code, and every branch before "commit and merge".
-  - The stand-in agent goes first, and runs again until it approves.
-  - Codex then reviews the approved version once. It reviews again only if its findings lead to changes in behaviour, which the stand-in checks first.
-  - If Codex is at its limit, the stand-in's approval is enough to merge.
-  - To spend fewer tokens: the first round gets a tight brief, later rounds resume the same reviewer on what changed since, and a documentation-only fix waits for the next round.
-  - Run the stand-ins at effort high, not max: max-effort rounds use the usage limits too fast.
-- **Hooks** (`.claude/hooks/`, set in `.claude/settings.json`): edits under `target/` and `generated-sources/` are refused, and so are shell commands that would print or change `~/.m2/settings.xml`.
-- **Settings:** `.claude/settings.json` holds only the schema, the hooks and `deny` rules. Personal allows go in `.claude/settings.local.json`. It is git-ignored, with `.claude/scheduled_tasks.lock`, `.claude/worktrees/` and `.mcp.json`.
-- **Never** print or change `~/.m2/settings.xml`: it holds credentials, and Maven reads it without being told to. Never commit `.claude/settings.local.json` or `.mcp.json`.
+The task workflow, the reviewers, the hooks and the shared rules come from the soliscode plugin (pinned in `.claude/settings.json`). Its session hook adds the rules (`rules.md`: tasks, branches, reviews, context, commits, the Maven settings file) to the context, with the path and GitLab values of `.claude/soliscode-project.md`. Where this file departs from a shared rule, this file wins. If no `soliscode:` skill is available, or the shared rules are not in the context, stop and tell the user to install the plugin before doing anything else.
 
-## Tasks (GitLab issues)
+Built (#86; the project had its own copies of the skills, reviewers, hooks and review standard until then):
+- **The plugin**, `soliscode@soliscode-0.1.17`, pinned to the parent's release: the marketplace `soliscode-0.1.17` (`https://gitlab.com/soliscode/soliscode-parent.git`, `ref` `v0.1.17`) in `.claude/settings.json`. It gives:
+  - the skills `soliscode:proceed` (a task from start to ready-to-merge), `soliscode:commit-and-merge`, `soliscode:gitlab-task` (the task workflow in full), `soliscode:codex-review` (the design and code reviews: the stand-in until it approves, then Codex once) and `soliscode:docs` (the guides and the Javadoc publishing, from the parent's documentation templates);
+  - the reviewers `soliscode:design-reviewer` and `soliscode:code-reviewer`, read-only, on Opus at high effort, to the plugin's `review-standard.md` and the project file's "Review focus", the standard Codex reviews to as well;
+  - the hooks: edits under `target/` and `generated-sources/` and to `.flattened-pom.xml` are refused, and so are shell commands that name `~/.m2/settings.xml`, print the effective settings or refer to the `.m2` directory outside `repository/` (rephrase a command it refuses for another reason, or use the Edit tool); the approval hook asks before a command that uses what the approval list below names; the session hook checks the pin.
+- **Moving the pin.** The parent's release is in five places, changed in one commit: the `<parent>` in `pom.xml`, the marketplace's name, its `ref` and the enabled plugin in `.claude/settings.json`, and the marketplace path in `AGENTS.md`. Then each person runs, once, from the root, and restarts Claude Code: `claude plugin marketplace add https://gitlab.com/soliscode/soliscode-parent.git#v0.1.N` and `claude plugin install soliscode@soliscode-0.1.N --scope project`.
+- **This project's own**, in `.claude/`: the skills `gates` and `release` (only on the user's `/release`; it pushes `main` and publishes the Javadoc, `scripts/publish-javadoc.sh 0.1.N`), and `soliscode-project.md` (the GitLab project, `soliscode/soliscode-quant`, ID `88456548`; the labels; the other projects; the decisions that are the user's; the design to read; how a change is implemented; the review focus).
+- **Settings:** `.claude/settings.json` holds the schema, the plugin's marketplace and enablement, and `deny` rules on the Maven settings file. Personal allows go in `.claude/settings.local.json`. It is git-ignored, with `.claude/scheduled_tasks.lock`, `.claude/worktrees/` and `.mcp.json`.
 
-Tasks are issues in [`soliscode/soliscode-quant`](https://gitlab.com/soliscode/soliscode-quant/-/issues) (project ID `88456548`). GitLab is reached with `glab` only, not an MCP server, and a task lands on `main` as one squash commit.
-- **Numbering.** Issue #N is task `T-N`, padded to four digits (#7 is T-0007). Call tasks by issue number (#7) when talking to the user; the T-tag goes in titles, branch names and commit messages.
-- **Status.** Status is a `workflow::planned`, `workflow::in-progress` or `workflow::blocked` label on an open issue; done is closed. The `gitlab-task` skill has the procedure and the labels.
+## Tasks
 
-The rules:
-- **Commit only when the user asks.** "Proceed with #N" means the `proceed` skill: do the task and stop before committing. "Commit and merge" means the `commit-and-merge` skill.
-- **One branch per task**, `T-####-<kebab-slug>` off `main`, made before the first edit, design-only tasks included, never reused. Its child tasks (GitLab Tasks under its issue) are done on it too. Only `main` is pushed (`git push origin main`).
-- **Ship the whole acceptance list.** Don't split a filed task, defer listed work to a follow-up, call it out of scope, or close with a box unticked. If it looks too large for one session, say so before starting, say what makes it large, and ask. Don't quote effort estimates. A regression the work exposes is fixed in the task.
-- **The task's title and opening paragraph say what it is.** If a later section seems to say otherwise, ask.
-- **A blocked task** (`workflow::blocked`) is not started without the user's word. Say what blocks it.
+Tasks are GitLab issues in [`soliscode/soliscode-quant`](https://gitlab.com/soliscode/soliscode-quant/-/issues), and GitLab work items are the only work tracker; the shared rules say how tasks are numbered, branched, worked and closed, and `soliscode:gitlab-task` has the procedure. This project's own:
 - **Decisions that are the user's go to the user**, with a recommended option first. That includes a new compile-scope dependency, a change to public API that breaks callers once 0.1.1 is released, and a gate rule that doesn't fit the code. Before 0.1.1, public API may break freely where the task or its feature design calls for it, each break recorded in `RELEASES.md`, except a change of accessor style, which stays the user's (the user's decision, #23; `java-conventions.md`, "Public API").
 - **Removing or narrowing a capability is the user's decision**, before 0.1.1 too, like a breaking API change: anything a caller could do or choose before (an option convention or exercise strategy, a schedule, day-count or compounding choice, a builder setting, a calculation path) that the change takes away, ignores or overrides. A task's design, a feature requirement or a reviewer's finding is not enough. Fix the bug and keep the choice; if they can't both stay, put it to the user with a recommendation, and record the decision on the issue and in `RELEASES.md`. Consolidating types is fine when every choice survives under the new names.
-- **GitLab work items are the only work tracker.** A task is an issue. A step of a task worth tracking on its own (a review round, a decision, a measurement to redo) is a child task under it, never a list in a document. Work on a task may file child tasks under it for its own steps without asking; a new task waits for the user's ask.
-
-## Context
-
-Recommend clearing the context (`/clear`, or a new session) in one line of the closing report; never clear it yourself. The points:
-- after a task merges and its issue is closed, before the next task starts (the issue, this file, the skills and the docs carry what the next task needs);
-- after a release;
-- before a task in an unrelated area, even mid-session;
-- when the session has been compacted and a new task is about to start;
-- never in the middle of a task: its review rounds, its test runs and its merge belong to one context.
 
 ## Build and test
 
