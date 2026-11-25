@@ -30,6 +30,7 @@ As a task merges, it adds what a user of the libraries will see differently unde
 
 ## Unreleased
 
+- **`quant-analytics` is built on soliscode-parent 0.1.17 (T-0085).** It was built on 0.1.14 (T-0079). A user who installs it needs `com.soliscode:soliscode-parent:0.1.17` in `~/.m2`, with `soliscode-build-tools` and `soliscode-architecture` 0.1.17. 0.1.15 to 0.1.17 change no gate and no managed version, so the library, its dependencies and its results are as they were. The published Javadoc is built by the parent's 0.1.17 `scripts/publish-javadoc.sh`, which no longer runs the tests to build it, and leaves out nothing it published before.
 - **The pricing engine's primitive path, and one compiled calculation of the present value (T-0070; F-001 requirements R-36 to R-38, design section 14.1).** Nothing is removed, and no signature changes.
   - **New types in `com.soliscode.quant.pricing`:**
     - `Priceable` (an instrument's market and terms);

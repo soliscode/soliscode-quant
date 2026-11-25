@@ -69,7 +69,7 @@ Recommend clearing the context (`/clear`, or a new session) in one line of the c
 
 All commands run from the repository root. Detail and pitfalls are in [`build-and-test.md`](docs/design/reference/build-and-test.md); the `gates` skill says which to run. **Never run two Maven builds at once**: they share `target/` and `~/.m2`.
 
-Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older. Built (#40, #76, #79): the build needs `com.soliscode:soliscode-parent:0.1.14` (with `soliscode-build-tools` and `soliscode-architecture`), `common-core` and `common-collection` 0.1.3 and `soliscode-test` 0.1.3 in `~/.m2` (#58), each installed by a release of its own project, with the parent POMs they name (`build-and-test.md`, "Prerequisites").
+Built (#3): Java 25, from the JDK on the `PATH` (no toolchains, no `--enable-preview`); Maven 3.9 or later. The enforcer refuses anything older. Built (#40, #76, #79, #85): the build needs `com.soliscode:soliscode-parent:0.1.17` (with `soliscode-build-tools` and `soliscode-architecture`), `common-core` and `common-collection` 0.1.3 and `soliscode-test` 0.1.3 in `~/.m2` (#58), each installed by a release of its own project, with the parent POMs they name (`build-and-test.md`, "Prerequisites").
 
 ```bash
 mvn -B -Djacoco.check.skip=true -DskipTests install   # the install gate: enforcer, licences, Checkstyle, compile, Javadoc, ErrorProne and NullAway
@@ -106,7 +106,7 @@ Never use the following without the user's approval in the current session (appr
 - `-Dcheckstyle.skip=true`, `-Dmaven.javadoc.skip=true`, `-Denforcer.skip=true`
 - deactivating a gate's profile: `-P '!checkstyle-main'`, `'!checkstyle-test'`, `'!error-prone'`, `'!coverage'`, `'!license-main'` or `'!license-test'` (the gate guard cannot catch these)
 - an ErrorProne option that turns a check off or demotes it (`-XepAllErrorsAsWarnings`, `-Xep:<Check>:WARN|OFF`)
-- `-Dmaven.test.skip=true`; `-DskipTests` or `-Djacoco.skip=true` in a full verify (`-DskipTests` is fine for the install gate)
+- `-Dmaven.test.skip=true`; `-DskipTests`, `-Dmaven.test.skip.exec=true` or `-Djacoco.skip=true` in a full verify (`-DskipTests` is fine for the install gate)
 - `-DforkCount=0`, a command-line `-DargLine`, `-Denforcer.rules`, `-Denforcer.skipRules` or `-Drules`
 - in a POM here: a gate plugin's version, dependency or setting, a property that narrows a gate, an execution with a gate's id, any configuration of the guard's own executions (`soliscode-guard*`), a plugin that writes under `target/license/`, a `<build><directory>` outside `target/`, or a `system`-scope dependency
 - `-Dmaven.test.failure.ignore=true` in a gate

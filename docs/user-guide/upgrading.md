@@ -13,6 +13,8 @@ For the full list of changes in each release, see [RELEASES.md](../../RELEASES.m
 
 **Summary:** the next release adds the pricing engine (`PricingEngine.analyze`), and gives every market a currency. Most code builds unchanged. Code that implements `Market`, `BondMarket` or `Instrument` itself, or builds a custom market, needs the changes below. These are on `main`, under `## Unreleased` in [RELEASES.md](../../RELEASES.md).
 
+The next release builds on the SolisCode parent 0.1.17, where 0.1.2 builds on 0.1.14: install the parent 0.1.17 from its tag, `v0.1.17`, as step 1 of [Installation](getting-started/installation.md#1-the-soliscode-parent) says for 0.1.14.
+
 ### Breaking changes
 
 #### Every market has a currency
