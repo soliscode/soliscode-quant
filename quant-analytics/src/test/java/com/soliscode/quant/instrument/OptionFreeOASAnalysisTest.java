@@ -6,6 +6,7 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,19 +14,20 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.soliscode.quant.calc.BondCalculations;
-import com.soliscode.quant.calc.OASAnalysis;
-import com.soliscode.quant.calc.ZSpreadAnalysis;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.termstructure.YieldTermStructure;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.rate.InterestRateBases;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-/// The OAS analysis of a bond with no embedded options, which needs no rate volatility.
+/// The OAS analysis of a bond with no embedded options, which needs no rate volatility. Since #74 the analysis is the
+/// engine's, through the bond's facade (`Bond.analyze`, F-001 design section 22.2).
 ///
 /// With no options, the OAS is the z-spread: since #59 the analysis is the z-spread analysis at the quoted spread
 /// (F-007 requirements R-23), so it returns the spread quoted exactly. Until #59 it priced the bond from the quoted
@@ -106,10 +108,11 @@ public class OptionFreeOASAnalysisTest {
 
         assertThat(scenario.hasFactor(bond.getMarket().getVolatilitySymbol())).isFalse();
 
-        final OASAnalysis analysis = bond.oasAnalysisFromQuote(Quote.ofOAS(0.001, SETTLE, bond.getMarket()), scenario);
+        final Analysis analysis = bond.analyze(Quote.ofOAS(0.001, SETTLE, bond.getMarket()),
+                Set.of(Measures.OAS, Measures.PRICE), scenario);
 
-        assertThat(analysis.getVolatility()).isNull();
-        assertThat(analysis.getOas()).isEqualTo(0.001);
+        assertThat(analysis.getVolatility()).isEmpty();
+        assertThat(analysis.getDouble(Measures.OAS)).isEqualTo(0.001);
     }
 
     /// The OAS analysis of an OAS quote prices the bond at the hand-calculated price and returns the spread quoted,
@@ -124,10 +127,10 @@ public class OptionFreeOASAnalysisTest {
 
         assertThat(quote.getSettleDate()).isEqualTo(QUOTE_SETTLE);
 
-        final OASAnalysis analysis = bond.oasAnalysisFromQuote(quote, scenario);
+        final Analysis analysis = bond.analyze(quote, Set.of(Measures.OAS, Measures.PRICE), scenario);
 
-        assertThat(analysis.getPrice()).isCloseTo(handPrice(spread), within(PRICE_TOLERANCE));
-        assertThat(analysis.getOas()).isEqualTo(spread);
+        assertThat(analysis.getDouble(Measures.PRICE)).isCloseTo(handPrice(spread), within(PRICE_TOLERANCE));
+        assertThat(analysis.getDouble(Measures.OAS)).isEqualTo(spread);
     }
 
     /// The two steps the option-free OAS analysis took until #59, each against the hand calculation: the price from a
@@ -141,11 +144,11 @@ public class OptionFreeOASAnalysisTest {
         final ZeroCouponBond bond = bond();
         final Scenario scenario = scenarioWith(bond, flatCurve());
 
-        final double price = bond.priceFromZSpread(Quote.ofZSpread(spread, SETTLE, bond.getMarket()), scenario);
-        final ZSpreadAnalysis analysis = bond.zSpreadAnalysisFromQuote(
-                Quote.ofPrice(handPrice(spread), SETTLE, bond.getMarket()), scenario);
+        final double price = bond.priceFromQuote(Quote.ofZSpread(spread, SETTLE, bond.getMarket()), scenario);
+        final Analysis analysis = bond.analyze(Quote.ofPrice(handPrice(spread), SETTLE, bond.getMarket()),
+                Set.of(Measures.Z_SPREAD, Measures.Z_SPREAD_DURATION), scenario);
 
         assertThat(price).isCloseTo(handPrice(spread), within(PRICE_TOLERANCE));
-        assertThat(analysis.getSpread()).isCloseTo(spread, within(SPREAD_TOLERANCE));
+        assertThat(analysis.getDouble(Measures.Z_SPREAD)).isCloseTo(spread, within(SPREAD_TOLERANCE));
     }
 }

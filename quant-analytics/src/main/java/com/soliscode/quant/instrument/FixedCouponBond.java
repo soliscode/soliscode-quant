@@ -16,10 +16,7 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
-import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.calc.CashflowCalculations;
-import com.soliscode.quant.calc.CashflowYieldCalculations;
-import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
@@ -27,12 +24,8 @@ import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.PriceConvention;
-import com.soliscode.quant.market.quote.PriceQuote;
-import com.soliscode.quant.market.quote.YieldQuote;
-import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.WithOptionsBuilder;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.FixedRate;
@@ -96,12 +89,8 @@ import com.soliscode.quant.time.daycount.DayCount;
 ///          .setMaturityDate(LocalDate.of(2023,7,1))
 ///          .build();
 /// ```
-/// A common case for modifying a bond is to use a different option convention. In this case a convenience method
-/// has been provided: {@link FixedCouponBond#withOptionConvention(OptionConvention)}.
-/// ```java
-///      FixedCouponBond originalBond = ...
-///      FixedCouponBond modifiedBond = originalBond.withOptionConvention(OptionConventions.FIRST_CALL);
-/// ```
+/// The option convention that decides which options are exercised is not the bond's: it is its market's by default,
+/// and the pricing context's where one sets it (F-001 requirements R-07).
 /// # Market Scenarios
 /// Fixed coupon bonds do not have any uncertain cashflows, so in most cases no market scenario will be necessary
 /// to generate them. Market scenarios may be required if:
@@ -127,7 +116,6 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      * starts from.
      */
     private final List<EmbeddedOption> givenOptions;
-    private final OptionConvention optionConvention;
     private final boolean yieldBasisGiven;
     private final boolean couponDayCountGiven;
 
@@ -154,7 +142,6 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      * @param firstRegularDate      The first regular coupon date after an irregular first period.
      * @param lastRegularDate       The last regular coupon date before an irregular last period.
      * @param optionsArg            The embedded options for the bond.
-     * @param optionConventionArg   The convention used to determine how to handle embedded options during calculation.
      * @param couponRateArg         The rate used to calculate the coupon payments.
      */
     public FixedCouponBond(final BondMarket market, final LocalDate firstSettleDate,
@@ -164,11 +151,10 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
                            final RollConvention rollConvention, final Optional<LocalDate> firstRegularDate,
                            final Optional<LocalDate> lastRegularDate, final double offeringYield,
                            final double offeringPrice, final PriceConvention priceConvention,
-                           final List<EmbeddedOption> optionsArg,
-                           final OptionConvention optionConventionArg) {
+                           final List<EmbeddedOption> optionsArg) {
         this(market, firstSettleDate, maturityDate, calendar, Optional.of(yieldBasis), originalNotional,
                 dateAdjustment, couponRateArg, rollConvention, firstRegularDate, lastRegularDate, offeringYield,
-                offeringPrice, priceConvention, optionsArg, optionConventionArg, true);
+                offeringPrice, priceConvention, optionsArg, true);
     }
 
     /**
@@ -218,7 +204,6 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
      * @param offeringPrice         Price at offering.
      * @param priceConvention       The convention used to quote the price of the bond.
      * @param optionsArg            The embedded options for the bond.
-     * @param optionConventionArg   The convention used to determine how to handle embedded options during calculation.
      * @param couponDayCountGivenArg {@code true} if the coupon rate's day count is the caller's, which is then the
      *                              inner day count whatever the dates and counts the coupons' amounts and
      *                              accrual; {@code false} if it is the market's.
@@ -234,10 +219,9 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
                            final RollConvention rollConvention, final Optional<LocalDate> firstRegularDate,
                            final Optional<LocalDate> lastRegularDate, final double offeringYield,
                            final double offeringPrice, final PriceConvention priceConvention,
-                           final List<EmbeddedOption> optionsArg,
-                           final OptionConvention optionConventionArg, final boolean couponDayCountGivenArg) {
+                           final List<EmbeddedOption> optionsArg, final boolean couponDayCountGivenArg) {
         this(market, firstSettleDate, maturityDate, calendar, originalNotional, dateAdjustment, rollConvention,
-                firstRegularDate, lastRegularDate, offeringYield, offeringPrice, priceConvention, optionConventionArg,
+                firstRegularDate, lastRegularDate, offeringYield, offeringPrice, priceConvention,
                 terms(market, firstSettleDate, maturityDate, calendar, yieldBasis, dateAdjustment, couponRateArg,
                         rollConvention, firstRegularDate, lastRegularDate, optionsArg, couponDayCountGivenArg));
     }
@@ -247,34 +231,29 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
                             final DateAdjustment dateAdjustment, final RollConvention rollConvention,
                             final Optional<LocalDate> firstRegularDate, final Optional<LocalDate> lastRegularDate,
                             final double offeringYield, final double offeringPrice,
-                            final PriceConvention priceConvention, final OptionConvention optionConventionArg,
-                            final Terms terms) {
+                            final PriceConvention priceConvention, final Terms terms) {
         super(market, firstSettleDate, maturityDate, calendar, terms.yieldBasis(), originalNotional,
                 dateAdjustment, rollConvention, firstRegularDate, lastRegularDate, offeringYield,
                 offeringPrice, priceConvention);
-        Preconditions.notNull(optionConventionArg);
         this.couponRate = terms.couponRate();
         this.options = terms.options();
         this.givenOptions = terms.givenOptions();
-        this.optionConvention = optionConventionArg;
         this.cashflows = CashflowSchedule.of(terms.cashflows(), originalNotional);
         this.yieldBasisGiven = terms.yieldBasisGiven();
         this.couponDayCountGiven = terms.couponDayCountGiven();
     }
 
     /**
-     * This constructor is used to quickly create a copy of the bond with an overridden option convention.
+     * A copy of a bond, for a subclass that changes what it reads of it.
      *
      * @param bond          The bond to copy.
-     * @param convention    The option convention to use.
+     * @throws NullPointerException if {@code bond} is {@code null}.
      */
-    protected FixedCouponBond(final FixedCouponBond bond, final OptionConvention convention) {
-        super(bond);
-        Preconditions.notNull(convention);
+    protected FixedCouponBond(final FixedCouponBond bond) {
+        super(Objects.requireNonNull(bond, "bond"));
         this.couponRate = bond.couponRate;
         this.options = bond.options;
         this.givenOptions = bond.givenOptions;
-        this.optionConvention = convention;
         this.cashflows = bond.cashflows;
         this.yieldBasisGiven = bond.yieldBasisGiven;
         this.couponDayCountGiven = bond.couponDayCountGiven;
@@ -394,136 +373,20 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
         return new InterestRateBasis(dayCount, compounding, frequency, finalPeriod);
     }
 
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public FixedCouponBond withOptionConvention(final OptionConvention convention) {
-        return new FixedCouponBond(this, convention);
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Present Value
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Each cash flow is discounted to the date the market's convention gives (its scheduled or its payment date),
-     * with the yield basis's final-period basis where settlement lies in a stream's final period.
-     */
-    @Override
-    public double presentValueFromYield(final YieldQuote quote, final Scenario scenario) {
-        return CashflowYieldCalculations.presentValueFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), yieldBasisOf(quote), options, optionConvention, scenario, discountTo());
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Price
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public final double priceFromYield(final YieldQuote quote, final Scenario scenario) {
-        return CashflowYieldCalculations.priceFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), yieldBasisOf(quote), options, optionConvention, getPriceConvention(), scenario,
-                discountTo());
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public final YieldAnalysis priceAnalysisFromYield(final YieldQuote quote, final Scenario scenario) {
-        return CashflowYieldCalculations.priceAnalysisFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), yieldBasisOf(quote), options, optionConvention, getPriceConvention(), scenario,
-                discountTo());
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Yield
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * {@inheritDoc}
-     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
-     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
-     * closed form (F-006 design 10.4).
-     */
-    @Override
-    public final double yieldFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return marketYieldSolverConfig()
-                .map(config -> yieldFromPrice(quote, scenario, config))
-                .orElseGet(() -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
-                        quote.getSettleDate(), quote.getValue(), getYieldBasis(), options, optionConvention,
-                        getPriceConvention(), scenario, discountTo()));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public final double yieldFromPrice(final PriceQuote quote, final Scenario scenario,
-            final SolverConfig solverConfig) {
-        return CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), getYieldBasis(), options, optionConvention, getPriceConvention(), scenario,
-                solverConfig, discountTo());
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public final double yieldFromPrice(final PriceQuote quote, final InterestRateBasis basis,
-            final Scenario scenario) {
-        final InterestRateBasis given = Objects.requireNonNull(basis, "basis");
-        return marketYieldSolverConfig()
-                .map(config -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
-                        quote.getSettleDate(), quote.getValue(), given, options, optionConvention,
-                        getPriceConvention(), scenario, config, discountTo()))
-                .orElseGet(() -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
-                        quote.getSettleDate(), quote.getValue(), given, options, optionConvention,
-                        getPriceConvention(), scenario, discountTo()));
-    }
-
-    /**
-     * {@inheritDoc}
-     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
-     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
-     * closed form (F-006 design 10.4).
-     */
-    @Override
-    public final YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return marketYieldSolverConfig()
-                .map(config -> yieldAnalysisFromPrice(quote, scenario, config))
-                .orElseGet(() -> CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, quote.getTradeDate(),
-                        quote.getSettleDate(), quote.getValue(), getYieldBasis(), options, optionConvention,
-                        getPriceConvention(), scenario, discountTo()));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public final YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario,
-            final SolverConfig solverConfig) {
-        return CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), getYieldBasis(), options, optionConvention, getPriceConvention(), scenario,
-                solverConfig, discountTo());
-    }
-
     // ----------------------------------------------------------------------------------------------------------------
     // Calculations: Accrued Interest
     // ----------------------------------------------------------------------------------------------------------------
 
     /**
      * {@inheritDoc}
+     * <p>
+     * The interest accrued on the bond's cash flows ({@link #getCashflows()}), so a subclass that gives other cash
+     * flows accrues on them, as the pricing engine discounts them; for the bond's own fixed coupons it is
+     * {@code CashflowCalculations.accruedFixedInterest}'s.
      */
     @Override
     public final double accruedInterest(final LocalDate settleDate, final Scenario scenario) {
-        return CashflowCalculations.accruedFixedInterest(cashflows, settleDate);
+        return CashflowCalculations.accruedInterest(getCashflows(), settleDate, scenario);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -544,14 +407,6 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
     @Override
     public List<EmbeddedOption> getOptions() {
         return options;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public OptionConvention getOptionConvention() {
-        return optionConvention;
     }
 
     /**
@@ -624,7 +479,6 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
 
         private Optional<Double> annualRateOption = Optional.empty();
         private List<EmbeddedOption> options = new ArrayList<>();
-        private Optional<OptionConvention> optionConventionOption = Optional.empty();
         private FixedCouponBondSpec spec = DefaultFixedCouponBondSpec.getInstance();
 
         /**
@@ -647,7 +501,6 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
             this.spec = other.spec;
             this.annualRateOption = other.annualRateOption;
             this.options = new ArrayList<>(other.options);
-            this.optionConventionOption = other.optionConventionOption;
         }
 
         /**
@@ -663,7 +516,6 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
             // The options as the caller gave them, so that the copy takes its market's days of notice after trade
             // when it is built.
             this.options = new ArrayList<>(bond.givenOptions);
-            this.optionConventionOption = Optional.of(bond.getOptionConvention());
             // A part the bond took from its market's convention is the market's again, so that the copy takes it
             // from the convention when it is built.
             if (!bond.yieldBasisGiven) {
@@ -751,36 +603,13 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
 
         /**
          * {@inheritDoc}
-         */
-        @Override
-        public final Builder setOptionConvention(final OptionConvention strategy) {
-            this.optionConventionOption = Optional.of(strategy);
-            return self();
-
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public Optional<OptionConvention> getOptionConvention() {
-            return optionConventionOption;
-        }
-
-        /**
-         * {@inheritDoc}
          * <p>
-         * The bond also takes the market's default option convention ({@link BondMarket#getDefaultOptionConvention()},
-         * F-006 design section 4), as it takes the market's bases; a convention set after the market is the bond's.
-         * <p>
-         * It resets the option convention and the roll convention: one set before it, or copied from a bond, is
-         * replaced by the market's default. Set them after {@code setMarket} (the user's decision, #44; F-006 design
-         * 10.6).
+         * Kept with this return type so that code compiled against an earlier release finds it; it sets nothing of
+         * its own, since the option convention is no longer the bond's (F-001 requirements R-07).
          */
         @Override
         public Builder setMarket(final BondMarket market) {
-            super.setMarket(market);
-            return setOptionConvention(market.getDefaultOptionConvention());
+            return super.setMarket(market);
         }
 
         /**

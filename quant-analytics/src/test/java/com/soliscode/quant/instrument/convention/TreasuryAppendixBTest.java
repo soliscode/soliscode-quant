@@ -6,6 +6,7 @@
 package com.soliscode.quant.instrument.convention;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -78,24 +80,24 @@ class TreasuryAppendixBTest {
         final ZeroCouponBond bill = bill(issue, LocalDate.of(1990, 6, 21));
 
         // VI.A's formula gives the printed price: r = 20, P = 100(1 - .0793 * 20/360) = 99.559444 (six places).
-        assertEquals(99.559444, bill.priceFromYield(yieldQuote(0.0793, issue, DISCOUNT_RATE), Scenario.empty()),
+        assertEquals(99.559444, bill.priceFromQuote(yieldQuote(0.0793, issue, DISCOUNT_RATE), Scenario.empty()),
             SIX_PLACES);
 
         // i = ((100 - P)/P)(y/r) = (0.440556/99.559444)(365/20) = 0.08075725091433817 unrounded. The example rounds
         // its step (100 - P)/P to six places, .004425, and .004425 * 365/20 = .08075625 gives the printed .080756:
         // the printed figure holds within that step's rounding, 1.3e-6, and its percent, 8.076%, to three places.
-        final double i = bill.yieldFromPrice(price(99.559444, issue), Scenario.empty());
+        final double i = bill.yieldFromQuote(price(99.559444, issue), Scenario.empty());
         assertEquals(0.08075725091433817, i, TOLERANCE);
         assertEquals(0.080756, i, 1.3e-6);
         assertEquals(8.076, i * 100, 5e-4);
 
         // Price from the investment rate, VI.D.1 solved for P: P = 100/(1 + i * r/y) at the printed i = .080756,
         // 100/(1 + .080756 * 20/365) = 99.55945079406436.
-        assertEquals(99.55945079406436, bill.priceFromYield(yieldQuote(0.080756, issue), Scenario.empty()), TOLERANCE);
+        assertEquals(99.55945079406436, bill.priceFromQuote(yieldQuote(0.080756, issue), Scenario.empty()), TOLERANCE);
 
         // The money-market yield (I.C), ((100 - P)/P)(360/r) = (0.440556/99.559444)(360/20) = 0.07965098720318285.
-        assertEquals(0.07965098720318285, bill.yieldFromPrice(price(99.559444, issue), MONEY_MARKET,
-            Scenario.empty()), TOLERANCE);
+        assertEquals(0.07965098720318285, bill.analyze(price(99.559444, issue),
+            Set.of(Measures.yield(MONEY_MARKET)), Scenario.empty()).getDouble(Measures.yield(MONEY_MARKET)), TOLERANCE);
     }
 
     @Test
@@ -107,20 +109,21 @@ class TreasuryAppendixBTest {
         // 0.08237324412482056.
         final LocalDate issue = LocalDate.of(1990, 6, 7);
         final ZeroCouponBond bill = bill(issue, LocalDate.of(1991, 6, 6));
-        final double i = bill.yieldFromPrice(price(92.265, issue), Scenario.empty());
+        final double i = bill.yieldFromQuote(price(92.265, issue), Scenario.empty());
         assertEquals(0.082373244, i, NINE_PLACES);
         assertEquals(0.08237324412482056, i, 1e-11);
 
         // Price from the investment rate, VI.D.2's P[1 + (r - y/2)(i/y)](1 + i/2) = 100 solved for P at the printed
         // i: 100/((1 + 182.5 * .082373244/365)(1 + .082373244/2)) = 92.26500001103189, the printed 92.265000 to six
         // places.
-        final double p = bill.priceFromYield(yieldQuote(0.082373244, issue), Scenario.empty());
+        final double p = bill.priceFromQuote(yieldQuote(0.082373244, issue), Scenario.empty());
         assertEquals(92.26500001103189, p, 1e-10);
         assertEquals(92.265, p, SIX_PLACES);
 
         // The discount rate the price was computed from (VI.C): ((100 - P)/100)(360/r) = 7.735/100 * 360/364 =
         // .0765 exactly.
-        assertEquals(0.0765, bill.yieldFromPrice(price(92.265, issue), DISCOUNT_RATE, Scenario.empty()), TOLERANCE);
+        assertEquals(0.0765, bill.analyze(price(92.265, issue), Set.of(Measures.yield(DISCOUNT_RATE)), Scenario.empty())
+            .getDouble(Measures.yield(DISCOUNT_RATE)), TOLERANCE);
     }
 
     @Test
@@ -132,7 +135,7 @@ class TreasuryAppendixBTest {
         // 0.02545555710112672.
         final LocalDate issue = LocalDate.of(2019, 3, 1);
         final ZeroCouponBond bill = bill(issue, LocalDate.of(2019, 8, 30));
-        assertEquals(0.02545555710112672, bill.yieldFromPrice(price(98.75, issue), Scenario.empty()), TOLERANCE);
+        assertEquals(0.02545555710112672, bill.yieldFromQuote(price(98.75, issue), Scenario.empty()), TOLERANCE);
     }
 
     @Test
@@ -150,12 +153,12 @@ class TreasuryAppendixBTest {
             .setMaturityDate(LocalDate.of(2020, 5, 15))
             .setAnnualRate(0.0875)
             .build();
-        final double p = bond.priceFromYield(yieldQuote(0.0884, issue), Scenario.empty());
+        final double p = bond.priceFromQuote(yieldQuote(0.0884, issue), Scenario.empty());
         assertEquals(99.057893, p, SIX_PLACES);
         assertEquals(99.05789263398987, p, 1e-10);
         // And the yield back from the printed price: dP/di is about -950 here, so the price's six places hold the
         // yield to 1e-9.
-        assertEquals(0.0884, bond.yieldFromPrice(price(99.057893, issue), Scenario.empty()), 1e-9);
+        assertEquals(0.0884, bond.yieldFromQuote(price(99.057893, issue), Scenario.empty()), 1e-9);
     }
 
     @Test

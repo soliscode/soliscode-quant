@@ -17,11 +17,19 @@ import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -148,6 +156,22 @@ class YieldToWorstNotionalTest {
                 priceFromYieldToWorst(amortizing(), C1, 0.02, callAt101()), TOLERANCE);
     }
 
+    /// The amortizing bond as the pricing engine prices it (F-001 requirements R-04): what `calc`'s analysis methods
+    /// of the yield to worst gave until #74, on the same walks (design sections 11 and 22.4).
+    private static CashflowInstrument instrument(final List<EmbeddedOption> options) {
+        return CashflowInstrument.builder(amortizing(), Markets.DEFAULT_BOND_MARKET, BASIS,
+                PriceConvention.DIRTY_PRICE).setOptions(options).setDiscountTo(Cashflow::getDate).build();
+    }
+
+    /// The price to worst at a yield, settled on a date, and the redemption it prices to: `PRICE` from the yield
+    /// under `ONLY_OPTIMAL_CALLS` (design section 11).
+    private static Analysis priceToWorst(final double yield, final LocalDate settle) {
+        return PricingEngine.of(PricingContext.builder(Scenario.empty())
+                        .setOptionConvention(OptionConventions.ONLY_OPTIMAL_CALLS).build())
+                .analyze(instrument(callAt101()), new YieldQuote(yield, settle, settle, Markets.DEFAULT_BOND_MARKET),
+                        Measures.PRICE, Measures.REDEMPTION_DATE, Measures.REDEMPTION_PRICE);
+    }
+
     @Test
     @DisplayName("callable, settled after the principal payment, the worst agrees with the present value")
     void priceWithACallAfterThePrincipalPayment() {
@@ -163,17 +187,15 @@ class YieldToWorstNotionalTest {
     @Test
     @DisplayName("the price analysis reports the worst redemption and its price for the original notional")
     void priceAnalysisReportsTheWorstRedemption() {
-        final YieldAnalysis toCall = CashflowYieldToWorstCalculations.priceFromYieldToWorstAnalysis(amortizing(), 0.02,
-                BASIS, AFTER, AFTER, PriceConvention.DIRTY_PRICE, callAt101());
-        final YieldAnalysis toMaturity = CashflowYieldToWorstCalculations.priceFromYieldToWorstAnalysis(amortizing(),
-                0.06, BASIS, AFTER, AFTER, PriceConvention.DIRTY_PRICE, callAt101());
+        final Analysis toCall = priceToWorst(0.02, AFTER);
+        final Analysis toMaturity = priceToWorst(0.06, AFTER);
 
-        assertEquals(CALL_AFTER_AT_2, toCall.getPrice(), TOLERANCE);
-        assertEquals(C3, toCall.getPriceToDate());
-        assertEquals(101.0, toCall.getRedemptionPrice(), TOLERANCE);
-        assertEquals(MATURITY_AFTER_AT_6, toMaturity.getPrice(), TOLERANCE);
-        assertEquals(C4, toMaturity.getPriceToDate());
-        assertEquals(100.0, toMaturity.getRedemptionPrice(), TOLERANCE);
+        assertEquals(CALL_AFTER_AT_2, toCall.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(C3, toCall.get(Measures.REDEMPTION_DATE));
+        assertEquals(101.0, toCall.getDouble(Measures.REDEMPTION_PRICE), TOLERANCE);
+        assertEquals(MATURITY_AFTER_AT_6, toMaturity.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(C4, toMaturity.get(Measures.REDEMPTION_DATE));
+        assertEquals(100.0, toMaturity.getDouble(Measures.REDEMPTION_PRICE), TOLERANCE);
     }
 
     @Test
@@ -188,10 +210,11 @@ class YieldToWorstNotionalTest {
         assertEquals(0.02, CashflowYieldToWorstCalculations.yieldToWorstFromPrice(amortizing(), CALL_AFTER_AT_2,
                 BASIS, AFTER, AFTER, PriceConvention.DIRTY_PRICE, callAt101()), YIELD_TOLERANCE);
 
-        final YieldAnalysis analysis = CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(amortizing(),
-                MATURITY_AFTER_AT_6, BASIS, AFTER, AFTER, callAt101(), PriceConvention.DIRTY_PRICE);
-        assertEquals(0.06, analysis.getYield(), YIELD_TOLERANCE);
-        assertEquals(C4, analysis.getPriceToDate());
+        final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty()).build()).analyze(
+                instrument(callAt101()), new PriceQuote(MATURITY_AFTER_AT_6, AFTER, AFTER, Markets.DEFAULT_BOND_MARKET),
+                Measures.YIELD_TO_WORST, Measures.WORST_DATE);
+        assertEquals(0.06, analysis.getDouble(Measures.YIELD_TO_WORST), YIELD_TOLERANCE);
+        assertEquals(C4, analysis.get(Measures.WORST_DATE));
     }
 
     @Test

@@ -1,6 +1,6 @@
 # Error reference
 
-Every exception the library throws is unchecked. A refused argument throws at once, with a message that most often names the argument; a calculation that cannot finish throws one of the typed exceptions below. On `main`, the pricing engine reports these as typed failures of the measures they stop, instead of throwing them (see [`MeasureException`](#measureexception)).
+Every exception the library throws is unchecked. A refused argument throws at once, with a message that most often names the argument; a calculation that cannot finish throws one of the typed exceptions below. On `main`, the pricing engine reports these as typed failures of the measures they stop, and a bond's methods throw them as the cause of a `MeasureException` (see [`MeasureException`](#measureexception)).
 
 ## Error index
 
@@ -103,11 +103,11 @@ For example, for a price that needs a yield above a market's bounds of -10% to 2
 NO_BRACKET solving for the yield in [-0.1, 0.2] after 2 evaluations: f(-0.1) = <value> and f(0.2) = <value> have the same sign
 ```
 
-**Cause:** a solve for a yield, a spread or a curve's rate did not converge. `getReason()` says why: `NO_BRACKET` (no root between the bounds: the price needs a yield outside them; the bounds are the market's, -50% to 100% in the US markets and -10% to 20% otherwise, as the [F-001 design's table](../../design/features/001-pricing-engine/design.md#124-the-defaults) gives them), `MAX_EVALUATIONS` (the evaluations ran out), or `NOT_FINITE` (the function gave a value that is not finite). The message names the variable, the last bracket and the evaluations used. It is in `com.soliscode.quant.math.solver`.
+**Cause:** a solve for a yield, a spread or a curve's rate did not converge. A bond's methods and `PricingEngine.analyze` report it as `NOT_CONVERGED`, a `MeasureException` whose cause it is; the curve bootstrap throws it, or a `CurveBootstrapException` with it as the cause where a knot cannot be solved. `getReason()` says why: `NO_BRACKET` (no root between the bounds: the price needs a yield outside them; the bounds are the market's, -50% to 100% in the US markets and -10% to 20% otherwise, as the [F-001 design's table](../../design/features/001-pricing-engine/design.md#124-the-defaults) gives them), `MAX_EVALUATIONS` (the evaluations ran out), or `NOT_FINITE` (the function gave a value that is not finite). The message names the variable, the last bracket and the evaluations used. It is in `com.soliscode.quant.math.solver`.
 
 **Fix:**
 1. Check the price you quoted: a price far from the bond's value needs a yield outside the market's bounds.
-2. If the price is right and the solve is a yield's, call the overload that takes a `SolverConfig`, with wider bounds or more evaluations (`yieldFromPrice` and `yieldToWorstFromPrice` have one; [Configuration](configuration.md#the-solver)). A bond's z-spread and OAS methods take none.
+2. If the price is right, set the variable's `SolverConfig` in the pricing context, with wider bounds or more evaluations, and call `PricingEngine.analyze` ([Configuration](configuration.md#the-solver)).
 
 **See also:** [F-001 design, section 12](../../design/features/001-pricing-engine/design.md#12-solvers-r-26-to-r-28a)
 
@@ -121,7 +121,7 @@ NO_BRACKET solving for the yield in [-0.1, 0.2] after 2 evaluations: f(-0.1) = <
 Missing market factor [<symbol's key>] of type <type>
 ```
 
-**Cause:** the calculation needs market data that the `Scenario` does not hold under the symbol it looks in: a discount curve for a z-spread or an OAS, a rate path for a floating coupon, a volatility for an OAS on a lattice (or the lattice itself). The message names the symbol's key and type.
+**Cause:** the calculation needs market data that the `Scenario` does not hold under the symbol it looks in (a bond's methods and `PricingEngine.analyze` report it as `MISSING_DATA`, a `MeasureException` whose cause it is; the curve bootstrap throws it): a discount curve for a z-spread or an OAS, a rate path for a floating coupon, a volatility for an OAS on a lattice (or the lattice itself). The message names the symbol's key and type.
 
 **Fix:**
 1. Add the factor to the scenario under the symbol the message names. A curve goes under the quote's market's discount curve symbol, `market.getDiscountCurveSymbol()`, unless the quote names one of its own.
@@ -198,7 +198,7 @@ The bootstrapped curve does not reprice the instrument of the term at <date>: it
 
 For example, a z-spread with no discount curve in the scenario: `Z_SPREAD: Missing market factor [<symbol's key>] of type ZeroRateCurve`.
 
-**Cause:** on `main`, an `Analysis` from `PricingEngine.analyze` holds, for each measure, a value or a typed failure. `get` and `getDouble` throw `MeasureException` for a measure that has none. `getKind()` says why (`NOT_APPLICABLE`, `MISSING_DATA`, `NOT_CONVERGED`, `CALIBRATION_FAILED` or `INVALID_INPUT`), and its cause is the exception the calculation threw. Not in 0.1.2.
+**Cause:** on `main`, an `Analysis` from `PricingEngine.analyze` holds, for each measure, a value or a typed failure. `get` and `getDouble` throw `MeasureException` for a measure that has none, and so do a bond's methods (`priceFromQuote`, `yieldFromQuote` and the others), which call it. `getKind()` says why (`NOT_APPLICABLE`, `MISSING_DATA`, `NOT_CONVERGED`, `CALIBRATION_FAILED` or `INVALID_INPUT`), and its cause is the exception the calculation threw. Not in 0.1.2.
 
 **Fix:**
 1. Call `result(measure)` to read the failure without an exception, or fix its cause as this page says for that exception.

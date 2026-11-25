@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.quant.calc.BondCalculations;
-import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FloatingCoupon;
@@ -134,7 +133,7 @@ class PreparedInstrumentTest {
         private final CashflowSchedule floatingCashflows;
 
         FloatingLastCouponBond(final FixedCouponBond bond) {
-            super(bond, bond.getOptionConvention());
+            super(bond);
             final List<Cashflow> cashflows = new ArrayList<>(bond.getCashflows());
             final FloatingRate rate = new FloatingRate(BENCHMARK_KEY, 1.0, 0.01, InterestRateBases.DEFAULT,
                     Frequency.SEMIANNUAL, Optional.empty(), Optional.empty());
@@ -194,11 +193,13 @@ class PreparedInstrumentTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("bonds")
-    @DisplayName("each method gives the bond's value, bit for bit, and each pair is a round trip")
+    @DisplayName("each method gives calc's value, bit for bit, and each pair is a round trip")
     void againstTheBond(final String name, final AbstractBond bond) {
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04, 0.03);
         final PreparedInstrument prepared = prepare(bond, marketContext(bond, scenario));
+        final LocalDate settle = Quote.ofPrice(100.0, TRADE, market).getSettleDate();
+        final ZeroRateCurve curve = scenario.requireFactor(market.getDiscountCurveSymbol());
         for (final double yield : new double[] {0.02, 0.045, 0.07}) {
             final double price = priceFromYield(bond, yield, scenario);
             assertEquals(price, prepared.priceFromYield(yield), "price from yield");
@@ -207,37 +208,27 @@ class PreparedInstrumentTest {
             assertThat(solved).isCloseTo(yield, within(1e-5));
         }
         for (final double spread : new double[] {-0.005, 0.0, 0.012}) {
-            final double price = bond.priceFromZSpread(Quote.ofZSpread(spread, TRADE, market), scenario);
+            final double price = AnalyzeAgainstBondTest.calcPriceAtZSpread(bond, spread, TRADE, settle, curve,
+                    scenario);
             assertEquals(price, prepared.priceFromZSpread(spread), "price from z-spread");
-            final double solved = bond.zSpreadFromPrice(Quote.ofPrice(price, TRADE, market), scenario);
+            final double solved = AnalyzeAgainstBondTest.calcZSpread(bond, price, TRADE, settle, curve, scenario);
             assertEquals(solved, prepared.zSpreadFromPrice(price), "z-spread from price");
             assertThat(solved).isCloseTo(spread, within(1e-5));
         }
     }
 
-    /// The bond's price from a yield. [FloatingLastCouponBond] adds its coupon through `getCashflows()`, which
-    /// `FixedCouponBond`'s yield methods do not read (they read the schedule it was built with), so its price is
-    /// `calc`'s on the whole schedule, as its terms give it; the z-spread methods read `getCashflows()`.
+    /// `calc`'s price from a yield on the bond's basis, on the whole schedule its terms give
+    /// ([FloatingLastCouponBond] adds its coupon through `getCashflows()`).
     private static double priceFromYield(final AbstractBond bond, final double yield, final Scenario scenario) {
-        if (bond instanceof FloatingLastCouponBond) {
-            final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
-            return CashflowYieldCalculations.priceFromYield(bond.getCashflows(), TRADE, settle, yield,
-                    bond.getYieldBasis(), bond.getOptions(), bond.getOptionConvention(), bond.getPriceConvention(),
-                    scenario, bond.getPricingTerms().getDiscountTo());
-        }
-        return bond.priceFromYield(Quote.ofYield(yield, TRADE, bond.getMarket()), scenario);
+        final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
+        return AnalyzeAgainstBondTest.calcPrice(bond, yield, bond.getYieldBasis(), TRADE, settle, scenario);
     }
 
-    /// The bond's yield from a price, as [#priceFromYield(AbstractBond, double, Scenario)] says; the default market
-    /// sets no yield solver, so `calc`'s form without one.
+    /// `calc`'s yield from a price, with the market's yield solver settings where it sets them (the default market
+    /// sets none, so `calc`'s form without one).
     private static double yieldFromPrice(final AbstractBond bond, final double price, final Scenario scenario) {
-        if (bond instanceof FloatingLastCouponBond) {
-            final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
-            return CashflowYieldCalculations.yieldFromPrice(bond.getCashflows(), TRADE, settle, price,
-                    bond.getYieldBasis(), bond.getOptions(), bond.getOptionConvention(), bond.getPriceConvention(),
-                    scenario, bond.getPricingTerms().getDiscountTo());
-        }
-        return bond.yieldFromPrice(Quote.ofPrice(price, TRADE, bond.getMarket()), scenario);
+        final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
+        return AnalyzeAgainstBondTest.calcYield(bond, price, TRADE, settle, scenario);
     }
 
     static Stream<Arguments> onePaymentLeft() {
@@ -253,7 +244,7 @@ class PreparedInstrumentTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("onePaymentLeft")
-    @DisplayName("one payment left: the bond's closed form, bounded only by settings the context gives")
+    @DisplayName("one payment left: calc's closed form, bounded only by settings the context gives")
     void closedForm(final String name, final AbstractBond bond, final LocalDate trade) {
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04, 0.03);
@@ -261,9 +252,10 @@ class PreparedInstrumentTest {
         final PreparedInstrument withMarket = PricingEngine.of(marketContext(bond, scenario))
                 .prepare(bond, trade, settle);
         for (final double yield : new double[] {0.01, 0.05, 0.09}) {
-            final double price = bond.priceFromYield(Quote.ofYield(yield, trade, market), scenario);
+            final double price = AnalyzeAgainstBondTest.calcPrice(bond, yield, bond.getYieldBasis(), trade, settle,
+                    scenario);
             assertEquals(price, withMarket.priceFromYield(yield));
-            assertEquals(bond.yieldFromPrice(Quote.ofPrice(price, trade, market), scenario),
+            assertEquals(AnalyzeAgainstBondTest.calcYield(bond, price, trade, settle, scenario),
                     withMarket.yieldFromPrice(price));
         }
         // A yield of 30%, outside the default bounds [-0.10, 0.20]: the closed form is returned under a bare context,
@@ -511,7 +503,9 @@ class PreparedInstrumentTest {
                 .prepare(noBasis, TRADE, Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate());
         assertThrows(IllegalStateException.class, () -> prepared.priceFromYield(0.04));
         assertThrows(IllegalStateException.class, () -> prepared.yieldFromPrice(100.0));
-        assertEquals(bond.priceFromZSpread(Quote.ofZSpread(0.01, TRADE, bond.getMarket()), scenario),
+        final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
+        assertEquals(AnalyzeAgainstBondTest.calcPriceAtZSpread(bond, 0.01, TRADE, settle,
+                scenario.requireFactor(bond.getMarket().getDiscountCurveSymbol()), scenario),
                 prepared.priceFromZSpread(0.01));
     }
 

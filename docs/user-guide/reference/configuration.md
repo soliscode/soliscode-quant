@@ -38,11 +38,11 @@ Build a market of your own with [`BondMarket.Builder`](https://soliscode.gitlab.
 
 ### A bond
 
-A bond's builder takes its market with `setMarket`, and each of its other settings falls back to the market's. The settings are in the Javadoc of [`Bond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/Bond.Builder.html) (the dates, the notional, the yield basis or its day count, frequency and compounding, the offering price or yield, the price convention), [`CouponBond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/CouponBond.Builder.html) (the coupon basis, the date adjustment, the roll convention, the first and last regular dates), and each bond's own builder, such as [`FixedCouponBond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/FixedCouponBond.Builder.html) (the coupon rate, and the option convention, which a later release moves into the pricing context: [F-001](../../design/features/001-pricing-engine/requirements.md), R-07).
+A bond's builder takes its market with `setMarket`, and each of its other settings falls back to the market's. The settings are in the Javadoc of [`Bond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/Bond.Builder.html) (the dates, the notional, the yield basis or its day count, frequency and compounding, the offering price or yield, the price convention), [`CouponBond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/CouponBond.Builder.html) (the coupon basis, the date adjustment, the roll convention, the first and last regular dates), and each bond's own builder, such as [`FixedCouponBond.Builder`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/instrument/FixedCouponBond.Builder.html) (the coupon rate). The option convention is not the bond's: it is its market's by default, and the pricing context's where one sets it ([F-001](../../design/features/001-pricing-engine/requirements.md), R-07; [The pricing context](#the-pricing-context)).
 
 ### The solver
 
-A price-to-yield or price-to-spread conversion solves for its variable. The bonds' `yieldFromPrice` and `yieldToWorstFromPrice` have overloads that take a [`SolverConfig`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/math/solver/SolverConfig.html), and so do `calc`'s methods; their z-spread and OAS methods take none. A method given one uses its settings; one given none uses the market convention's (`MarketConvention.getYieldSolverConfig`) for a yield, else the library's default for the variable.
+A price-to-yield or price-to-spread conversion solves for its variable. The pricing context sets a [`SolverConfig`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/math/solver/SolverConfig.html) for each variable (`setYieldSolverConfig`, `setYieldToWorstSolverConfig`, `setZSpreadSolverConfig`, `setModelSpreadSolverConfig`). A context that sets none uses the library's default for the variable; a bond's methods price under `PricingContext.forInstrument`, which sets the yield's and the yield to worst's to the market convention's (`MarketConvention.getYieldSolverConfig`) where it has one.
 
 | Setting | Type | Description |
 |---|---|---|
@@ -52,7 +52,7 @@ A price-to-yield or price-to-spread conversion solves for its variable. The bond
 | most evaluations | `int` | The most times the function is evaluated before the solve gives up |
 | bounds | `double`, `double` | The bracket the root is searched for in |
 
-The defaults for each variable are the table in the [F-001 design, section 12.4](../../design/features/001-pricing-engine/design.md#124-the-defaults). A solve that does not converge throws `SolverException` ([Error reference](errors.md#solverexception)).
+The defaults for each variable are the table in the [F-001 design, section 12.4](../../design/features/001-pricing-engine/design.md#124-the-defaults). A solve that does not converge is `NOT_CONVERGED`, a `MeasureException` whose cause is the `SolverException` ([Error reference](errors.md#solverexception)).
 
 ### The pricing context
 

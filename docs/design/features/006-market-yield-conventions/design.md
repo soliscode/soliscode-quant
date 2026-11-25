@@ -2,7 +2,7 @@
 
 How each rule of [requirements.md](requirements.md) is carried by the parts of the library's calculation, so that the calculation knows nothing about the kind of bond or market. Paths are under `quant-analytics/src/main/java/com/soliscode/quant/`.
 
-Status: Built (#43); section 10 Built (#44); section 11 Built (#45); section 12 Built (#49). Section 8 lists what of the earlier version on `main`, built by #29, this replaces. Where the design left a choice open, the build's readings are marked *Built reading*.
+Status: Built (#43); section 10 Built (#44); section 11 Built (#45); section 12 Built (#49). Section 8 lists what of the earlier version on `main`, built by #29, this replaces. Where the design left a choice open, the build's readings are marked *Built reading*. Since #74 (F-001 design section 22) the analysis types (`YieldAnalysis` and the others) and the bond's yield and yield-to-worst methods named here are gone: a duration, convexity, redemption date or redemption price is a measure of the pricing engine, on the same calculation, and a bond's yield to worst is `Bond.yieldToWorstFromQuote` or `Measures.YIELD_TO_WORST`. This record of what #43 to #49 built is not rewritten.
 
 ## 1. The calculation, as it stood
 

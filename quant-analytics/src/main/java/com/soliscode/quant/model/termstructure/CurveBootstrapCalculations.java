@@ -8,11 +8,14 @@ package com.soliscode.quant.model.termstructure;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.DoubleUnaryOperator;
+import java.util.function.Function;
 
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.math.DifferentiableFunction;
 import com.soliscode.quant.math.RootSolvers;
@@ -25,6 +28,13 @@ import com.soliscode.quant.model.curve.DiscreteCurve;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.curve.interpolate.ExtrapolationMethods;
 import com.soliscode.quant.model.curve.interpolate.InterpolationMethods;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingCache;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.series.DateSeries;
 
@@ -67,6 +77,17 @@ import com.soliscode.quant.time.series.DateSeries;
  * Each quote is valued on the date it settles. Its trade date is backed out of the base date with the business days
  * of its market's calendar ({@link #settlingOn(Quote, LocalDate)}), so a quote in a market that settles in business
  * days settles on the base date when that is a business day.
+ * <p>
+ * Each instrument is priced by the pricing engine ({@link PricingEngine}): its present value and yield from its
+ * quote, and its present value from a zero {@link ZSpreadQuote} on each trial curve, a z-spread walk on the curve
+ * whatever the model (F-001 design section 22.4a). The overloads that take a {@link Scenario} price each term's bond
+ * under {@link PricingContext#forInstrument(com.soliscode.quant.pricing.Priceable, Scenario)}, so by its market's
+ * option convention and yield solver; those that take a function from a bond to its context price each under the
+ * context it gives, so that a term's bond can take an option convention, a model or a solver of its own. The trial
+ * curves are priced with no cache, since each is new. Where the engine fails a measure with a cause (a
+ * {@link com.soliscode.quant.model.MissingFactorException}, an {@link IllegalArgumentException}, a
+ * {@link SolverException}), the bootstrap throws that cause, as it did before the engine priced it; a failure with
+ * no cause (a measure the context's model cannot give, say) throws the engine's {@link MeasureException}.
  * <p>
  * Once the curve is built, every instrument is priced off it again, and must reprice to within
  * {@link #REPRICING_TOLERANCE} of its present value. If no zero rate in the range reprices an instrument, the solver
@@ -122,15 +143,39 @@ public final class CurveBootstrapCalculations {
      * @return a zero rate curve for the term structure.
      * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
      * @throws IllegalArgumentException if two terms are at the same number of years in the term structure's day
-     *         count.
+     *         count, or a term's bond refuses its quote (no cash flow remains after its settlement, say).
+     * @throws MeasureException if the engine fails a term's measure with no cause (F-001 design section 22.4a).
+     * @throws com.soliscode.quant.model.MissingFactorException if the scenario lacks a factor a term needs.
      */
     public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure,
             final Scenario scenario) {
+        return bootstrapZeroRateCurve(termStructure, forInstruments(scenario));
+    }
+
+    /**
+     * Computes a zero rate curve from a term structure as {@link #bootstrapZeroRateCurve(YieldTermStructure,
+     * Scenario)} does, with each term's bond priced under the context a function gives it: one context for every
+     * term is {@code bond -> context}, and a function can give one bond an option convention, a model or a solver
+     * of its own (F-001 design section 22.4a). The function is applied once for each term, before its knot is
+     * solved; the trial curves override the discount curve of the term's market in the context's scenario.
+     *
+     * @param termStructure the term structure of instruments to use to construct the curve.
+     * @param contextFor    the context each term's bond is priced under.
+     * @return a zero rate curve for the term structure.
+     * @throws NullPointerException if {@code contextFor} is {@code null}, or returns {@code null} for a bond.
+     * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
+     * @throws IllegalArgumentException if two terms are at the same number of years in the term structure's day
+     *         count, or a term's bond refuses its quote.
+     * @throws MeasureException if the engine fails a term's measure with no cause (F-001 design section 22.4a).
+     * @throws com.soliscode.quant.model.MissingFactorException if a context's scenario lacks a factor its term needs.
+     */
+    public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure,
+            final Function<? super Bond, PricingContext> contextFor) {
         final Curve.Builder builder = new DiscreteCurve.Builder()
             .setInterpolation(InterpolationMethods.LINEAR)
             .setLowerExtrapolation(ExtrapolationMethods.CONSTANT)
             .setHigherExtrapolation(ExtrapolationMethods.CONSTANT);
-        return bootstrapZeroRateCurve(termStructure, scenario, builder);
+        return bootstrapZeroRateCurve(termStructure, contextFor, builder);
     }
 
     /**
@@ -145,10 +190,35 @@ public final class CurveBootstrapCalculations {
      * @return a zero rate curve for the term structure.
      * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
      * @throws IllegalArgumentException if {@code builder} holds a point at or after the first term, or two terms are
-     *         at the same number of years in the term structure's day count.
+     *         at the same number of years in the term structure's day count, or a term's bond refuses its quote.
+     * @throws MeasureException if the engine fails a term's measure with no cause (F-001 design section 22.4a).
+     * @throws com.soliscode.quant.model.MissingFactorException if the scenario lacks a factor a term needs.
      */
     public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure, final Scenario scenario,
             final Curve.Builder builder) {
+        return bootstrapZeroRateCurve(termStructure, forInstruments(scenario), builder);
+    }
+
+    /**
+     * Computes a zero rate curve from a term structure as
+     * {@link #bootstrapZeroRateCurve(YieldTermStructure, Scenario, Curve.Builder)} does, with each term's bond priced
+     * under the context a function gives it, as {@link #bootstrapZeroRateCurve(YieldTermStructure, Function)} says.
+     *
+     * @param termStructure the term structure of instruments to use to construct the curve.
+     * @param contextFor    the context each term's bond is priced under.
+     * @param builder the builder to use to construct the underlying curve. The bootstrap adds a point to it for each
+     *                term, in date order, so a point it already holds must come before the first term.
+     * @return a zero rate curve for the term structure.
+     * @throws NullPointerException if {@code contextFor} is {@code null}, or returns {@code null} for a bond.
+     * @throws CurveBootstrapException if the curve cannot reprice an instrument of the term structure.
+     * @throws IllegalArgumentException if {@code builder} holds a point at or after the first term, or two terms are
+     *         at the same number of years in the term structure's day count, or a term's bond refuses its quote.
+     * @throws MeasureException if the engine fails a term's measure with no cause (F-001 design section 22.4a).
+     * @throws com.soliscode.quant.model.MissingFactorException if a context's scenario lacks a factor its term needs.
+     */
+    public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure,
+            final Function<? super Bond, PricingContext> contextFor, final Curve.Builder builder) {
+        Objects.requireNonNull(contextFor, "contextFor");
         final LocalDate baseDate = termStructure.getBaseDate();
         final InterestRateBasis basis = termStructure.getBasis();
         final List<Input> inputs = new ArrayList<>();
@@ -158,11 +228,18 @@ public final class CurveBootstrapCalculations {
             final LocalDate date = terms.dateAt(i);
             final Bond bond = terms.valueAt(i).getInstrument();
             final Quote quote = settlingOn(terms.valueAt(i).getQuote(), baseDate);
-            final Input input = new Input(date, bond, bond.presentValueFromQuote(quote, scenario),
-                    Quote.ofZSpread(0.0, quote.getTradeDate(), quote.getSettleDate(), bond.getMarket()));
+            final PricingContext context = Objects.requireNonNull(contextFor.apply(bond), "contextFor");
+            // The seed is the quoted yield where the quote is one on a basis of its own, with no conversion solve.
+            final Measure<Double> yieldMeasure = quote instanceof YieldQuote yieldQuote
+                    && yieldQuote.getBasis().isPresent() ? Measures.yield(yieldQuote.getBasis().get()) : Measures.YIELD;
+            final Analysis analysis = PricingEngine.of(context).analyze(bond, quote, Measures.PRESENT_VALUE,
+                    yieldMeasure);
+            final Input input = new Input(date, bond, value(analysis, Measures.PRESENT_VALUE),
+                    Quote.ofZSpread(0.0, quote.getTradeDate(), quote.getSettleDate(), bond.getMarket()),
+                    context.toBuilder().setCache(PricingCache.none()).build());
 
             final double years = basis.getDayCount().yearFraction(baseDate, date);
-            final double yield = bond.yieldFromQuote(quote, scenario);
+            final double yield = value(analysis, yieldMeasure);
             builder.addPoint(years, yield);
 
             // The working curve: the knots solved so far and this term's knot, at the yield to start. The solver
@@ -175,16 +252,47 @@ public final class CurveBootstrapCalculations {
                     + " (" + years + " years), so the term's knot is not its last");
             }
             final double zeroRate = solveForKnot(input, yield, knotRate ->
-                input.presentValueOff(new ZeroRateCurve(working.withLastKnot(knotRate), basis, baseDate), scenario));
+                input.presentValueOff(new ZeroRateCurve(working.withLastKnot(knotRate), basis, baseDate)));
             builder.setLastPoint(years, zeroRate);
             inputs.add(input);
         }
 
         final ZeroRateCurve curve = new ZeroRateCurve(builder.build(), basis, baseDate);
         for (final Input input : inputs) {
-            input.requireRepriced(curve, scenario);
+            input.requireRepriced(curve);
         }
         return curve;
+    }
+
+    /**
+     * The context the overloads that take a scenario price each term's bond under: its market's.
+     *
+     * @param scenario the scenario.
+     * @return the function from a bond to its context.
+     */
+    private static Function<Bond, PricingContext> forInstruments(final Scenario scenario) {
+        Objects.requireNonNull(scenario, "scenario");
+        return bond -> PricingContext.forInstrument(bond, scenario);
+    }
+
+    /**
+     * A measure's value, or the exception the engine failed it with: its cause where it has one that is a
+     * {@link RuntimeException}, as the bond's methods threw before the engine priced the terms, and else the
+     * {@link MeasureException}.
+     *
+     * @param analysis the analysis.
+     * @param measure  the measure.
+     * @return the value.
+     */
+    private static double value(final Analysis analysis, final Measure<Double> measure) {
+        try {
+            return analysis.getDouble(measure);
+        } catch (final MeasureException e) {
+            if (e.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            throw e;
+        }
     }
 
     /**
@@ -242,16 +350,20 @@ public final class CurveBootstrapCalculations {
      * @param bond         the instrument.
      * @param presentValue its present value from its quote.
      * @param zeroSpread   a z-spread quote of zero, on the quote's trade and settle dates, to price it off a curve.
+     * @param context      the context the instrument is priced under off a curve, with no cache.
      */
-    private record Input(LocalDate termDate, Bond bond, double presentValue, ZSpreadQuote zeroSpread) {
+    private record Input(LocalDate termDate, Bond bond, double presentValue, ZSpreadQuote zeroSpread,
+            PricingContext context) {
 
-        double presentValueOff(final ZeroRateCurve curve, final Scenario scenario) {
-            return bond.presentValueFromZSpread(zeroSpread,
-                    scenario.overrideFactor(bond.getMarket().getDiscountCurveSymbol(), curve));
+        double presentValueOff(final ZeroRateCurve curve) {
+            final Scenario scenario = context.getScenario().overrideFactor(bond.getMarket().getDiscountCurveSymbol(),
+                    curve);
+            return value(PricingEngine.of(context.withScenario(scenario)).analyze(bond, zeroSpread,
+                    Measures.PRESENT_VALUE), Measures.PRESENT_VALUE);
         }
 
-        void requireRepriced(final ZeroRateCurve curve, final Scenario scenario) {
-            final double repriced = presentValueOff(curve, scenario);
+        void requireRepriced(final ZeroRateCurve curve) {
+            final double repriced = presentValueOff(curve);
             if (!(Math.abs(repriced - presentValue) <= REPRICING_TOLERANCE * Math.max(Math.abs(presentValue), 1.0))) {
                 throw new CurveBootstrapException("The bootstrapped curve does not reprice the instrument of the term "
                         + "at " + termDate + ": it prices it at " + repriced + ", not its present value " + presentValue

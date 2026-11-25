@@ -6,18 +6,18 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.util.Set;
 
-import com.soliscode.quant.calc.YieldAnalysis;
-import com.soliscode.quant.calc.ZSpreadAnalysis;
-import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
-import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
-import com.soliscode.quant.option.OptionConvention;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.PricingEngine;
 
 /**
  * This is the interface for bonds that pay a fixed rate of interest. This does not mean that the accrual rate cannot
@@ -26,377 +26,262 @@ import com.soliscode.quant.option.OptionConvention;
  * and is not known at the time of issuance.
  *
  * Because the rate is known, these calculations do not need any parameters to facilitate calculation of the accrual
- * rate over time, such as an index path or rate path.
+ * rate over time, such as an index path or rate path. Each calls {@link Bond}'s facade (F-001 decision D-10), with a
+ * scenario holding the curve it is given, or an empty one.
  *
  */
 public interface FixedRateBond extends Bond {
 
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Present Value
-    // ----------------------------------------------------------------------------------------------------------------
-
     /**
-     * Calculates the present value of the bond from a market quote.
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (*e.g.* convertible bonds), it will
-     * throw a {@link MissingFactorException}.
+     * Calculates the present value of the bond from a market quote, with an empty scenario.
      *
-     * @param quote The quote for the instrument in the market.
-     * @return The present value of the instrument.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
-     * @see Bond#presentValueFromQuote(Quote, Scenario)
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param quote The quote for the bond in the market.
+     * @return the present value.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double presentValueFromQuote(final Quote quote) {
         return presentValueFromQuote(quote, Scenario.empty());
     }
 
     /**
-     * Computes the present value from the price. The present value will be the price minus any accrued interest. For
-     * discount bonds, the present value will be equal to the price, since they have no coupon payments that would
-     * result in  accrued interest.
+     * Calculates the present value of the bond from a price: the price with the accrued interest its price
+     * convention adds.
      *
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (*e.g.* convertible bonds), it will
-     * throw a {@link MissingFactorException}.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
      *
-     * @param price       The price of the bond for the settlement date.
-     * @param tradeDate    The date the bond would trade.
-     * @return The present value of the bond.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * @param tradeDate The date the bond is traded.
+     * @param price The price.
+     * @return the present value.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double presentValueFromPrice(final LocalDate tradeDate, final double price) {
-        final PriceQuote quote = Quote.ofPrice(price, tradeDate, getMarket());
-        return presentValueFromPrice(quote, Scenario.empty());
+        return presentValueFromQuote(Quote.ofPrice(price, tradeDate, getMarket()), Scenario.empty());
     }
 
     /**
-     * Calculate the present value from the yield for a settlement date. The yield is the rate of return used to
-     * calculate the present value of all the cashflows.
+     * Calculates the present value of the bond from a yield on its yield basis.
      *
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
      *
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (*e.g.* convertible bonds), it will
-     * throw a {@link MissingFactorException}.
-     *
-     * @param tradeDate    The date the bond would trade.
-     * @param yield        The yield of the bond for the settlement date.
-     * @return The price of the bond.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * @param tradeDate The date the bond is traded.
+     * @param yield The yield.
+     * @return the present value.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double presentValueFromYield(final LocalDate tradeDate, final double yield) {
-        final YieldQuote quote = Quote.ofYield(yield, tradeDate, getMarket());
-        return presentValueFromYield(quote, Scenario.empty());
+        return presentValueFromQuote(Quote.ofYield(yield, tradeDate, getMarket()), Scenario.empty());
     }
 
     /**
-     * Calculate the present value from the spread to the zero-rate curve (z-spread) for the bond. Each cashflow will
-     * be discounted to the settlement date using the z-spread applied to the zero rate curve. Any embedded options
-     * will be considered based upon the option convention convention for the bond.
+     * Calculates the present value of the bond from a z-spread to a zero-rate curve.
      *
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
      *
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (*e.g.* convertible bonds), it will
-     * throw a {@link MissingFactorException}.
-     *
-     * @param tradeDate    The date the bond would trade.
-     * @param zSpread     The spread to the zero rate curve to use.
-     * @param zeroCurve   The zero-rate curve used to discount the cashflows.
+     * @param tradeDate The date the bond is traded.
+     * @param zSpread The z-spread.
+     * @param zeroCurve The zero-rate curve the cash flows are discounted on.
      * @return the present value.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double presentValueFromZSpread(final LocalDate tradeDate, final double zSpread,
             final ZeroRateCurve zeroCurve) {
         final ZSpreadQuote quote = Quote.ofZSpread(zSpread, getMarket().getDiscountCurveSymbol(), tradeDate);
-        final Scenario scenario = Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve);
-        return presentValueFromZSpread(quote, scenario);
+        return presentValueFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Price
-    // ----------------------------------------------------------------------------------------------------------------
-
     /**
-     * Calculates the price of the bond from a market quote and a market scenario. This method is provided for fixed
-     * rate bonds that do not need any market factors for calculation.
+     * Calculates the price of the bond from a market quote, with an empty scenario.
      *
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
      *
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (*e.g.* convertible bonds), it will
-     * throw a {@link MissingFactorException}.
-     *
-     * @param quote       The quote for the instrument in the market.
-     * @return The present value of the instrument.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * @param quote The quote for the bond in the market.
+     * @return the price.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double priceFromQuote(final Quote quote) {
         return priceFromQuote(quote, Scenario.empty());
     }
 
     /**
-     * Calculate the price from the yield for a trade date. The yield is the rate of return used to calculate the
-     * present value of all the cashflows. The price will be calculated from the present value based upon the accrued
-     * interest (for coupon paying bonds) and the {@link PriceConvention} that will
-     * determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
+     * Calculates the price of the bond from a yield on its yield basis.
      *
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
      *
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (*e.g.* convertible bonds), it will
-     * throw a {@link MissingFactorException}.
-     *
-     * @param tradeDate The date that the bond is traded.
-     * @param yield     The yield of the bond at the time of the trade.
-     * @return The price of the bond at the time of the trade.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * @param yield The yield.
+     * @param tradeDate The date the bond is traded.
+     * @return the price.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double priceFromYield(final double yield, final LocalDate tradeDate) {
-        final YieldQuote quote = Quote.ofYield(yield, tradeDate, getMarket());
-        return priceFromYield(quote, Scenario.empty());
+        return priceFromQuote(Quote.ofYield(yield, tradeDate, getMarket()), Scenario.empty());
     }
 
     /**
-     * Analyze the price and the yield for a trade date. The yield is the rate of return used to calculate the present
-     * value of all the cashflows. The price will be calculated from the present value based upon the accrued
-     * interest (for coupon paying bonds) and the {@link PriceConvention} that will
-     * determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price). The
-     * analysis object that is returned will contain other related measures for the bond at that price. See
-     * {@link YieldAnalysis}.
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (e.g. convertible bonds), it will
-     * throw a {@link MissingFactorException}.
+     * Analyzes the bond from a yield on its yield basis: the measures asked for.
      *
-     * @param tradeDate The date that the bond is traded.
-     * @param yield     The yield of the bond at the time of the trade.
-     * @return An analysis object that contains related measures in addition to the price and yield.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param tradeDate The date the bond is traded.
+     * @param yield The yield.
+     * @param measures The measures to compute.
+     * @return the analysis.
+     * @throws NullPointerException if {@code measures}, or a measure in it, is {@code null}.
      */
-    default YieldAnalysis priceFromYieldAnalysis(final LocalDate tradeDate, final double yield) {
-        final YieldQuote quote = Quote.ofYield(yield, tradeDate, getMarket());
-        return priceAnalysisFromYield(quote, Scenario.empty());
+    default Analysis analyzeFromYield(final LocalDate tradeDate, final double yield,
+            final Set<? extends Measure<?>> measures) {
+        return analyze(Quote.ofYield(yield, tradeDate, getMarket()), measures, Scenario.empty());
     }
 
     /**
-     * Calculate the price from the z-spread for the bond. Each cashflow will be discounted to the settlement
-     * date using the z-spread applied to the rate curve.
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (e.g. convertible bonds), it will
-     * throw a {@link MissingFactorException}.
+     * Calculates the price of the bond from a z-spread to a zero-rate curve.
      *
-     * @param zSpread     The z-spread used to calculate the discount rate.
-     * @param tradeDate   The settlement date to discount the cashflows to.
-     * @param zeroCurve   The zero-rate curve used to discount the cashflows.
-     * @return the price for the bond based upon the z-spread.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param tradeDate The date the bond is traded.
+     * @param zSpread The z-spread.
+     * @param zeroCurve The zero-rate curve the cash flows are discounted on.
+     * @return the price.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double priceFromZSpread(final LocalDate tradeDate, final double zSpread,
             final ZeroRateCurve zeroCurve) {
         final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
-        final Scenario scenario = Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve);
-        return priceFromZSpread(quote, scenario);
+        return priceFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
     /**
-     * Analyze the price and the z-spread for the bond. Each cashflow will be discounted to the settlement
-     * date using the z-spread applied to the rate curve.
-     * <p>
-     * The analysis object that is returned will contain other related measures for the bond at that z-spread. For a
-     * complete description of the measures see {@link ZSpreadAnalysis}.
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (e.g. convertible bonds), it will
-     * throw a {@link MissingFactorException}.
+     * Analyzes the bond from a z-spread to a zero-rate curve: the measures asked for.
      *
-     * @param zSpread     The z-spread used to calculate the discount rate.
-     * @param tradeDate   The settlement date to discount the cashflows to.
-     * @param zeroCurve   The zero-rate curve used to discount the cashflows.
-     * @return the price for the bond based upon the z-spread.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param tradeDate The date the bond is traded.
+     * @param zSpread The z-spread.
+     * @param zeroCurve The zero-rate curve the cash flows are discounted on.
+     * @param measures The measures to compute.
+     * @return the analysis.
+     * @throws NullPointerException if {@code measures}, or a measure in it, is {@code null}.
      */
-    default ZSpreadAnalysis priceFromZSpreadAnalysis(final LocalDate tradeDate, final double zSpread,
-            final ZeroRateCurve zeroCurve) {
+    default Analysis analyzeFromZSpread(final LocalDate tradeDate, final double zSpread,
+            final ZeroRateCurve zeroCurve, final Set<? extends Measure<?>> measures) {
         final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
-        final Scenario scenario = Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve);
-        return priceAnalysisFromZSpread(quote, scenario);
+        return analyze(quote, measures, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Yield
-    // ----------------------------------------------------------------------------------------------------------------
-
     /**
-     * Calculates the price of the bond from a market quote and a market scenario. This method is provided for fixed
-     * rate bonds that do not need any market factors for calculation.
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (e.g. convertible bonds), it will
-     * throw a {@link MissingFactorException}.
+     * Calculates the yield of the bond from a market quote, with an empty scenario.
      *
-     * @param quote      The quote for the instrument in the market.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param quote The quote for the bond in the market.
      * @return the yield.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double yieldFromQuote(final Quote quote) {
         return yieldFromQuote(quote, Scenario.empty());
     }
 
     /**
-     * Calculate the yield from the price for a trade date. The yield is the rate of return used to calculate the
-     * present value of all the cashflows. The yield will be calculated from the present value based upon the price
-     * and accrued interest (for coupon paying bonds) and the {@link PriceConvention} that
-     * will determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
-     * This method is provided for fixed rate bonds that do not need any market factors for calculation.
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (e.g. convertible bonds), it will
-     * throw a {@link MissingFactorException}.
+     * Calculates the yield of the bond, on its yield basis, from a price.
      *
-     * @param tradeDate The date that the bond is traded.
-     * @param price     The price of the bond at the time of the trade.
-     * @return The yield of the bond at the time of the trade.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param tradeDate The date the bond is traded.
+     * @param price The price.
+     * @return the yield.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double yieldFromPrice(final LocalDate tradeDate, final double price) {
         final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
-        return yieldFromPrice(quote, Scenario.empty());
+        return yieldFromQuote(quote, Scenario.empty());
     }
 
     /**
-     * Calculate the yield from the price for a trade date. The yield is the rate of return used to calculate the
-     * present value of all the cashflows. The yield will be calculated from the present value based upon the price
-     * and accrued interest (for coupon paying bonds) and the {@link PriceConvention} that
-     * will determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (e.g. convertible bonds), it will
-     * throw a {@link MissingFactorException}.
+     * Analyzes the bond from a price, with an empty scenario: the measures asked for.
      *
-     * @param tradeDate The date that the bond is traded.
-     * @param price     The price of the bond at the time of the trade.
-     * @return The yield of the bond at the time of the trade.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param tradeDate The date the bond is traded.
+     * @param price The price.
+     * @param measures The measures to compute.
+     * @return the analysis.
+     * @throws NullPointerException if {@code measures}, or a measure in it, is {@code null}.
      */
-    default YieldAnalysis yieldFromPriceAnalysis(final LocalDate tradeDate, final double price) {
+    default Analysis analyzeFromPrice(final LocalDate tradeDate, final double price,
+            final Set<? extends Measure<?>> measures) {
         final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
-        return yieldAnalysisFromPrice(quote, Scenario.empty());
+        return analyze(quote, measures, Scenario.empty());
     }
 
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Z-Spread
-    // ----------------------------------------------------------------------------------------------------------------
-
     /**
-     * Calculate the z-spread from the price for the bond. Each cashflow will be discounted to the settlement
-     * date using the spread applied to the rate curve.
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (e.g. convertible bonds), it will
-     * throw a {@link MissingFactorException}.
-     * <p>
-     * For most sets of cashflows, there is no closed-form solution to calculate the z-spread, so a numerical solver
-     * will be used. This will make this calculation typically take 4-6 times longer than the calculation of price from
-     * the z-spread.
+     * Calculates the z-spread of the bond to a zero-rate curve from a price.
      *
-     * @param tradeDate   The date that the bond would trade on.
-     * @param price       The price to use to calculate the yield.
-     * @param zeroCurve   The zero-rate curve used to discount the cashflows.
-     * @return the price for the cashflows based upon the z-spread.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param tradeDate The date the bond is traded.
+     * @param price The price.
+     * @param zeroCurve The zero-rate curve the cash flows are discounted on.
+     * @return the z-spread.
+     * @throws MeasureException if the engine cannot compute it; its cause is the original exception.
      */
     default double zSpreadFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve) {
         final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
-        final Scenario scenario = Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve);
-        return zSpreadFromPrice(quote, scenario);
+        return zSpreadFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
     /**
-     * Analyze the z-spread from the price for the bond and calculate the present value and other associated
-     * values. For a list of the associated values, see {@link ZSpreadAnalysis}. Each
-     * cashflow will be discounted to the settlement date using the z-spread applied to the rate curve. Any embedded
-     * options will be considered based upon the provided option convention.
-     * <p>
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     * <p>
-     * This method is provided for convenience for fixed rate bonds that do not need any market factors for
-     * calculation. If it is called on a bond that does need market factors (e.g. convertible bonds), it will
-     * throw a {@link MissingFactorException}.
-     * <p>
-     * For most sets of cashflows, there is no closed-form solution to calculate the yield, so a numerical solver will
-     * be used. This will make this calculation typically take 4-6 times longer than the calculation of price from the
-     * yield.
+     * Analyzes the bond from a price, with a scenario holding a zero-rate curve: the measures asked for.
      *
-     * @param tradeDate   The date that the bond would trade on.
-     * @param price       The price to use to calculate the yield.
-     * @param zeroCurve   The zero-rate curve used to discount the cashflows.
-     * @return An analysis object containing the z-spread and associated values.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * This convenience is for a fixed rate bond that needs no market factor but those it is given: it calls the
+     * facade with a scenario holding only the curve it is given, or an empty one. Its options are exercised by its
+     * market's convention; for another, use {@link PricingEngine} with a context that sets it (F-001 design 22.2).
+     *
+     * @param tradeDate The date the bond is traded.
+     * @param price The price.
+     * @param zeroCurve The zero-rate curve the cash flows are discounted on.
+     * @param measures The measures to compute.
+     * @return the analysis.
+     * @throws NullPointerException if {@code measures}, or a measure in it, is {@code null}.
      */
-    default ZSpreadAnalysis zSpreadFromPriceAnalysis(final LocalDate tradeDate, final double price,
-            final ZeroRateCurve zeroCurve) {
+    default Analysis analyzeFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve,
+            final Set<? extends Measure<?>> measures) {
         final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
-        final Scenario scenario = Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve);
-        return zSpreadAnalysisFromPrice(quote, scenario);
+        return analyze(quote, measures, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Accrued Interest
-    // ----------------------------------------------------------------------------------------------------------------
-
     /**
-     * Calculate the accrued interest for the bond. For discount bonds that do not pay coupons, this will always return
-     * zero. This method is provided for fixed rate bonds that do not need any market factors for calculation.
+     * Calculates the accrued interest of the bond at a settlement date, with an empty scenario.
      *
      * @param settleDate The settlement date.
-     * @return The accrued interest paid by the purchaser to the seller on the settlement date.
-     * @throws MissingFactorException if the bond required other market factors for calculation.
+     * @return the accrued interest.
+     * @throws MissingFactorException if the bond needs a market factor.
      */
     default double accruedInterest(final LocalDate settleDate) {
         return accruedInterest(settleDate, Scenario.empty());

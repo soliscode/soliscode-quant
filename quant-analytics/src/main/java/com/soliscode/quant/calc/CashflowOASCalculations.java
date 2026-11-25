@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
 
-import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 import org.jspecify.annotations.Nullable;
@@ -48,15 +47,11 @@ import com.soliscode.quant.time.daycount.DayCount;
 /// | :-------------------------------- | :------------------------------- | :----------------------------- |
 /// | [#priceFromOAS]                   | OAS, Zero Rate Curve, Volatility | Price                          |
 /// | [#priceFromOAS]                   | OAS, Rate Lattice                | Price                          |
-/// | [#priceAnalysisFromOAS]           | OAS, Zero Rate Curve, Volatility | Price Analysis (`OASAnalysis`) |
-/// | [#priceAnalysisFromOAS]           | OAS, Rate Lattice                | Price Analysis (`OASAnalysis`) |
 /// ## OAS Calculations
 /// | Method                            | Main Inputs                                 | Outputs
 /// | :-------------------------------- | :------------------------------------------ | :--------------------------- |
 /// | [#oasFromPrice]                   | Price, Zero Rate Curve, Volatility          | OAS                          |
 /// | [#oasFromPrice]                   | Price, Rate Lattice                         | OAS                          |
-/// | [#oasAnalysisFromPrice]           | Price, Zero Rate Curve, Volatility          | OAS Analysis (`OASAnalysis`) |
-/// | [#oasAnalysisFromPrice]           | Price, Rate Lattice                         | OAS Analysis (`OASAnalysis`) |
 /// | [#oasFromPresentValue]            | Present Value, Zero Rate Curve, Volatility  | OAS                          |
 /// | [#oasFromPresentValue]            | Present Value, Rate Lattice                 | OAS                          |
 /// ## Present Value Calculations
@@ -65,12 +60,10 @@ import com.soliscode.quant.time.daycount.DayCount;
 /// | [#presentValueFromOAS]            | OAS, Zero Rate Curve, Volatility | Present Value              |
 /// | [#presentValueFromOAS]            | OAS, Rate Lattice                | Present Value              |
 ///
-/// The calculations can also provide other values in addition to the price or OAS including the accrued interest,
-/// present value, and present value derivatives with respect to the OAS. For a complete list, see the analysis
-/// object [OASAnalysis]. It is used by the versions of these methods that perform a full analysis to return the
-/// results. For a detailed discussion of how embedded options are handled and how to use
-/// [OptionConvention] to customize these calculations, see the documentation for
-/// [CashflowPresentValueCalculations].
+/// The durations and lives of an analysis at the OAS are the pricing engine's measures
+/// (`com.soliscode.quant.pricing.PricingEngine`; F-001 design section 22.4). For a detailed discussion of how
+/// embedded options are handled and how to use [OptionConvention] to customize these calculations, see the
+/// documentation for [CashflowPresentValueCalculations].
 ///
 /// @author evanbergstrom
 /// @since 1.0.0
@@ -157,81 +150,6 @@ public final class CashflowOASCalculations {
         return priceConvention.priceFromPresentValue(presentValue, accrued);
     }
 
-    /// Analyze the price from the oas for a set of cashflows based upon the zero rate curve and volatilities. For a
-    /// list of the associated values, see [OASAnalysis]. Each cashflow will be discounted to the settlement
-    /// date using the oas applied to a binomial a lattice built from the rate curve and volatility. Any embedded
-    /// options will be considered based upon the provided option convention.
-    ///
-    /// @param tradeDate         The trade date.
-    /// @param settleDate        The settlement date to value the bond on.
-    /// @param cashflows         The cashflows to discount.
-    /// @param oas               The option adjusted spread used to calculate the discount rates.
-    /// @param zeroCurve         The rate curve used to build the lattice.
-    /// @param volatilityPath    The volatilities used to build the lattice.
-    /// @param options           The embedded options.
-    /// @param optionConvention  The convention for considering the options.
-    /// @param scenario          The market scenario to use.
-    /// @param priceConvention   The price convention (i.e. clean price, dirty price).
-    /// @return An analysis object containing the price and associated values.
-    /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
-    ///         requirements R-13a).
-    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of the lattice cannot be
-    ///         calibrated to the curve.
-    /// @complexity _polynomial time_ based on the number of cashflow dates
-    public static OASAnalysis priceAnalysisFromOAS(final CashflowSchedule cashflows,
-                                                   final LocalDate tradeDate,
-                                                   final LocalDate settleDate,
-                                                   final double oas,
-                                                   final ZeroRateCurve zeroCurve,
-                                                   final FactorPath<Double> volatilityPath,
-                                                   final List<EmbeddedOption> options,
-                                                   final OptionConvention optionConvention,
-                                                   final Scenario scenario,
-                                                   final PriceConvention priceConvention) {
-
-        RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
-                volatilityPath);
-        return priceAnalysisFromOAS(cashflows, tradeDate, settleDate, oas, lattice, options, optionConvention,
-                scenario, priceConvention);
-    }
-
-    /// Analyze the price from the oas for a set of cashflows based upon a binomial rate lattice. For a
-    /// list of the associated values, see [OASAnalysis]. Each cashflow will be discounted to the settlement
-    /// date using the oas applied to a binomial a lattice. Any embedded options will be considered based upon the
-    /// provided option convention.
-    ///
-    /// @param cashflows         The cashflows to discount.
-    /// @param tradeDate         The trade date.
-    /// @param settleDate        The settlement date to value the bond on.
-    /// @param oas               The option adjusted spread used to calculate the discount rates.
-    /// @param lattice           The binomial rate lattice to use to discount the cashflows.
-    /// @param options           The embedded options.
-    /// @param optionConvention  The convention for considering the options.
-    /// @param scenario          The market scenario to use.
-    /// @param priceConvention   The price convention (i.e. clean price, dirty price).
-    /// @return An analysis object containing the price and associated values.
-    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
-    ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
-    ///         (F-007 requirements R-11, R-13a).
-    /// @complexity _polynomial time_ based on the number of lattice levels
-    public static OASAnalysis priceAnalysisFromOAS(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double oas, final RateLattice lattice,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
-            final PriceConvention priceConvention) {
-
-        final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
-                scenario);
-        DerivativeStructure oasD = new DSFactory(1, 2).variable(0, oas);
-        final WalkResult<DerivativeStructure> result = walk.value(oasD);
-        DerivativeStructure pvD = result.presentValue();
-        double accrued = CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
-        double price = priceConvention.priceFromPresentValue(pvD.getValue(), accrued);
-        double avgLife = result.averageLife();
-        double maxLife = result.maxLife();
-        return new OASAnalysis(pvD, price, oas, accrued, avgLife, maxLife, tradeDate, settleDate,
-                lattice.getRateCurve(), lattice.getVolatility());
-    }
-
     // Calculations: Option Adjusted Spread
 
     /// Calculate the option adjusted spread (OAS) from the price for a set of cashflows. Each cashflow will be
@@ -302,77 +220,6 @@ public final class CashflowOASCalculations {
         double pv = priceConvention.presentValueFromPrice(price, accruedInterest);
         return oasFromPresentValue(cashflows, tradeDate, settleDate, pv, lattice, options, optionConvention,
                 scenario, solverConfig);
-    }
-
-    /// Calculate the option adjusted spread (OAS) and related analytics from the price for a set of cashflows. For a
-    /// list of the associated values, see [OASAnalysis].Each cashflow will be discounted to the settlement date
-    /// using the oas applied to a binomial a lattice built from the rate curve and volatility. Any embedded options
-    /// will be considered based upon the provided option convention.
-    ///
-    /// @param cashflows         The cashflows to discount.
-    /// @param tradeDate         The trade date.
-    /// @param settleDate        The settlement date to value the bond on.
-    /// @param price             The price that the bond would trade at.
-    /// @param zeroCurve         The rate curve used to build the lattice.
-    /// @param volatilityPath    The volatilities used to build the lattice.
-    /// @param options           The embedded options.
-    /// @param optionConvention  The convention for considering the options.
-    /// @param scenario          The market scenario to use.
-    /// @param priceConvention   The price convention (i.e. clean price, dirty price).
-    /// @param solverConfig      The configuration for the solver used to determine the oas.
-    /// @return the option adjusted spread (OAS).
-    /// @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
-    /// @throws IllegalArgumentException if the OAS puts a node's rate outside the rate basis's domain (F-007
-    ///         requirements R-13a).
-    /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
-    ///         basis's domain, where they are narrower than the solver's bounds (the user's decision, #24).
-    /// @throws com.soliscode.quant.model.lattice.LatticeCalibrationException if a level of the lattice cannot be
-    ///         calibrated to the curve.
-    public static OASAnalysis oasAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double price, final ZeroRateCurve zeroCurve,
-            final FactorPath<Double> volatilityPath, final List<EmbeddedOption> options,
-            final OptionConvention optionConvention, final Scenario scenario,
-            final PriceConvention priceConvention, final SolverConfig solverConfig) {
-        CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "an OAS");
-        RateLattice lattice = lattice(cashflows, tradeDate, settleDate, options, optionConvention, scenario, zeroCurve,
-                volatilityPath);
-        return oasAnalysisFromPrice(cashflows, tradeDate, settleDate, price, lattice, options,
-                optionConvention, scenario, priceConvention, solverConfig);
-    }
-
-    /// Calculate the option adjusted spread (OAS) and related analytics from the price for a set of cashflows. For a
-    /// list of the associated values, see [OASAnalysis].Each cashflow will be discounted to the settlement date
-    /// using the oas applied to a binomial a lattice provided as an argument. Any embedded options
-    /// will be considered based upon the provided option convention.
-    ///
-    /// @param cashflows         The cashflows to discount.
-    /// @param tradeDate         The trade date.
-    /// @param settleDate        The settlement date to value the bond on.
-    /// @param price             The price that the bond would trade at.
-    /// @param lattice           The rate binomial rate lattice used to discount the cashflows.
-    /// @param options           The embedded options.
-    /// @param optionConvention  The convention for considering the options.
-    /// @param scenario          The market scenario to use.
-    /// @param priceConvention   The price convention (i.e. clean price, dirty price).
-    /// @param solverConfig      The configuration for the solver used to determine the oas.
-    /// @return the option adjusted spread (OAS).
-    /// @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
-    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
-    ///         last cashflow or exercise date, or the OAS puts a node's rate outside the rate basis's domain
-    ///         (F-007 requirements R-11, R-13a).
-    /// @throws IllegalArgumentException if the price needs an OAS outside those that keep every node's rate in its
-    ///         basis's domain, where they are narrower than the solver's bounds (the user's decision, #24).
-    public static OASAnalysis oasAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double price, final RateLattice lattice,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario,
-            final PriceConvention priceConvention, final SolverConfig solverConfig) {
-
-        double accruedInterest = CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
-        double pv = priceConvention.presentValueFromPrice(price, accruedInterest);
-        double oas = oasFromPresentValue(cashflows, tradeDate, settleDate, pv, lattice, options, optionConvention,
-                scenario, solverConfig);
-        return priceAnalysisFromOAS(cashflows, tradeDate, settleDate, oas, lattice, options,
-                optionConvention, scenario, priceConvention);
     }
 
     /// Calculate the option adjusted spread (OAS) from the present value for a set of cashflows. Each cashflow will be

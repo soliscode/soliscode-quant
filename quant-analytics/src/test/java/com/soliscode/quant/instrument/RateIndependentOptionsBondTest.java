@@ -7,6 +7,7 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -19,7 +20,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.soliscode.quant.calc.BondCalculations;
-import com.soliscode.quant.calc.OASAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.market.BondMarket;
@@ -43,6 +43,11 @@ import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.option.OptionStyle;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -51,6 +56,7 @@ import com.soliscode.quant.time.daycount.DayCounts;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -133,16 +139,22 @@ class RateIndependentOptionsBondTest {
                 .setAnnualRate(0.065);
     }
 
-    private static FixedCouponBond bond(final OptionConvention convention, final EmbeddedOption... options) {
-        final FixedCouponBond.Builder builder = builder().setOptionConvention(convention);
+    private static FixedCouponBond bond(final EmbeddedOption... options) {
+        final FixedCouponBond.Builder builder = builder();
         for (final EmbeddedOption option : options) {
             builder.addOption(option);
         }
         return builder.build();
     }
 
-    private static FixedCouponBond callable(final OptionConvention convention) {
-        return bond(convention, callAtPar());
+    private static FixedCouponBond callable() {
+        return bond(callAtPar());
+    }
+
+    /// The facade's context with the convention that decides the bond's options: the pricing context's since #74,
+    /// not the bond's (F-001 requirements R-07).
+    private static PricingContext under(final Bond bond, final Scenario scenario, final OptionConvention convention) {
+        return TestEngines.withConvention(bond, scenario, convention);
     }
 
     private static ZeroRateCurve curve() {
@@ -295,27 +307,27 @@ class RateIndependentOptionsBondTest {
     @Test
     @DisplayName("a bond has rate-dependent options when the walks consider one that depends on rates")
     void hasRateDependentOptions() {
-        assertTrue(callable(OptionConventions.ALL_OPTIMAL).hasRateDependentOptions());
-        assertTrue(callable(OptionConventions.ONLY_OPTIMAL_CALLS).hasRateDependentOptions());
-        assertFalse(callable(OptionConventions.ALL_NEVER).hasRateDependentOptions());
-        assertFalse(callable(OptionConventions.ALL_ALWAYS).hasRateDependentOptions());
-        assertFalse(callable(OptionConventions.FIRST_CALL).hasRateDependentOptions());
+        assertTrue(callable().hasRateDependentOptions(OptionConventions.ALL_OPTIMAL));
+        assertTrue(callable().hasRateDependentOptions(OptionConventions.ONLY_OPTIMAL_CALLS));
+        assertFalse(callable().hasRateDependentOptions(OptionConventions.ALL_NEVER));
+        assertFalse(callable().hasRateDependentOptions(OptionConventions.ALL_ALWAYS));
+        assertFalse(callable().hasRateDependentOptions(OptionConventions.FIRST_CALL));
 
-        final FixedCouponBond put = bond(OptionConventions.ONLY_OPTIMAL_CALLS,
-                new EmbeddedPutOption(100.0, callDates(), false));
-        assertFalse(put.hasRateDependentOptions());
-        final FixedCouponBond prerefunded = bond(OptionConventions.ALL_OPTIMAL,
-                new EmbeddedPrerefunding(year(2), 100.0));
-        assertFalse(prerefunded.hasRateDependentOptions());
-        assertTrue(bond(OptionConventions.ALL_OPTIMAL, new EmbeddedPrerefunding(year(2), 100.0), callAtPar())
-                .hasRateDependentOptions());
-        final FixedCouponBond defeased = bond(OptionConventions.ALL_OPTIMAL,
-                new EmbeddedFullCallOption(100.0, callDates(), true));
-        assertFalse(defeased.hasRateDependentOptions());
-        assertTrue(callable(new ListsNone()).hasRateDependentOptions());
-        assertFalse(builder().build().hasRateDependentOptions());
+        final FixedCouponBond put = bond(new EmbeddedPutOption(100.0, callDates(), false));
+        assertFalse(put.hasRateDependentOptions(OptionConventions.ONLY_OPTIMAL_CALLS));
+        final FixedCouponBond prerefunded = bond(new EmbeddedPrerefunding(year(2), 100.0));
+        assertFalse(prerefunded.hasRateDependentOptions(OptionConventions.ALL_OPTIMAL));
+        assertTrue(bond(new EmbeddedPrerefunding(year(2), 100.0), callAtPar())
+                .hasRateDependentOptions(OptionConventions.ALL_OPTIMAL));
+        final FixedCouponBond defeased = bond(new EmbeddedFullCallOption(100.0, callDates(), true));
+        assertFalse(defeased.hasRateDependentOptions(OptionConventions.ALL_OPTIMAL));
+        assertTrue(callable().hasRateDependentOptions(new ListsNone()));
+        assertFalse(builder().build().hasRateDependentOptions(MARKET.getDefaultOptionConvention()));
+        final NullPointerException e = assertThrows(NullPointerException.class,
+                () -> callable().hasRateDependentOptions(null));
+        assertEquals("convention", e.getMessage());
 
-        assertAll(Stream.of(put, prerefunded, defeased, callable(OptionConventions.ALL_NEVER))
+        assertAll(Stream.of(put, prerefunded, defeased, callable())
                 .map(b -> (Executable) () -> assertTrue(b.hasOptions())));
     }
 
@@ -333,29 +345,29 @@ class RateIndependentOptionsBondTest {
     @DisplayName("each generic analytic values the bond on the curve, with no volatility in the scenario")
     void genericAnalyticsOnTheCurve(final String name, final OptionConvention convention, final double atZero,
             final double atSpread, final double maxLife) {
-        final FixedCouponBond bond = callable(convention);
+        final FixedCouponBond bond = callable();
         final Scenario scenario = curveOnly();
+        final PricingContext context = under(bond, scenario, convention);
         final PriceQuote price = new PriceQuote(atSpread, TRADE, SETTLE, MARKET);
 
-        assertEquals(atZero, bond.presentValue(TRADE, scenario), CURVE_TOLERANCE);
-        assertEquals(atSpread, bond.presentValueFromQuote(oasQuote(), scenario), CURVE_TOLERANCE);
-        assertEquals(atSpread, bond.priceFromQuote(oasQuote(), scenario), CURVE_TOLERANCE);
-        assertEquals(atSpread, bond.priceAnalysisFromQuote(oasQuote(), scenario).getPrice(), CURVE_TOLERANCE);
+        assertEquals(atZero, TestEngines.value(context, bond, Quote.ofOAS(0.0, TRADE, MARKET), Measures.PRESENT_VALUE),
+                CURVE_TOLERANCE);
+        assertEquals(atSpread, TestEngines.value(context, bond, oasQuote(), Measures.PRESENT_VALUE), CURVE_TOLERANCE);
+        assertEquals(atSpread, TestEngines.value(context, bond, oasQuote(), Measures.PRICE), CURVE_TOLERANCE);
 
-        final double yield = bond.yieldFromPrice(price, scenario);
-        assertEquals(yield, bond.yieldFromQuote(oasQuote(), scenario), YIELD_TOLERANCE);
-        assertEquals(yield, bond.yieldAnalysisFromQuote(oasQuote(), scenario).getYield(), YIELD_TOLERANCE);
+        final double yield = TestEngines.value(context, bond, price, Measures.YIELD);
+        assertEquals(yield, TestEngines.value(context, bond, oasQuote(), Measures.YIELD), YIELD_TOLERANCE);
 
-        assertEquals(SPREAD, bond.zSpreadFromPrice(price, scenario), SPREAD_TOLERANCE);
-        assertEquals(SPREAD, bond.zSpreadFromQuote(oasQuote(), scenario), SPREAD_TOLERANCE);
-        assertEquals(SPREAD, bond.zSpreadAnalysisFromQuote(oasQuote(), scenario).getSpread(), SPREAD_TOLERANCE);
+        assertEquals(SPREAD, TestEngines.value(context, bond, price, Measures.Z_SPREAD), SPREAD_TOLERANCE);
+        assertEquals(SPREAD, TestEngines.value(context, bond, oasQuote(), Measures.Z_SPREAD), SPREAD_TOLERANCE);
 
-        assertEquals(SPREAD, bond.oasFromQuote(zSpreadQuote(), scenario), 0.0);
+        assertEquals(SPREAD, TestEngines.value(context, bond, zSpreadQuote(), Measures.OAS), 0.0);
         for (final Quote quote : List.of(oasQuote(), zSpreadQuote())) {
-            final OASAnalysis analysis = bond.oasAnalysisFromQuote(quote, scenario);
-            assertEquals(SPREAD, analysis.getOas(), 0.0);
-            assertEquals(atSpread, analysis.getPrice(), CURVE_TOLERANCE);
-            assertEquals(maxLife, analysis.getMaxLife(), 1e-12);
+            final Analysis analysis = TestEngines.analyze(context, bond, quote, Measures.OAS, Measures.PRICE,
+                    Measures.MAXIMUM_LIFE);
+            assertEquals(SPREAD, analysis.getDouble(Measures.OAS), 0.0);
+            assertEquals(atSpread, analysis.getDouble(Measures.PRICE), CURVE_TOLERANCE);
+            assertEquals(maxLife, analysis.getDouble(Measures.MAXIMUM_LIFE), 1e-12);
         }
     }
 
@@ -366,65 +378,78 @@ class RateIndependentOptionsBondTest {
     @ValueSource(strings = {"2030-01-15", "2030-03-15"})
     @DisplayName("settled on or after the maturity date, the OAS analysis on the curve is zero where the solve refused")
     void noCashflowLeft(final LocalDate settle) {
-        final FixedCouponBond bond = callable(OptionConventions.ALL_NEVER);
+        final FixedCouponBond bond = callable();
         final Scenario scenario = curveOnly();
+        final PricingContext context = under(bond, scenario, OptionConventions.ALL_NEVER);
         final List<Quote> quotes = List.of(
                 new OASQuote(SPREAD, MARKET.getDiscountCurveSymbol(), MARKET.getVolatilitySymbol(), settle, settle,
                         MARKET),
                 new ZSpreadQuote(SPREAD, MARKET.getDiscountCurveSymbol(), settle, settle, MARKET));
         for (final Quote quote : quotes) {
-            final OASAnalysis analysis = bond.oasAnalysisFromQuote(quote, scenario);
-            assertEquals(0.0, analysis.getPresentValue(), 0.0);
-            assertEquals(0.0, analysis.getPrice(), 0.0);
-            assertEquals(0.0, analysis.getMaxLife(), 0.0);
+            final Analysis analysis = TestEngines.analyze(context, bond, quote, Measures.PRESENT_VALUE, Measures.PRICE,
+                    Measures.MAXIMUM_LIFE);
+            assertEquals(0.0, analysis.getDouble(Measures.PRESENT_VALUE), 0.0);
+            assertEquals(0.0, analysis.getDouble(Measures.PRICE), 0.0);
+            assertEquals(0.0, analysis.getDouble(Measures.MAXIMUM_LIFE), 0.0);
         }
     }
 
     @Test
     @DisplayName("a bond whose call is exercised optimally still takes the lattice, and needs the volatility")
     void rateDependentKeepsTheLattice() {
-        final FixedCouponBond bond = callable(OptionConventions.ALL_OPTIMAL);
+        // ALL_OPTIMAL is the market's own convention, so the facade prices by it.
+        assertEquals(OptionConventions.ALL_OPTIMAL, MARKET.getDefaultOptionConvention());
+        final FixedCouponBond bond = callable();
         final Scenario scenario = curveOnly();
         final List<Executable> analytics = List.of(
                 () -> bond.presentValue(TRADE, scenario),
                 () -> bond.presentValueFromQuote(oasQuote(), scenario),
                 () -> bond.priceFromQuote(oasQuote(), scenario),
-                () -> bond.priceAnalysisFromQuote(oasQuote(), scenario),
                 () -> bond.yieldFromQuote(oasQuote(), scenario),
-                () -> bond.yieldAnalysisFromQuote(oasQuote(), scenario),
                 () -> bond.zSpreadFromQuote(oasQuote(), scenario),
-                () -> bond.zSpreadAnalysisFromQuote(oasQuote(), scenario),
                 () -> bond.oasFromQuote(zSpreadQuote(), scenario),
-                () -> bond.oasAnalysisFromQuote(zSpreadQuote(), scenario),
-                () -> bond.oasAnalysisFromQuote(oasQuote(), scenario));
+                () -> bond.analyze(zSpreadQuote(), Set.of(Measures.OAS_DURATION), scenario)
+                        .getDouble(Measures.OAS_DURATION),
+                () -> bond.analyze(oasQuote(), Set.of(Measures.MAXIMUM_LIFE), scenario)
+                        .getDouble(Measures.MAXIMUM_LIFE));
+        // The facade reports the missing volatility as a MeasureException whose cause is the MissingFactorException
+        // (F-001 design section 10).
         assertAll(analytics.stream().map(analytic -> (Executable) () -> {
-            final MissingFactorException e = assertThrows(MissingFactorException.class, analytic);
-            assertEquals(MARKET.getVolatilitySymbol(), e.getFactorKey());
+            final MeasureException e = assertThrows(MeasureException.class, analytic);
+            final MissingFactorException cause = assertInstanceOf(MissingFactorException.class, e.getCause());
+            assertEquals(MARKET.getVolatilitySymbol(), cause.getFactorKey());
         }));
     }
 
     @Test
     @DisplayName("the methods named for OAS value a bond never called on the lattice, as before")
     void methodsNamedForOASKeepTheLattice() {
-        final FixedCouponBond bond = callable(OptionConventions.ALL_NEVER);
+        // The methods named for OAS are LatticeModel.bdt(Scope.ALL) since #74 (F-001 design section 11).
+        final FixedCouponBond bond = callable();
         final Scenario scenario = withVolatility();
-        assertEquals(LATTICE_AT_35, bond.presentValueFromOAS(oasQuote(), scenario), LATTICE_TOLERANCE);
-        assertEquals(LATTICE_AT_35, bond.priceAnalysisFromOAS(oasQuote(), scenario).getPrice(), LATTICE_TOLERANCE);
-        assertEquals(SPREAD, bond.oasFromPrice(new PriceQuote(LATTICE_AT_35, TRADE, SETTLE, MARKET), scenario),
-                SPREAD_TOLERANCE);
+        final PricingContext lattice = TestEngines.onLattice(bond, scenario).toBuilder()
+                .setOptionConvention(OptionConventions.ALL_NEVER).build();
+        final PriceQuote price = new PriceQuote(LATTICE_AT_35, TRADE, SETTLE, MARKET);
+        assertEquals(LATTICE_AT_35, TestEngines.value(lattice, bond, oasQuote(), Measures.PRESENT_VALUE),
+                LATTICE_TOLERANCE);
+        assertEquals(LATTICE_AT_35, TestEngines.value(lattice, bond, oasQuote(), Measures.PRICE), LATTICE_TOLERANCE);
+        assertEquals(SPREAD, TestEngines.value(lattice, bond, price, Measures.OAS), SPREAD_TOLERANCE);
 
-        final Scenario noVolatility = curveOnly();
-        assertThrows(MissingFactorException.class, () -> bond.presentValueFromOAS(oasQuote(), noVolatility));
-        assertThrows(MissingFactorException.class, () -> bond.priceAnalysisFromOAS(oasQuote(), noVolatility));
-        assertThrows(MissingFactorException.class,
-                () -> bond.oasFromPrice(new PriceQuote(LATTICE_AT_35, TRADE, SETTLE, MARKET), noVolatility));
+        final PricingContext noVolatility = lattice.withScenario(curveOnly());
+        for (final Executable analytic : List.<Executable>of(
+                () -> TestEngines.value(noVolatility, bond, oasQuote(), Measures.PRESENT_VALUE),
+                () -> TestEngines.value(noVolatility, bond, oasQuote(), Measures.PRICE),
+                () -> TestEngines.value(noVolatility, bond, price, Measures.OAS))) {
+            assertInstanceOf(MissingFactorException.class, assertThrows(MeasureException.class, analytic).getCause());
+        }
     }
 
     @Test
     @DisplayName("a bond with no options gives a z-spread quote's spread as its OAS analysis, with no volatility")
     void optionFreeZSpreadQuoteAnalysis() {
-        final OASAnalysis analysis = builder().build().oasAnalysisFromQuote(zSpreadQuote(), curveOnly());
-        assertEquals(SPREAD, analysis.getOas(), 0.0);
-        assertEquals(NEVER_CALLED_AT_35, analysis.getPrice(), CURVE_TOLERANCE);
+        final Analysis analysis = builder().build().analyze(zSpreadQuote(), Set.of(Measures.OAS, Measures.PRICE),
+                curveOnly());
+        assertEquals(SPREAD, analysis.getDouble(Measures.OAS), 0.0);
+        assertEquals(NEVER_CALLED_AT_35, analysis.getDouble(Measures.PRICE), CURVE_TOLERANCE);
     }
 }

@@ -6,7 +6,6 @@
 package com.soliscode.quant.option;
 
 import java.util.List;
-import java.util.Optional;
 
 import com.soliscode.common.core.builder.NestedAdder;
 
@@ -59,25 +58,6 @@ public interface WithOptionsBuilder<B extends OptionHostBuilder> {
      * @return the embedded options for the bond.
      */
     List<EmbeddedOption> getOptions();
-
-    /**
-     * Sets the convention used to determine how to handle embedded options during calculation. Some possible
-     * values for the option convention can be found in
-     * {@link OptionConventions OptionConventions}
-     *
-     * @param convention The convention used to determine how to handle embedded options during calculation.
-     * @return An instance of the builder.
-     */
-    B setOptionConvention(OptionConvention convention);
-
-    /**
-     * Gets the option convention used to determine how to handle embedded option during calculations if it has
-     * been set into the builder.
-     *
-     * @return an {@code Optional} containing the option convention if it has been set into the builder
-     *         and {@code Optional.empty()} if it has not.
-     */
-    Optional<OptionConvention> getOptionConvention();
 
     /**
      * Gets this builder instance by its concrete type.

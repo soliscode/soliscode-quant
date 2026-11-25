@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +36,7 @@ import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.rate.FloatingRate;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.schedule.PeriodLength;
@@ -134,12 +136,12 @@ class ZSpreadCurveAndScenarioTest {
         final ZSpreadQuote quote = ZSpreadQuote.builder(bond).setSpread(SPREAD).setTradeDate(TRADE)
                 .setDiscountCurveSymbol(OTHER_CURVE).build();
 
-        assertThat(bond.priceFromZSpread(quote, scenario))
+        assertThat(bond.priceFromQuote(quote, scenario))
                 .isCloseTo(handPrice(OTHER_RATE, SPREAD), within(PRICE_TOLERANCE));
         // zSpreadFromQuote returns a z-spread quote's own value: this documents the contract, and cannot fail
         assertThat(bond.zSpreadFromQuote(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
-        // the analysis prices the quote and solves back, so it tells the curves apart: 3% on the market's, 1% on 6%
-        assertThat(bond.zSpreadAnalysisFromQuote(quote, scenario).getSpread())
+        // the engine's Z_SPREAD of a z-spread quote is the quote's spread, on the quote's own curve (R-02, R-09)
+        assertThat(bond.analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD))
                 .isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
     }
 
@@ -152,11 +154,11 @@ class ZSpreadCurveAndScenarioTest {
                 .setDiscountCurveSymbol(OTHER_CURVE).build();
 
         assertThat(bond.zSpreadFromQuote(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
-        assertThat(bond.zSpreadAnalysisFromQuote(quote, scenario).getSpread())
+        assertThat(bond.analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD))
                 .isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
-        // with no options, the OAS analysis is the z-spread analysis at the quoted spread, on the quote's curve too:
-        // its price is the hand price on the 6% curve, not the market's 4%
-        assertThat(bond.oasAnalysisFromQuote(quote, scenario).getPrice())
+        // with no options, the OAS quote is valued on the curve at the quoted spread, on the quote's curve too
+        // (R-16): its price is the hand price on the 6% curve, not the market's 4%
+        assertThat(bond.priceFromQuote(quote, scenario))
                 .isCloseTo(handPrice(OTHER_RATE, SPREAD), within(PRICE_TOLERANCE));
     }
 
@@ -170,8 +172,8 @@ class ZSpreadCurveAndScenarioTest {
         final Scenario scenario = scenario(bond)
                 .overrideFactor(quote.getMarket().getDiscountCurveSymbol(), flat(OTHER_RATE));
 
-        assertThat(bond.zSpreadFromPrice(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
-        assertThat(bond.zSpreadAnalysisFromPrice(quote, scenario).getSpread())
+        assertThat(bond.zSpreadFromQuote(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
+        assertThat(bond.analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD))
                 .isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
         assertThat(bond.zSpreadFromQuote(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
     }
@@ -202,9 +204,9 @@ class ZSpreadCurveAndScenarioTest {
         final double zSpread = bond.zSpreadFromQuote(quote, scenario);
 
         assertThat(zSpread).isCloseTo(handZSpread(MARKET_RATE, price), within(SPREAD_TOLERANCE));
-        assertThat(bond.zSpreadAnalysisFromQuote(quote, scenario).getSpread())
+        assertThat(bond.analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD))
                 .isCloseTo(handZSpread(MARKET_RATE, price), within(SPREAD_TOLERANCE));
-        assertThat(bond.priceFromZSpread(Quote.ofZSpread(zSpread, TRADE, bond.getMarket()), scenario))
+        assertThat(bond.priceFromQuote(Quote.ofZSpread(zSpread, TRADE, bond.getMarket()), scenario))
                 .isCloseTo(price, within(SOLVED_PRICE_TOLERANCE));
     }
 
@@ -229,7 +231,7 @@ class ZSpreadCurveAndScenarioTest {
     @DisplayName("every quote type's price analysis has the hand price of the quote")
     void everyQuoteGivesAPriceAnalysis(final String name, final Quote quote, final double expectedPrice) {
         final ZeroCouponBond bond = zeroBond();
-        assertThat(bond.priceAnalysisFromQuote(quote, scenario(bond)).getPrice())
+        assertThat(bond.priceFromQuote(quote, scenario(bond)))
                 .isCloseTo(expectedPrice, within(PRICE_TOLERANCE));
     }
 
@@ -255,7 +257,7 @@ class ZSpreadCurveAndScenarioTest {
 
         assertThat(bond.zSpreadFromQuote(quote, scenario))
                 .isCloseTo(handZSpread(OTHER_RATE, price), within(SPREAD_TOLERANCE));
-        assertThat(bond.zSpreadAnalysisFromQuote(quote, scenario).getSpread())
+        assertThat(bond.analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD))
                 .isCloseTo(handZSpread(OTHER_RATE, price), within(SPREAD_TOLERANCE));
     }
 
@@ -266,7 +268,7 @@ class ZSpreadCurveAndScenarioTest {
         private final CashflowSchedule floatingCashflows;
 
         FloatingLastCouponBond(final FixedCouponBond bond) {
-            super(bond, bond.getOptionConvention());
+            super(bond);
             final List<Cashflow> cashflows = new ArrayList<>(bond.getCashflows());
             final FloatingRate rate = new FloatingRate(BENCHMARK_KEY, 1.0, 0.01, InterestRateBases.DEFAULT,
                     Frequency.SEMIANNUAL, Optional.empty(), Optional.empty());
@@ -291,11 +293,11 @@ class ZSpreadCurveAndScenarioTest {
                 .setAnnualRate(0.05)
                 .build());
         final Scenario scenario = scenario(bond);
-        final double price = bond.priceFromZSpread(Quote.ofZSpread(SPREAD, TRADE, bond.getMarket()), scenario);
+        final double price = bond.priceFromQuote(Quote.ofZSpread(SPREAD, TRADE, bond.getMarket()), scenario);
         final PriceQuote quote = Quote.ofPrice(price, TRADE, bond.getMarket());
 
-        assertThat(bond.zSpreadFromPrice(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
-        assertThat(bond.zSpreadAnalysisFromPrice(quote, scenario).getSpread())
+        assertThat(bond.zSpreadFromQuote(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
+        assertThat(bond.analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD))
                 .isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
     }
 }

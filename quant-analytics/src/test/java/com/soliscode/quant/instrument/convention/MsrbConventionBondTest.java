@@ -7,6 +7,7 @@ package com.soliscode.quant.instrument.convention;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,9 @@ import com.soliscode.quant.market.us.MsrbRounding;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -30,6 +34,7 @@ import com.soliscode.quant.time.daycount.DayCounts;
 
 import static com.soliscode.quant.math.solver.SolverFailures.notBracketing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /// MSRB Rule G-33 and its interpretations (F-006 requirements R-13 to R-20) through municipal bonds built in the
@@ -68,9 +73,9 @@ class MsrbConventionBondTest {
 
     private static void assertPriceAndYield(final FixedCouponBond bond, final LocalDate settle, final double yield,
             final double expectedPrice) {
-        assertEquals(expectedPrice, bond.priceFromYield(yieldQuote(yield, settle), Scenario.empty()),
+        assertEquals(expectedPrice, bond.priceFromQuote(yieldQuote(yield, settle), Scenario.empty()),
             PRICE_TOLERANCE);
-        assertEquals(yield, bond.yieldFromPrice(priceQuote(expectedPrice, settle), Scenario.empty()),
+        assertEquals(yield, bond.yieldFromQuote(priceQuote(expectedPrice, settle), Scenario.empty()),
             YIELD_TOLERANCE);
     }
 
@@ -190,7 +195,7 @@ class MsrbConventionBondTest {
             .setAnnualRate(0.04)
             .setOfferingYield(0.04)
             .build();
-        assertEquals(0.04599947386222707, bond.yieldFromPrice(priceQuote(99.5, LocalDate.of(2026, 3, 20)),
+        assertEquals(0.04599947386222707, bond.yieldFromQuote(priceQuote(99.5, LocalDate.of(2026, 3, 20)),
             Scenario.empty()), YIELD_TOLERANCE);
     }
 
@@ -208,13 +213,13 @@ class MsrbConventionBondTest {
             .setOfferingYield(0.04)
             .build();
         final LocalDate settle = LocalDate.of(2027, 8, 20);
-        assertEquals(73.48044396701568, zero.priceFromYield(yieldQuote(0.04, settle), Scenario.empty()),
+        assertEquals(73.48044396701568, zero.priceFromQuote(yieldQuote(0.04, settle), Scenario.empty()),
             PRICE_TOLERANCE);
-        assertEquals(0.04, zero.yieldFromPrice(priceQuote(73.48044396701568, settle), Scenario.empty()),
+        assertEquals(0.04, zero.yieldFromQuote(priceQuote(73.48044396701568, settle), Scenario.empty()),
             YIELD_TOLERANCE);
         // In the final half-year, 1 December 2034 to 1 June 2035, simple interest as a coupon bond's final period:
         // settled 10 February 2035, A = 69, P = 100/(1 + (111/180)(0.02)) = 98.78169245966414.
-        assertEquals(98.78169245966414, zero.priceFromYield(yieldQuote(0.04, LocalDate.of(2035, 2, 10)),
+        assertEquals(98.78169245966414, zero.priceFromQuote(yieldQuote(0.04, LocalDate.of(2035, 2, 10)),
             Scenario.empty()), PRICE_TOLERANCE);
     }
 
@@ -230,11 +235,14 @@ class MsrbConventionBondTest {
             .setOfferingYield(0.04)
             .build();
         final PriceQuote quote = priceQuote(73.48044396701568, LocalDate.of(2027, 8, 20));
-        notBracketing(assertThrows(SolverException.class,
-            () -> zero.yieldFromPrice(quote, Scenario.empty(), new SolverConfig(1e-12, 200, 0.0, 0.01))));
+        // The facade's engine reports the refusal as a MeasureException whose cause is the solver's (F-001 R-31).
+        final MeasureException refused = assertThrows(MeasureException.class, () -> TestEngines.value(
+            TestEngines.withYieldSolver(zero, Scenario.empty(), new SolverConfig(1e-12, 200, 0.0, 0.01)), zero, quote,
+            Measures.YIELD));
+        notBracketing(assertInstanceOf(SolverException.class, refused.getCause()));
         // Within bounds that hold it, the yield is the closed form's.
-        assertEquals(0.04, zero.yieldFromPrice(quote, Scenario.empty(), new SolverConfig(1e-12, 200, 0.0, 0.05)),
-            YIELD_TOLERANCE);
+        assertEquals(0.04, TestEngines.value(TestEngines.withYieldSolver(zero, Scenario.empty(),
+            new SolverConfig(1e-12, 200, 0.0, 0.05)), zero, quote, Measures.YIELD), YIELD_TOLERANCE);
     }
 
     @Test
@@ -255,10 +263,11 @@ class MsrbConventionBondTest {
             .setOfferingYield(0.035)
             .build();
         final LocalDate settle = LocalDate.of(2026, 3, 20);
-        assertEquals(98.00694444444444, note.priceFromYield(yieldQuote(0.035, settle, discount), Scenario.empty()),
+        assertEquals(98.00694444444444, note.priceFromQuote(yieldQuote(0.035, settle, discount), Scenario.empty()),
             PRICE_TOLERANCE);
-        assertEquals(0.03766909987792421, note.yieldFromPrice(priceQuote(97.9, settle), returnOnInvestment,
-            Scenario.empty()), YIELD_TOLERANCE);
+        assertEquals(0.03766909987792421, note.analyze(priceQuote(97.9, settle),
+            Set.of(Measures.yield(returnOnInvestment)), Scenario.empty()).getDouble(Measures.yield(returnOnInvestment)),
+            YIELD_TOLERANCE);
     }
 
     @Test
@@ -270,11 +279,11 @@ class MsrbConventionBondTest {
         // formula, is 4.5000371883665%, truncated to four places 4.5000 and rounded to three 4.500 ((ii)(C)).
         final FixedCouponBond bond = monthEnd();
         final LocalDate settle = LocalDate.of(2026, 11, 15);
-        final double price = bond.priceFromYield(yieldQuote(0.045, settle), Scenario.empty());
+        final double price = bond.priceFromQuote(yieldQuote(0.045, settle), Scenario.empty());
         assertEquals(new BigDecimal("101.729"), MsrbRounding.price(BigDecimal.valueOf(price)));
         assertEquals(new BigDecimal("1.04"),
             MsrbRounding.accruedInterest(BigDecimal.valueOf(bond.accruedInterest(settle, Scenario.empty()))));
-        final double yield = bond.yieldFromPrice(priceQuote(101.729, settle), Scenario.empty());
+        final double yield = bond.yieldFromQuote(priceQuote(101.729, settle), Scenario.empty());
         assertEquals(0.04500037188366468, yield, YIELD_TOLERANCE);
         assertEquals(new BigDecimal("4.500"), MsrbRounding.yieldPercent(BigDecimal.valueOf(yield * 100)));
     }

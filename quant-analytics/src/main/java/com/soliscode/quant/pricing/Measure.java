@@ -69,6 +69,8 @@ public sealed interface Measure<T> permits Measure.ValueMeasure, Measure.DateMea
         public enum ValueKind {
             /// [Measures#PRICE].
             PRICE,
+            /// [Measures#PRICE_TO_WORST].
+            PRICE_TO_WORST,
             /// [Measures#PRESENT_VALUE].
             PRESENT_VALUE,
             /// [Measures#ACCRUED].

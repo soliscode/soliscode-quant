@@ -14,7 +14,10 @@ import org.junit.jupiter.api.Test;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
@@ -29,6 +32,12 @@ import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.LatticeModel;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -192,10 +201,18 @@ class OASLatticeWalkTest {
                 .setDefaultStrategy(ExerciseStrategy.NEVER)
                 .setPartialCallStrategy(ExerciseStrategy.OPTIMAL_FULL)
                 .build();
-        final OASAnalysis analysis = CashflowOASCalculations.priceAnalysisFromOAS(bullet(), SETTLE, SETTLE, 0.0,
-                flat(0.02), new ConstantFactorPath<>(0.0), options, allOfIt, Scenario.empty(),
-                PriceConvention.DIRTY_PRICE);
-        assertEquals(314.0 / 360.0, analysis.getMaxLife(), 1e-12);
-        assertEquals(314.0 / 360.0, analysis.getAverageLife(), 1e-12);
+        // The lives on the lattice are the engine's measures (F-001 requirements R-24, design section 22.4), on the
+        // same cash flows, lattice and walk as `calc`'s OAS analysis gave them until #74.
+        final BondMarket market = Markets.DEFAULT_BOND_MARKET;
+        final CashflowInstrument instrument = CashflowInstrument.builder(bullet(), market, PERIODIC,
+                PriceConvention.DIRTY_PRICE).setOptions(options).build();
+        final Scenario scenario = Scenario.empty().overrideFactor(market.getDiscountCurveSymbol(), flat(0.02))
+                .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.0));
+        final Analysis analysis = PricingEngine.of(PricingContext.builder(scenario)
+                        .setModel(LatticeModel.bdt(LatticeModel.Scope.ALL)).setOptionConvention(allOfIt).build())
+                .analyze(instrument, new OASQuote(0.0, market.getDiscountCurveSymbol(), market.getVolatilitySymbol(),
+                        SETTLE, SETTLE, market), Measures.MAXIMUM_LIFE, Measures.AVERAGE_LIFE);
+        assertEquals(314.0 / 360.0, analysis.getDouble(Measures.MAXIMUM_LIFE), 1e-12);
+        assertEquals(314.0 / 360.0, analysis.getDouble(Measures.AVERAGE_LIFE), 1e-12);
     }
 }

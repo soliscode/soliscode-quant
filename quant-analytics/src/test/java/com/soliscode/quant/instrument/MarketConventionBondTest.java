@@ -6,6 +6,7 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,9 @@ import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -98,7 +102,7 @@ class MarketConventionBondTest {
         // - 2 * 97/184 = 98.72054925855186 (Python decimal).
         final LocalDate settle = LocalDate.of(2027, 8, 20);
         assertEquals(98.72054925855186,
-            note.priceFromYield(yieldQuote(0.045, settle, note.getMarket()), Scenario.empty()), PRICE_TOLERANCE);
+            note.priceFromQuote(yieldQuote(0.045, settle, note.getMarket()), Scenario.empty()), PRICE_TOLERANCE);
         // Accrued interest by the coupon-period measure, (A/E)(R/M) = 97/184 * 2 = 1.0543478260869565.
         assertEquals(1.0543478260869565, note.accruedInterest(settle, Scenario.empty()), PRICE_TOLERANCE);
 
@@ -106,7 +110,7 @@ class MarketConventionBondTest {
         // P = 102 / (1 + (125/181) * 0.0225) - 2 * 56/181 = 99.82052182799476.
         final LocalDate finalSettle = LocalDate.of(2030, 1, 10);
         assertEquals(99.82052182799476,
-            note.priceFromYield(yieldQuote(0.045, finalSettle, note.getMarket()), Scenario.empty()),
+            note.priceFromQuote(yieldQuote(0.045, finalSettle, note.getMarket()), Scenario.empty()),
             PRICE_TOLERANCE);
     }
 
@@ -218,7 +222,7 @@ class MarketConventionBondTest {
             CompoundingMethod.SIMPLE, Frequency.SEMIANNUAL), bond.getYieldBasis());
         // G-33(b)(i)(A), settlement 20 March 2026: DIR = 360 and A = 30 * 2 + (20 - 15) = 65 by 30/360, B = 360.
         // P = (100 + 360/360 * 4) / (1 + (295/360) * 0.045) - (65/360) * 4 = 99.57916415511352.
-        assertEquals(99.57916415511352, bond.priceFromYield(
+        assertEquals(99.57916415511352, bond.priceFromQuote(
             yieldQuote(0.045, LocalDate.of(2026, 3, 20), bond.getMarket()), Scenario.empty()), PRICE_TOLERANCE);
     }
 
@@ -239,11 +243,11 @@ class MarketConventionBondTest {
         // At issue, r = 182: P = 95.934567 gives i = 4.065433/95.934567 * 365/182 = 0.0849871302797045.
         final LocalDate issue = LocalDate.of(1982, 12, 30);
         assertEquals(0.0849871302797045,
-            bill.yieldFromPrice(priceQuote(95.934567, issue, bill.getMarket()), Scenario.empty()), YIELD_TOLERANCE);
+            bill.yieldFromQuote(priceQuote(95.934567, issue, bill.getMarket()), Scenario.empty()), YIELD_TOLERANCE);
         // On 30 March 1983, r = 92, the same y: P = 98 gives i = 2/98 * 365/92 = 0.0809671694764862.
         final LocalDate later = LocalDate.of(1983, 3, 30);
         assertEquals(0.0809671694764862,
-            bill.yieldFromPrice(priceQuote(98.0, later, bill.getMarket()), Scenario.empty()), YIELD_TOLERANCE);
+            bill.yieldFromQuote(priceQuote(98.0, later, bill.getMarket()), Scenario.empty()), YIELD_TOLERANCE);
     }
 
     @Test
@@ -266,11 +270,11 @@ class MarketConventionBondTest {
 
         // SSCM with a zero coupon, settlement 20 August 2025: A = 97, E = 184 actual days in the quasi-coupon period
         // 15 May to 15 November 2025, 10 periods to go. P = 100 / 1.02^(9 + 87/184) = 82.89571247357816.
-        assertEquals(82.89571247357816, zero.priceFromYield(
+        assertEquals(82.89571247357816, zero.priceFromQuote(
             yieldQuote(0.04, LocalDate.of(2025, 8, 20), zero.getMarket()), Scenario.empty()), PRICE_TOLERANCE);
         // In the final quasi-coupon period, 15 November 2029 to 15 May 2030, simple interest: settlement
         // 10 January 2030, A = 56, E = 181. P = 100 / (1 + (125/181) * 0.02) = 98.63760217983651.
-        assertEquals(98.63760217983651, zero.priceFromYield(
+        assertEquals(98.63760217983651, zero.priceFromQuote(
             yieldQuote(0.04, LocalDate.of(2030, 1, 10), zero.getMarket()), Scenario.empty()), PRICE_TOLERANCE);
     }
 
@@ -287,8 +291,8 @@ class MarketConventionBondTest {
             .build();
         // Appendix B VI.C's example: the 26-week bill issued 30 December 1982, due 30 June 1983, at 95.934567 has
         // d = .080415158 (printed to nine places).
-        assertEquals(0.080415158, bill.yieldFromPrice(
-            priceQuote(95.934567, LocalDate.of(1982, 12, 30), bill.getMarket()), discount, Scenario.empty()), 5e-10);
+        assertEquals(0.080415158, bill.analyze(priceQuote(95.934567, LocalDate.of(1982, 12, 30), bill.getMarket()),
+            Set.of(Measures.yield(discount)), Scenario.empty()).getDouble(Measures.yield(discount)), 5e-10);
 
         // Appendix B VI.A's example: the bill issued 24 November 1989, due 22 February 1990, at a discount rate of
         // 7.610%, r = 90: P = 100(1 - .0761 * 90/360) = 98.097500 (printed to six places).
@@ -307,7 +311,7 @@ class MarketConventionBondTest {
             .setBasis(discount)
             .build();
         assertThat(quote.getBasis()).contains(discount);
-        assertEquals(98.0975, vi.priceFromYield(quote, Scenario.empty()), 5e-7);
+        assertEquals(98.0975, vi.priceFromQuote(quote, Scenario.empty()), 5e-7);
     }
 
     @Test
@@ -317,14 +321,15 @@ class MarketConventionBondTest {
         final LocalDate settle = LocalDate.of(2027, 8, 20);
         // The price of the R-01 test at 4.5%.
         final PriceQuote quote = priceQuote(98.72054925855186, settle, note.getMarket());
-        assertEquals(0.045, note.yieldFromPrice(quote, Scenario.empty()), YIELD_TOLERANCE);
+        assertEquals(0.045, note.yieldFromQuote(quote, Scenario.empty()), YIELD_TOLERANCE);
 
         // A caller's bounds of 0% to 1% hold no yield that gives the price.
         final SolverConfig narrow = new SolverConfig(1e-12, 200, 0.0, 0.01);
-        assertThatThrownBy(() -> note.yieldFromPrice(quote, Scenario.empty(), narrow))
-            .satisfies(SolverFailures::notBracketing);
-        assertThatThrownBy(() -> note.yieldAnalysisFromPrice(quote, Scenario.empty(), narrow))
-            .satisfies(SolverFailures::notBracketing);
+        // The engine reports the solver's failure as a MeasureException with it as its cause.
+        assertThatThrownBy(() -> TestEngines.value(TestEngines.withYieldSolver(note, Scenario.empty(), narrow), note,
+            quote, Measures.YIELD))
+            .isInstanceOf(MeasureException.class)
+            .satisfies(e -> SolverFailures.notBracketing(e.getCause()));
 
         // A market whose convention has those bounds refuses it too.
         final BondMarket narrowMarket = CustomBondMarket.builder(Markets.US_TREASURY_BOND_MARKET)
@@ -333,10 +338,13 @@ class MarketConventionBondTest {
                 .build())
             .build();
         final FixedCouponBond narrowNote = FixedCouponBond.builder(note).setMarket(narrowMarket).build();
-        assertThatThrownBy(() -> narrowNote.yieldFromPrice(priceQuote(98.72054925855186, settle, narrowMarket),
-            Scenario.empty())).satisfies(SolverFailures::notBracketing);
+        assertThatThrownBy(() -> narrowNote.yieldFromQuote(priceQuote(98.72054925855186, settle, narrowMarket),
+            Scenario.empty()))
+            .isInstanceOf(MeasureException.class)
+            .satisfies(e -> SolverFailures.notBracketing(e.getCause()));
         // The caller's configuration in place of the market's finds it.
-        assertEquals(0.045, narrowNote.yieldFromPrice(priceQuote(98.72054925855186, settle, narrowMarket),
-            Scenario.empty(), new SolverConfig(1e-12, 200, -0.5, 1.0)), YIELD_TOLERANCE);
+        assertEquals(0.045, TestEngines.value(TestEngines.withYieldSolver(narrowNote, Scenario.empty(),
+            new SolverConfig(1e-12, 200, -0.5, 1.0)), narrowNote, priceQuote(98.72054925855186, settle, narrowMarket),
+            Measures.YIELD), YIELD_TOLERANCE);
     }
 }

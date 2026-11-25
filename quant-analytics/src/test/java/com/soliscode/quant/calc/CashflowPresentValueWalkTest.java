@@ -18,7 +18,9 @@ import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
 import com.soliscode.quant.instrument.InterestAtMaturityBond;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
@@ -30,6 +32,12 @@ import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
+import com.soliscode.quant.pricing.TimeMeasure;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -248,10 +256,23 @@ class CashflowPresentValueWalkTest {
         // 2026; at 6% the continuation, 100 * 1.03^(-2*360/360) = 94.26, exceeds 93 there: 93 * 1.03^(-2*314/360).
         final EmbeddedOption bermudan = new EmbeddedFullCallOption(93.0,
                 new BermudanOptionStyle(List.of(LocalDate.of(2024, 7, 15), C2), 0), false);
-        final YieldAnalysis analysis = DiscountBondYieldCalculations.priceFromYieldAnalysis(C4, 100.0, 0.06,
-                PERIODIC, SETTLE, SETTLE, List.of(), List.of(bermudan), OptionConventions.ALL_OPTIMAL);
-        assertEquals(88.32611392247402627333399881183273486207, analysis.getPrice(), TOLERANCE);
-        assertEquals(C2, analysis.getPriceToDate());
+        // The price by `calc`'s discount-bond walk, and the date it prices to by the engine on the same cash flows,
+        // a zero of 100 at C4 under the discount-bond time measure (F-001 design section 22.4).
+        assertEquals(88.32611392247402627333399881183273486207, DiscountBondYieldCalculations.priceFromYield(C4,
+                100.0, 0.06, PERIODIC, SETTLE, SETTLE, List.of(), List.of(bermudan), OptionConventions.ALL_OPTIMAL),
+                TOLERANCE);
+        final BondMarket market = Markets.DEFAULT_BOND_MARKET;
+        final CashflowInstrument zero = CashflowInstrument.builder(CashflowSchedule.of(List.of(
+                new FullPrincipalPayment(C4)), 100.0), market, PERIODIC, PriceConvention.DIRTY_PRICE)
+                .setOptions(List.of(bermudan)).setDiscountTo(Cashflow::getDate)
+                .setTimeMeasure(TimeMeasure.discountBond(List.of(),
+                        market.getMarketConvention().getZeroCouponConvention()))
+                .build();
+        final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty())
+                        .setOptionConvention(OptionConventions.ALL_OPTIMAL).build())
+                .analyze(zero, new YieldQuote(0.06, SETTLE, SETTLE, market), Measures.PRICE, Measures.REDEMPTION_DATE);
+        assertEquals(88.32611392247402627333399881183273486207, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(C2, analysis.get(Measures.REDEMPTION_DATE));
     }
 
     @Test
@@ -290,13 +311,13 @@ class CashflowPresentValueWalkTest {
                 .setOfferingYield(0.05)
                 .build();
         final YieldQuote quote = new YieldQuote(0.05, settle, settle, bond.getMarket());
-        assertEquals(99.37337978571963737169401363602307634679, bond.priceFromYield(quote, Scenario.empty()),
+        assertEquals(99.37337978571963737169401363602307634679, bond.priceFromQuote(quote, Scenario.empty()),
                 TOLERANCE);
         assertEquals(1.611111111111111111111111111111111111111, bond.accruedInterest(settle, Scenario.empty()),
                 TOLERANCE);
         // The yield of that price is 5% back, within the default solver configuration's accuracy of 1e-5.
         final PriceQuote priceQuote = new PriceQuote(99.37337978571963737169401363602307634679, settle, settle,
                 bond.getMarket());
-        assertEquals(0.05, bond.yieldFromPrice(priceQuote, Scenario.empty()), 1e-5);
+        assertEquals(0.05, bond.yieldFromQuote(priceQuote, Scenario.empty()), 1e-5);
     }
 }

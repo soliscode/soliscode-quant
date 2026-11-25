@@ -6,11 +6,11 @@
 package com.soliscode.quant.instrument.convention;
 
 import java.time.LocalDate;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.instrument.ZeroCouponBond;
 import com.soliscode.quant.market.BondMarket;
@@ -19,6 +19,10 @@ import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.TestEngines;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -65,9 +69,9 @@ class StreetConventionBondTest {
     /// Asserts the price at a yield and the yield back from that price (R-08).
     private static void assertPriceAndYield(final FixedCouponBond bond, final LocalDate settle, final double yield,
             final double expectedPrice) {
-        final double price = bond.priceFromYield(yieldQuote(yield, settle, bond.getMarket()), Scenario.empty());
+        final double price = bond.priceFromQuote(yieldQuote(yield, settle, bond.getMarket()), Scenario.empty());
         assertEquals(expectedPrice, price, PRICE_TOLERANCE);
-        assertEquals(yield, bond.yieldFromPrice(priceQuote(expectedPrice, settle, bond.getMarket()),
+        assertEquals(yield, bond.yieldFromQuote(priceQuote(expectedPrice, settle, bond.getMarket()),
             Scenario.empty()), YIELD_TOLERANCE);
     }
 
@@ -208,10 +212,10 @@ class StreetConventionBondTest {
     @DisplayName("R-06: a call between coupon dates ends an odd last period and pays the coupon accrued to it")
     void callBetweenCouponDates() {
         // A 4% note, 15 May 2025 to 15 May 2030, callable at 100 on 15 August 2028, priced to the lower of call and
-        // maturity (ONLY_OPTIMAL_CALLS). At 2% the call is the lower. The call pays 100 plus 2 * 92/184 = 1 accrued
+        // maturity (ONLY_OPTIMAL_CALLS, set in the pricing context: the Treasury market's own convention never calls,
+        // F-001 R-07). At 2% the call is the lower. The call pays 100 plus 2 * 92/184 = 1 accrued
         // from 15 May 2028 (92 of the 184 days to 15 November 2028).
         final FixedCouponBond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2030, 5, 15), 0.04)
-            .setOptionConvention(OptionConventions.ONLY_OPTIMAL_CALLS)
             .addFullCallOption()
                 .setPrice(100.0)
                 .setEuropeanOptionStyle()
@@ -220,26 +224,29 @@ class StreetConventionBondTest {
                     .done()
                 .done()
             .build();
+        final PricingContext toLower = TestEngines.withConvention(note, Scenario.empty(),
+            OptionConventions.ONLY_OPTIMAL_CALLS);
 
         // Settled 20 August 2027 (A = 97, E = 184): to the call, P = 2 v^(87/184) + 2 v^(1 + 87/184) + 101 v^(1 +
         // 87/184 + 92/184) - 2 * 97/184 = 101.94384407525397; to maturity, sum_{k=0..5} 2 v^(87/184 + k) +
         // 100 v^(5 + 87/184) - 2 * 97/184 = 105.2975426977854.
         final LocalDate settle = LocalDate.of(2027, 8, 20);
-        final YieldAnalysis toCall = note.priceAnalysisFromYield(yieldQuote(0.02, settle, TREASURY), Scenario.empty());
-        assertEquals(101.94384407525397, toCall.getPrice(), PRICE_TOLERANCE);
-        assertEquals(LocalDate.of(2028, 8, 15), toCall.getPriceToDate());
-        assertEquals(0.02, note.yieldFromPrice(priceQuote(101.94384407525397, settle, TREASURY), Scenario.empty()),
-            YIELD_TOLERANCE);
+        final Analysis toCall = TestEngines.analyze(toLower, note, yieldQuote(0.02, settle, TREASURY),
+            Measures.PRICE, Measures.REDEMPTION_DATE);
+        assertEquals(101.94384407525397, toCall.getDouble(Measures.PRICE), PRICE_TOLERANCE);
+        assertEquals(LocalDate.of(2028, 8, 15), toCall.get(Measures.REDEMPTION_DATE));
+        assertEquals(0.02, TestEngines.value(toLower, note, priceQuote(101.94384407525397, settle, TREASURY),
+            Measures.YIELD), YIELD_TOLERANCE);
 
         // Settled 1 June 2028 in the call's period, A = 17: simple interest to the call (R-05 applied by R-06),
         // P = 101/(1 + (75/184)(0.01)) - 2 * 17/184 = 100.40520385950462, against 103.81274643858278 to maturity.
         final LocalDate june = LocalDate.of(2028, 6, 1);
-        final YieldAnalysis inPeriod = note.priceAnalysisFromYield(yieldQuote(0.02, june, TREASURY),
-            Scenario.empty());
-        assertEquals(100.40520385950462, inPeriod.getPrice(), PRICE_TOLERANCE);
-        assertEquals(LocalDate.of(2028, 8, 15), inPeriod.getPriceToDate());
-        assertEquals(103.81274643858278, note.withOptionConvention(OptionConventions.ALL_NEVER)
-            .priceFromYield(yieldQuote(0.02, june, TREASURY), Scenario.empty()), PRICE_TOLERANCE);
+        final Analysis inPeriod = TestEngines.analyze(toLower, note, yieldQuote(0.02, june, TREASURY), Measures.PRICE,
+            Measures.REDEMPTION_DATE);
+        assertEquals(100.40520385950462, inPeriod.getDouble(Measures.PRICE), PRICE_TOLERANCE);
+        assertEquals(LocalDate.of(2028, 8, 15), inPeriod.get(Measures.REDEMPTION_DATE));
+        assertEquals(103.81274643858278, TestEngines.value(TestEngines.withConvention(note, Scenario.empty(),
+            OptionConventions.ALL_NEVER), note, yieldQuote(0.02, june, TREASURY), Measures.PRICE), PRICE_TOLERANCE);
     }
 
     @Test
@@ -275,10 +282,10 @@ class StreetConventionBondTest {
         // seller's, and the day after: the buyer receives nothing, so the value and the redemption price are zero
         // (PVAnalysis#getRedemptionPrice: "zero when there is no redemption: ... none left").
         for (final LocalDate settle : new LocalDate[] {LocalDate.of(2030, 3, 15), LocalDate.of(2030, 3, 16)}) {
-            final YieldAnalysis analysis = corporate().priceAnalysisFromYield(yieldQuote(0.055, settle, CORPORATE),
-                Scenario.empty());
-            assertEquals(0.0, analysis.getPresentValue(), PRICE_TOLERANCE);
-            assertEquals(0.0, analysis.getRedemptionPrice(), PRICE_TOLERANCE);
+            final Analysis analysis = corporate().analyze(yieldQuote(0.055, settle, CORPORATE),
+                Set.of(Measures.PRESENT_VALUE, Measures.REDEMPTION_PRICE), Scenario.empty());
+            assertEquals(0.0, analysis.getDouble(Measures.PRESENT_VALUE), PRICE_TOLERANCE);
+            assertEquals(0.0, analysis.getDouble(Measures.REDEMPTION_PRICE), PRICE_TOLERANCE);
         }
     }
 
@@ -301,7 +308,6 @@ class StreetConventionBondTest {
         // and to the call P = 101/(1 + (92/184)(0.01)) = 100.49751243781095, against sum_{K=1..4} 2 v^K + 100 v^4 =
         // 103.90196555171837 to maturity at 2%.
         final FixedCouponBond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2030, 5, 15), 0.04)
-            .setOptionConvention(OptionConventions.ONLY_OPTIMAL_CALLS)
             .addFullCallOption()
                 .setPrice(100.0)
                 .setEuropeanOptionStyle()
@@ -311,11 +317,13 @@ class StreetConventionBondTest {
                 .done()
             .build();
         final LocalDate settle = LocalDate.of(2028, 5, 15);
-        final YieldAnalysis toCall = note.priceAnalysisFromYield(yieldQuote(0.02, settle, TREASURY), Scenario.empty());
-        assertEquals(100.49751243781095, toCall.getPrice(), PRICE_TOLERANCE);
-        assertEquals(LocalDate.of(2028, 8, 15), toCall.getPriceToDate());
-        assertEquals(103.90196555171837, note.withOptionConvention(OptionConventions.ALL_NEVER)
-            .priceFromYield(yieldQuote(0.02, settle, TREASURY), Scenario.empty()), PRICE_TOLERANCE);
+        final Analysis toCall = TestEngines.analyze(TestEngines.withConvention(note, Scenario.empty(),
+            OptionConventions.ONLY_OPTIMAL_CALLS), note, yieldQuote(0.02, settle, TREASURY), Measures.PRICE,
+            Measures.REDEMPTION_DATE);
+        assertEquals(100.49751243781095, toCall.getDouble(Measures.PRICE), PRICE_TOLERANCE);
+        assertEquals(LocalDate.of(2028, 8, 15), toCall.get(Measures.REDEMPTION_DATE));
+        assertEquals(103.90196555171837, TestEngines.value(TestEngines.withConvention(note, Scenario.empty(),
+            OptionConventions.ALL_NEVER), note, yieldQuote(0.02, settle, TREASURY), Measures.PRICE), PRICE_TOLERANCE);
     }
 
     @Test
@@ -340,12 +348,12 @@ class StreetConventionBondTest {
                 .done()
             .build();
         final LocalDate settle = LocalDate.of(2028, 3, 15);
-        final YieldAnalysis analysis = zero.priceAnalysisFromYield(yieldQuote(0.05, settle, CORPORATE),
-            Scenario.empty());
-        assertEquals(88.16326530612245, analysis.getPrice(), PRICE_TOLERANCE);
-        assertEquals(LocalDate.of(2028, 8, 15), analysis.getPriceToDate());
-        assertEquals(90.59506447997548, zero.withOptionConvention(OptionConventions.ALL_NEVER)
-            .priceFromYield(yieldQuote(0.05, settle, CORPORATE), Scenario.empty()), PRICE_TOLERANCE);
+        final Analysis analysis = zero.analyze(yieldQuote(0.05, settle, CORPORATE),
+            Set.of(Measures.PRICE, Measures.REDEMPTION_DATE), Scenario.empty());
+        assertEquals(88.16326530612245, analysis.getDouble(Measures.PRICE), PRICE_TOLERANCE);
+        assertEquals(LocalDate.of(2028, 8, 15), analysis.get(Measures.REDEMPTION_DATE));
+        assertEquals(90.59506447997548, TestEngines.value(TestEngines.withConvention(zero, Scenario.empty(),
+            OptionConventions.ALL_NEVER), zero, yieldQuote(0.05, settle, CORPORATE), Measures.PRICE), PRICE_TOLERANCE);
     }
 
     @Test
@@ -378,16 +386,17 @@ class StreetConventionBondTest {
 
     private static void assertDerivatives(final FixedCouponBond bond, final LocalDate settle, final double yield) {
         final BondMarket market = bond.getMarket();
-        final YieldAnalysis analysis = bond.priceAnalysisFromYield(yieldQuote(yield, settle, market),
-            Scenario.empty());
+        // The raw dP/dy and d2P/dy2, -PV x duration and PV x convexity (F-001 R-17).
+        final Analysis analysis = bond.analyze(yieldQuote(yield, settle, market), Set.of(Measures.PRICE,
+            Measures.PRESENT_VALUE, Measures.MODIFIED_DURATION, Measures.MODIFIED_CONVEXITY), Scenario.empty());
         final double h1 = 1e-5;
-        final double slope = (bond.priceFromYield(yieldQuote(yield + h1, settle, market), Scenario.empty())
-            - bond.priceFromYield(yieldQuote(yield - h1, settle, market), Scenario.empty())) / (2 * h1);
-        assertEquals(slope, analysis.getDuration(), 1e-6);
+        final double slope = (bond.priceFromQuote(yieldQuote(yield + h1, settle, market), Scenario.empty())
+            - bond.priceFromQuote(yieldQuote(yield - h1, settle, market), Scenario.empty())) / (2 * h1);
+        assertEquals(slope, TestEngines.rawDuration(analysis, Measures.MODIFIED_DURATION), 1e-6);
         final double h2 = 1e-4;
-        final double curvature = (bond.priceFromYield(yieldQuote(yield + h2, settle, market), Scenario.empty())
-            - 2 * analysis.getPrice()
-            + bond.priceFromYield(yieldQuote(yield - h2, settle, market), Scenario.empty())) / (h2 * h2);
-        assertEquals(curvature, analysis.getConvexity(), 1e-3);
+        final double curvature = (bond.priceFromQuote(yieldQuote(yield + h2, settle, market), Scenario.empty())
+            - 2 * analysis.getDouble(Measures.PRICE)
+            + bond.priceFromQuote(yieldQuote(yield - h2, settle, market), Scenario.empty())) / (h2 * h2);
+        assertEquals(curvature, TestEngines.rawConvexity(analysis, Measures.MODIFIED_CONVEXITY), 1e-3);
     }
 }

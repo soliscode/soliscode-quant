@@ -8,6 +8,7 @@ package com.soliscode.quant.instrument;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
@@ -21,6 +22,9 @@ import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -29,7 +33,8 @@ import com.soliscode.quant.time.daycount.DayCounts;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// A bond's yield, z-spread and OAS from a price are refused when no cash flow remains after the settlement date
-/// (#54), through every method of [Bond] that solves for one from a price, and the quote switches that take a price.
+/// (#54), through the facade's methods and the engine's measures that solve for one from a price (since #74 the bond's
+/// other methods are the engine's measures, F-001 design section 22.6).
 /// A cash flow scheduled on the settlement date is the seller's (F-006 design section 2), so a settlement on maturity
 /// leaves none, as one after it does. Until #54 each gave 0, a yield or spread a caller could not tell from a real
 /// one. The bonds are a 5% semiannual coupon bond, a 4% interest-at-maturity note and a zero-coupon bond, each
@@ -88,32 +93,31 @@ class NoCashflowRemainingBondTest {
         final PriceQuote q = new PriceQuote(100.0, settle.minusDays(1), settle, bond.getMarket());
         return Map.ofEntries(
                 call("yieldFromQuote", () -> bond.yieldFromQuote(q, s)),
-                call("yieldAnalysisFromQuote", () -> bond.yieldAnalysisFromQuote(q, s)),
-                call("yieldFromPrice", () -> bond.yieldFromPrice(q, s)),
-                call("yieldAnalysisFromPrice", () -> bond.yieldAnalysisFromPrice(q, s)),
-                call("yieldFromPrice, config", () -> bond.yieldFromPrice(q, s,
-                        BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG)),
-                call("yieldAnalysisFromPrice, config", () -> bond.yieldAnalysisFromPrice(q, s,
-                        BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG)),
-                call("yieldFromPrice, basis", () -> bond.yieldFromPrice(q, BASIS, s)),
+                call("analyze, YIELD", () -> bond.analyze(q, Set.of(Measures.YIELD), s).getDouble(Measures.YIELD)),
+                call("YIELD, config", () -> TestEngines.value(TestEngines.withYieldSolver(bond, s,
+                        BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG), bond, q, Measures.YIELD)),
+                call("YIELD, basis", () -> bond.analyze(q, Set.of(Measures.yield(BASIS)), s)
+                        .getDouble(Measures.yield(BASIS))),
+                call("yieldToWorstFromQuote", () -> bond.yieldToWorstFromQuote(q, s)),
                 call("zSpreadFromQuote", () -> bond.zSpreadFromQuote(q, s)),
-                call("zSpreadAnalysisFromQuote", () -> bond.zSpreadAnalysisFromQuote(q, s)),
-                call("zSpreadFromPrice", () -> bond.zSpreadFromPrice(q, s)),
-                call("zSpreadAnalysisFromPrice", () -> bond.zSpreadAnalysisFromPrice(q, s)),
+                call("analyze, Z_SPREAD", () -> bond.analyze(q, Set.of(Measures.Z_SPREAD), s)
+                        .getDouble(Measures.Z_SPREAD)),
                 call("oasFromQuote", () -> bond.oasFromQuote(q, s)),
-                call("oasAnalysisFromQuote", () -> bond.oasAnalysisFromQuote(q, s)),
-                call("oasFromPrice", () -> bond.oasFromPrice(q, s)),
-                call("oasAnalysisFromPrice", () -> bond.oasAnalysisFromPrice(q, s)));
+                call("OAS on the lattice", () -> TestEngines.value(TestEngines.onLattice(bond, s), bond, q,
+                        Measures.OAS)));
     }
 
     @ParameterizedTest(name = "settled {0}")
     @ValueSource(strings = {"2028-01-15", "2028-03-15"})
-    @DisplayName("every method refuses, naming the settlement date, settled on and after maturity")
+    @DisplayName("every method and measure refuses, naming the settlement date, settled on and after maturity")
     void everyMethodRefuses(final String settleDate) {
         final LocalDate settle = LocalDate.parse(settleDate);
         for (final Bond bond : bonds()) {
+            // The engine reports the refusal as a MeasureException with it as its cause (F-001 requirements R-31).
             calls(bond, settle).forEach((name, call) -> assertThatThrownBy(call)
                     .as(bond.getClass().getSimpleName() + "." + name)
+                    .isInstanceOf(MeasureException.class)
+                    .cause()
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("settleDate: " + settle)
                     .hasMessageContaining("no cash flow remains"));

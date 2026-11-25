@@ -30,24 +30,24 @@
 
 ## Runtime
 
-### A yield or spread calculation throws `SolverException`
+### A yield or spread calculation fails with `SolverException`
 
-**Cause:** the solve found no root between its bounds (`NO_BRACKET`), or ran out of evaluations. Most often the quoted price is far from the bond's value, so the yield it needs is outside the market's bounds ([`SolverException`](reference/errors.md#solverexception) gives them).
-**Fix:** check the price. If it is right and the solve is a yield's, call the overload that takes a `SolverConfig` with wider bounds: `yieldFromPrice(quote, scenario, solverConfig)` or `yieldToWorstFromPrice(quote, scenario, solverConfig)`. A bond's z-spread and OAS methods take none, and solve with the library's settings. See [`SolverException`](reference/errors.md#solverexception).
+**Cause:** the solve found no root between its bounds (`NO_BRACKET`), or ran out of evaluations. Most often the quoted price is far from the bond's value, so the yield it needs is outside the market's bounds ([`SolverException`](reference/errors.md#solverexception) gives them). A bond's methods (`priceFromQuote`, `yieldFromQuote` and the others) throw it as the cause of a `MeasureException` ([`MeasureException`](reference/errors.md#measureexception)): read `e.getCause()`.
+**Fix:** check the price. If it is right, give the solve wider bounds in the pricing context, for the variable it solves (`setYieldSolverConfig`, `setYieldToWorstSolverConfig`, `setZSpreadSolverConfig` or `setModelSpreadSolverConfig` on `PricingContext.forInstrument(bond, scenario).toBuilder()`), and call `PricingEngine.of(context).analyze(bond, quote, measure)` ([Configuration](reference/configuration.md#the-solver)). See [`SolverException`](reference/errors.md#solverexception).
 
-### A z-spread throws `MissingFactorException`
+### A z-spread fails with `MissingFactorException`
 
-**Cause:** a z-spread discounts on a curve, which the scenario must hold under the quote's market's discount curve symbol. `Scenario.empty()` holds none.
+**Cause:** a z-spread discounts on a curve, which the scenario must hold under the quote's market's discount curve symbol. `Scenario.empty()` holds none. A bond's methods (`priceFromQuote`, `yieldFromQuote` and the others) throw it as the cause of a `MeasureException` ([`MeasureException`](reference/errors.md#measureexception)): read `e.getCause()`.
 **Fix:** build the scenario with the curve, `Scenario.empty().overrideFactor(market.getDiscountCurveSymbol(), curve)`. See [`MissingFactorException`](reference/errors.md#missingfactorexception).
 
-### An OAS throws `MissingFactorException`
+### An OAS fails with `MissingFactorException`
 
-**Cause:** a bond's OAS from a price is solved on a rate lattice, whatever its options ([F-007](../design/features/007-oas-rate-lattice/requirements.md), R-24), and the lattice needs the discount curve and a volatility, under the quote's market's `getDiscountCurveSymbol()` and `getVolatilitySymbol()`, or a lattice built already, under `getDiscountLatticeSymbol()`.
+**Cause:** a bond's OAS is solved on a rate lattice where its options' exercise depends on rates, or under a context with `LatticeModel.bdt(LatticeModel.Scope.ALL)` for any bond; a bond with no such option has its z-spread as its OAS, on the curve alone ([F-001](../design/features/001-pricing-engine/requirements.md), D-8). The lattice needs the discount curve and a volatility, under the quote's market's `getDiscountCurveSymbol()` and `getVolatilitySymbol()`, or a lattice built already, under `getDiscountLatticeSymbol()`.
 **Fix:** put the curve and the volatility into the scenario under those two symbols, or the lattice under its own.
 
-### A yield calculation throws `IllegalArgumentException` about the settlement date
+### A yield calculation fails with `IllegalArgumentException` about the settlement date
 
-**Cause:** the trade settles on or after the bond's last cash flow, so nothing remains to solve a yield for.
+**Cause:** the trade settles on or after the bond's last cash flow, so nothing remains to solve a yield for. A bond's methods (`priceFromQuote`, `yieldFromQuote` and the others) throw it as the cause of a `MeasureException` ([`MeasureException`](reference/errors.md#measureexception)): read `e.getCause()`.
 **Fix:** use a trade date that settles before the bond's maturity. See [`IllegalArgumentException`](reference/errors.md#illegalargumentexception).
 
 ### My price is off by the accrued interest
@@ -59,7 +59,7 @@
 
 ### Which yield does a callable bond's yield calculation give?
 
-The yield to the redemption its option convention chooses: to maturity, to a call or to a put. The convention is the bond's, by default its market's. The yield to worst, the lowest over the redemptions the options allow, is `yieldToWorstFromPrice`. [F-006](../design/features/006-market-yield-conventions/requirements.md) is the design of both.
+The yield to the redemption its option convention chooses: to maturity, to a call or to a put. A bond's `yieldFromQuote` uses its market's convention; another is set in the pricing context (`PricingContext.Builder.setOptionConvention`) for `PricingEngine.analyze`. The yield to worst, the lowest over the redemptions the options allow, is `yieldToWorstFromQuote`, or the measure `Measures.YIELD_TO_WORST`. [F-006](../design/features/006-market-yield-conventions/requirements.md) is the design of both.
 
 ### Why is a calculation's scenario empty in the examples?
 

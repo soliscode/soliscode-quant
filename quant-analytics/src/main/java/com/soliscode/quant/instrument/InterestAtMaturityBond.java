@@ -14,7 +14,6 @@ import java.util.Optional;
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.calc.CashflowYieldCalculations;
-import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
@@ -23,13 +22,8 @@ import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
-import com.soliscode.quant.market.quote.PriceQuote;
-import com.soliscode.quant.market.quote.YieldQuote;
-import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.option.OptionConvention;
-import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -219,16 +213,6 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
     }
 
     /**
-     * {@inheritDoc}
-     * Instances of {@code InterestAtMaturityBond} do not support embedded options, so this method will ignore the
-     * {@code convention} argument and return the same instance of the bond.
-     */
-    @Override
-    public Bond withOptionConvention(final OptionConvention convention) {
-        return this;
-    }
-
-    /**
      * The date adjustment that moves the payment at maturity to a business day (F-006 design section 11.1).
      *
      * @return the date adjustment.
@@ -238,122 +222,18 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
     }
 
     // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Present Value
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public final double presentValueFromYield(final YieldQuote quote, final Scenario scenario) {
-        return CashflowYieldCalculations.presentValueFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), yieldBasisOf(quote), getOptions(), getOptionConvention(), scenario, discountTo());
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Price
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public double priceFromYield(final YieldQuote quote, final Scenario scenario) {
-        return CashflowYieldCalculations.priceFromYield(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), yieldBasisOf(quote), getOptions(), getOptionConvention(), getPriceConvention(),
-                scenario, discountTo());
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public YieldAnalysis priceAnalysisFromYield(final YieldQuote quote, final Scenario scenario) {
-        return CashflowYieldCalculations.priceAnalysisFromYield(cashflows, quote.getTradeDate(),
-                quote.getSettleDate(), quote.getValue(), yieldBasisOf(quote), getOptions(), getOptionConvention(),
-                getPriceConvention(), scenario, discountTo());
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Yield
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * {@inheritDoc}
-     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
-     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
-     * closed form (F-006 design 10.4).
-     */
-    @Override
-    public double yieldFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return marketYieldSolverConfig()
-                .map(config -> yieldFromPrice(quote, scenario, config))
-                .orElseGet(() -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
-                        quote.getSettleDate(), quote.getValue(), getYieldBasis(), getOptions(), getOptionConvention(),
-                        getPriceConvention(), scenario, discountTo()));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public double yieldFromPrice(final PriceQuote quote, final Scenario scenario, final SolverConfig solverConfig) {
-        return CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(), quote.getSettleDate(),
-                quote.getValue(), getYieldBasis(), getOptions(), getOptionConvention(), getPriceConvention(), scenario,
-                solverConfig, discountTo());
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public double yieldFromPrice(final PriceQuote quote, final InterestRateBasis basis, final Scenario scenario) {
-        final InterestRateBasis given = Objects.requireNonNull(basis, "basis");
-        return marketYieldSolverConfig()
-                .map(config -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
-                        quote.getSettleDate(), quote.getValue(), given, getOptions(), getOptionConvention(),
-                        getPriceConvention(), scenario, config, discountTo()))
-                .orElseGet(() -> CashflowYieldCalculations.yieldFromPrice(cashflows, quote.getTradeDate(),
-                        quote.getSettleDate(), quote.getValue(), given, getOptions(), getOptionConvention(),
-                        getPriceConvention(), scenario, discountTo()));
-    }
-
-    /**
-     * {@inheritDoc}
-     * The yield is solved, where it must be, with the market convention's solver configuration, and the closed-form
-     * yield of one payment left is bounded by it; a convention that sets none solves with the default and bounds no
-     * closed form (F-006 design 10.4).
-     */
-    @Override
-    public YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario) {
-        return marketYieldSolverConfig()
-                .map(config -> yieldAnalysisFromPrice(quote, scenario, config))
-                .orElseGet(() -> CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, quote.getTradeDate(),
-                        quote.getSettleDate(), quote.getValue(), getYieldBasis(), getOptions(), getOptionConvention(),
-                        getPriceConvention(), scenario, discountTo()));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public YieldAnalysis yieldAnalysisFromPrice(final PriceQuote quote, final Scenario scenario,
-            final SolverConfig solverConfig) {
-        return CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, quote.getTradeDate(),
-                quote.getSettleDate(), quote.getValue(), getYieldBasis(), getOptions(), getOptionConvention(),
-                getPriceConvention(), scenario, solverConfig, discountTo());
-    }
-
-    // ----------------------------------------------------------------------------------------------------------------
     // Calculations: Accrued Interest
     // ----------------------------------------------------------------------------------------------------------------
 
     /**
      * {@inheritDoc}
+     * <p>
+     * The interest accrued on the bond's cash flows ({@link #getCashflows()}), so a subclass that gives other cash
+     * flows accrues on them, as the pricing engine discounts them.
      */
     @Override
     public double accruedInterest(final LocalDate settleDate, final Scenario scenario) {
-        return CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
+        return CashflowCalculations.accruedInterest(getCashflows(), settleDate, scenario);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
@@ -375,14 +255,6 @@ public class InterestAtMaturityBond extends AbstractBond implements FixedRateBon
     @Override
     public List<EmbeddedOption> getOptions() {
         return Collections.emptyList();
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public OptionConvention getOptionConvention() {
-        return OptionConventions.ALL_NEVER;
     }
 
     /**

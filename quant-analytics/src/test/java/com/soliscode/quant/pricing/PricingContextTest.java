@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
@@ -132,5 +133,37 @@ class PricingContextTest {
                 .build());
         assertThat(own.analyze(bond, quote, Measures.REDEMPTION_DATE).get(Measures.REDEMPTION_DATE))
                 .isBefore(bond.getMaturityDate());
+    }
+
+    @Test
+    @DisplayName("forInstrument takes the market convention's yield solver, or none, and every other default (22.1)")
+    void forInstrument() {
+        final Scenario scenario = Scenario.empty();
+        final FixedCouponBond treasury = AnalyzeAgainstBondTest.treasury();
+        final PricingContext context = PricingContext.forInstrument(treasury, scenario);
+        final var config = Markets.US_TREASURY_BOND_MARKET.getMarketConvention().getYieldSolverConfig();
+        assertThat(config).isPresent();
+        assertEquals(config, context.getYieldSolverConfig());
+        assertEquals(config, context.getYieldToWorstSolverConfig());
+        assertSame(scenario, context.getScenario());
+        assertSame(LatticeModel.bdt(), context.getModel());
+        assertSame(PricingCache.none(), context.getCache());
+        assertSame(Bumps.DEFAULT, context.getBumps());
+        assertThat(context.getOptionConvention()).isEmpty();
+        assertThat(context.getDiscountCurveSymbol()).isEmpty();
+        assertThat(context.getVolatilitySymbol()).isEmpty();
+        assertThat(context.getZSpreadSolverConfig()).isEmpty();
+        assertThat(context.getModelSpreadSolverConfig()).isEmpty();
+
+        // The default bond market's convention sets no yield solver, so neither does the context.
+        final PricingContext none = PricingContext.forInstrument(AnalyzeAgainstBondTest.callable(), scenario);
+        assertThat(Markets.DEFAULT_BOND_MARKET.getMarketConvention().getYieldSolverConfig()).isEmpty();
+        assertThat(none.getYieldSolverConfig()).isEmpty();
+        assertThat(none.getYieldToWorstSolverConfig()).isEmpty();
+
+        assertThatNullPointerException().isThrownBy(() -> PricingContext.forInstrument(null, scenario))
+                .withMessage("instrument");
+        assertThatNullPointerException().isThrownBy(() -> PricingContext.forInstrument(treasury, null))
+                .withMessage("scenario");
     }
 }

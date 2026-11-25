@@ -7,6 +7,7 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,10 @@ import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -82,8 +87,9 @@ class OnePaymentYieldTest {
         // 104 / 0.9^(2 * 184/365) = 115.6556673315016972..., and the clean price 113.6556673315016972...
         final InterestAtMaturityBond bond = note();
         final PriceQuote quote = priceQuote(113.6556673315017, SETTLE, DEFAULT);
-        assertEquals(-0.20, bond.yieldFromPrice(quote, Scenario.empty()), YIELD_TOLERANCE);
-        assertEquals(-0.20, bond.yieldAnalysisFromPrice(quote, Scenario.empty()).getYield(), YIELD_TOLERANCE);
+        assertEquals(-0.20, bond.yieldFromQuote(quote, Scenario.empty()), YIELD_TOLERANCE);
+        assertEquals(-0.20, bond.analyze(quote, Set.of(Measures.YIELD), Scenario.empty()).getDouble(Measures.YIELD),
+            YIELD_TOLERANCE);
     }
 
     @Test
@@ -93,9 +99,12 @@ class OnePaymentYieldTest {
         // 81.0475463390880787...
         final InterestAtMaturityBond bond = note();
         final PriceQuote quote = priceQuote(81.04754633908808, SETTLE, DEFAULT);
-        assertEquals(0.50, bond.yieldFromPrice(quote, Scenario.empty()), YIELD_TOLERANCE);
-        assertEquals(0.50, bond.yieldFromPrice(quote, bond.getYieldBasis(), Scenario.empty()), YIELD_TOLERANCE);
-        assertEquals(0.50, bond.yieldAnalysisFromPrice(quote, Scenario.empty()).getYield(), YIELD_TOLERANCE);
+        assertEquals(0.50, bond.yieldFromQuote(quote, Scenario.empty()), YIELD_TOLERANCE);
+        final Measure<Double> onItsBasis = Measures.yield(bond.getYieldBasis());
+        assertEquals(0.50, bond.analyze(quote, Set.of(onItsBasis), Scenario.empty()).getDouble(onItsBasis),
+            YIELD_TOLERANCE);
+        assertEquals(0.50, bond.analyze(quote, Set.of(Measures.YIELD), Scenario.empty()).getDouble(Measures.YIELD),
+            YIELD_TOLERANCE);
     }
 
     @Test
@@ -111,11 +120,10 @@ class OnePaymentYieldTest {
             .setAnnualRate(0.05)
             .build();
         final PriceQuote quote = priceQuote(99.9, LocalDate.of(2030, 9, 3), Markets.US_MUNICIPAL_BOND_MARKET);
-        assertEquals(0.05424063116370809, bond.yieldFromPrice(quote, Scenario.empty()), YIELD_TOLERANCE);
+        assertEquals(0.05424063116370809, bond.yieldFromQuote(quote, Scenario.empty()), YIELD_TOLERANCE);
         // The closed form does not depend on the solver's accuracy.
-        assertEquals(0.05424063116370809,
-            bond.yieldFromPrice(quote, Scenario.empty(), BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG),
-            YIELD_TOLERANCE);
+        assertEquals(0.05424063116370809, TestEngines.value(TestEngines.withYieldSolver(bond, Scenario.empty(),
+            BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG), bond, quote, Measures.YIELD), YIELD_TOLERANCE);
     }
 
     @Test
@@ -124,13 +132,14 @@ class OnePaymentYieldTest {
         final InterestAtMaturityBond bond = note();
         final PriceQuote quote = priceQuote(81.04754633908808, SETTLE, DEFAULT);
         final SolverConfig given = new SolverConfig(1e-12, 100, -0.10, 0.20);
-        assertThatThrownBy(() -> bond.yieldFromPrice(quote, Scenario.empty(), given))
-            .satisfies(SolverFailures::notBracketing);
-        assertThatThrownBy(() -> bond.yieldAnalysisFromPrice(quote, Scenario.empty(), given))
-            .satisfies(SolverFailures::notBracketing);
+        // The engine reports the solver's failure as a MeasureException with it as its cause.
+        assertThatThrownBy(() -> TestEngines.value(TestEngines.withYieldSolver(bond, Scenario.empty(), given), bond,
+            quote, Measures.YIELD))
+            .isInstanceOf(MeasureException.class)
+            .satisfies(e -> SolverFailures.notBracketing(e.getCause()));
         // Within the bounds it is returned: 50% inside [-10%, 60%].
-        assertEquals(0.50, bond.yieldFromPrice(quote, Scenario.empty(), new SolverConfig(1e-12, 100, -0.10, 0.60)),
-            YIELD_TOLERANCE);
+        assertEquals(0.50, TestEngines.value(TestEngines.withYieldSolver(bond, Scenario.empty(),
+            new SolverConfig(1e-12, 100, -0.10, 0.60)), bond, quote, Measures.YIELD), YIELD_TOLERANCE);
     }
 
     @Test
@@ -138,15 +147,18 @@ class OnePaymentYieldTest {
     void presentValueOfZero() {
         // A clean price of -2 is a dirty price, the present value, of -2 + 2 = 0.
         final InterestAtMaturityBond bond = note();
-        assertThatThrownBy(() -> bond.yieldFromPrice(priceQuote(-2.0, SETTLE, DEFAULT), Scenario.empty()))
-            .satisfies(SolverFailures::notBracketing);
+        assertThatThrownBy(() -> bond.yieldFromQuote(priceQuote(-2.0, SETTLE, DEFAULT), Scenario.empty()))
+            .isInstanceOf(MeasureException.class)
+            .satisfies(e -> SolverFailures.notBracketing(e.getCause()));
     }
 
     @Test
     @DisplayName("settlement on the payment's date is refused before the closed form, with no payment left (#54)")
     void settlementOnPaymentDate() {
         final InterestAtMaturityBond bond = note();
-        assertThatThrownBy(() -> bond.yieldFromPrice(priceQuote(100.0, MATURITY, DEFAULT), Scenario.empty()))
+        assertThatThrownBy(() -> bond.yieldFromQuote(priceQuote(100.0, MATURITY, DEFAULT), Scenario.empty()))
+            .isInstanceOf(MeasureException.class)
+            .cause()
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("no cash flow remains");
     }
@@ -159,8 +171,10 @@ class OnePaymentYieldTest {
         // bracket; the closed form would have divided by no time.
         final InterestAtMaturityBond bond = note(LocalDate.of(2027, 3, 31),
             new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL));
-        assertThatThrownBy(() -> bond.yieldFromPrice(priceQuote(99.0, LocalDate.of(2027, 3, 30), DEFAULT),
-            Scenario.empty())).satisfies(SolverFailures::notBracketing);
+        assertThatThrownBy(() -> bond.yieldFromQuote(priceQuote(99.0, LocalDate.of(2027, 3, 30), DEFAULT),
+            Scenario.empty()))
+            .isInstanceOf(MeasureException.class)
+            .satisfies(e -> SolverFailures.notBracketing(e.getCause()));
     }
 
     @Test

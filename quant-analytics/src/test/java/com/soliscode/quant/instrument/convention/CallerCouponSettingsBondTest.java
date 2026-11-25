@@ -49,7 +49,7 @@ class CallerCouponSettingsBondTest {
     private static final LocalDate SETTLE = LocalDate.of(2027, 8, 20);
 
     private static double cleanPrice(final FixedCouponBond bond, final double yield, final LocalDate settle) {
-        return bond.priceFromYield(new YieldQuote(yield, settle.minusDays(1), settle, bond.getMarket()),
+        return bond.priceFromQuote(new YieldQuote(yield, settle.minusDays(1), settle, bond.getMarket()),
             Scenario.empty());
     }
 
@@ -260,7 +260,7 @@ class CallerCouponSettingsBondTest {
         assertEquals(0.07671232876712328767, coupon(bond, 1), AMOUNT_TOLERANCE);
         assertEquals(0.02191780821917808219, bond.accruedInterest(settle, Scenario.empty()), AMOUNT_TOLERANCE);
         assertEquals(99.94197904948701331, cleanPrice(bond, 0.045, settle), PRICE_TOLERANCE);
-        assertEquals(0.045, bond.yieldFromPrice(new PriceQuote(99.94197904948701331, settle.minusDays(1), settle,
+        assertEquals(0.045, bond.yieldFromQuote(new PriceQuote(99.94197904948701331, settle.minusDays(1), settle,
             TREASURY), Scenario.empty()), 1e-10);
     }
 

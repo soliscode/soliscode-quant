@@ -67,6 +67,23 @@ public final class PricingContext {
         return new Builder(scenario);
     }
 
+    /// Returns the context the bond's facade prices an instrument by (F-001 design sections 10 and 22.1): every
+    /// setting at its default but the yield's and the yield to worst's solvers, which are the instrument's market
+    /// convention's (`MarketConvention.getYieldSolverConfig()`), or none where it sets none. The option convention is
+    /// none, so the instrument's terms' default applies, which for a bond is its market's.
+    ///
+    /// @param instrument the instrument.
+    /// @param scenario   the scenario.
+    /// @return the context.
+    /// @throws NullPointerException if an argument is `null`.
+    public static PricingContext forInstrument(final Priceable instrument, final Scenario scenario) {
+        Objects.requireNonNull(instrument, "instrument");
+        Objects.requireNonNull(scenario, "scenario");
+        final @Nullable SolverConfig config = instrument.getPricingTerms().getMarketConvention()
+                .getYieldSolverConfig().orElse(null);
+        return builder(scenario).setYieldSolverConfig(config).setYieldToWorstSolverConfig(config).build();
+    }
+
     /// Returns a builder that starts from this context's settings.
     ///
     /// @return a new builder.

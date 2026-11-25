@@ -61,11 +61,11 @@ class DefaultMarketBondTest {
         assertEquals(2.5202741979959642, bond.getCashflows().get(5).getCashAmount(Scenario.empty(), 100.0), 1e-12);
         assertEquals(0.6300727834090075, bond.accruedInterest(settle, Scenario.empty()), 1e-12);
         // The double arithmetic of a few discount factors, far finer than any printed figure.
-        assertEquals(101.78360275961107, bond.priceFromYield(new YieldQuote(0.04, settle.minusDays(1), settle,
+        assertEquals(101.78360275961107, bond.priceFromQuote(new YieldQuote(0.04, settle.minusDays(1), settle,
             DEFAULT), Scenario.empty()), 1e-10);
         // The yield back from that price, within the accuracy of the default market's solver, 1e-5
         // (BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG, unchanged by F-006).
-        assertEquals(0.04, bond.yieldFromPrice(new PriceQuote(101.78360275961107, settle.minusDays(1), settle,
+        assertEquals(0.04, bond.yieldFromQuote(new PriceQuote(101.78360275961107, settle.minusDays(1), settle,
             DEFAULT), Scenario.empty()), 1e-5);
     }
 
@@ -83,9 +83,9 @@ class DefaultMarketBondTest {
             .setOfferingYield(0.25)
             .build();
         final LocalDate settle = LocalDate.of(2027, 1, 1);
-        assertEquals(49.32701842725721, zero.priceFromYield(new YieldQuote(0.25, settle.minusDays(1), settle,
+        assertEquals(49.32701842725721, zero.priceFromQuote(new YieldQuote(0.25, settle.minusDays(1), settle,
             DEFAULT), Scenario.empty()), 1e-10);
-        assertEquals(0.25, zero.yieldFromPrice(new PriceQuote(49.32701842725721, settle.minusDays(1), settle,
+        assertEquals(0.25, zero.yieldFromQuote(new PriceQuote(49.32701842725721, settle.minusDays(1), settle,
             DEFAULT), Scenario.empty()), 1e-10);
     }
 

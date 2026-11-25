@@ -7,6 +7,7 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,6 @@ import org.junit.jupiter.api.function.Executable;
 
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowYieldToWorstCalculations;
-import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.instrument.us.municipal.MunicipalNote;
 import com.soliscode.quant.market.BondMarket;
@@ -30,6 +30,12 @@ import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedPrerefunding;
 import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -37,6 +43,7 @@ import com.soliscode.quant.time.daycount.DayCounts;
 
 import static com.soliscode.quant.math.solver.SolverFailures.notBracketing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /// `Bond`'s yield to worst on callable bonds (F-006 design section 12, #49): the lowest of the yields to each in-whole
@@ -117,33 +124,51 @@ class BondYieldToWorstTest {
         return new YieldQuote(yield, TRADE, SETTLE, MARKET);
     }
 
+    /// The facade's context with the precise solver for the yield and the yield to worst.
+    private static PricingContext precise(final Bond bond) {
+        return TestEngines.withYieldSolver(bond, Scenario.empty(), PRECISE);
+    }
+
+    /// The price from a yield to worst, and its redemption: the walk under ONLY_OPTIMAL_CALLS, the lowest price over
+    /// the in-whole calls and maturity (F-001 design section 11).
+    private static Analysis toWorst(final Bond bond, final YieldQuote quote) {
+        return TestEngines.analyze(TestEngines.withConvention(bond, Scenario.empty(),
+            OptionConventions.ONLY_OPTIMAL_CALLS), bond, quote, Measures.PRICE, Measures.REDEMPTION_DATE,
+            Measures.REDEMPTION_PRICE);
+    }
+
+    /// The yield to worst from a price under the precise solver, with its worst redemption.
+    private static Analysis worstFromPrice(final Bond bond, final PriceQuote quote) {
+        return TestEngines.analyze(precise(bond), bond, quote, Measures.YIELD_TO_WORST, Measures.WORST_DATE,
+            Measures.WORST_PRICE);
+    }
+
     @Test
     @DisplayName("IFT's example: the yield to worst is 4.52%, to maturity")
     void publishedExample() {
         final Bond bond = ift();
-        final YieldAnalysis analysis = bond.yieldToWorstAnalysisFromPrice(priceQuote(101.75), Scenario.empty(),
-            PRECISE);
+        final Analysis analysis = worstFromPrice(bond, priceQuote(101.75));
 
-        assertEquals(0.0452, analysis.getYield(), PUBLISHED_TOLERANCE);
-        assertEquals(0.045168790977953701137, analysis.getYield(), TOLERANCE);
-        assertEquals(0.045168790977953701137,
-            bond.yieldToWorstFromPrice(priceQuote(101.75), Scenario.empty(), PRECISE), TOLERANCE);
+        assertEquals(0.0452, analysis.getDouble(Measures.YIELD_TO_WORST), PUBLISHED_TOLERANCE);
+        assertEquals(0.045168790977953701137, analysis.getDouble(Measures.YIELD_TO_WORST), TOLERANCE);
         // The redemption that sets the worst: maturity at 100 (the call at the end of year 4 at 100 is the same).
-        assertEquals(MATURITY, analysis.getPriceToDate());
-        assertEquals(100.0, analysis.getRedemptionPrice(), TOLERANCE);
+        assertEquals(MATURITY, analysis.get(Measures.WORST_DATE));
+        assertEquals(100.0, analysis.getDouble(Measures.WORST_PRICE), TOLERANCE);
     }
 
     @Test
     @DisplayName("IFT's example: the yields to the first and second calls are 5.2684% and 4.84%")
     void publishedYieldsToCalls() {
         // Each through the yield to that call alone, the call always exercised.
-        final double toFirst = bond(CALL_YEAR_2).withOptionConvention(OptionConventions.FIRST_CALL)
-            .yieldFromPrice(priceQuote(101.75), Scenario.empty(), PRECISE);
+        final Bond first = bond(CALL_YEAR_2);
+        final double toFirst = TestEngines.value(precise(first).toBuilder()
+            .setOptionConvention(OptionConventions.FIRST_CALL).build(), first, priceQuote(101.75), Measures.YIELD);
         assertEquals(0.026342, toFirst / 2, PUBLISHED_HALF_YEAR_TOLERANCE);
         assertEquals(0.052683084674687659883, toFirst, TOLERANCE);
 
-        final double toSecond = bond(CALL_YEAR_3).withOptionConvention(OptionConventions.FIRST_CALL)
-            .yieldFromPrice(priceQuote(101.75), Scenario.empty(), PRECISE);
+        final Bond second = bond(CALL_YEAR_3);
+        final double toSecond = TestEngines.value(precise(second).toBuilder()
+            .setOptionConvention(OptionConventions.FIRST_CALL).build(), second, priceQuote(101.75), Measures.YIELD);
         assertEquals(0.0484, toSecond, PUBLISHED_TOLERANCE);
         assertEquals(0.048369186270110826551, toSecond, TOLERANCE);
     }
@@ -153,18 +178,16 @@ class BondYieldToWorstTest {
     void callIsWorst() {
         final Bond bond = ift();
         // At 112: to the first call 0.230540%, the second 1.393270%, maturity 1.872249%.
-        final YieldAnalysis fromPrice = bond.yieldToWorstAnalysisFromPrice(priceQuote(112.0), Scenario.empty(),
-            PRECISE);
-        assertEquals(0.0023054027921009400550, fromPrice.getYield(), TOLERANCE);
-        assertEquals(YEAR_2, fromPrice.getPriceToDate());
-        assertEquals(102.5, fromPrice.getRedemptionPrice(), TOLERANCE);
+        final Analysis fromPrice = worstFromPrice(bond, priceQuote(112.0));
+        assertEquals(0.0023054027921009400550, fromPrice.getDouble(Measures.YIELD_TO_WORST), TOLERANCE);
+        assertEquals(YEAR_2, fromPrice.get(Measures.WORST_DATE));
+        assertEquals(102.5, fromPrice.getDouble(Measures.WORST_PRICE), TOLERANCE);
 
         // At 2%: to the first call 108.255399, the second 110.106283, maturity 111.477517.
-        assertEquals(108.25539918878459828, bond.priceFromYieldToWorst(yieldQuote(0.02), Scenario.empty()), TOLERANCE);
-        final YieldAnalysis fromYield = bond.priceAnalysisFromYieldToWorst(yieldQuote(0.02), Scenario.empty());
-        assertEquals(108.25539918878459828, fromYield.getPrice(), TOLERANCE);
-        assertEquals(YEAR_2, fromYield.getPriceToDate());
-        assertEquals(102.5, fromYield.getRedemptionPrice(), TOLERANCE);
+        final Analysis fromYield = toWorst(bond, yieldQuote(0.02));
+        assertEquals(108.25539918878459828, fromYield.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(YEAR_2, fromYield.get(Measures.REDEMPTION_DATE));
+        assertEquals(102.5, fromYield.getDouble(Measures.REDEMPTION_PRICE), TOLERANCE);
     }
 
     @Test
@@ -173,10 +196,10 @@ class BondYieldToWorstTest {
         final Bond bond = bond(CALL_YEAR_2, CALL_YEAR_3, CALL_YEAR_4, new EmbeddedPrerefunding(YEAR_3, 101.5));
         // At 6%: to the first call 100.362668, to the pre-refunding 98.547631, and to maturity 96.490154, which the
         // calculation gave before #49, though maturity cannot be reached after the pre-refunding.
-        assertEquals(98.547630663086387449, bond.priceFromYieldToWorst(yieldQuote(0.06), Scenario.empty()), TOLERANCE);
-        final YieldAnalysis analysis = bond.priceAnalysisFromYieldToWorst(yieldQuote(0.06), Scenario.empty());
-        assertEquals(YEAR_3, analysis.getPriceToDate());
-        assertEquals(101.5, analysis.getRedemptionPrice(), TOLERANCE);
+        final Analysis analysis = toWorst(bond, yieldQuote(0.06));
+        assertEquals(98.547630663086387449, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(YEAR_3, analysis.get(Measures.REDEMPTION_DATE));
+        assertEquals(101.5, analysis.getDouble(Measures.REDEMPTION_PRICE), TOLERANCE);
     }
 
     @Test
@@ -187,12 +210,12 @@ class BondYieldToWorstTest {
         // maturity's 111.477517.
         final LocalDate callDate = LocalDate.of(2028, 4, 15);
         final Bond bond = bond(call(callDate, 101.0));
-        final YieldAnalysis analysis = bond.priceAnalysisFromYieldToWorst(yieldQuote(0.02), Scenario.empty());
-        assertEquals(107.52750722051454436, analysis.getPrice(), TOLERANCE);
-        assertEquals(callDate, analysis.getPriceToDate());
-        assertEquals(101.0, analysis.getRedemptionPrice(), TOLERANCE);
-        assertEquals(0.02, bond.yieldToWorstFromPrice(priceQuote(107.52750722051454436), Scenario.empty(), PRECISE),
-            TOLERANCE);
+        final Analysis analysis = toWorst(bond, yieldQuote(0.02));
+        assertEquals(107.52750722051454436, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(callDate, analysis.get(Measures.REDEMPTION_DATE));
+        assertEquals(101.0, analysis.getDouble(Measures.REDEMPTION_PRICE), TOLERANCE);
+        assertEquals(0.02, worstFromPrice(bond, priceQuote(107.52750722051454436))
+            .getDouble(Measures.YIELD_TO_WORST), TOLERANCE);
     }
 
     @Test
@@ -215,12 +238,12 @@ class BondYieldToWorstTest {
         final YieldQuote quote = new YieldQuote(0.04, trade, settle, municipal);
 
         assertEquals(1.25, bond.accruedInterest(settle, Scenario.empty()), TOLERANCE);
-        final YieldAnalysis analysis = bond.priceAnalysisFromYieldToWorst(quote, Scenario.empty());
-        assertEquals(100.57467604385867759, analysis.getPrice(), TOLERANCE);
-        assertEquals(LocalDate.of(2029, 1, 14), analysis.getPriceToDate());
-        assertEquals(100.5, analysis.getRedemptionPrice(), TOLERANCE);
-        // The municipal market's own convention, ONLY_OPTIMAL_CALLS, gives the same price through the walk.
-        assertEquals(bond.priceFromYield(quote, Scenario.empty()), analysis.getPrice(), TOLERANCE);
+        final Analysis analysis = toWorst(bond, quote);
+        assertEquals(100.57467604385867759, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(LocalDate.of(2029, 1, 14), analysis.get(Measures.REDEMPTION_DATE));
+        assertEquals(100.5, analysis.getDouble(Measures.REDEMPTION_PRICE), TOLERANCE);
+        // The municipal market's own convention, ONLY_OPTIMAL_CALLS, gives the same price through the facade.
+        assertEquals(bond.priceFromQuote(quote, Scenario.empty()), analysis.getDouble(Measures.PRICE), TOLERANCE);
     }
 
     @Test
@@ -232,18 +255,19 @@ class BondYieldToWorstTest {
         final Bond zero = ZeroCouponBond.newBuilder().setMarket(MARKET).setYieldBasis(SEMIANNUAL)
             .setFirstSettleDate(SETTLE).setMaturityDate(MATURITY).setOfferingYield(0.04)
             .addOption(call(callDate, 90.0)).build();
-        final YieldAnalysis analysis = zero.priceAnalysisFromYieldToWorst(yieldQuote(0.04), Scenario.empty());
-        assertEquals(82.326895080335277385, analysis.getPrice(), TOLERANCE);
-        assertEquals(callDate, analysis.getPriceToDate());
-        assertEquals(90.0, analysis.getRedemptionPrice(), TOLERANCE);
-        assertEquals(0.04, zero.yieldToWorstFromPrice(priceQuote(82.326895080335277385), Scenario.empty(), PRECISE),
-            TOLERANCE);
+        final Analysis analysis = toWorst(zero, yieldQuote(0.04));
+        assertEquals(82.326895080335277385, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(callDate, analysis.get(Measures.REDEMPTION_DATE));
+        assertEquals(90.0, analysis.getDouble(Measures.REDEMPTION_PRICE), TOLERANCE);
+        assertEquals(0.04, worstFromPrice(zero, priceQuote(82.326895080335277385))
+            .getDouble(Measures.YIELD_TO_WORST), TOLERANCE);
     }
 
     @Test
     @DisplayName("an interest-at-maturity security's call pays the interest accrued since issue")
     void callableInterestAtMaturity() {
-        // InterestAtMaturityBond takes no options, so the calculation is given its cash flows with a call. A 4%
+        // InterestAtMaturityBond takes no options, so its cash flows are priced with a call as a CashflowInstrument
+        // (F-001 R-04), under ONLY_OPTIMAL_CALLS, the yield to worst's walk (design section 11). A 4%
         // municipal note issued 15 March 2028, due 15 March 2029, settled 15 June 2028 (A = 90), callable at 100.25
         // on 15 December 2028 (270 days from issue). MSRB Rule G-33(b)(i)(A) at 1%: to maturity
         // (100 + 4) / (1 + (270/360) 0.01) − 1 = 102.225806; to the call (100.25 + (270/360) 4) /
@@ -252,26 +276,37 @@ class BondYieldToWorstTest {
             .setMaturityDate(LocalDate.of(2029, 3, 15)).setAnnualRate(0.04).build();
         final LocalDate settle = LocalDate.of(2028, 6, 15);
         final LocalDate callDate = LocalDate.of(2028, 12, 15);
-        final YieldAnalysis analysis = CashflowYieldToWorstCalculations.priceFromYieldToWorstAnalysis(
+        final CashflowInstrument callable = CashflowInstrument.builder(note.getCashflows(), note.getMarket(),
+            note.getYieldBasis(), note.getPriceConvention()).setOptions(List.of(call(callDate, 100.25)))
+            .setDiscountTo(Cashflow::getScheduledDate).build();
+        final Analysis analysis = TestEngines.analyze(TestEngines.withConvention(callable, Scenario.empty(),
+            OptionConventions.ONLY_OPTIMAL_CALLS), callable, new YieldQuote(0.01, settle.minusDays(1), settle,
+            note.getMarket()), Measures.PRICE, Measures.REDEMPTION_DATE);
+        assertEquals(101.73631840796019900, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(callDate, analysis.get(Measures.REDEMPTION_DATE));
+        assertEquals(101.73631840796019900, CashflowYieldToWorstCalculations.priceFromYieldToWorst(
             note.getCashflows(), 0.01, note.getYieldBasis(), settle.minusDays(1), settle, note.getPriceConvention(),
-            List.of(call(callDate, 100.25)), Scenario.empty(), Cashflow::getScheduledDate);
-        assertEquals(101.73631840796019900, analysis.getPrice(), TOLERANCE);
-        assertEquals(callDate, analysis.getPriceToDate());
+            List.of(call(callDate, 100.25)), Scenario.empty(), Cashflow::getScheduledDate), TOLERANCE);
     }
 
     @Test
     @DisplayName("the yield to worst agrees with the walk under ONLY_OPTIMAL_CALLS")
     void agreesWithOnlyOptimalCalls() {
-        // F-006 design section 3.5: a cross-check of two of the library's paths, not an independent source.
+        // F-006 design section 3.5: a cross-check of two of the library's paths, not an independent source: the
+        // walk under ONLY_OPTIMAL_CALLS against calc's lowest price over the redemptions, and its yield against the
+        // yield to worst's solve.
         final Bond bond = ift();
-        final Bond optimal = bond.withOptionConvention(OptionConventions.ONLY_OPTIMAL_CALLS);
+        final PricingContext optimal = precise(bond).toBuilder()
+            .setOptionConvention(OptionConventions.ONLY_OPTIMAL_CALLS).build();
         for (final double y : new double[] {0.02, 0.045, 0.06}) {
-            assertEquals(optimal.priceFromYield(yieldQuote(y), Scenario.empty()),
-                bond.priceFromYieldToWorst(yieldQuote(y), Scenario.empty()), TOLERANCE);
+            assertEquals(TestEngines.value(optimal, bond, yieldQuote(y), Measures.PRICE),
+                CashflowYieldToWorstCalculations.priceFromYieldToWorst(bond.getCashflows(), y, SEMIANNUAL, TRADE,
+                    SETTLE, bond.getPriceConvention(), bond.getOptions(), Scenario.empty(),
+                    bond.getPricingTerms().getDiscountTo()), TOLERANCE);
         }
         for (final double p : new double[] {101.75, 112.0, 98.0}) {
-            assertEquals(optimal.yieldFromPrice(priceQuote(p), Scenario.empty(), PRECISE),
-                bond.yieldToWorstFromPrice(priceQuote(p), Scenario.empty(), PRECISE), TOLERANCE);
+            assertEquals(TestEngines.value(optimal, bond, priceQuote(p), Measures.YIELD),
+                TestEngines.value(precise(bond), bond, priceQuote(p), Measures.YIELD_TO_WORST), TOLERANCE);
         }
     }
 
@@ -279,8 +314,11 @@ class BondYieldToWorstTest {
     @DisplayName("a yield to worst outside the solver's bounds is refused")
     void yieldToWorstOutsideBounds() {
         final SolverConfig belowWorst = new SolverConfig(1e-12, 200, -0.5, 0.03);
-        notBracketing(assertThrows(SolverException.class,
-            () -> ift().yieldToWorstFromPrice(priceQuote(101.75), Scenario.empty(), belowWorst)));
+        final Bond bond = ift();
+        final MeasureException refused = assertThrows(MeasureException.class, () -> TestEngines.value(
+            TestEngines.withYieldSolver(bond, Scenario.empty(), belowWorst), bond, priceQuote(101.75),
+            Measures.YIELD_TO_WORST));
+        notBracketing(assertInstanceOf(SolverException.class, refused.getCause()));
     }
 
     @Test
@@ -289,7 +327,7 @@ class BondYieldToWorstTest {
         // Callable at 102 three months after settlement, at 95: the yield to the call, 36.245%, is above the default
         // bounds (-10% to 20%), and the yield to worst is the yield to maturity, 6.437747%.
         final Bond bond = bond(call(LocalDate.of(2026, 4, 15), 102.0));
-        assertEquals(0.064377467219254058395, bond.yieldToWorstFromPrice(priceQuote(95.0), Scenario.empty()),
+        assertEquals(0.064377467219254058395, bond.yieldToWorstFromQuote(priceQuote(95.0), Scenario.empty()),
             DEFAULT_SOLVER_TOLERANCE);
     }
 
@@ -304,16 +342,16 @@ class BondYieldToWorstTest {
         assertNullNamed("options", () -> CashflowYieldToWorstCalculations.yieldToWorstFromPrice(
             bond.getCashflows(), 101.75, SEMIANNUAL, TRADE, SETTLE, bond.getPriceConvention(), null,
             Scenario.empty(), Cashflow::getDate));
-        assertNullNamed("scenario", () -> CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(
+        assertNullNamed("scenario", () -> CashflowYieldToWorstCalculations.yieldToWorstFromPrice(
             bond.getCashflows(), 101.75, SEMIANNUAL, TRADE, SETTLE, bond.getPriceConvention(), options, null,
             Cashflow::getDate));
         assertNullNamed("solverConfig", () -> CashflowYieldToWorstCalculations.yieldToWorstFromPrice(
             bond.getCashflows(), 101.75, SEMIANNUAL, TRADE, SETTLE, bond.getPriceConvention(), options,
             Scenario.empty(), null, Cashflow::getDate));
-        assertNullNamed("yieldBasis", () -> CashflowYieldToWorstCalculations.priceFromYieldToWorstAnalysis(
+        assertNullNamed("yieldBasis", () -> CashflowYieldToWorstCalculations.priceFromYieldToWorst(
             bond.getCashflows(), 0.04, null, TRADE, SETTLE, bond.getPriceConvention(), options, Scenario.empty(),
             Cashflow::getDate));
-        assertNullNamed("basis", () -> bond.yieldToWorstFromPrice(priceQuote(101.75), null, Scenario.empty()));
+        assertNullNamed("basis", () -> Measures.yieldToWorst(null));
     }
 
     private static void assertNullNamed(final String name, final Executable call) {
@@ -327,11 +365,11 @@ class BondYieldToWorstTest {
         final Bond bond = ift();
         // Annual compounding on 30/360, at 101.75: to maturity 4.567885%, the first call 5.337696%, the second
         // 4.895408%.
-        assertEquals(0.045678845897556219054, bond.yieldToWorstFromPrice(priceQuote(101.75), ANNUAL, Scenario.empty()),
-            DEFAULT_SOLVER_TOLERANCE);
+        assertEquals(0.045678845897556219054, bond.analyze(priceQuote(101.75), Set.of(Measures.yieldToWorst(ANNUAL)),
+            Scenario.empty()).getDouble(Measures.yieldToWorst(ANNUAL)), DEFAULT_SOLVER_TOLERANCE);
         // A yield quote that names the annual basis, at 4%: to maturity 103.809610, the first call 104.290865, the
         // second 104.245980.
         final YieldQuote annual = new YieldQuote(0.04, TRADE, SETTLE, MARKET, ANNUAL);
-        assertEquals(103.80961045400619689, bond.priceFromYieldToWorst(annual, Scenario.empty()), TOLERANCE);
+        assertEquals(103.80961045400619689, toWorst(bond, annual).getDouble(Measures.PRICE), TOLERANCE);
     }
 }

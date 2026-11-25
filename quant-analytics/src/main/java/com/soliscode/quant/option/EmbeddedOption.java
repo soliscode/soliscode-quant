@@ -190,8 +190,8 @@ public abstract class EmbeddedOption {
 
     /// Whether a walk over a list of options considers this one under an option convention: it is certain, or the
     /// convention includes it (F-007 requirements R-21). [#remainingEvaluations], [#remainingEvaluationsForModel],
-    /// [OptionConvention#includedOptions] and `Bond.hasRateDependentOptions()` read this one test, beside their own
-    /// tests of whether the option is remaining or defeased.
+    /// [OptionConvention#includedOptions] and `Bond.hasRateDependentOptions(OptionConvention)` read this one test,
+    /// beside their own tests of whether the option is remaining or defeased.
     ///
     /// @param convention the option convention
     /// @param options    every option of the bond, this one among them

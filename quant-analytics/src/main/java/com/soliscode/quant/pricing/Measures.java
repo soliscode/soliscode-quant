@@ -58,6 +58,13 @@ public final class Measures {
     /// the yield basis (R-15: SSCM, and MSRB Rule G-15(a) for municipals).
     public static final Measure<Double> YIELD_TO_WORST = new YieldMeasure(YieldKind.TO_WORST, null);
 
+    /// The price of the quote taken as a yield to worst, the inverse of [#YIELD_TO_WORST] (F-001 design section
+    /// 22.11): from a yield or benchmark spread quote, the lowest price at the quoted yield, on the quote's basis
+    /// (its own, else the instrument's), over the redemptions [#YIELD_TO_WORST] takes, each call forced on its date
+    /// (MSRB Rule G-15(a)(i)(A)(5)); from any other quote, its price ([#PRICE]), which the yield to worst it implies
+    /// prices back to, so nothing is solved, even where [#YIELD_TO_WORST] itself has no value.
+    public static final Measure<Double> PRICE_TO_WORST = new ValueMeasure(ValueMeasure.ValueKind.PRICE_TO_WORST);
+
     /// The date [#YIELD_TO_WORST] prices to; on a tie, the later (R-15; F-006 D-5).
     public static final Measure<LocalDate> WORST_DATE = new RedemptionDateMeasure(YieldKind.TO_WORST, null);
 
@@ -136,6 +143,19 @@ public final class Measures {
     public static final Measure<Double> MAXIMUM_LIFE = new ValueMeasure(ValueMeasure.ValueKind.MAXIMUM_LIFE);
 
     private Measures() {
+    }
+
+    /// Returns the price of a kind of yield: [#PRICE] for [YieldKind#CONVENTION], [#PRICE_TO_WORST] for
+    /// [YieldKind#TO_WORST].
+    ///
+    /// @param kind the kind of yield.
+    /// @return the measure.
+    /// @throws NullPointerException if `kind` is `null`.
+    public static Measure<Double> price(final YieldKind kind) {
+        return switch (Objects.requireNonNull(kind, "kind")) {
+            case CONVENTION -> PRICE;
+            case TO_WORST -> PRICE_TO_WORST;
+        };
     }
 
     /// Returns [#YIELD] on a basis of the caller's choosing.

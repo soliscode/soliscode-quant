@@ -6,6 +6,9 @@
 package com.soliscode.quant.model.termstructure;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,12 +19,23 @@ import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.math.solver.SolverFailures;
+import com.soliscode.quant.model.MissingFactorException;
+import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.Curve;
 import com.soliscode.quant.model.curve.DiscreteCurve;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.model.curve.interpolate.ExtrapolationMethods;
+import com.soliscode.quant.model.curve.interpolate.InterpolationMethods;
+import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.option.EuropeanOptionStyle;
+import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -31,6 +45,7 @@ import com.soliscode.quant.time.daycount.DayCounts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.within;
 
 /// The bootstrap of a zero curve from par bonds, against the closed-form discount factors.
@@ -48,6 +63,9 @@ import static org.assertj.core.api.Assertions.within;
 /// Until #25 the bootstrap threw away the root its solver returned (each knot kept the last value the solver tried),
 /// solved with the derivative with respect to a parallel shift of the whole curve instead of the knot, and never
 /// checked that its inputs repriced; its only test allowed a basis point.
+///
+/// Since #74 each term is priced by the pricing engine, under the context a function gives its bond, or its market's
+/// (F-001 design section 22.4a): a term's own option convention is set there.
 @DisplayName("Tests for CurveBootstrapCalculations")
 public class CurveBootstrapCalcTest {
 
@@ -101,7 +119,7 @@ public class CurveBootstrapCalcTest {
     private static double priceOffCurve(final Bond bond, final ZeroRateCurve curve) {
         Scenario scenario = Scenario.empty().overrideFactor(bond.getMarket().getDiscountCurveSymbol(), curve);
         LocalDate tradeDate = BASE.minusDays(1);
-        return bond.priceFromZSpread(Quote.ofZSpread(0.0, tradeDate, BASE, bond.getMarket()), scenario);
+        return bond.priceFromQuote(Quote.ofZSpread(0.0, tradeDate, BASE, bond.getMarket()), scenario);
     }
 
     @Test
@@ -289,5 +307,181 @@ public class CurveBootstrapCalcTest {
         builder.setLastPoint(1.0, 0.09);
         assertThat(first.getAtYear(1.0)).isEqualTo(oneYear);
         assertThat(oneYear).isCloseTo(closedFormZeroRates(new double[] {PAR_COUPONS[0]})[0], within(RATE_TOLERANCE));
+    }
+    // ----------------------------------------------------------------------------------------------------------------
+    // The bootstrap through the engine, with a context for each term (F-001 design section 22.4a, #74)
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// An 8% bond callable at par a year before it matures: at yields of 2% to 3% its coupon puts it far above par,
+    /// so the default market's convention, `ALL_OPTIMAL`, calls it, on the yield and on the curve; `ALL_NEVER` never
+    /// does. On a curve of one flat knot the call changes nothing (the yield and the curve are then the same rate), so
+    /// each test puts a term quoted at another yield before it.
+    private static FixedCouponBond premiumCallable(final int years) {
+        return FixedCouponBond.builder()
+            .setBasis(ANNUAL)
+            .setFirstSettleDate(BASE)
+            .setMaturityDate(BASE.plusYears(years))
+            .setAnnualRate(0.08)
+            .addOption(new EmbeddedFullCallOption(100.0, new EuropeanOptionStyle(BASE.plusYears(years - 1), 0),
+                false))
+            .build();
+    }
+
+    private static FixedCouponBond premiumBullet(final int years) {
+        return FixedCouponBond.builder()
+            .setBasis(ANNUAL)
+            .setFirstSettleDate(BASE)
+            .setMaturityDate(BASE.plusYears(years))
+            .setAnnualRate(0.08)
+            .build();
+    }
+
+    /// A term structure of two bonds, the first quoted at a yield of 2% and the second at 3%.
+    private static YieldTermStructure termsOf(final Bond first, final Bond second) {
+        return new YieldTermStructure.Builder()
+            .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(ANNUAL))
+            .setBaseDate(BASE)
+            .addTerm(first.getMaturityDate(), first, Quote.ofYield(0.02, BASE, Markets.DEFAULT_MARKET))
+            .addTerm(second.getMaturityDate(), second, Quote.ofYield(0.03, BASE, Markets.DEFAULT_MARKET))
+            .build();
+    }
+
+    private static PricingContext neverCalled(final Bond bond) {
+        return TestEngines.withConvention(bond, Scenario.empty(), OptionConventions.ALL_NEVER);
+    }
+
+    @Test
+    @DisplayName("a callable term priced under ALL_NEVER by its context gives the curve of the same bond with no call")
+    void contextConventionForATerm() {
+        ZeroRateCurve neverCalled = CurveBootstrapCalculations.bootstrapZeroRateCurve(
+            termsOf(premiumBullet(1), premiumCallable(3)), CurveBootstrapCalcTest::neverCalled);
+        ZeroRateCurve bullet = CurveBootstrapCalculations.bootstrapZeroRateCurve(
+            termsOf(premiumBullet(1), premiumBullet(3)), Scenario.empty());
+        ZeroRateCurve marketDefault = CurveBootstrapCalculations.bootstrapZeroRateCurve(
+            termsOf(premiumBullet(1), premiumCallable(3)), Scenario.empty());
+        assertThat(neverCalled.getAtYear(1.0)).isCloseTo(bullet.getAtYear(1.0), within(RATE_TOLERANCE));
+        assertThat(neverCalled.getAtYear(3.0)).isCloseTo(bullet.getAtYear(3.0), within(RATE_TOLERANCE));
+        // Under the market's convention the call is exercised, so the knot is another.
+        assertThat(Math.abs(marketDefault.getAtYear(3.0) - bullet.getAtYear(3.0))).isGreaterThan(1e-6);
+    }
+
+    @Test
+    @DisplayName("a function can give each term its own convention: one curve of a callable never called and one "
+        + "called")
+    void mixedConventions() {
+        FixedCouponBond first = premiumCallable(2);
+        FixedCouponBond second = premiumCallable(4);
+        YieldTermStructure terms = termsOf(first, second);
+        ZeroRateCurve mixed = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms,
+            bond -> bond == first ? neverCalled(bond) : PricingContext.forInstrument(bond, Scenario.empty()));
+        ZeroRateCurve allNever = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms,
+            CurveBootstrapCalcTest::neverCalled);
+        // The first knot depends on the first term only.
+        assertThat(mixed.getAtYear(2.0)).isEqualTo(allNever.getAtYear(2.0));
+        assertThat(Math.abs(mixed.getAtYear(4.0) - allNever.getAtYear(4.0))).isGreaterThan(1e-6);
+        // The second term reprices off the mixed curve under its market's convention.
+        Scenario onMixed = Scenario.empty().overrideFactor(second.getMarket().getDiscountCurveSymbol(), mixed);
+        Quote quote = CurveBootstrapCalculations.settlingOn(terms.getTerms().valueAt(1).getQuote(), BASE);
+        double target = second.presentValueFromQuote(quote, Scenario.empty());
+        double repriced = second.presentValueFromQuote(Quote.ofZSpread(0.0, quote.getTradeDate(), BASE,
+            second.getMarket()), onMixed);
+        assertThat(repriced).isCloseTo(target,
+            within(CurveBootstrapCalculations.REPRICING_TOLERANCE * Math.max(Math.abs(target), 1.0)));
+    }
+
+    /// A curve builder that records the points the bootstrap adds, the seed of each knot.
+    private static final class RecordingBuilder implements Curve.Builder {
+        private final Curve.Builder delegate;
+        private final List<Double> added;
+
+        RecordingBuilder(final Curve.Builder delegateArg, final List<Double> addedArg) {
+            this.delegate = delegateArg;
+            this.added = addedArg;
+        }
+
+        @Override
+        public Curve.Builder addPoint(final double xValue, final double yValue) {
+            added.add(yValue);
+            delegate.addPoint(xValue, yValue);
+            return this;
+        }
+
+        @Override
+        public Curve.Builder setLastPoint(final double xValue, final double yValue) {
+            delegate.setLastPoint(xValue, yValue);
+            return this;
+        }
+
+        @Override
+        public Curve.Builder copy() {
+            return new RecordingBuilder(delegate.copy(), new ArrayList<>());
+        }
+
+        @Override
+        public Curve.Builder clearPoints() {
+            delegate.clearPoints();
+            return this;
+        }
+
+        @Override
+        public Curve build() {
+            return delegate.build();
+        }
+    }
+
+    @Test
+    @DisplayName("a yield quote on a basis of its own seeds its knot with the quoted number, and gives the same curve "
+        + "through either overload")
+    void yieldQuoteOnItsOwnBasis() {
+        InterestRateBasis semiannual =
+            new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
+        FixedCouponBond bond = premiumBullet(3);
+        YieldQuote quote = new YieldQuote(0.0325, BASE.minusDays(1), BASE, Markets.DEFAULT_MARKET, semiannual);
+        YieldTermStructure terms = new YieldTermStructure.Builder()
+            .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(ANNUAL))
+            .setBaseDate(BASE)
+            .addTerm(bond.getMaturityDate(), bond, quote)
+            .build();
+        List<Double> seeds = new ArrayList<>();
+        ZeroRateCurve viaContext = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms,
+            b -> PricingContext.forInstrument(b, Scenario.empty()), new RecordingBuilder(newDiscreteBuilder(), seeds));
+        assertThat(seeds).containsExactly(0.0325);
+        ZeroRateCurve viaScenario = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty());
+        assertThat(viaContext.getAtYear(3.0)).isEqualTo(viaScenario.getAtYear(3.0));
+        assertThat(priceOffCurve(bond, viaScenario)).isCloseTo(bond.priceFromQuote(
+            CurveBootstrapCalculations.settlingOn(quote, BASE), Scenario.empty()), within(PRICE_TOLERANCE));
+    }
+
+    private static Curve.Builder newDiscreteBuilder() {
+        return new DiscreteCurve.Builder()
+            .setInterpolation(InterpolationMethods.LINEAR)
+            .setLowerExtrapolation(ExtrapolationMethods.CONSTANT)
+            .setHigherExtrapolation(ExtrapolationMethods.CONSTANT);
+    }
+
+    @Test
+    @DisplayName("a spread quote whose benchmark the scenario lacks still throws MissingFactorException")
+    void missingBenchmark() {
+        Symbol<RatePath> benchmark = Symbol.of("T-0074 benchmark", RatePath.class);
+        YieldTermStructure terms = new YieldTermStructure.Builder()
+            .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(ANNUAL))
+            .setBaseDate(BASE)
+            .addTerm(BASE.plusYears(1), premiumBullet(1), Quote.ofSpread(0.01, benchmark, BASE))
+            .build();
+        assertThatExceptionOfType(MissingFactorException.class)
+            .isThrownBy(() -> CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, Scenario.empty()));
+    }
+
+    @Test
+    @DisplayName("a null function, or a null context it gives, is refused naming contextFor")
+    void nullContextForIsRefused() {
+        YieldTermStructure terms = parTerms(ANNUAL, PAR_COUPONS[0]);
+        assertThatNullPointerException()
+            .isThrownBy(() -> CurveBootstrapCalculations.bootstrapZeroRateCurve(terms,
+                (Function<Bond, PricingContext>) null))
+            .withMessage("contextFor");
+        assertThatNullPointerException()
+            .isThrownBy(() -> CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, bond -> null))
+            .withMessage("contextFor");
     }
 }

@@ -7,12 +7,10 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
-import com.soliscode.quant.calc.BondAnalysis;
-import com.soliscode.quant.calc.OASAnalysis;
-import com.soliscode.quant.calc.YieldAnalysis;
-import com.soliscode.quant.calc.ZSpreadAnalysis;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
@@ -23,17 +21,21 @@ import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.market.quote.SpreadQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
-import com.soliscode.quant.math.solver.SolverConfig;
-import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.model.curve.ZeroRateCurve;
-import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
 import com.soliscode.quant.option.OptionHostBuilder;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.Priceable;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
+import com.soliscode.quant.pricing.PricingTerms;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
@@ -65,759 +67,168 @@ import com.soliscode.quant.time.daycount.DayCounts;
  */
 public interface Bond  extends Instrument<BondMarket> {
 
-    /**
-     * Creates a new instance of this bond with a different convention for handling options during calculations.
-     * @param convention The new option convention.
-     * @return a new instance of the bond.
-     * @see OptionConvention
-     */
-    Bond withOptionConvention(OptionConvention convention);
-
     // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Present Value
+    // Calculations: the facade (F-001 requirements R-33, design sections 10 and 22.2)
     // ----------------------------------------------------------------------------------------------------------------
 
     /**
-     * Computes the present value from the price. The present value will be the price minus any accrued interest. For
-     * discount bonds, the present value will be equal to the price, since they have no coupon payments that would
-     * result in  accrued interest.
+     * Analyzes the bond from a market quote: the measures asked for, each with its value or a typed error, by the
+     * pricing engine under the context its market gives ({@link PricingContext#forInstrument(Priceable, Scenario)}):
+     * the default model ({@link com.soliscode.quant.pricing.LatticeModel#bdt()}), its market's option convention
+     * ({@link #getOptionConvention()}) and its market convention's yield solver settings. To price under another
+     * model, option convention or solver, call {@link PricingEngine#analyze} with a context that sets it.
      *
-     * @param quote the price quote for the bond.
-     * @param scenario The market scenario to use for bonds with uncertain cashflows.
-     * @return The present value of the bond.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     * @param quote    The quote for the bond in the market.
+     * @param measures The measures to compute.
+     * @param scenario The market scenario: the curves, volatility and rate paths the measures need.
+     * @return the analysis.
+     * @throws NullPointerException if an argument, or a measure in the set, is {@code null}.
+     * @throws IllegalArgumentException if the set of measures is empty.
      */
-    double presentValueFromPrice(PriceQuote quote, Scenario scenario);
+    default Analysis analyze(final Quote quote, final Set<? extends Measure<?>> measures, final Scenario scenario) {
+        return PricingEngine.of(PricingContext.forInstrument(this, scenario)).analyze(this, quote, measures);
+    }
 
     /**
-     * Calculate the present value from the yield for a settlement date. The yield is the rate of return used to
-     * calculate the present value of all the cashflows.
+     * Calculates the present value of the bond from a market scenario: its value under the default model at a zero
+     * option-adjusted spread on its market's discount curve and volatility. A bond with no option whose exercise
+     * depends on rates is valued on the curve, at a zero z-spread, and needs no volatility (F-001 requirements R-16).
      *
-     * ## Scenario Requirements
-     * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For indexed or floating rate bonds, it must contain the {@link FactorPath} or {@link RatePath} to
-     * use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote the yield quote for the bond.
-     * @param scenario the market scenario to use for bonds with uncertain cashflows.
-     * @return The present of the bond.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double presentValueFromYield(YieldQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the present value from the spread to the zero-rate curve (z-spread) for the bond. Each cashflow will
-     * be discounted to the settlement date using the z-spread applied to the zero rate curve. Any embedded options
-     * will be considered based upon the option convention for the bond.
-     *
-     * ## Scenario Requirements
-     * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows. For
-     * indexed or floating rate bonds, it must contain the {@link FactorPath} or {@link RatePath} to use to calculate
-     * the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote The z-spread quote for the bond.
-     * @param scenario The market scenario to use for bonds with uncertain cashflows.
+     * @param tradeDate The date the bond is traded.
+     * @param scenario  The market scenario.
      * @return the present value.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     * @throws MeasureException if the engine cannot value it; its cause is the original exception (a
+     *         {@link MissingFactorException} for a missing curve or volatility, say).
      */
-    double presentValueFromZSpread(ZSpreadQuote quote, Scenario scenario);
+    @Override
+    default double presentValue(final LocalDate tradeDate, final Scenario scenario) {
+        return analyze(Quote.ofOAS(0.0, tradeDate, getMarket()), Set.of(Measures.PRESENT_VALUE), scenario)
+            .getDouble(Measures.PRESENT_VALUE);
+    }
 
     /**
-     * Calculate the present value from the option-adjusted spread to a binomial lattice built from the zero rate curve
-     * for the bond. Any embedded options will be considered based upon the option convention for the bond.
+     * Calculates the present value of the bond from a market quote ({@link Measures#PRESENT_VALUE}).
      *
-     * ## Scenario Requirements
-     * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
-     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
-     * volatilities from which the bond builds one, rooted at that date. The curve and volatility are those the quote
-     * names ({@link OASQuote#getDiscountCurveSymbol()}, {@link OASQuote#getVolatilitySymbol()}). The lattice is held
-     * under the quote's market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol} when the quote
-     * names that market's discount curve, and under the key of any other curve it names; a held lattice is used
-     * whatever volatility the quote names. The present value, price and analysis from an {@link OASQuote}, and the
-     * OAS and its analysis from a {@link PriceQuote} on the same symbols, all value on that one lattice. For indexed
-     * or floating rate bonds, it must contain the
-     * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     *
-     * @param quote The OAS quote for the bond.
-     * @param scenario The market scenario to use for bonds with uncertain cashflows.
+     * @param quote    The quote for the bond in the market.
+     * @param scenario The market scenario.
      * @return the present value.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     * @throws MeasureException if the engine cannot value it; its cause is the original exception.
      */
-    double presentValueFromOAS(OASQuote quote, Scenario scenario);
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Price
-    // ----------------------------------------------------------------------------------------------------------------
+    @Override
+    default double presentValueFromQuote(final Quote quote, final Scenario scenario) {
+        return analyze(quote, Set.of(Measures.PRESENT_VALUE), scenario).getDouble(Measures.PRESENT_VALUE);
+    }
 
     /**
-     * Calculates the price of the bond from a market quote and a market scenario.
+     * Calculates the price of the bond from a market quote ({@link Measures#PRICE}): a {@link PriceQuote} gives its
+     * own value, without the engine.
      *
-     * @param quote     The quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
+     * @param quote    The quote for the bond in the market.
+     * @param scenario The market scenario.
      * @return the price.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     * @throws MeasureException if the engine cannot price it; its cause is the original exception.
      */
-    double priceFromQuote(Quote quote, Scenario scenario);
+    default double priceFromQuote(final Quote quote, final Scenario scenario) {
+        if (quote instanceof PriceQuote) {
+            return ownValue(quote, scenario);
+        }
+        return analyze(quote, Set.of(Measures.PRICE), scenario).getDouble(Measures.PRICE);
+    }
 
     /**
-     * Calculates the price of the bond from a market quote and a market scenario.
+     * Calculates the yield of the bond from a market quote ({@link Measures#YIELD}), on its yield basis, with its
+     * options exercised by its market's convention: a yield to maturity, to call or to put as the convention says. A
+     * {@link YieldQuote} gives its own value, on whatever basis it names, and a {@link SpreadQuote} its benchmark's
+     * rate plus its spread, without the engine: the scenario needs only the benchmark.
      *
-     * @param quote     The quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
-     * @return the price.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    BondAnalysis priceAnalysisFromQuote(Quote quote, Scenario scenario);
-
-    /**
-     * Calculate the price from the yield for a trade date. The yield is the rate of return used to calculate the
-     * present value of all the cashflows. The price will be calculated from the present value based upon the accrued
-     * interest (for coupon paying bonds) and the {@link PriceConvention} that will
-     * determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
-     *
-     * ## Scenario Requirements
-     * For indexed or floating rate bonds, a {@link Scenario} must be provided that contains the {@link FactorPath}
-     * or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * ## The basis of the yield
-     * A quote that names the basis of its yield ({@link YieldQuote#getBasis()}) is priced in that basis; any other in
-     * the bond's yield basis (F-006 design section 3.6).
-     *
-     * @param quote     The yield quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
-     * @return The price of the bond at the time of the trade.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double priceFromYield(YieldQuote quote, Scenario scenario);
-
-    /**
-     * Analyze the price and the yield for a trade date. The yield is the rate of return used to calculate the present
-     * value of all the cashflows. The price will be calculated from the present value based upon the accrued
-     * interest (for coupon paying bonds) and the {@link PriceConvention} that will
-     * determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
-     *
-     * The analysis object that is returned will contain other related measures for the bond at that yield. For a
-     * complete description of the measures see {@link YieldAnalysis}.
-     *
-     * ## Scenario Requirements
-     * For indexed or floating rate bonds, a {@link Scenario} must be provided that contains the {@link FactorPath}
-     * or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote     The yield quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
-     * @return An analysis object that contains related measures in addition to the price and yield.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    YieldAnalysis priceAnalysisFromYield(YieldQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the price from the z-spread for the bond. Each cashflow will be discounted to the settlement
-     * date using the z-spread applied to the rate curve.
-     *
-     * ## Scenario Requirements
-     * The {@code scenario} argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows. For
-     * indexed or floating rate bonds, a {@link Scenario} must be provided that contains
-     * the {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote The z-spread quote for the instrument in the market.
-     * @param scenario The market scenario to use.
-     * @return the price for the bond based upon the z-spread.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double priceFromZSpread(ZSpreadQuote quote, Scenario scenario);
-
-    /**
-     * Analyze the price and the z-spread for the bond. Each cashflow will be discounted to the settlement
-     * date using the z-spread applied to the rate curve.
-     *
-     * The analysis object that is returned will contain other related measures for the bond at that z-spread. For a
-     * complete description of the measures see {@link ZSpreadAnalysis}.
-     *
-     * ## Scenario Requirements
-     * The {@code scenario} argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows. For
-     * indexed or floating rate bonds, a {@link Scenario} must be provided that contains
-     * the {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote The z-spread quote for the instrument in the market.
-     * @param scenario    The market scenario to use.
-     * @return the price for the bond based upon the z-spread.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    ZSpreadAnalysis priceAnalysisFromZSpread(ZSpreadQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the price from the oas for the bond. Each cashflow will be discounted to the settlement
-     * date using the oas applied to the discount curve and volatility. The valuation will be done using a binomial
-     * rate lattice to account for option exercise.
-     *
-     * The analysis object that is returned will contain other related measures for the bond at that oas. For a
-     * complete description of the measures see {@link OASAnalysis}.
-     *
-     * ## Scenario Requirements
-     * The {@code scenario} argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
-     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
-     * volatilities from which the bond builds one, rooted at that date. The curve and volatility are those the quote
-     * names ({@link OASQuote#getDiscountCurveSymbol()}, {@link OASQuote#getVolatilitySymbol()}). The lattice is held
-     * under the quote's market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol} when the quote
-     * names that market's discount curve, and under the key of any other curve it names; a held lattice is used
-     * whatever volatility the quote names. The present value, price and analysis from an {@link OASQuote}, and the
-     * OAS and its analysis from a {@link PriceQuote} on the same symbols, all value on that one lattice. For indexed
-     * or floating rate bonds, it must contain the
-     * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote The oas quote for the instrument in the market.
-     * @param scenario    The market scenario to use.
-     * @return the price for the bond based upon the z-spread.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double priceFromOAS(OASQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the price from the oas for the bond. Each cashflow will be discounted to the settlement
-     * date using the oas applied to the discount curve and volatility. The valuation will be done using a binomial
-     * rate lattice to account for option exercise.
-     *
-     * ## Scenario Requirements
-     * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
-     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
-     * volatilities from which the bond builds one, rooted at that date. The curve and volatility are those the quote
-     * names ({@link OASQuote#getDiscountCurveSymbol()}, {@link OASQuote#getVolatilitySymbol()}). The lattice is held
-     * under the quote's market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol} when the quote
-     * names that market's discount curve, and under the key of any other curve it names; a held lattice is used
-     * whatever volatility the quote names. The present value, price and analysis from an {@link OASQuote}, and the
-     * OAS and its analysis from a {@link PriceQuote} on the same symbols, all value on that one lattice. For indexed
-     * or floating rate bonds, it must contain the
-     * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote The oas quote for the instrument in the market.
-     * @param scenario    The market scenario to use.
-     * @return the price for the bond based upon the z-spread.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    OASAnalysis priceAnalysisFromOAS(OASQuote quote, Scenario scenario);
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Yield
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * Calculates the price of the bond from a market quote and a market scenario.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote      The quote for the instrument in the market.
-     * @param scenario   The market scenario to use.
+     * @param quote    The quote for the bond in the market.
+     * @param scenario The market scenario.
      * @return the yield.
-     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
-     *         quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     * @throws MeasureException if the engine cannot solve it; its cause is the original exception (a
+     *         {@code SolverException}, or an {@link IllegalArgumentException} where no cash flow remains after
+     *         settlement, #54).
+     * @throws MissingFactorException if the scenario lacks a {@link SpreadQuote}'s benchmark, which is read without
+     *         the engine.
      */
-    double yieldFromQuote(Quote quote, Scenario scenario);
+    default double yieldFromQuote(final Quote quote, final Scenario scenario) {
+        if (quote instanceof YieldQuote) {
+            return ownValue(quote, scenario);
+        }
+        if (quote instanceof SpreadQuote spreadQuote) {
+            return spreadQuote.asYieldQuote(Objects.requireNonNull(scenario, "scenario")).getValue();
+        }
+        return analyze(quote, Set.of(Measures.YIELD), scenario).getDouble(Measures.YIELD);
+    }
 
     /**
-     * Analyze the yield of the bond from a market quote and a market scenario.
+     * Calculates the yield to worst of the bond from a market quote ({@link Measures#YIELD_TO_WORST}): the lowest
+     * yield over the redemptions its options allow (MSRB Rule G-15(a)(i)(A)(5); FINRA Regulatory Notice 08-52), on
+     * the basis a {@link YieldQuote} names, or else its yield basis. It is solved from the quote's present value with
+     * the yield to worst's solver settings, even from a yield quote.
      *
-     * The analysis object that is returned will contain other related measures for the bond at that quote. For a
-     * complete description of the measures see {@link YieldAnalysis}.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote      The quote for the instrument in the market.
-     * @param scenario   The market scenario to use.
-     * @return the yield.
-     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
-     *         quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     * @param quote    The quote for the bond in the market.
+     * @param scenario The market scenario.
+     * @return the yield to worst.
+     * @throws MeasureException if the engine cannot solve it; its cause is the original exception.
      */
-    YieldAnalysis yieldAnalysisFromQuote(Quote quote, Scenario scenario);
+    default double yieldToWorstFromQuote(final Quote quote, final Scenario scenario) {
+        final Measure<Double> measure = quote instanceof YieldQuote yieldQuote && yieldQuote.getBasis().isPresent()
+            ? Measures.yieldToWorst(yieldQuote.getBasis().get()) : Measures.YIELD_TO_WORST;
+        return analyze(quote, Set.of(measure), scenario).getDouble(measure);
+    }
 
     /**
-     * Calculate the yield from the price for a trade date. The yield is the rate of return used to calculate the
-     * present value of all the cashflows. The yield will be calculated from the present value based upon the price
-     * and accrued interest (for coupon paying bonds) and the {@link PriceConvention} that
-     * will determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
+     * Calculates the z-spread of the bond from a market quote ({@link Measures#Z_SPREAD}), on the curve the quote
+     * names, or else its market's discount curve, with its options applied by its market's convention. A
+     * {@link ZSpreadQuote} gives its own value, without the engine.
      *
-     * ## Scenario Requirements
-     * For indexed or floating rate bonds, a {@link Scenario} must be provided that contains the {@link FactorPath}
-     * or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote      The quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
-     * @return The yield of the bond at the time of the trade.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double yieldFromPrice(PriceQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the yield from the price for a trade date. The yield is the rate of return used to calculate the
-     * present value of all the cashflows. The yield will be calculated from the present value based upon the price
-     * and accrued interest (for coupon paying bonds) and the {@link PriceConvention} that
-     * will determine if the accrued interest is included in the price (i.e. dirty price) or not (i.e. clean price).
-     *
-     * The analysis object that is returned will contain other related measures for the bond at that price. For a
-     * complete description of the measures see {@link YieldAnalysis}.
-     *
-     * ## Scenario Requirements
-     * For indexed or floating rate bonds, a {@link Scenario} must be provided that contains the {@link FactorPath}
-     * or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote      The quote for the instrument in the market.
-     * @param scenario   The market scenario to use.
-     * @return The yield of the bond at the time of the trade.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    YieldAnalysis yieldAnalysisFromPrice(PriceQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the yield from the price for a trade date, as {@link #yieldFromPrice(PriceQuote, Scenario)} does,
-     * solved within the accuracy, evaluations and bounds of the caller's solver configuration in place of the
-     * market's ({@link com.soliscode.quant.market.MarketConvention#getYieldSolverConfig()}; F-006 design section
-     * 3.7). A price that no yield within the bounds gives is refused with the solver's
-     * {@code SolverException} ({@code NO_BRACKET}).
-     *
-     * @param quote        The quote for the instrument in the market.
-     * @param scenario     The market scenario to use.
-     * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
-     * @return The yield of the bond at the time of the trade.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double yieldFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
-
-    /**
-     * Calculate the yield and its related measures from the price for a trade date, as
-     * {@link #yieldAnalysisFromPrice(PriceQuote, Scenario)} does, solved within the accuracy, evaluations and bounds
-     * of the caller's solver configuration in place of the market's (F-006 design section 3.7).
-     *
-     * @param quote        The quote for the instrument in the market.
-     * @param scenario     The market scenario to use.
-     * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
-     * @return The yield of the bond at the time of the trade.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    YieldAnalysis yieldAnalysisFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
-
-    /**
-     * Calculate the yield from the price for a trade date stated in a basis other than the bond's own, such as a
-     * Treasury bill's discount rate (simple discount on Actual/360, 31 CFR Part 356, Appendix B, Section VI.C) or its
-     * money-market yield (simple interest on Actual/360, Section I.C) (F-006 design section 3.6). The yield is the
-     * rate in that basis, with its final-period basis if it holds one, that gives the price, with the bond's cash
-     * flows, options and market convention otherwise as {@link #yieldFromPrice(PriceQuote, Scenario)} uses them.
-     *
-     * @param quote    The quote for the instrument in the market.
-     * @param basis    The basis the yield is stated in.
-     * @param scenario The market scenario to use.
-     * @return The yield of the bond, in the basis, at the time of the trade.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws NullPointerException if {@code basis} is {@code null}.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double yieldFromPrice(PriceQuote quote, InterestRateBasis basis, Scenario scenario);
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Yield to Worst
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * Calculate the price from the yield to worst for a trade date: the lowest of the prices to each date on which the
-     * issuer may call the bond in whole and to maturity, at the quote's yield. This is MSRB Rule G-15's lower of call
-     * or maturity (G-15(a)(i)(A)(5)) and FINRA's "the lower of yield to call (if the bond is callable) or yield to
-     * maturity, or so-called "yield-to-worst"" (Regulatory Notice 08-52), as
-     * {@link com.soliscode.quant.calc.CashflowYieldToWorstCalculations} computes it (F-006 design section 12).
-     *
-     * ## Embedded Options
-     * The redemptions tried are each exercise date after settlement of an in-whole call
-     * ({@link com.soliscode.quant.option.EmbeddedFullCallOption}) and maturity; a certain redemption (a pre-refunding
-     * or a mandatory tender) is on every path. The bond's {@link OptionConvention} is not read: yield to worst fixes
-     * which redemptions are tried. A bond without options is priced to maturity, as
-     * {@link #priceFromYield(YieldQuote, Scenario)} prices it.
-     *
-     * ## The conventions
-     * Each redemption is priced as {@link #priceFromYield(YieldQuote, Scenario)} prices: with the bond's cash flows,
-     * price convention and market convention, and the yield basis the quote names
-     * ({@link YieldQuote#getBasis()}), else the bond's.
-     *
-     * @param quote    The yield quote for the instrument in the market, a yield to worst.
-     * @param scenario The market scenario to use.
-     * @return The price of the bond at the time of the trade.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double priceFromYieldToWorst(YieldQuote quote, Scenario scenario);
-
-    /**
-     * Analyze the price from the yield to worst for a trade date, as {@link #priceFromYieldToWorst(YieldQuote,
-     * Scenario)} prices it (MSRB Rule G-15's lower of call or maturity, F-006 design section 12). The analysis's
-     * redemption ({@link YieldAnalysis#getPriceToDate()}, {@link YieldAnalysis#getRedemptionPrice()}) is the one that
-     * sets the worst; where two give the same price, the later.
-     *
-     * @param quote    The yield quote for the instrument in the market, a yield to worst.
-     * @param scenario The market scenario to use.
-     * @return An analysis object that contains related measures in addition to the price and yield.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    YieldAnalysis priceAnalysisFromYieldToWorst(YieldQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the yield to worst from the price for a trade date: the lowest of the yields to each date on which the
-     * issuer may call the bond in whole and to maturity. This is MSRB Rule G-15's lower of call or maturity
-     * (G-15(a)(i)(A)(5)) and FINRA's "the lower of yield to call (if the bond is callable) or yield to maturity, or
-     * so-called "yield-to-worst"" (Regulatory Notice 08-52), as
-     * {@link com.soliscode.quant.calc.CashflowYieldToWorstCalculations} computes it (F-006 design section 12).
-     *
-     * ## Embedded Options
-     * The redemptions are those of {@link #priceFromYieldToWorst(YieldQuote, Scenario)}; the bond's
-     * {@link OptionConvention} is not read. A bond without options gives its yield to maturity, as
-     * {@link #yieldFromPrice(PriceQuote, Scenario)} gives it.
-     *
-     * ## The conventions
-     * The yield is solved as {@link #yieldFromPrice(PriceQuote, Scenario)} solves it: in the bond's yield basis,
-     * with its cash flows, price convention and market convention, and the market convention's solver
-     * configuration, or the default where it sets none. A yield to worst that no yield within the bounds gives is
-     * refused with the solver's {@code SolverException} ({@code NO_BRACKET}); a redemption whose own yield lies
-     * outside them is not.
-     *
-     * @param quote    The quote for the instrument in the market.
-     * @param scenario The market scenario to use.
-     * @return The yield to worst of the bond at the time of the trade.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double yieldToWorstFromPrice(PriceQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the yield to worst from the price for a trade date, as
-     * {@link #yieldToWorstFromPrice(PriceQuote, Scenario)} does (MSRB Rule G-15's lower of call or maturity, F-006
-     * design section 12), solved within the accuracy, evaluations and bounds of the caller's solver configuration in
-     * place of the market's.
-     *
-     * @param quote        The quote for the instrument in the market.
-     * @param scenario     The market scenario to use.
-     * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
-     * @return The yield to worst of the bond at the time of the trade.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double yieldToWorstFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
-
-    /**
-     * Calculate the yield to worst from the price for a trade date stated in a basis other than the bond's own, as
-     * {@link #yieldFromPrice(PriceQuote, InterestRateBasis, Scenario)} states a yield to maturity, with the
-     * redemptions of {@link #yieldToWorstFromPrice(PriceQuote, Scenario)} (MSRB Rule G-15's lower of call or
-     * maturity, F-006 design section 12).
-     *
-     * @param quote    The quote for the instrument in the market.
-     * @param basis    The basis the yield is stated in.
-     * @param scenario The market scenario to use.
-     * @return The yield to worst of the bond, in the basis, at the time of the trade.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws NullPointerException if {@code basis} is {@code null}.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double yieldToWorstFromPrice(PriceQuote quote, InterestRateBasis basis, Scenario scenario);
-
-    /**
-     * Calculate the yield to worst from the price for a trade date, as
-     * {@link #yieldToWorstFromPrice(PriceQuote, Scenario)} does (MSRB Rule G-15's lower of call or maturity, F-006
-     * design section 12), and its related measures. The analysis's redemption ({@link YieldAnalysis#getPriceToDate()},
-     * {@link YieldAnalysis#getRedemptionPrice()}) is the one that sets the worst; where two give the same price, the
-     * later.
-     *
-     * @param quote    The quote for the instrument in the market.
-     * @param scenario The market scenario to use.
-     * @return An analysis object that contains related measures in addition to the price and yield.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    YieldAnalysis yieldToWorstAnalysisFromPrice(PriceQuote quote, Scenario scenario);
-
-    /**
-     * Calculate the yield to worst and its related measures from the price for a trade date, as
-     * {@link #yieldToWorstAnalysisFromPrice(PriceQuote, Scenario)} does (MSRB Rule G-15's lower of call or maturity,
-     * F-006 design section 12), solved within the accuracy, evaluations and bounds of the caller's solver
-     * configuration in place of the market's.
-     *
-     * @param quote        The quote for the instrument in the market.
-     * @param scenario     The market scenario to use.
-     * @param solverConfig The accuracy, evaluations and bounds of the yield solver.
-     * @return An analysis object that contains related measures in addition to the price and yield.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    YieldAnalysis yieldToWorstAnalysisFromPrice(PriceQuote quote, Scenario scenario, SolverConfig solverConfig);
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Z-Spread
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * Calculates the z-spread of the bond from a market quote and a market scenario.
-     *
-     * ## Discount Curve
-     * The z-spread is to the curve the quote names: the {@link ZSpreadQuote#getDiscountCurveSymbol() discount curve}
-     * of a {@link ZSpreadQuote} or an {@link OASQuote}, on which the z-spread is solved from the quote's price. A bond
-     * with options whose exercise depends on rates ({@link #hasRateDependentOptions()}) prices an {@code OASQuote} on
-     * its rate lattice, on the curve and volatility the quote names, as {@link #priceFromOAS(OASQuote, Scenario)}
-     * does; any other bond prices it as a z-spread at its value. A quote that names no curve (a {@link PriceQuote}, a
-     * {@link YieldQuote} or a {@link SpreadQuote}) gives the z-spread to the discount curve of the quote's market, as
-     * {@link #zSpreadFromPrice(PriceQuote, Scenario)} does. The scenario must hold that curve.
-     *
-     * @param quote     The quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
+     * @param quote    The quote for the bond in the market.
+     * @param scenario The market scenario.
      * @return the z-spread.
-     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
-     *         quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     * @throws MeasureException if the engine cannot solve it; its cause is the original exception.
      */
-    double zSpreadFromQuote(Quote quote, Scenario scenario);
+    default double zSpreadFromQuote(final Quote quote, final Scenario scenario) {
+        if (quote instanceof ZSpreadQuote) {
+            return ownValue(quote, scenario);
+        }
+        return analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD);
+    }
 
     /**
-     * Calculates the z-spread of the bond from a market quote and a market scenario. The z-spread is to the curve
-     * chosen as for {@link #zSpreadFromQuote(Quote, Scenario)}.
+     * Calculates the option-adjusted spread of the bond from a market quote ({@link Measures#OAS}) under the default
+     * model. A bond with no option whose exercise depends on rates is valued on the curve, so its OAS is its z-spread
+     * (F-007 requirements R-22, F-001 decision D-8). An {@link OASQuote} gives its own value, and so does a
+     * {@link ZSpreadQuote} for such a bond, without the engine.
      *
-     * @param quote     The quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
-     * @return the z-spread analysis.
-     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
-     *         quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     * @param quote    The quote for the bond in the market.
+     * @param scenario The market scenario.
+     * @return the option-adjusted spread.
+     * @throws MeasureException if the engine cannot solve it; its cause is the original exception.
      */
-    ZSpreadAnalysis zSpreadAnalysisFromQuote(Quote quote, Scenario scenario);
+    default double oasFromQuote(final Quote quote, final Scenario scenario) {
+        if (quote instanceof OASQuote) {
+            return ownValue(quote, scenario);
+        }
+        if (quote instanceof ZSpreadQuote) {
+            final PricingTerms terms = getPricingTerms();
+            if (!terms.hasRateDependentOptions(terms.getDefaultOptionConvention())) {
+                return ownValue(quote, scenario);
+            }
+        }
+        return analyze(quote, Set.of(Measures.OAS), scenario).getDouble(Measures.OAS);
+    }
 
     /**
-     * Calculate the z-spread from the price for the bond. Each cashflow will be discounted to the settlement
-     * date using the spread applied to the rate curve.
+     * A quote's own value, for the facade method of the variable it quotes, after refusing a {@code null} argument.
      *
-     * ## Scenario Requirements
-     * The {@code scenario} argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows: a price
-     * quote names no curve, so it is the discount curve of the quote's market,
-     * {@code quote.getMarket().getDiscountCurveSymbol()}, the curve a {@link ZSpreadQuote} on that market names by
-     * default. For indexed or floating rate bonds, a {@link Scenario} must be provided that contains
-     * the {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments; the same scenario values
-     * them here as in {@link #priceFromZSpread(ZSpreadQuote, Scenario)}.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * ## Notes
-     * For most sets of cashflows, there is no closed-form solution to calculate the z-spread, so a numerical solver
-     * will be used. This will make this calculation typically take 4-6 times longer than the calculation of price from
-     * the z-spread.
-     *
-     * @param quote      The quote for the instrument in the market.
-     * @param scenario   The market scenario to use.
-     * @return the z-spread of the cashflows at the price.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
+     * @param quote    the quote.
+     * @param scenario the scenario.
+     * @return the quoted value.
      */
-    double zSpreadFromPrice(PriceQuote quote, Scenario scenario);
-
-    /**
-     * Analyze the z-spread from the price for the bond and calculate the present value and other associated
-     * values. For a list of the associated values, see {@link ZSpreadAnalysis}. Each
-     * cashflow will be discounted to the settlement date using the z-spread applied to the rate curve. Any embedded
-     * options will be considered based upon the provided option convention.
-     *
-     * ## Scenario Requirements
-     * The {@code scenario} argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain the {@link ZeroRateCurve} used to discount the cashflows: a price
-     * quote names no curve, so it is the discount curve of the quote's market,
-     * {@code quote.getMarket().getDiscountCurveSymbol()}, the curve a {@link ZSpreadQuote} on that market names by
-     * default. For indexed or floating rate bonds, a {@link Scenario} must be provided that contains
-     * the {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments; the same scenario values
-     * them here as in {@link #priceFromZSpread(ZSpreadQuote, Scenario)}.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * ## Notes
-     * For most sets of cashflows, there is no closed-form solution to calculate the yield, so a numerical solver will
-     * be used. This will make this calculation typically take 4-6 times longer than the calculation of price from the
-     * yield.
-     *
-     * @param quote      The quote for the instrument in the market.
-     * @param scenario   The market scenario to use.
-     * @return An analysis object containing the z-spread and associated values.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     */
-    ZSpreadAnalysis zSpreadAnalysisFromPrice(PriceQuote quote, Scenario scenario);
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Option Adjusted Spread
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * Calculates the OAS of the bond from a market quote and a market scenario.
-     *
-     * ## Curve and Volatility
-     * For a bond with no options whose exercise depends on rates ({@link #hasRateDependentOptions()}), a
-     * {@link ZSpreadQuote} or an {@link OASQuote} gives its own value, on no lattice.
-     * Otherwise the lattice is on the curve and volatility the quote names, and its market's where it names none: an
-     * {@code OASQuote}'s own curve and volatility, a {@code ZSpreadQuote}'s curve with the volatility of its market,
-     * and for a {@link PriceQuote}, a {@link YieldQuote} or a {@link SpreadQuote}, the discount curve and volatility of
-     * the quote's market, as {@link #oasFromPrice(PriceQuote, Scenario)} uses. A lattice the scenario holds is read
-     * under the quote's market's {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol} for that
-     * market's discount curve, and under the key of any other curve.
-     *
-     * @param quote     The quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
-     * @return the option adjusted spread (OAS).
-     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
-     *         quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double oasFromQuote(Quote quote, Scenario scenario);
-
-    /**
-     * Analyzes the OAS of the bond from a market quote and a market scenario. The lattice is chosen as for
-     * {@link #oasFromQuote(Quote, Scenario)}. For a bond with no options whose exercise depends on rates
-     * ({@link #hasRateDependentOptions()}), the analysis of an {@link OASQuote} or a {@link ZSpreadQuote} is its
-     * z-spread analysis at the quoted spread, on the curve the quote names, with no lattice (F-007 requirements R-23).
-     * It carries the volatility the quote names (a {@code ZSpreadQuote}'s market's) when the scenario holds it, and
-     * its maximum life is the years on the curve's day count from settlement to the analysis's redemption date.
-     *
-     * @param quote     The quote for the instrument in the market.
-     * @param scenario  The market scenario to use.
-     * @return the OAS analysis.
-     * @throws IllegalArgumentException if the result is solved from a price and no cash flow remains after the
-     *         quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    OASAnalysis oasAnalysisFromQuote(Quote quote, Scenario scenario);
-
-    /**
-     * Calculate the option-adjusted spread (OAS) from the price for the bond: the spread to the rate lattice at which
-     * the bond is worth the price, with its embedded options considered based upon its option convention.
-     *
-     * ## Scenario Requirements
-     * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
-     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
-     * volatilities from which the bond builds one, rooted at that date. A price quote names no curve or volatility, so
-     * they are the discount curve and volatility of the quote's market ({@link BondMarket#getDiscountCurveSymbol()},
-     * {@link BondMarket#getVolatilitySymbol()}), and the lattice is held under that market's
-     * {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}. The OAS and its analysis from a price,
-     * and the present value, price and analysis from an {@link OASQuote} that names the same curve and volatility, all
-     * value on that one lattice. For indexed or floating rate bonds, it must contain the
-     * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote       The quote for the instrument in the market.
-     * @param scenario    The market scenario to use.
-     * @return the OAS for the bond based upon the price.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double oasFromPrice(PriceQuote quote, Scenario scenario);
-
-    /**
-     * Analyze the OAS from the price for the bond and calculate the present value and other associated
-     * values. For a list of the associated values, see {@link OASAnalysis}. Each cashflow will be discounted to the
-     * settlement date using the OAS applied to the rate lattice. Any embedded options will be considered based upon
-     * the provided option convention.
-     *
-     * ## Scenario Requirements
-     * The `scenario` argument must contain any market factors that are necessary to calculate the present value
-     * for the bond. For all bonds, it must contain either the {@link RateLattice} to discount the cashflows on,
-     * starting on the quote's settlement date, or else the {@link ZeroRateCurve} and {@link FactorPath} of
-     * volatilities from which the bond builds one, rooted at that date. A price quote names no curve or volatility, so
-     * they are the discount curve and volatility of the quote's market ({@link BondMarket#getDiscountCurveSymbol()},
-     * {@link BondMarket#getVolatilitySymbol()}), and the lattice is held under that market's
-     * {@link BondMarket#getDiscountLatticeSymbol() discount-lattice symbol}. The OAS and its analysis from a price,
-     * and the present value, price and analysis from an {@link OASQuote} that names the same curve and volatility, all
-     * value on that one lattice. For indexed or floating rate bonds, it must contain the
-     * {@link FactorPath} or {@link RatePath} to use to calculate the coupons payments.
-     *
-     * ## Embedded Options
-     * Any embedded options that exist will be considered when calculating the present value based upon the
-     * {@link OptionConvention} for the bond. To use a different option convention, create a copy of the bond with an
-     * overridden option convention using {@link #withOptionConvention(OptionConvention)}.
-     *
-     * @param quote       The quote for the instrument in the market.
-     * @param scenario    The market scenario to use.
-     * @return the OAS for the bond based upon the price.
-     * @throws IllegalArgumentException if no cash flow remains after the quote's settlement date (#54).
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    OASAnalysis oasAnalysisFromPrice(PriceQuote quote, Scenario scenario);
+    private static double ownValue(final Quote quote, final Scenario scenario) {
+        Objects.requireNonNull(scenario, "scenario");
+        return quote.getValue();
+    }
 
     // ----------------------------------------------------------------------------------------------------------------
     // Calculations: Accrued Interest
@@ -934,27 +345,28 @@ public interface Bond  extends Instrument<BondMarket> {
     /**
      * Indicates if the bond has embedded options that if exercised result in either partial or full payments of the
      * principal prior to the maturity date or result in a fundamental change in the cashflow schedule: whether
-     * {@link #getOptions()} holds any. The analytics that choose between OAS and z-spread do not read it: they read
-     * {@link #hasRateDependentOptions()}.
+     * {@link #getOptions()} holds any. The models that choose between the lattice and the curve do not read it: they
+     * read whether an option's exercise depends on rates ({@link #hasRateDependentOptions(OptionConvention)}).
      *
      * @return {@code true} if the bond has embedded options and {@code false} if it does not.
      */
     boolean hasOptions();
 
     /**
-     * Indicates if the bond has an embedded option whose exercise depends on rates (F-007 requirements R-21): an
-     * option the walks consider under the bond's option convention ({@link EmbeddedOption#isConsideredBy}), not
-     * defeased, whose exercise under the strategy the convention gives it depends on the bond's value
-     * ({@link EmbeddedOption#isExerciseRateDependent}). Such a bond is valued on the OAS rate lattice by the
-     * analytics that choose between OAS and z-spread ({@link #presentValue(LocalDate, Scenario)}, and the quote
-     * analytics given an {@link OASQuote}, or a {@link ZSpreadQuote} for its OAS and OAS analysis). Any other bond is
-     * valued by them on the discount curve, as a z-spread, with its options applied by the convention, and needs no
-     * volatility. The option counted takes no trade date, so an option that has expired by a trade date is counted.
+     * Indicates if the bond has an embedded option whose exercise depends on rates under an option convention (F-007
+     * requirements R-21): an option the walks consider under the convention ({@link EmbeddedOption#isConsideredBy}),
+     * not defeased, whose exercise under the strategy the convention gives it depends on the bond's value
+     * ({@link EmbeddedOption#isExerciseRateDependent}). Under the default model such a bond is valued on the OAS rate
+     * lattice; any other bond is valued on the discount curve, as a z-spread, with its options applied by the
+     * convention, and needs no volatility (F-001 requirements R-16). The option counted takes no trade date, so an
+     * option that has expired by a trade date is counted.
      *
+     * @param convention The option convention.
      * @return {@code true} if the bond has an embedded option whose exercise depends on rates.
+     * @throws NullPointerException if {@code convention} is {@code null}.
      */
-    default boolean hasRateDependentOptions() {
-        final OptionConvention convention = getOptionConvention();
+    default boolean hasRateDependentOptions(final OptionConvention convention) {
+        Objects.requireNonNull(convention, "convention");
         final List<EmbeddedOption> options = getOptions();
         return options.stream().anyMatch(option -> !option.isDefeased() && option.isConsideredBy(convention, options)
                 && option.isExerciseRateDependent(convention.getStrategyForOption(option)));
@@ -969,16 +381,17 @@ public interface Bond  extends Instrument<BondMarket> {
     List<EmbeddedOption> getOptions();
 
     /**
-     * Returns the convention that will determine how options are handled when performing price, yield, or spread
-     * calculations for the bond. This determined what "kind" of yield is being used (e.g. Price To Maturity, Price to
-     * Worst, Price to Put, etc.). This is the strategy that will be used by default based upon the conventions in the
-     * market. Calculation methods will provide a parameter to modify the option convention used so that other yields
-     * can be calculated.
+     * Returns the convention that decides which of the bond's options are exercised by default: its market's
+     * ({@link BondMarket#getDefaultOptionConvention()}). It decides what kind of yield the facade gives (to maturity,
+     * to call, to worst). The convention is not the bond's own (F-001 requirements R-07): to price under another, set
+     * it in the pricing context ({@code PricingContext.Builder.setOptionConvention}) and call {@link PricingEngine}.
      *
-     * @return the option convention to used to determine how to handle embedded options during calculation.
+     * @return the option convention.
      * @see OptionConventions
      */
-    OptionConvention getOptionConvention();
+    default OptionConvention getOptionConvention() {
+        return getMarket().getDefaultOptionConvention();
+    }
 
     // ----------------------------------------------------------------------------------------------------------------
     // Calculations: Builder

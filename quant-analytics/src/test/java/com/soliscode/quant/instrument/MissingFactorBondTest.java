@@ -19,6 +19,8 @@ import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.pricing.MeasureErrorKind;
+import com.soliscode.quant.pricing.MeasureException;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,11 +31,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// A bond's analytic from a scenario without the curve it needs throws the [MissingFactorException] that `Bond`'s
 /// Javadoc names, carrying the missing symbol and naming it in its message (#56). Until #56 `Scenario.requireFactor`
 /// threw a plain `NoSuchElementException`, which the documented catch missed; `MissingFactorException` extends it, so
-/// a caller who caught that still does.
+/// a caller who caught that still does. Since #74 the analytics are the facade's, which throws the engine's
+/// [MeasureException] with the `MissingFactorException` as its cause (F-001 design section 10).
 ///
 /// The bond is a 5% annual coupon bond on the default market from 15 January 2026 to 15 January 2030, its terms
 /// immaterial: each analytic fails at the lookup of the market's discount curve, before any figure is worked.
-@DisplayName("A bond's analytic from a scenario without its curve throws MissingFactorException, naming the curve")
+@DisplayName("A bond's analytic from a scenario without its curve fails for MissingFactorException, naming the curve")
 class MissingFactorBondTest {
 
     private static final BondMarket MARKET = Markets.DEFAULT_BOND_MARKET;
@@ -50,27 +53,30 @@ class MissingFactorBondTest {
     }
 
     @Test
-    @DisplayName("each curve analytic throws MissingFactorException with the discount curve's symbol")
+    @DisplayName("each curve analytic fails with a MissingFactorException cause, the discount curve's symbol")
     void curveAnalyticsThrowMissingFactorException() {
         final Bond bond = bond();
         final Scenario empty = Scenario.empty();
         final List<Executable> analytics = List.of(
                 () -> bond.presentValue(TRADE, empty),
                 () -> bond.presentValueFromQuote(Quote.ofZSpread(0.01, TRADE, MARKET), empty),
-                () -> bond.zSpreadFromPrice(new PriceQuote(100.0, TRADE, SETTLE, MARKET), empty));
+                () -> bond.zSpreadFromQuote(new PriceQuote(100.0, TRADE, SETTLE, MARKET), empty));
         assertAll(analytics.stream().map(analytic -> (Executable) () -> {
-            final MissingFactorException e = assertThrows(MissingFactorException.class, analytic);
+            final MeasureException thrown = assertThrows(MeasureException.class, analytic);
+            assertEquals(MeasureErrorKind.MISSING_DATA, thrown.getKind());
+            final MissingFactorException e = assertInstanceOf(MissingFactorException.class, thrown.getCause());
             assertEquals(MARKET.getDiscountCurveSymbol(), e.getFactorKey());
             assertTrue(e.getMessage().contains(MARKET.getDiscountCurveSymbol().getKey()), e.getMessage());
         }));
     }
 
     @Test
-    @DisplayName("the exception is a NoSuchElementException, so a caller who caught that still catches it")
+    @DisplayName("the cause is a NoSuchElementException, as the exception was before #74")
     void missingFactorIsNoSuchElement() {
         final Bond bond = bond();
-        final NoSuchElementException e = assertThrows(NoSuchElementException.class,
+        final MeasureException e = assertThrows(MeasureException.class,
                 () -> bond.presentValue(TRADE, Scenario.empty()));
-        assertInstanceOf(MissingFactorException.class, e);
+        final NoSuchElementException cause = assertInstanceOf(NoSuchElementException.class, e.getCause());
+        assertInstanceOf(MissingFactorException.class, cause);
     }
 }

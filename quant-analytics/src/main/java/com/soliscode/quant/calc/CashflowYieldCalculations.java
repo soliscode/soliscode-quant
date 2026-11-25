@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
 
@@ -36,13 +35,11 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * | Method                          | Main Inputs                | Outputs
  * | :------------------------------ | :------------------------- | :---------------------- |
  * | {@link #priceFromYield}         | Yield                      | Price                   |
- * | {@link #priceAnalysisFromYield} | Yield                      | Price (`YieldAnalysis`) |
  *
  * ## Yield Calculations
  * | Method                          | Main Inputs                | Outputs
  * | :------------------------------ | :------------------------- | :---------------------- |
  * | {@link #yieldFromPrice}         | Price                      | Yield                   |
- * | {@link #yieldAnalysisFromPrice} | Price                      | Yield (`YieldAnalysis`) |
  * | {@link #yieldFromPresentValue}  | Present Value              | Yield                   |
  *
  * ## Present Value from Yield
@@ -51,10 +48,9 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * | {@link #presentValueFromYield}  | presentValue               | Yield                   |
  *
  * # Option Conventions
- * The calculations can also provide other values in addition to the price or yield including the accrued interest,
- * present value, and present value derivatives with respect to the yield. For a complete list, see the analysis object
- * {@link YieldAnalysis}. It is used by the versions of these methods that perform a full
- * analysis to return the results.
+ * The present value's derivatives with respect to the yield come from {@code presentValueFromYield} given a
+ * {@code DerivativeStructure}. The durations, redemption and lives of an analysis are the pricing engine's measures
+ * ({@code com.soliscode.quant.pricing.PricingEngine}; F-001 design section 22.4).
  *
  * For a detailed discussion of how embedded options are handled and how to use {@link OptionConvention} to customize
  * these calculations, see the documentation for {@link CashflowPresentValueCalculations}.
@@ -78,7 +74,6 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * @author evanbergstrom
  * @since 1.0.0
  * @see CashflowSchedule
- * @see YieldAnalysis
  */
 public final class CashflowYieldCalculations {
 
@@ -140,63 +135,6 @@ public final class CashflowYieldCalculations {
             final PriceConvention priceConvention, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo) {
         return priceFromYield(cashflows, tradeDate, settleDate, yield, yieldBasis,
-                finalPeriodBasis(Objects.requireNonNull(yieldBasis, "yieldBasis")), options, optionConvention,
-                priceConvention, scenario, Objects.requireNonNull(discountTo, "discountTo"));
-    }
-
-    /**
-     * Analyze the price from the yield for a set of cashflows can calculate the price and other associated values.
-     * For a list of the associated values, see {@link YieldAnalysis}. Each cashflow will be discounted to its payment
-     * date using the yield rate and basis, without its final-period basis, as before F-006. Any embedded options will
-     * be considered based upon the provided option convention.
-     *
-     * @param cashflows   The cashflows to discount.
-     * @param tradeDate   The date that the bond is traded.
-     * @param settleDate  The date that the trade is settled.
-     * @param yield       The yield to use as the discount rate.
-     * @param yieldBasis  The basis (convention) for the provided yield.
-     * @param options     The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @param priceConvention  The price convention (i.e. clean price, dirty price).
-     * @param scenario    The market scenario to use.
-     * @return An analysis object containing the price and associated values.
-     * @see CashflowSchedule
-     * @see PriceConvention
-     * @see OptionConvention
-     * @see YieldAnalysis
-     */
-    public static YieldAnalysis priceAnalysisFromYield(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate,  final double yield, final InterestRateBasis yieldBasis,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final PriceConvention priceConvention, final Scenario scenario) {
-        return priceAnalysisFromYield(cashflows, tradeDate, settleDate, yield, yieldBasis, yieldBasis, options,
-                optionConvention, priceConvention, scenario, Cashflow::getDate);
-    }
-
-    /**
-     * Analyze the price from the yield for a set of cashflows, each discounted to the date the discount-to function
-     * gives, with the yield basis and its final-period basis as the class description says. For a list of the
-     * associated values, see {@link YieldAnalysis}.
-     *
-     * @param cashflows        The cashflows to discount.
-     * @param tradeDate        The date that the bond is traded.
-     * @param settleDate       The date that the trade is settled.
-     * @param yield            The yield to use as the discount rate.
-     * @param yieldBasis       The basis (convention) for the provided yield.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @param priceConvention  The price convention (i.e. clean price, dirty price).
-     * @param scenario         The market scenario to use.
-     * @param discountTo       The date each cashflow is discounted to.
-     * @return An analysis object containing the price and associated values.
-     * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
-     */
-    public static YieldAnalysis priceAnalysisFromYield(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate,  final double yield, final InterestRateBasis yieldBasis,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final PriceConvention priceConvention, final Scenario scenario,
-            final Function<Cashflow, LocalDate> discountTo) {
-        return priceAnalysisFromYield(cashflows, tradeDate, settleDate, yield, yieldBasis,
                 finalPeriodBasis(Objects.requireNonNull(yieldBasis, "yieldBasis")), options, optionConvention,
                 priceConvention, scenario, Objects.requireNonNull(discountTo, "discountTo"));
     }
@@ -326,132 +264,6 @@ public final class CashflowYieldCalculations {
             final PriceConvention priceConvention, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo) {
         return yieldFromPrice(cashflows, tradeDate, settleDate, price, yieldBasis,
-                finalPeriodBasis(Objects.requireNonNull(yieldBasis, "yieldBasis")), options, optionConvention,
-                priceConvention, scenario, BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG, false,
-                Objects.requireNonNull(discountTo, "discountTo"));
-    }
-
-    /**
-     * Analyze the yield from the price for a set of cashflows and calculate the yield and other associated values.
-     * For a list of the associated values, see {@link YieldAnalysis}. Each cashflow will be discounted to its payment
-     * date using the yield rate and basis, without its final-period basis, as before F-006. Any embedded options will
-     * be considered based upon the provided option convention.
-     * <p>For most sets of cashflows, there is no closed-form solution to calculate the yield, so a numerical solver
-     * will be used. This will make this calculation typically take 4-6 times longer than the calculation of price
-     * from the yield.</p>
-     *
-     * @param cashflows         The cashflows to discount.
-     * @param tradeDate         The date that the bond is traded.
-     * @param settleDate        The date that the trade is settled.
-     * @param price             The price to use to calculate the yield.
-     * @param yieldBasis        The basis (convention) for the provided yield.
-     * @param options           The embedded options.
-     * @param optionConvention  The convention for considering the options.
-     * @param priceConvention   The price convention (i.e. clean price, dirty price).
-     * @param scenario          The market scenario to use.
-     * @param solverConfig      The configuration for the solver used to calculate the yield.
-     * @return An analysis object containing the yield and associated values.
-     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
-     * @see CashflowSchedule
-     * @see PriceConvention
-     * @see OptionConvention
-     * @see SolverConfig
-     */
-    public static YieldAnalysis yieldAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double price, final InterestRateBasis yieldBasis,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final PriceConvention priceConvention, final Scenario scenario, final SolverConfig solverConfig) {
-        return yieldAnalysisFromPrice(cashflows, tradeDate, settleDate, price, yieldBasis, yieldBasis, options,
-                optionConvention, priceConvention, scenario, solverConfig, true, Cashflow::getDate);
-    }
-
-    /**
-     * Analyze the yield from the price for a set of cashflows, each discounted to the date the discount-to function
-     * gives, with the yield basis and its final-period basis as the class description says. For a list of the
-     * associated values, see {@link YieldAnalysis}.
-     *
-     * @param cashflows         The cashflows to discount.
-     * @param tradeDate         The date that the bond is traded.
-     * @param settleDate        The date that the trade is settled.
-     * @param price             The price to use to calculate the yield.
-     * @param yieldBasis        The basis (convention) for the provided yield.
-     * @param options           The embedded options.
-     * @param optionConvention  The convention for considering the options.
-     * @param priceConvention   The price convention (i.e. clean price, dirty price).
-     * @param scenario          The market scenario to use.
-     * @param solverConfig      The configuration for the solver used to calculate the yield.
-     * @param discountTo        The date each cashflow is discounted to.
-     * @return An analysis object containing the yield and associated values.
-     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
-     * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
-     */
-    public static YieldAnalysis yieldAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double price, final InterestRateBasis yieldBasis,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final PriceConvention priceConvention, final Scenario scenario, final SolverConfig solverConfig,
-            final Function<Cashflow, LocalDate> discountTo) {
-        return yieldAnalysisFromPrice(cashflows, tradeDate, settleDate, price, yieldBasis,
-                finalPeriodBasis(Objects.requireNonNull(yieldBasis, "yieldBasis")), options, optionConvention,
-                priceConvention, scenario, solverConfig, true, Objects.requireNonNull(discountTo, "discountTo"));
-    }
-
-    /**
-     * Analyze the yield from the price for a set of cashflows, with no solver configuration given. For a list of the
-     * associated values, see {@link YieldAnalysis}. Each cashflow will be discounted to its payment date using the
-     * yield rate and basis, without its final-period basis, as before F-006.
-     * <p>No solver configuration is given: a yield that must be solved is solved with
-     * {@link BondCalculations#DEFAULT_YIELD_SOLVER_CONFIG}, and the closed-form yield of one payment left (F-006
-     * design 10.4) is returned whatever it is, unbounded.</p>
-     *
-     * @param cashflows         The cashflows to discount.
-     * @param tradeDate         The date that the bond is traded.
-     * @param settleDate        The date that the trade is settled.
-     * @param price             The price to use to calculate the yield.
-     * @param yieldBasis        The basis (convention) for the provided yield.
-     * @param options           The embedded options.
-     * @param optionConvention  The convention for considering the options.
-     * @param priceConvention   The price convention (i.e. clean price, dirty price).
-     * @param scenario          The market scenario to use.
-     * @return An analysis object containing the yield and associated values.
-     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
-     */
-    public static YieldAnalysis yieldAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double price, final InterestRateBasis yieldBasis,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final PriceConvention priceConvention, final Scenario scenario) {
-        return yieldAnalysisFromPrice(cashflows, tradeDate, settleDate, price, yieldBasis, yieldBasis, options,
-                optionConvention, priceConvention, scenario, BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG, false,
-                Cashflow::getDate);
-    }
-
-    /**
-     * Analyze the yield from the price for a set of cashflows, each discounted to the date the discount-to function
-     * gives, with the yield basis and its final-period basis as the class description says, with no solver
-     * configuration given. For a list of the associated values, see {@link YieldAnalysis}.
-     * <p>No solver configuration is given: a yield that must be solved is solved with
-     * {@link BondCalculations#DEFAULT_YIELD_SOLVER_CONFIG}, and the closed-form yield of one payment left (F-006
-     * design 10.4) is returned whatever it is, unbounded.</p>
-     *
-     * @param cashflows         The cashflows to discount.
-     * @param tradeDate         The date that the bond is traded.
-     * @param settleDate        The date that the trade is settled.
-     * @param price             The price to use to calculate the yield.
-     * @param yieldBasis        The basis (convention) for the provided yield.
-     * @param options           The embedded options.
-     * @param optionConvention  The convention for considering the options.
-     * @param priceConvention   The price convention (i.e. clean price, dirty price).
-     * @param scenario          The market scenario to use.
-     * @param discountTo        The date each cashflow is discounted to.
-     * @return An analysis object containing the yield and associated values.
-     * @throws IllegalArgumentException if no cash flow remains after the settlement date (#54).
-     * @throws NullPointerException if {@code yieldBasis} or {@code discountTo} is {@code null}.
-     */
-    public static YieldAnalysis yieldAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double price, final InterestRateBasis yieldBasis,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final PriceConvention priceConvention, final Scenario scenario,
-            final Function<Cashflow, LocalDate> discountTo) {
-        return yieldAnalysisFromPrice(cashflows, tradeDate, settleDate, price, yieldBasis,
                 finalPeriodBasis(Objects.requireNonNull(yieldBasis, "yieldBasis")), options, optionConvention,
                 priceConvention, scenario, BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG, false,
                 Objects.requireNonNull(discountTo, "discountTo"));
@@ -695,30 +507,6 @@ public final class CashflowYieldCalculations {
         return priceConvention.priceFromPresentValue(presentValue, accrued);
     }
 
-    private static YieldAnalysis priceAnalysisFromYield(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate,  final double yield, final InterestRateBasis yieldBasis,
-            final InterestRateBasis finalBasis, final List<EmbeddedOption> options,
-            final OptionConvention optionConvention, final PriceConvention priceConvention, final Scenario scenario,
-            final Function<Cashflow, LocalDate> discountTo) {
-
-        // Calculate the present value from the cashflows based upon the yield. Using DerivativeStructure so we
-        // can calculate the duration and convexity at the same time.
-        DerivativeStructure yieldD = new DSFactory(1, 2).variable(0, yield);
-        PVAnalysis<DerivativeStructure> pvAndRedemption = presentValueFromCashflows(cashflows, tradeDate,
-                settleDate, yieldD, yieldBasis, finalBasis, options, optionConvention, scenario, discountTo);
-
-        DerivativeStructure pvD = pvAndRedemption.getPresentValue();
-        LocalDate redemptionDate = pvAndRedemption.getRedemptionDate();
-
-        // Calculate the price and associated values from the present value and accrued interest.
-        double presentValue = pvD.getValue();
-        double accrued = CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
-        double price = priceConvention.priceFromPresentValue(presentValue, accrued);
-
-        return new YieldAnalysis(pvD, price, yield, settleDate, redemptionDate, pvAndRedemption.getRedemptionPrice(),
-                accrued);
-    }
-
     private static double yieldFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final double price, final InterestRateBasis yieldBasis,
             final InterestRateBasis finalBasis, final List<EmbeddedOption> options,
@@ -729,22 +517,6 @@ public final class CashflowYieldCalculations {
         double pv = priceConvention.presentValueFromPrice(price, accrued);
         return yieldFromPresentValue(cashflows, tradeDate, settleDate, pv, yieldBasis, finalBasis, options,
                 optionConvention, scenario, solverConfig, solverConfigGiven, discountTo);
-    }
-
-    private static YieldAnalysis yieldAnalysisFromPrice(final CashflowSchedule cashflows, final LocalDate tradeDate,
-            final LocalDate settleDate, final double price, final InterestRateBasis yieldBasis,
-            final InterestRateBasis finalBasis, final List<EmbeddedOption> options,
-            final OptionConvention optionConvention, final PriceConvention priceConvention, final Scenario scenario,
-            final SolverConfig solverConfig, final boolean solverConfigGiven,
-            final Function<Cashflow, LocalDate> discountTo) {
-
-        // Calculate the yield from the price.
-        double yield = yieldFromPrice(cashflows, tradeDate, settleDate, price, yieldBasis, finalBasis, options,
-                optionConvention, priceConvention, scenario, solverConfig, solverConfigGiven, discountTo);
-
-        // Use a price analysis to calculate all the associates values.
-        return priceAnalysisFromYield(cashflows, tradeDate, settleDate, yield, yieldBasis, finalBasis, options,
-                optionConvention, priceConvention, scenario, discountTo);
     }
 
     private static double yieldFromPresentValue(final CashflowSchedule cashflows, final LocalDate tradeDate,

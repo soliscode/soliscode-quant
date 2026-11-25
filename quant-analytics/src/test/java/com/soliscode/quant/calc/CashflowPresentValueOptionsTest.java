@@ -16,7 +16,10 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.AmericanOptionStyle;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
@@ -27,6 +30,12 @@ import com.soliscode.quant.option.EmbeddedPutOption;
 import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
+import com.soliscode.quant.pricing.TimeMeasure;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -90,6 +99,29 @@ class CashflowPresentValueOptionsTest {
     private static PVAnalysis<Double> walk(final double yield, final List<EmbeddedOption> options,
             final OptionConvention convention) {
         return walk(bullet(), SETTLE, SETTLE, yield, options, convention);
+    }
+
+    /// The price, redemption date and redemption price at a yield on [#PERIODIC], dirty, settled on [#SETTLE], by the
+    /// pricing engine on the cash flows (F-001 requirements R-04): what `calc`'s analysis methods gave until #74, on
+    /// the same compiled walk (design section 22.4). A zero's cash flows take the discount-bond time measure, with no
+    /// period dates, as `DiscountBondYieldCalculations`' maturity form measures them.
+    private static Analysis priced(final CashflowSchedule cashflows, final boolean zero, final double yield,
+            final List<EmbeddedOption> options, final OptionConvention convention) {
+        final BondMarket market = Markets.DEFAULT_BOND_MARKET;
+        final CashflowInstrument.Builder builder = CashflowInstrument.builder(cashflows, market, PERIODIC,
+                PriceConvention.DIRTY_PRICE).setOptions(options).setDiscountTo(Cashflow::getDate);
+        if (zero) {
+            builder.setTimeMeasure(TimeMeasure.discountBond(List.of(),
+                    market.getMarketConvention().getZeroCouponConvention()));
+        }
+        return PricingEngine.of(PricingContext.builder(Scenario.empty()).setOptionConvention(convention).build())
+                .analyze(builder.build(), new YieldQuote(yield, SETTLE, SETTLE, market), Measures.PRICE,
+                        Measures.REDEMPTION_DATE, Measures.REDEMPTION_PRICE);
+    }
+
+    /// A zero of 100 at [#C4], as `DiscountBondYieldCalculations`' maturity form prices it.
+    private static CashflowSchedule zeroAtC4() {
+        return CashflowSchedule.of(List.of(new FullPrincipalPayment(C4)), 100.0);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -192,12 +224,11 @@ class CashflowPresentValueOptionsTest {
     @DisplayName("a zero's pre-refunding is exercised under ALL_NEVER")
     void zeroPrerefundingUnderAllNever() {
         // A zero of 100 at 15 January 2027 pre-refunded at 100 on 15 January 2026, at 6%: 100 * 1.03^(-2*314/360).
-        final YieldAnalysis analysis = DiscountBondYieldCalculations.priceFromYieldAnalysis(C4, 100.0, 0.06,
-                PERIODIC, SETTLE, SETTLE, List.of(), List.of(new EmbeddedPrerefunding(C2, 100.0)),
+        final Analysis analysis = priced(zeroAtC4(), true, 0.06, List.of(new EmbeddedPrerefunding(C2, 100.0)),
                 OptionConventions.ALL_NEVER);
-        assertEquals(94.97431604567099599283225678691691920653, analysis.getPrice(), TOLERANCE);
-        assertEquals(C2, analysis.getPriceToDate());
-        assertEquals(100.0, analysis.getRedemptionPrice(), PRICE_TOLERANCE);
+        assertEquals(94.97431604567099599283225678691691920653, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(C2, analysis.get(Measures.REDEMPTION_DATE));
+        assertEquals(100.0, analysis.getDouble(Measures.REDEMPTION_PRICE), PRICE_TOLERANCE);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -280,16 +311,14 @@ class CashflowPresentValueOptionsTest {
     void zeroTieReportsMaturity() {
         // At a yield of zero the zero of 100 is worth 100 on any date; a call at 100 ties and is not exercised, a
         // call at 99.5 is. The figures are exact.
-        final YieldAnalysis tie = DiscountBondYieldCalculations.priceFromYieldAnalysis(C4, 100.0, 0.0, PERIODIC,
-                SETTLE, SETTLE, List.of(), List.of(call(100.0, C2)), OptionConventions.ALL_OPTIMAL);
-        assertEquals(100.0, tie.getPrice(), 0.0);
-        assertEquals(C4, tie.getPriceToDate());
-        assertEquals(100.0, tie.getRedemptionPrice(), PRICE_TOLERANCE);
-        final YieldAnalysis called = DiscountBondYieldCalculations.priceFromYieldAnalysis(C4, 100.0, 0.0, PERIODIC,
-                SETTLE, SETTLE, List.of(), List.of(call(99.5, C2)), OptionConventions.ALL_OPTIMAL);
-        assertEquals(99.5, called.getPrice(), 0.0);
-        assertEquals(C2, called.getPriceToDate());
-        assertEquals(99.5, called.getRedemptionPrice(), PRICE_TOLERANCE);
+        final Analysis tie = priced(zeroAtC4(), true, 0.0, List.of(call(100.0, C2)), OptionConventions.ALL_OPTIMAL);
+        assertEquals(100.0, tie.getDouble(Measures.PRICE), 0.0);
+        assertEquals(C4, tie.get(Measures.REDEMPTION_DATE));
+        assertEquals(100.0, tie.getDouble(Measures.REDEMPTION_PRICE), PRICE_TOLERANCE);
+        final Analysis called = priced(zeroAtC4(), true, 0.0, List.of(call(99.5, C2)), OptionConventions.ALL_OPTIMAL);
+        assertEquals(99.5, called.getDouble(Measures.PRICE), 0.0);
+        assertEquals(C2, called.get(Measures.REDEMPTION_DATE));
+        assertEquals(99.5, called.getDouble(Measures.REDEMPTION_PRICE), PRICE_TOLERANCE);
     }
 
     @Test
@@ -297,16 +326,13 @@ class CashflowPresentValueOptionsTest {
     void yieldAnalysisShowsRedemptionPrice() {
         // To maturity the price of redemption is par; to the call at 101 on 15 January 2026, chosen at 2% (above),
         // the call price.
-        final YieldAnalysis toMaturity = CashflowYieldCalculations.priceAnalysisFromYield(bullet(), SETTLE, SETTLE,
-                0.02, PERIODIC, List.of(), OptionConventions.ALL_NEVER,
-                PriceConvention.DIRTY_PRICE, Scenario.empty(), Cashflow::getDate);
-        assertEquals(C4, toMaturity.getPriceToDate());
-        assertEquals(100.0, toMaturity.getRedemptionPrice(), PRICE_TOLERANCE);
-        final YieldAnalysis toCall = CashflowYieldCalculations.priceAnalysisFromYield(bullet(), SETTLE, SETTLE,
-                0.02, PERIODIC, List.of(call(101.0, C2)), OptionConventions.ONLY_OPTIMAL_CALLS,
-                PriceConvention.DIRTY_PRICE, Scenario.empty(), Cashflow::getDate);
-        assertEquals(104.2005196117046465925654427518578912393, toCall.getPrice(), TOLERANCE);
-        assertEquals(C2, toCall.getPriceToDate());
-        assertEquals(101.0, toCall.getRedemptionPrice(), PRICE_TOLERANCE);
+        final Analysis toMaturity = priced(bullet(), false, 0.02, List.of(), OptionConventions.ALL_NEVER);
+        assertEquals(C4, toMaturity.get(Measures.REDEMPTION_DATE));
+        assertEquals(100.0, toMaturity.getDouble(Measures.REDEMPTION_PRICE), PRICE_TOLERANCE);
+        final Analysis toCall = priced(bullet(), false, 0.02, List.of(call(101.0, C2)),
+                OptionConventions.ONLY_OPTIMAL_CALLS);
+        assertEquals(104.2005196117046465925654427518578912393, toCall.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(C2, toCall.get(Measures.REDEMPTION_DATE));
+        assertEquals(101.0, toCall.getDouble(Measures.REDEMPTION_PRICE), PRICE_TOLERANCE);
     }
 }

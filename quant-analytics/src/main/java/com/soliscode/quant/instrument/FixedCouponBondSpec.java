@@ -12,7 +12,6 @@ import java.util.Optional;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -28,16 +27,6 @@ public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond
 
     /// Creates a new `FixedCouponBondSpec`.
     public FixedCouponBondSpec() {
-    }
-
-    /// Sets the coupon bond defaults (see [CouponBondSpec]) in the builder, the market's default option convention
-    /// among them: the builder's `setMarket` sets it, so the specification and a caller's `setMarket` agree.
-    ///
-    /// @param builder The builder to set the values in.
-    /// @param market  The market to take the values from.
-    @Override
-    protected void setDefaultsFromMarket(final FixedCouponBond.Builder builder, final BondMarket market) {
-        super.setDefaultsFromMarket(builder, market);
     }
 
     @Override
@@ -72,7 +61,6 @@ public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond
         double offeringYield = builder.getOfferingYield().orElse(annualRate);
         double offeringPrice = builder.getOfferingPrice().orElse(originalNotional);
 
-        OptionConvention optionConvention = builder.getOptionConvention().orElseThrow(missingField("OptionConvention"));
         PriceConvention priceConvention = builder.getPriceConvention().orElseThrow(missingField("PriceConvention"));
 
         List<EmbeddedOption> options = List.copyOf(builder.getOptions());
@@ -81,6 +69,6 @@ public abstract class FixedCouponBondSpec extends CouponBondSpec<FixedCouponBond
         return new FixedCouponBond(market, firstSettleDate, maturityDate, calendar, yieldBasis,
                 originalNotional, adjuster, couponRate, rollConvention, builder.getFirstRegularDate(),
                 builder.getLastRegularDate(), offeringYield, offeringPrice, priceConvention, options,
-                optionConvention, builder.isCouponDayCountGiven());
+                builder.isCouponDayCountGiven());
     }
 }

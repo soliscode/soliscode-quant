@@ -15,7 +15,6 @@ import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.option.EmbeddedOption;
-import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -29,11 +28,10 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
     MunicipalZeroCouponBond(final BondMarket market, final LocalDate firstSettlementDate,
             final LocalDate maturityDate, final Calendar calendar, final DateAdjustment dateAdjustment,
             final Optional<InterestRateBasis> yieldBasis, final double notional, final double offeringYield,
-            final double offeringPrice, final PriceConvention priceConvention, final List<EmbeddedOption> options,
-            final OptionConvention optionStrategy) {
+            final double offeringPrice, final PriceConvention priceConvention, final List<EmbeddedOption> options) {
 
             super(market, firstSettlementDate, maturityDate, calendar, dateAdjustment, yieldBasis, notional,
-                    offeringYield, offeringPrice, priceConvention, options, optionStrategy);
+                    offeringYield, offeringPrice, priceConvention, options);
     }
 
     /// Creates a builder for a `MunicipalZeroCouponBond`, its market [Markets#US_MUNICIPAL_BOND_MARKET].
@@ -113,15 +111,13 @@ public class MunicipalZeroCouponBond extends ZeroCouponBond {
             double offeringPrice = getOfferingPrice().orElse(originalNotional);
 
             PriceConvention priceConvention = getPriceConvention().orElse(market.getDefaultPriceConvention());
-            OptionConvention optionStrategy = getOptionConvention().orElse(market.getDefaultOptionConvention());
 
             DateAdjustment dateAdjustment = getDateAdjustment().orElse(market.getDefaultDateAdjustment());
 
             List<EmbeddedOption> options = List.copyOf(getOptions());
 
             return new MunicipalZeroCouponBond(market, firstSettleDate, maturityDate, calendar, dateAdjustment,
-                    yieldBasis, originalNotional, offeringYield, offeringPrice, priceConvention, options,
-                    optionStrategy);
+                    yieldBasis, originalNotional, offeringYield, offeringPrice, priceConvention, options);
         }
     }
 }

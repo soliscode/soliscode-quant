@@ -8,6 +8,7 @@ package com.soliscode.quant.instrument;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
@@ -15,16 +16,22 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.soliscode.quant.calc.YieldAnalysis;
 import com.soliscode.quant.instrument.us.municipal.MunicipalNote;
 import com.soliscode.quant.instrument.us.municipal.MunicipalZeroCouponBond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.CustomBondMarket;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -35,7 +42,9 @@ import com.soliscode.quant.time.daycount.DayCounts;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /// A bond without options has no redemption but maturity, so its yield to worst is its yield to maturity (F-006 design
-/// section 12.4, #49): every yield-to-worst method of `Bond` gives what its yield-to-maturity method gives. The bond
+/// section 12.4, #49): every yield-to-worst measure gives what its yield-to-maturity measure gives, the same
+/// redemption included (`YIELD_TO_WORST`, `WORST_DATE` and `WORST_PRICE` against `YIELD`, `REDEMPTION_DATE` and
+/// `REDEMPTION_PRICE`; since #74 the bond's methods are the engine's measures). The bond
 /// types are `FixedCouponBond`, `InterestAtMaturityBond`, `ZeroCouponBond`, `MunicipalNote` and
 /// `MunicipalZeroCouponBond`, in three markets:
 /// - the default market (`PAYMENT_DATE`, no date adjustment);
@@ -107,27 +116,43 @@ class YieldToWorstWithoutOptionsBondTest {
     }
 
     private static PriceQuote priceQuote(final Bond bond, final LocalDate settle) {
-        return new PriceQuote(bond.priceFromYield(yieldQuote(bond, settle), Scenario.empty()), settle.minusDays(1),
+        return new PriceQuote(bond.priceFromQuote(yieldQuote(bond, settle), Scenario.empty()), settle.minusDays(1),
             settle, bond.getMarket());
     }
 
-    private static void assertSameAnalysis(final YieldAnalysis expected, final YieldAnalysis actual) {
-        assertEquals(expected.getPrice(), actual.getPrice(), TOLERANCE);
-        assertEquals(expected.getYield(), actual.getYield(), TOLERANCE);
-        assertEquals(expected.getPresentValue(), actual.getPresentValue(), TOLERANCE);
-        assertEquals(expected.getPriceToDate(), actual.getPriceToDate());
-        assertEquals(expected.getRedemptionPrice(), actual.getRedemptionPrice(), TOLERANCE);
+    /// The yield measures and the yield to worst's, from one analysis: the same redemption and value from both.
+    private static void assertSameRedemption(final Analysis analysis, final Measure<Double> yield,
+            final Measure<Double> toWorst) {
+        assertEquals(analysis.getDouble(yield), analysis.getDouble(toWorst), TOLERANCE);
+        assertEquals(analysis.get(Measures.REDEMPTION_DATE), analysis.get(Measures.WORST_DATE));
+        assertEquals(analysis.getDouble(Measures.REDEMPTION_PRICE), analysis.getDouble(Measures.WORST_PRICE),
+            TOLERANCE);
+    }
+
+    private static Analysis yieldsAndRedemptions(final PricingContext context, final Bond bond, final Quote quote) {
+        return TestEngines.analyze(context, bond, quote, Measures.PRICE, Measures.PRESENT_VALUE, Measures.YIELD,
+            Measures.YIELD_TO_WORST, Measures.REDEMPTION_DATE, Measures.WORST_DATE, Measures.REDEMPTION_PRICE,
+            Measures.WORST_PRICE);
     }
 
     @ParameterizedTest(name = "{0} settled {1}")
     @MethodSource("bonds")
     @DisplayName("the price from a yield to worst is the price from the yield to maturity")
     void priceFromYieldToWorst(final Bond bond, final LocalDate settle) {
+        // The price from a yield to worst is the price under ONLY_OPTIMAL_CALLS (F-001 design section 11).
         final YieldQuote quote = yieldQuote(bond, settle);
-        assertEquals(bond.priceFromYield(quote, Scenario.empty()),
-            bond.priceFromYieldToWorst(quote, Scenario.empty()), TOLERANCE);
-        assertSameAnalysis(bond.priceAnalysisFromYield(quote, Scenario.empty()),
-            bond.priceAnalysisFromYieldToWorst(quote, Scenario.empty()));
+        final PricingContext toWorst = TestEngines.withConvention(bond, Scenario.empty(),
+            OptionConventions.ONLY_OPTIMAL_CALLS);
+        assertEquals(bond.priceFromQuote(quote, Scenario.empty()),
+            TestEngines.value(toWorst, bond, quote, Measures.PRICE), TOLERANCE);
+        final Analysis toMaturity = yieldsAndRedemptions(PricingContext.forInstrument(bond, Scenario.empty()), bond,
+            quote);
+        final Analysis worst = yieldsAndRedemptions(toWorst, bond, quote);
+        assertEquals(toMaturity.getDouble(Measures.PRESENT_VALUE), worst.getDouble(Measures.PRESENT_VALUE),
+            TOLERANCE);
+        // From a yield quote the yield to worst is solved from the present value, so only the redemptions compare.
+        assertEquals(worst.get(Measures.REDEMPTION_DATE), worst.get(Measures.WORST_DATE));
+        assertEquals(worst.getDouble(Measures.REDEMPTION_PRICE), worst.getDouble(Measures.WORST_PRICE), TOLERANCE);
     }
 
     @ParameterizedTest(name = "{0} settled {1}")
@@ -135,10 +160,10 @@ class YieldToWorstWithoutOptionsBondTest {
     @DisplayName("a yield to worst from a price is the yield to maturity")
     void yieldToWorstFromPrice(final Bond bond, final LocalDate settle) {
         final PriceQuote quote = priceQuote(bond, settle);
-        assertEquals(bond.yieldFromPrice(quote, Scenario.empty()),
-            bond.yieldToWorstFromPrice(quote, Scenario.empty()), TOLERANCE);
-        assertSameAnalysis(bond.yieldAnalysisFromPrice(quote, Scenario.empty()),
-            bond.yieldToWorstAnalysisFromPrice(quote, Scenario.empty()));
+        assertEquals(bond.yieldFromQuote(quote, Scenario.empty()),
+            bond.yieldToWorstFromQuote(quote, Scenario.empty()), TOLERANCE);
+        assertSameRedemption(yieldsAndRedemptions(PricingContext.forInstrument(bond, Scenario.empty()), bond, quote),
+            Measures.YIELD, Measures.YIELD_TO_WORST);
     }
 
     @ParameterizedTest(name = "{0} settled {1}")
@@ -147,10 +172,8 @@ class YieldToWorstWithoutOptionsBondTest {
     void yieldToWorstFromPriceWithSolverConfig(final Bond bond, final LocalDate settle) {
         final PriceQuote quote = priceQuote(bond, settle);
         final SolverConfig config = new SolverConfig(1e-12, 100, -0.5, 1.0);
-        assertEquals(bond.yieldFromPrice(quote, Scenario.empty(), config),
-            bond.yieldToWorstFromPrice(quote, Scenario.empty(), config), TOLERANCE);
-        assertSameAnalysis(bond.yieldAnalysisFromPrice(quote, Scenario.empty(), config),
-            bond.yieldToWorstAnalysisFromPrice(quote, Scenario.empty(), config));
+        assertSameRedemption(yieldsAndRedemptions(TestEngines.withYieldSolver(bond, Scenario.empty(), config), bond,
+            quote), Measures.YIELD, Measures.YIELD_TO_WORST);
     }
 
     @ParameterizedTest(name = "{0} settled {1}")
@@ -158,7 +181,9 @@ class YieldToWorstWithoutOptionsBondTest {
     @DisplayName("a yield to worst stated in another basis is the yield to maturity in that basis")
     void yieldToWorstFromPriceInBasis(final Bond bond, final LocalDate settle) {
         final PriceQuote quote = priceQuote(bond, settle);
-        assertEquals(bond.yieldFromPrice(quote, ANNUAL, Scenario.empty()),
-            bond.yieldToWorstFromPrice(quote, ANNUAL, Scenario.empty()), TOLERANCE);
+        final Analysis analysis = bond.analyze(quote, Set.of(Measures.yield(ANNUAL), Measures.yieldToWorst(ANNUAL)),
+            Scenario.empty());
+        assertEquals(analysis.getDouble(Measures.yield(ANNUAL)), analysis.getDouble(Measures.yieldToWorst(ANNUAL)),
+            TOLERANCE);
     }
 }

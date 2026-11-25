@@ -1,0 +1,130 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.soliscode.quant.pricing;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.market.Market;
+import com.soliscode.quant.market.quote.OASQuote;
+import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.model.ConstantFactorPath;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.rate.InterestRateBases;
+import com.soliscode.quant.rate.InterestRateBasis;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/// Goal 1's sweep (F-001 requirements R-29, design sections 9, 18 and 22.7): a bullet and a callable under
+/// `DiscountingModel`, `LatticeModel.bdt()` and `bdt(Scope.ALL)`, from a price and from an OAS, with every measure of
+/// [Measures], the constants and the forms on a basis of their own and to worst. Each cell is section 9's: a value, or
+/// `NOT_APPLICABLE` where the table says so. Any other error, or an exception, fails the sweep, naming the cell.
+/// F-002 adds its instruments to it.
+@DisplayName("Goal 1's sweep: every measure, every model, a bullet and a callable")
+class GoalOneSweepTest {
+
+    private static final LocalDate TRADE = LocalDate.of(2026, 1, 15);
+    private static final InterestRateBasis ANNUAL = InterestRateBases.DEFAULT;
+
+    /// Section 9's measures that hold the OAS, the bump measures and vega: not applicable under a model that
+    /// cannot value a rate-dependent option, for a bond that has one.
+    private static final Set<Measure<?>> NEEDS_THE_LATTICE = Set.of(Measures.OAS, Measures.OAS_DURATION,
+            Measures.OAS_CONVEXITY, Measures.EFFECTIVE_DURATION, Measures.EFFECTIVE_CONVEXITY, Measures.EFFECTIVE_DV01,
+            Measures.KEY_RATE_DV01, Measures.VEGA);
+
+    /// Every measure of [Measures]: its constants, and each family on an annual basis of its own and to worst.
+    static List<Measure<?>> everyMeasure() {
+        return List.of(Measures.PRICE, Measures.PRICE_TO_WORST, Measures.PRESENT_VALUE, Measures.ACCRUED,
+                Measures.YIELD, Measures.REDEMPTION_DATE, Measures.REDEMPTION_PRICE, Measures.YIELD_TO_WORST,
+                Measures.WORST_DATE,
+                Measures.WORST_PRICE, Measures.Z_SPREAD, Measures.Z_SPREAD_REDEMPTION_DATE, Measures.OAS,
+                Measures.MODIFIED_DURATION, Measures.MODIFIED_CONVEXITY, Measures.DV01, Measures.Z_SPREAD_DURATION,
+                Measures.Z_SPREAD_CONVEXITY, Measures.OAS_DURATION, Measures.OAS_CONVEXITY,
+                Measures.EFFECTIVE_DURATION, Measures.EFFECTIVE_CONVEXITY, Measures.EFFECTIVE_DV01,
+                Measures.KEY_RATE_DV01, Measures.VEGA, Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE,
+                Measures.yield(ANNUAL), Measures.yieldToWorst(ANNUAL), Measures.redemptionDate(ANNUAL),
+                Measures.redemptionPrice(ANNUAL), Measures.worstDate(ANNUAL), Measures.worstPrice(ANNUAL),
+                Measures.modifiedDuration(ANNUAL), Measures.modifiedConvexity(ANNUAL), Measures.dv01(ANNUAL),
+                Measures.modifiedDuration(YieldKind.TO_WORST, null), Measures.modifiedConvexity(YieldKind.TO_WORST,
+                        null), Measures.dv01(YieldKind.TO_WORST, null),
+                Measures.modifiedDuration(YieldKind.TO_WORST, ANNUAL), Measures.modifiedConvexity(YieldKind.TO_WORST,
+                        ANNUAL), Measures.dv01(YieldKind.TO_WORST, ANNUAL));
+    }
+
+    /// A 5% semiannual bullet of seven years in the default market.
+    private static FixedCouponBond bullet() {
+        return FixedCouponBond.builder()
+                .setFirstSettleDate(LocalDate.of(2025, 1, 15))
+                .setMaturityDate(LocalDate.of(2032, 1, 15))
+                .setAnnualRate(0.05)
+                .build();
+    }
+
+    /// Section 9's cell: whether the measure is `NOT_APPLICABLE` for the bond, the model and the quote.
+    private static boolean notApplicable(final ValuationModel model, final boolean rateDependent, final Quote quote,
+            final Measure<?> measure) {
+        if (measure.equals(Measures.VEGA) && !model.hasVolatility()) {
+            return true;
+        }
+        if (rateDependent && !model.valuesRateDependentOptions()) {
+            return quote instanceof OASQuote || NEEDS_THE_LATTICE.contains(measure);
+        }
+        return false;
+    }
+
+    @Test
+    @DisplayName("each cell of section 9's table is a value, or NOT_APPLICABLE where the table says so")
+    void sweep() {
+        final List<String> wrong = new ArrayList<>();
+        int cells = 0;
+        for (final FixedCouponBond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
+            final Market market = bond.getMarket();
+            final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04)
+                    .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1));
+            final boolean rateDependent = bond.hasRateDependentOptions(bond.getOptionConvention());
+            for (final ValuationModel model : List.of(DiscountingModel.INSTANCE, LatticeModel.bdt(),
+                    LatticeModel.bdt(LatticeModel.Scope.ALL))) {
+                final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario).setModel(model)
+                        .build());
+                for (final Quote quote : List.of(Quote.ofPrice(101.0, TRADE, market),
+                        Quote.ofOAS(0.01, TRADE, market))) {
+                    final String where = (rateDependent ? "callable" : "bullet") + ", " + model.getName() + ", "
+                            + quote.getClass().getSimpleName();
+                    final Analysis analysis;
+                    try {
+                        analysis = engine.analyze(bond, quote, new LinkedHashSet<>(everyMeasure()));
+                    } catch (final RuntimeException e) {
+                        wrong.add(where + ": analyze threw " + e);
+                        continue;
+                    }
+                    for (final Measure<?> measure : everyMeasure()) {
+                        cells++;
+                        final MeasureResult<?> result = analysis.result(measure);
+                        final boolean expectNotApplicable = notApplicable(model, rateDependent, quote, measure);
+                        final boolean ok = expectNotApplicable
+                                ? result instanceof MeasureResult.Failure<?> f
+                                        && f.kind() == MeasureErrorKind.NOT_APPLICABLE
+                                : result.isValue();
+                        if (!ok) {
+                            wrong.add(where + ", " + measure.getName() + ": expected "
+                                    + (expectNotApplicable ? "NOT_APPLICABLE" : "a value") + ", got " + result);
+                        }
+                    }
+                }
+            }
+        }
+        final int total = cells;
+        assertTrue(wrong.isEmpty(), () -> wrong.size() + " of " + total + " cells are wrong:\n  "
+                + String.join("\n  ", wrong));
+    }
+}

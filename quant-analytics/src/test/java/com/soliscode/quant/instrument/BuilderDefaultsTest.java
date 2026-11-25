@@ -18,7 +18,6 @@ import com.soliscode.quant.model.termstructure.YieldTermStructure;
 import com.soliscode.quant.option.OptionConventions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// Builders whose fields were left null by some constructors (#5): each now starts with every field unset
 /// (an empty `Optional`), so that building falls back to the defaults instead of throwing
@@ -111,15 +110,18 @@ class BuilderDefaultsTest {
     }
 
     @Test
-    @DisplayName("a zero coupon bond built without an option convention takes ALL_OPTIMAL")
+    @DisplayName("a zero coupon bond built without a market takes the default bond market's option convention, "
+        + "ALL_OPTIMAL")
     void testZeroCouponBondWithoutOptionConvention() {
-        ZeroCouponBond.BuilderBase builder = new ZeroCouponBond.BuilderBase()
+        // Since #74 the option convention is the market's, not the bond's (F-001 requirements R-07).
+        ZeroCouponBond bond = new ZeroCouponBond.BuilderBase()
             .setFirstSettleDate(SETTLE)
             .setMaturityDate(MATURITY)
-            .setOfferingYield(0.04);
+            .setOfferingYield(0.04)
+            .build();
 
-        assertTrue(builder.getOptionConvention().isEmpty());
-        assertEquals(OptionConventions.ALL_OPTIMAL, builder.build().getOptionConvention());
+        assertEquals(Markets.DEFAULT_BOND_MARKET.getDefaultOptionConvention(), bond.getOptionConvention());
+        assertEquals(OptionConventions.ALL_OPTIMAL, bond.getOptionConvention());
     }
 
     @Test

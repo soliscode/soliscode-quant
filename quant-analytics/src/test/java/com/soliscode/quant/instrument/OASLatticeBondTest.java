@@ -17,12 +17,16 @@ import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -73,8 +77,10 @@ class OASLatticeBondTest {
         final FixedCouponBond bond = bond();
         final OASQuote quote = Quote.ofOAS(0.0, TRADE, bond.getMarket());
         assertEquals(SETTLE, quote.getSettleDate());
-        assertEquals(99.12948879831711951376472360663471870152, bond.presentValueFromOAS(quote, scenario(bond)),
-                TOLERANCE);
+        // The bond has no option, so it is valued on the lattice under Scope.ALL, as its OAS methods did until #74
+        // (F-001 design section 11).
+        assertEquals(99.12948879831711951376472360663471870152, TestEngines.value(TestEngines.onLattice(bond,
+                scenario(bond)), bond, quote, Measures.PRESENT_VALUE), TOLERANCE);
     }
 
     @Test
@@ -84,8 +90,11 @@ class OASLatticeBondTest {
         final RateLattice early = new RateLattice(bond.getCashflows().getCashflowDates(),
                 flat(LocalDate.of(2025, 7, 15)), new ConstantFactorPath<>(0.0));
         final Scenario scenario = scenario(bond).overrideFactor(bond.getMarket().getDiscountLatticeSymbol(), early);
-        final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> bond.presentValueFromOAS(Quote.ofOAS(0.0, TRADE, bond.getMarket()), scenario));
-        assertTrue(e.getMessage().startsWith("lattice:"), e.getMessage());
+        // The engine reports the refusal as a MeasureException with it as its cause (F-001 requirements R-31).
+        final MeasureException e = assertThrows(MeasureException.class,
+                () -> TestEngines.value(TestEngines.onLattice(bond, scenario), bond,
+                        Quote.ofOAS(0.0, TRADE, bond.getMarket()), Measures.PRESENT_VALUE));
+        final IllegalArgumentException cause = assertInstanceOf(IllegalArgumentException.class, e.getCause());
+        assertTrue(cause.getMessage().startsWith("lattice:"), cause.getMessage());
     }
 }

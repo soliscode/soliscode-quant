@@ -7,19 +7,20 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowOASCalculations;
-import com.soliscode.quant.calc.OASAnalysis;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.DefaultBondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.FactorPath;
@@ -29,6 +30,10 @@ import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.option.BermudanOptionStyle;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -39,7 +44,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/// A bond's OAS methods value on the curve and volatility the quote names (#57).
+/// A bond's OAS methods value on the curve and volatility the quote names (#57). Since #74 the bond's OAS-named
+/// methods are gone: what they valued on the lattice for every bond is `analyze` under `LatticeModel.bdt(Scope.ALL)`
+/// ([#onLattice]), and the quote analytics are the facade's (F-001 design sections 11 and 22.6).
 ///
 /// An [OASQuote] names a discount curve and a volatility; the lattice is built from them when the scenario holds
 /// none. A lattice the scenario holds is read under the quote's market's `getDiscountLatticeSymbol()` when the
@@ -112,6 +119,13 @@ class OASQuoteCurveAndVolatilityTest {
         return Scenario.empty().overrideFactor(bond.getMarket().getDiscountCurveSymbol(), flat(0.06));
     }
 
+    /// An analysis on the lattice for every bond, as the bond's methods named for an OAS valued (F-001 design
+    /// section 11: `LatticeModel.bdt(Scope.ALL)`).
+    private static Analysis onLattice(final FixedCouponBond bond, final Quote quote, final Scenario scenario,
+            final Measure<?>... measures) {
+        return TestEngines.analyze(TestEngines.onLattice(bond, scenario), bond, quote, measures);
+    }
+
     private static OASQuote otherOAS(final double oas, final FixedCouponBond bond) {
         return new OASQuote(oas, OTHER_CURVE, OTHER_VOLATILITY, TRADE, SETTLE, bond.getMarket());
     }
@@ -126,12 +140,13 @@ class OASQuoteCurveAndVolatilityTest {
                 .overrideFactor(OTHER_VOLATILITY, volatility);
         final OASQuote quote = otherOAS(0.0, bond);
 
-        assertEquals(HAND_PV_AT_FOUR, bond.presentValueFromOAS(quote, scenario), PV_TOLERANCE);
-        final OASAnalysis analysis = bond.priceAnalysisFromOAS(quote, scenario);
-        assertEquals(HAND_PV_AT_FOUR, analysis.getPresentValue(), PV_TOLERANCE);
-        assertSame(curve, analysis.getZeroCurve());
-        assertSame(volatility, analysis.getVolatility());
-        assertEquals(analysis.getPrice(), bond.priceFromOAS(quote, scenario), PV_TOLERANCE);
+        final Analysis analysis = onLattice(bond, quote, scenario, Measures.PRESENT_VALUE, Measures.PRICE);
+        assertEquals(HAND_PV_AT_FOUR, analysis.getDouble(Measures.PRESENT_VALUE), PV_TOLERANCE);
+        assertSame(curve, analysis.getCurve().orElseThrow());
+        assertSame(volatility, analysis.getVolatility().orElseThrow());
+        // The price is the present value less the accrued interest, the default market's clean price.
+        assertEquals(analysis.getDouble(Measures.PRESENT_VALUE) - bond.accruedInterest(SETTLE, scenario),
+                analysis.getDouble(Measures.PRICE), PV_TOLERANCE);
     }
 
     @Test
@@ -144,8 +159,9 @@ class OASQuoteCurveAndVolatilityTest {
                 .overrideFactor(OTHER_LATTICE, lattice);
         final OASQuote quote = otherOAS(0.0, bond);
 
-        assertEquals(HAND_PV_AT_FOUR, bond.presentValueFromOAS(quote, scenario), PV_TOLERANCE);
-        assertSame(lattice.getRateCurve(), bond.priceAnalysisFromOAS(quote, scenario).getZeroCurve());
+        final Analysis analysis = onLattice(bond, quote, scenario, Measures.PRESENT_VALUE);
+        assertEquals(HAND_PV_AT_FOUR, analysis.getDouble(Measures.PRESENT_VALUE), PV_TOLERANCE);
+        assertSame(lattice.getRateCurve(), analysis.getCurve().orElseThrow());
     }
 
     @Test
@@ -158,7 +174,8 @@ class OASQuoteCurveAndVolatilityTest {
         final OASQuote quote = new OASQuote(0.0, bond.getMarket().getDiscountCurveSymbol(),
                 bond.getMarket().getVolatilitySymbol(), TRADE, SETTLE, bond.getMarket());
 
-        assertEquals(HAND_PV_AT_FOUR, bond.presentValueFromOAS(quote, scenario), PV_TOLERANCE);
+        assertEquals(HAND_PV_AT_FOUR, onLattice(bond, quote, scenario, Measures.PRESENT_VALUE)
+                .getDouble(Measures.PRESENT_VALUE), PV_TOLERANCE);
     }
 
     @Test
@@ -183,9 +200,11 @@ class OASQuoteCurveAndVolatilityTest {
         final OASQuote quote = new OASQuote(0.0, market.getDiscountCurveSymbol(), market.getVolatilitySymbol(), TRADE,
                 SETTLE, market);
 
-        assertEquals(HAND_PV_AT_FOUR, bond.presentValueFromOAS(quote, scenario), PV_TOLERANCE);
-        final double price = bond.priceFromOAS(quote, scenario);
-        assertEquals(0.0, bond.oasFromPrice(new PriceQuote(price, TRADE, SETTLE, market), scenario), OAS_TOLERANCE);
+        final Analysis analysis = onLattice(bond, quote, scenario, Measures.PRESENT_VALUE, Measures.PRICE);
+        assertEquals(HAND_PV_AT_FOUR, analysis.getDouble(Measures.PRESENT_VALUE), PV_TOLERANCE);
+        final double price = analysis.getDouble(Measures.PRICE);
+        assertEquals(0.0, onLattice(bond, new PriceQuote(price, TRADE, SETTLE, market), scenario, Measures.OAS)
+                .getDouble(Measures.OAS), OAS_TOLERANCE);
     }
 
     @Test
@@ -200,15 +219,16 @@ class OASQuoteCurveAndVolatilityTest {
         final OASQuote zero = new OASQuote(0.0, OTHER_MARKET.getDiscountCurveSymbol(),
                 OTHER_MARKET.getVolatilitySymbol(), TRADE, SETTLE, OTHER_MARKET);
 
-        final OASAnalysis atZero = bond.priceAnalysisFromOAS(zero, scenario);
-        assertEquals(HAND_PV_AT_FOUR, atZero.getPresentValue(), PV_TOLERANCE);
-        final PriceQuote price = new PriceQuote(atZero.getPrice(), TRADE, SETTLE, OTHER_MARKET);
-        assertEquals(0.0, bond.oasFromPrice(price, scenario), OAS_TOLERANCE);
-        assertEquals(0.0, bond.oasAnalysisFromPrice(price, scenario).getOas(), OAS_TOLERANCE);
+        final Analysis atZero = onLattice(bond, zero, scenario, Measures.PRESENT_VALUE, Measures.PRICE);
+        assertEquals(HAND_PV_AT_FOUR, atZero.getDouble(Measures.PRESENT_VALUE), PV_TOLERANCE);
+        final PriceQuote price = new PriceQuote(atZero.getDouble(Measures.PRICE), TRADE, SETTLE, OTHER_MARKET);
+        assertEquals(0.0, onLattice(bond, price, scenario, Measures.OAS).getDouble(Measures.OAS), OAS_TOLERANCE);
 
-        final double oas = bond.oasFromPrice(new PriceQuote(101.0, TRADE, SETTLE, OTHER_MARKET), scenario);
-        assertEquals(101.0, bond.priceFromOAS(new OASQuote(oas, OTHER_MARKET.getDiscountCurveSymbol(),
-                OTHER_MARKET.getVolatilitySymbol(), TRADE, SETTLE, OTHER_MARKET), scenario), SOLVED_PRICE_TOLERANCE);
+        final double oas = onLattice(bond, new PriceQuote(101.0, TRADE, SETTLE, OTHER_MARKET), scenario,
+                Measures.OAS).getDouble(Measures.OAS);
+        assertEquals(101.0, onLattice(bond, new OASQuote(oas, OTHER_MARKET.getDiscountCurveSymbol(),
+                OTHER_MARKET.getVolatilitySymbol(), TRADE, SETTLE, OTHER_MARKET), scenario, Measures.PRICE)
+                .getDouble(Measures.PRICE), SOLVED_PRICE_TOLERANCE);
     }
 
     @Test
@@ -221,12 +241,12 @@ class OASQuoteCurveAndVolatilityTest {
                 .overrideFactor(OTHER_MARKET.getDiscountLatticeSymbol(), lattice);
         final OASQuote zero = new OASQuote(0.0, OTHER_MARKET.getDiscountCurveSymbol(),
                 OTHER_MARKET.getVolatilitySymbol(), TRADE, SETTLE, OTHER_MARKET);
-        final double price = bond.priceFromOAS(zero, scenario);
+        final double price = onLattice(bond, zero, scenario, Measures.PRICE).getDouble(Measures.PRICE);
 
-        final OASAnalysis analysis = bond.oasAnalysisFromPrice(new PriceQuote(price, TRADE, SETTLE, OTHER_MARKET),
-                scenario);
-        assertEquals(0.0, analysis.getOas(), OAS_TOLERANCE);
-        assertSame(lattice.getRateCurve(), analysis.getZeroCurve());
+        final Analysis analysis = onLattice(bond, new PriceQuote(price, TRADE, SETTLE, OTHER_MARKET), scenario,
+                Measures.OAS);
+        assertEquals(0.0, analysis.getDouble(Measures.OAS), OAS_TOLERANCE);
+        assertSame(lattice.getRateCurve(), analysis.getCurve().orElseThrow());
     }
 
     @Test
@@ -239,9 +259,10 @@ class OASQuoteCurveAndVolatilityTest {
                 .overrideFactor(OTHER_CURVE, flat(0.04))
                 .overrideFactor(OTHER_VOLATILITY, volatility);
 
-        final OASAnalysis analysis = bond.oasAnalysisFromQuote(otherOAS(0.0, bond), scenario);
-        assertEquals(HAND_PV_AT_FOUR, analysis.getPresentValue(), PV_TOLERANCE);
-        assertSame(volatility, analysis.getVolatility());
+        final Analysis analysis = bond.analyze(otherOAS(0.0, bond), Set.of(Measures.PRESENT_VALUE, Measures.OAS),
+                scenario);
+        assertEquals(HAND_PV_AT_FOUR, analysis.getDouble(Measures.PRESENT_VALUE), PV_TOLERANCE);
+        assertSame(volatility, analysis.getVolatility().orElseThrow());
     }
 
     /// The OAS analysis of a z-spread quote on a bond with an option whose exercise depends on rates solves on the
@@ -256,19 +277,19 @@ class OASQuoteCurveAndVolatilityTest {
                 .addOption(new EmbeddedFullCallOption(110.0,
                         new BermudanOptionStyle(List.of(LocalDate.of(2027, 1, 15)), 0), false))
                 .build();
-        assertTrue(bond.hasRateDependentOptions());
+        assertTrue(bond.hasRateDependentOptions(bond.getOptionConvention()));
         final ZeroRateCurve curve = flat(0.04);
         final FactorPath<Double> volatility = new ConstantFactorPath<>(0.0);
         final Scenario scenario = bondMarketCurve(bond)
                 .overrideFactor(bond.getMarket().getVolatilitySymbol(), volatility)
                 .overrideFactor(OTHER_CURVE, curve);
 
-        final OASAnalysis analysis = bond.oasAnalysisFromQuote(
-                new ZSpreadQuote(0.0, OTHER_CURVE, TRADE, SETTLE, bond.getMarket()), scenario);
-        assertEquals(0.0, analysis.getOas(), OAS_TOLERANCE);
-        assertEquals(HAND_PV_AT_FOUR, analysis.getPresentValue(), SOLVED_PRICE_TOLERANCE);
-        assertSame(curve, analysis.getZeroCurve());
-        assertSame(volatility, analysis.getVolatility());
+        final Analysis analysis = bond.analyze(new ZSpreadQuote(0.0, OTHER_CURVE, TRADE, SETTLE, bond.getMarket()),
+                Set.of(Measures.OAS, Measures.PRESENT_VALUE), scenario);
+        assertEquals(0.0, analysis.getDouble(Measures.OAS), OAS_TOLERANCE);
+        assertEquals(HAND_PV_AT_FOUR, analysis.getDouble(Measures.PRESENT_VALUE), SOLVED_PRICE_TOLERANCE);
+        assertSame(curve, analysis.getCurve().orElseThrow());
+        assertSame(volatility, analysis.getVolatility().orElseThrow());
     }
 
     /// A bond with no options takes the curve for the same quote (F-007 R-22, D-8): its OAS analysis is the z-spread
@@ -280,10 +301,10 @@ class OASQuoteCurveAndVolatilityTest {
         final ZeroRateCurve curve = flat(0.04);
         final Scenario scenario = bondMarketCurve(bond).overrideFactor(OTHER_CURVE, curve);
 
-        final OASAnalysis analysis = bond.oasAnalysisFromQuote(
-                new ZSpreadQuote(0.0, OTHER_CURVE, TRADE, SETTLE, bond.getMarket()), scenario);
-        assertEquals(0.0, analysis.getOas(), 0.0);
-        assertEquals(HAND_PV_AT_FOUR, analysis.getPresentValue(), PV_TOLERANCE);
-        assertSame(curve, analysis.getZeroCurve());
+        final Analysis analysis = bond.analyze(new ZSpreadQuote(0.0, OTHER_CURVE, TRADE, SETTLE, bond.getMarket()),
+                Set.of(Measures.OAS, Measures.PRESENT_VALUE), scenario);
+        assertEquals(0.0, analysis.getDouble(Measures.OAS), 0.0);
+        assertEquals(HAND_PV_AT_FOUR, analysis.getDouble(Measures.PRESENT_VALUE), PV_TOLERANCE);
+        assertSame(curve, analysis.getCurve().orElseThrow());
     }
 }

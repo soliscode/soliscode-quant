@@ -13,13 +13,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import org.hipparchus.analysis.differentiation.DSFactory;
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowOASCalculations;
-import com.soliscode.quant.calc.OASAnalysis;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.instrument.AbstractBond;
@@ -36,6 +37,7 @@ import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.math.solver.SolverMethod;
 import com.soliscode.quant.model.ConstantFactorPath;
+import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
@@ -62,9 +64,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// The lattice model (F-001 requirements R-08, R-16, R-18, R-24, R-29; design section 20): F-007's BDT lattice
 /// behind the engine's model interface, R-16's rule, section 9's lattice column, the held lattice, the OAS's domain,
-/// the cache, and a caller's model left as #71 prepares it. The figures to compare with are the bonds' own OAS
-/// methods and `calc`'s, which F-007's tests check against independent sources; at zero volatility the lattice is
-/// compared with the discounting model, a separate calculation on the curve (F-007 R-16).
+/// the cache, and a caller's model left as #71 prepares it. The figures to compare with are `calc`'s OAS methods
+/// (which the bonds' OAS methods called until #74), which F-007's tests check against independent sources; at zero
+/// volatility the lattice is compared with the discounting model, a separate calculation on the curve (F-007 R-16).
 @DisplayName("The lattice model")
 class LatticeModelTest {
 
@@ -161,10 +163,13 @@ class LatticeModelTest {
         }
     }
 
-    /// Section 20.7: the engine's lattice OAS, its durations and lives against the bond's methods and `calc`'s
-    /// analysis at the engine's own OAS.
+    /// Section 20.7: the engine's lattice OAS against `calc`'s; its durations and lives against `calc`'s lattice walk
+    /// at the engine's own OAS (`CashflowOASCalculations.walk`, its automatic derivatives and `lives`, the walk the
+    /// OAS analysis used until #74 and `LatticeModel` uses, so this is the same calculation, section 17's 1e-12); and
+    /// the price and present value from an OAS quote against `calc`'s.
     @Test
-    @DisplayName("under Scope.ALL, the OAS, its durations and the lives are the bond's lattice methods'")
+    @DisplayName("under Scope.ALL, the OAS, its durations, its lives and the price from an OAS are calc's on the "
+            + "lattice")
     void againstTheBondOnTheLattice() {
         for (final FixedCouponBond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
             assertAgainstTheBond(bond, LatticeModel.bdt(LatticeModel.Scope.ALL));
@@ -179,25 +184,39 @@ class LatticeModelTest {
         final PricingEngine engine = engine(scenario, model);
         final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
         final Analysis analysis = analyze(engine, bond, quote, List.of(Measures.PRESENT_VALUE, Measures.OAS,
-                Measures.OAS_DURATION, Measures.OAS_CONVEXITY, Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE));
+                Measures.OAS_DURATION, Measures.OAS_CONVEXITY));
         final double oas = analysis.getDouble(Measures.OAS);
-        assertEquals(bond.oasFromPrice(quote, scenario), oas, OAS_ACCURACY, "OAS");
-        final OASAnalysis expected = CashflowOASCalculations.priceAnalysisFromOAS(bond.getCashflows(), TRADE,
-                quote.getSettleDate(), oas, scenario.requireFactor(market.getDiscountCurveSymbol()),
-                scenario.requireFactor(market.getVolatilitySymbol()), bond.getOptions(), bond.getOptionConvention(),
-                scenario, bond.getPriceConvention());
-        final double pv = analysis.getDouble(Measures.PRESENT_VALUE);
-        // R-18's normalization of the raw derivatives that OASAnalysis gives.
-        assertRelative(-expected.getDuration() / pv, analysis.getDouble(Measures.OAS_DURATION), "OAS_DURATION");
-        assertRelative(expected.getConvexity() / pv, analysis.getDouble(Measures.OAS_CONVEXITY), "OAS_CONVEXITY");
-        assertRelative(expected.getAverageLife(), analysis.getDouble(Measures.AVERAGE_LIFE), "AVERAGE_LIFE");
-        assertRelative(expected.getMaxLife(), analysis.getDouble(Measures.MAXIMUM_LIFE), "MAXIMUM_LIFE");
+        final LocalDate settle = quote.getSettleDate();
+        final ZeroRateCurve curve = scenario.requireFactor(market.getDiscountCurveSymbol());
+        final FactorPath<Double> volatility = scenario.requireFactor(market.getVolatilitySymbol());
+        assertEquals(CashflowOASCalculations.oasFromPrice(bond.getCashflows(), TRADE, settle, 101.0, curve, volatility,
+                bond.getOptions(), bond.getOptionConvention(), scenario, bond.getPriceConvention(),
+                BondCalculations.DEFAULT_OAS_SOLVER_CONFIG), oas, OAS_ACCURACY, "OAS");
+        // calc's lattice walk at the engine's OAS: its automatic derivatives, with each node's exercise decided at the
+        // OAS, as the OAS analysis gave them, normalized by R-18; and its lives. A central difference of the present
+        // value would cross the callable's exercise boundary, so its convexity is not a reference.
+        final CashflowOASCalculations.LatticeWalk walk = CashflowOASCalculations.walk(bond.getCashflows(), TRADE,
+                settle, CashflowOASCalculations.lattice(bond.getCashflows(), TRADE, settle, bond.getOptions(),
+                        bond.getOptionConvention(), scenario, curve, volatility),
+                bond.getOptions(), bond.getOptionConvention(), scenario);
+        final DerivativeStructure pv = walk.presentValue(new DSFactory(1, 2).variable(0, oas));
+        final double presentValue = analysis.getDouble(Measures.PRESENT_VALUE);
+        assertRelative(-pv.getPartialDerivative(1) / presentValue, analysis.getDouble(Measures.OAS_DURATION),
+                "OAS_DURATION");
+        assertRelative(pv.getPartialDerivative(2) / presentValue, analysis.getDouble(Measures.OAS_CONVEXITY),
+                "OAS_CONVEXITY");
+        final Analysis lives = analyze(engine, bond, quote, List.of(Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE));
+        assertRelative(walk.lives(oas).averageLife(), lives.getDouble(Measures.AVERAGE_LIFE), "AVERAGE_LIFE");
+        assertRelative(walk.lives(oas).maximumLife(), lives.getDouble(Measures.MAXIMUM_LIFE), "MAXIMUM_LIFE");
 
         final OASQuote oasQuote = Quote.ofOAS(0.01, TRADE, market);
         final Analysis fromOas = analyze(engine, bond, oasQuote, List.of(Measures.PRICE, Measures.PRESENT_VALUE));
-        assertRelative(bond.priceFromOAS(oasQuote, scenario), fromOas.getDouble(Measures.PRICE), "PRICE");
-        assertRelative(bond.presentValueFromOAS(oasQuote, scenario), fromOas.getDouble(Measures.PRESENT_VALUE),
-                "PRESENT_VALUE");
+        assertRelative(CashflowOASCalculations.priceFromOAS(bond.getCashflows(), TRADE, settle, 0.01, curve,
+                volatility, bond.getOptions(), bond.getOptionConvention(), scenario, bond.getPriceConvention()),
+                fromOas.getDouble(Measures.PRICE), "PRICE");
+        assertRelative(CashflowOASCalculations.presentValueFromOAS(bond.getCashflows(), TRADE, settle, 0.01, curve,
+                volatility, bond.getOptions(), bond.getOptionConvention(), scenario),
+                fromOas.getDouble(Measures.PRESENT_VALUE), "PRESENT_VALUE");
     }
 
     /// R-16 and D-8: under the default scope, an instrument with no rate-dependent option is valued on the curve,
@@ -499,7 +518,11 @@ class LatticeModelTest {
             assertEquals(MeasureErrorKind.INVALID_INPUT, failure.kind(), measure.getName());
             assertThat(failure.message()).contains("no cash flow remains to solve an OAS");
         }
-        assertThrows(IllegalArgumentException.class, () -> bond.oasFromPrice(quote, scenario));
+        assertThrows(IllegalArgumentException.class, () -> CashflowOASCalculations.oasFromPrice(bond.getCashflows(),
+                quote.getTradeDate(), quote.getSettleDate(), 100.0,
+                scenario.requireFactor(market.getDiscountCurveSymbol()),
+                scenario.requireFactor(market.getVolatilitySymbol()), bond.getOptions(), bond.getOptionConvention(),
+                scenario, bond.getPriceConvention(), BondCalculations.DEFAULT_OAS_SOLVER_CONFIG));
     }
 
     /// Section 20.5: for an instrument with no rate-dependent option, the default model's results are

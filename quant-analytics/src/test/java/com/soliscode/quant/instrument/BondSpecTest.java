@@ -63,7 +63,7 @@ class BondSpecTest {
         // CouponBondSpec's
         assertThat(builder.getRollConvention()).contains(market.getDefaultRollConvention());
         assertThat(builder.getCouponFrequency()).contains(market.getDefaultCouponRateBasis().getFrequency());
-        // FixedCouponBondSpec's
-        assertThat(builder.getOptionConvention()).contains(market.getDefaultOptionConvention());
+        // FixedCouponBondSpec's option convention is gone with the builders' (#74): the bond's is its market's
+        // (F-001 requirements R-07).
     }
 }

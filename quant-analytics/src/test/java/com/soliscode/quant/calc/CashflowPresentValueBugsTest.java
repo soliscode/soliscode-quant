@@ -16,7 +16,11 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.YieldQuote;
+import com.soliscode.quant.market.quote.ZSpreadQuote;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.BermudanOptionStyle;
@@ -27,6 +31,12 @@ import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.DiscountingModel;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -108,11 +118,13 @@ class CashflowPresentValueBugsTest {
         // 2.5 * 1.01^(-2*134/360) + (2.5 + 100) * 1.01^(-2*314/360).
         final EmbeddedOption bermudan = new EmbeddedFullCallOption(100.0,
                 new BermudanOptionStyle(List.of(LocalDate.of(2024, 7, 15), C2), 0), false);
-        final YieldAnalysis analysis = CashflowYieldCalculations.priceAnalysisFromYield(bullet(), SETTLE, SETTLE, 0.02,
-                BASIS, List.of(bermudan), OptionConventions.ALL_OPTIMAL, PriceConvention.DIRTY_PRICE,
-                Scenario.empty());
-        assertEquals(C2, analysis.getPriceToDate());
-        assertEquals(103.2177276323440745898060422071575102798, analysis.getPrice(), TOLERANCE);
+        // The price and the date it prices to by the pricing engine on the cash flows, as `calc`'s yield analysis
+        // gave them until #74 (F-001 design section 22.4), each cash flow discounted to its payment date.
+        final Analysis analysis = engine(Scenario.empty()).analyze(instrument(bullet(), List.of(bermudan),
+                PriceConvention.DIRTY_PRICE), new YieldQuote(0.02, SETTLE, SETTLE, Markets.DEFAULT_BOND_MARKET),
+                Measures.PRICE, Measures.REDEMPTION_DATE);
+        assertEquals(C2, analysis.get(Measures.REDEMPTION_DATE));
+        assertEquals(103.2177276323440745898060422071575102798, analysis.getDouble(Measures.PRICE), TOLERANCE);
     }
 
     @Test
@@ -141,10 +153,29 @@ class CashflowPresentValueBugsTest {
         assertEquals(314.0 / 360.0, averageLife(bullet(), curve, List.of(call(100.0, C2))), TOLERANCE);
     }
 
+    /// The average life at a zero z-spread on the curve, by the pricing engine: the z-spread analysis's, which
+    /// `calc` gave until #74 (F-001 requirements R-24, design section 22.4).
     private static double averageLife(final CashflowSchedule cashflows, final ZeroRateCurve curve,
             final List<EmbeddedOption> options) {
-        return CashflowZSpreadCalculations.priceAnalysisFromZSpread(cashflows, SETTLE, SETTLE, 0.0, curve, options,
-                OptionConventions.ALL_OPTIMAL, Scenario.empty(), PriceConvention.CLEAN_PRICE).getAverageLife();
+        final BondMarket market = Markets.DEFAULT_BOND_MARKET;
+        return engine(Scenario.empty().overrideFactor(market.getDiscountCurveSymbol(), curve))
+                .analyze(instrument(cashflows, options, PriceConvention.CLEAN_PRICE), new ZSpreadQuote(0.0,
+                        market.getDiscountCurveSymbol(), SETTLE, SETTLE, market), Measures.AVERAGE_LIFE)
+                .getDouble(Measures.AVERAGE_LIFE);
+    }
+
+    /// The cash flows as the pricing engine prices them (F-001 requirements R-04), on [#BASIS], each discounted to
+    /// its payment date, as `calc`'s methods without a discount-to function discount it.
+    private static CashflowInstrument instrument(final CashflowSchedule cashflows, final List<EmbeddedOption> options,
+            final PriceConvention priceConvention) {
+        return CashflowInstrument.builder(cashflows, Markets.DEFAULT_BOND_MARKET, BASIS, priceConvention)
+                .setOptions(options).setDiscountTo(Cashflow::getDate).build();
+    }
+
+    /// The engine under `ALL_OPTIMAL` and the discounting model, whose lives are the z-spread's.
+    private static PricingEngine engine(final Scenario scenario) {
+        return PricingEngine.of(PricingContext.builder(scenario).setModel(DiscountingModel.INSTANCE)
+                .setOptionConvention(OptionConventions.ALL_OPTIMAL).build());
     }
 
     @Test

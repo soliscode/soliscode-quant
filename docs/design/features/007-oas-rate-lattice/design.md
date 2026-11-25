@@ -2,7 +2,7 @@
 
 How the rules of [requirements.md](requirements.md) are met. Paths are under `quant-analytics/src/main/java/com/soliscode/quant/`.
 
-Status: Built (#24); section 10, the generic analytics of a bond whose options do not depend on rates, Built (#59). Section 1 describes the code before #24. Where the build reads the design one way of two, the reading is marked *Built reading*.
+Status: Built (#24); section 10, the generic analytics of a bond whose options do not depend on rates, Built (#59). Section 1 describes the code before #24. Where the build reads the design one way of two, the reading is marked *Built reading*. Since #74 (F-001 design section 22, decision D-8) `Bond.hasRateDependentOptions()` is `hasRateDependentOptions(OptionConvention)`, and the bond's analytics that chose by it (its OAS methods and analyses) are gone: the pricing engine's models apply R-22's rule (`LatticeModel.bdt()`, which values a bond with no rate-dependent option on the curve; `Scope.ALL` keeps the lattice for every bond), and the facade's OAS of such a bond is its z-spread from any quote. This record of what #24 and #59 built is not rewritten.
 
 ## 1. The code as it stands
 

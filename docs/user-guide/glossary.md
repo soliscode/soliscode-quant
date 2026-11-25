@@ -52,7 +52,7 @@
 : The day count, compounding and frequency a yield is quoted on, such as Actual/Actual (ICMA), compounded semiannually, for US Treasuries.
 
 **Yield to worst**
-: The lowest yield over the redemptions a bond's options allow: maturity and each call date, the later on a tie. The rule is MSRB Rule G-15(a)(i)(A)(5) and FINRA Regulatory Notice 08-52, as `Bond.priceFromYieldToWorst`'s Javadoc cites them; [F-006's design](../design/features/006-market-yield-conventions/design.md), section 12, is how the library computes it.
+: The lowest yield over the redemptions a bond's options allow: maturity and each call date, the later on a tie. The rule is MSRB Rule G-15(a)(i)(A)(5) and FINRA Regulatory Notice 08-52, as `Bond.yieldToWorstFromQuote`'s Javadoc cites them; [F-006's design](../design/features/006-market-yield-conventions/design.md), section 12, is how the library computes it.
 
 **Z-spread**
 : The constant spread over a discount curve's zero rates that discounts a bond's cash flows to its price.

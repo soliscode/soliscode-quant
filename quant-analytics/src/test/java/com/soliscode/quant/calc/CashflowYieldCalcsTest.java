@@ -19,15 +19,29 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.instrument.FixedCouponBond;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.math.algebra.Algebras;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EmbeddedOptionEval;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.MeasureErrorKind;
+import com.soliscode.quant.pricing.MeasureResult;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -40,9 +54,52 @@ class CashflowYieldCalcsTest {
     private static final double TOLERANCE = 0.01;
     private static final InterestRateBasis TEST_RATE_BASIS = new InterestRateBasis(DayCounts.THIRTY_360_ISDA,
             CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
+    /// The measures a yield analysis held.
+    private static final Measure<?>[] YIELD_ANALYSIS = {Measures.PRESENT_VALUE, Measures.PRICE, Measures.YIELD,
+        Measures.MODIFIED_DURATION, Measures.MODIFIED_CONVEXITY, Measures.ACCRUED};
 
     private static LocalDate date(final int year, final int month, final int day) {
         return LocalDate.of(year, month, day);
+    }
+
+    /// The measures that `calc`'s analysis methods gave until #74, by the pricing engine on the same cash flows
+    /// (F-001 requirements R-04, design section 22.4): on the yield basis given, each cash flow discounted to its
+    /// payment date as `calc`'s overloads without a discount-to function discount it, with no options, the yield
+    /// solved with the default solver settings.
+    private static Analysis analyze(final CashflowSchedule cashflows, final PriceConvention priceConvention,
+            final Quote quote, final Measure<?>... measures) {
+        final CashflowInstrument instrument = CashflowInstrument.builder(cashflows, Markets.DEFAULT_BOND_MARKET,
+                TEST_RATE_BASIS, priceConvention).setDiscountTo(Cashflow::getDate).build();
+        return PricingEngine.of(PricingContext.builder(Scenario.empty())
+                        .setOptionConvention(OptionConventions.ALL_NEVER)
+                        .setYieldSolverConfig(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG)
+                        .setYieldToWorstSolverConfig(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG).build())
+                .analyze(instrument, quote, measures);
+    }
+
+    /// The measures of a yield analysis: its present value, price, yield, raw duration and convexity (−PV × duration
+    /// and PV × convexity, R-17's normalization undone) and accrued interest.
+    private static void assertYieldAnalysis(final Analysis analysis, final double pv, final double price,
+            final double yield, final double duration, final double convexity, final double accrued,
+            final LocalDate settleDate) {
+        assertEquals(pv, analysis.getDouble(Measures.PRESENT_VALUE), TOLERANCE);
+        assertEquals(price, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(yield, analysis.getDouble(Measures.YIELD), TOLERANCE);
+        if (pv == 0.0) {
+            // Nothing is left to receive: the raw derivatives were 0, and the engine's normalized ones have no
+            // meaning at a present value of zero (F-001 design section 19.6, step 9).
+            assertEquals(0.0, duration);
+            assertEquals(0.0, convexity);
+            for (final Measure<Double> measure : List.of(Measures.MODIFIED_DURATION, Measures.MODIFIED_CONVEXITY)) {
+                assertEquals(MeasureErrorKind.NOT_APPLICABLE,
+                        ((MeasureResult.Failure<?>) analysis.result(measure)).kind());
+            }
+        } else {
+            assertEquals(duration, TestEngines.rawDuration(analysis, Measures.MODIFIED_DURATION), TOLERANCE);
+            assertEquals(convexity, TestEngines.rawConvexity(analysis, Measures.MODIFIED_CONVEXITY), TOLERANCE);
+        }
+        assertEquals(settleDate, analysis.getSettleDate());
+        assertEquals(accrued, analysis.getDouble(Measures.ACCRUED), TOLERANCE);
     }
 
     @Nested
@@ -193,16 +250,9 @@ class CashflowYieldCalcsTest {
                     .build();
 
             CashflowSchedule cashflows = bond.getCashflows();
-            YieldAnalysis analysis = CashflowYieldCalculations.priceAnalysisFromYield(cashflows, tradeDate, settleDate,
-                    yield, bond.getYieldBasis(), NO_OPTIONS, NO_STRATEGY, CLEAN_PRICE, Scenario.empty());
-
-            assertEquals(pv, analysis.getPresentValue(), TOLERANCE);
-            assertEquals(price, analysis.getPrice(), TOLERANCE);
-            assertEquals(yield, analysis.getYield(), TOLERANCE);
-            assertEquals(duration, analysis.getDuration(), TOLERANCE);
-            assertEquals(convexity, analysis.getConvexity(), TOLERANCE);
-            assertEquals(settleDate, analysis.getSettleDate());
-            assertEquals(accrued, analysis.getAccruedInterest(), TOLERANCE);
+            final Analysis analysis = analyze(cashflows, CLEAN_PRICE, new YieldQuote(yield, tradeDate, settleDate,
+                    Markets.DEFAULT_BOND_MARKET), YIELD_ANALYSIS);
+            assertYieldAnalysis(analysis, pv, price, yield, duration, convexity, accrued, settleDate);
         }
 
         @ParameterizedTest
@@ -246,17 +296,9 @@ class CashflowYieldCalcsTest {
                     .build();
 
             CashflowSchedule cashflows = bond.getCashflows();
-            YieldAnalysis analysis = CashflowYieldCalculations.yieldAnalysisFromPrice(cashflows, tradeDate, settleDate,
-                    price, bond.getYieldBasis(), NO_OPTIONS, NO_STRATEGY, CLEAN_PRICE, Scenario.empty(),
-                    BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
-
-            assertEquals(pv, analysis.getPresentValue(), TOLERANCE);
-            assertEquals(price, analysis.getPrice(), TOLERANCE);
-            assertEquals(yield, analysis.getYield(), TOLERANCE);
-            assertEquals(duration, analysis.getDuration(), TOLERANCE);
-            assertEquals(convexity, analysis.getConvexity(), TOLERANCE);
-            assertEquals(settleDate, analysis.getSettleDate());
-            assertEquals(accrued, analysis.getAccruedInterest(), TOLERANCE);
+            final Analysis analysis = analyze(cashflows, CLEAN_PRICE, new PriceQuote(price, tradeDate, settleDate,
+                    Markets.DEFAULT_BOND_MARKET), YIELD_ANALYSIS);
+            assertYieldAnalysis(analysis, pv, price, yield, duration, convexity, accrued, settleDate);
         }
 
         @ParameterizedTest
@@ -337,18 +379,20 @@ class CashflowYieldCalcsTest {
         @DisplayName("the analysis from a dirty price has the yield of the clean price, and the dirty price")
         void testYieldToWorstAnalysisFromDirtyPrice() {
             CashflowSchedule cashflows = bond.getCashflows();
-            List<EmbeddedOption> options = Collections.emptyList();
+            final Analysis fromClean = analyze(cashflows, PriceConvention.CLEAN_PRICE, new PriceQuote(CLEAN, SETTLE,
+                    SETTLE, Markets.DEFAULT_BOND_MARKET), Measures.ACCRUED, Measures.YIELD_TO_WORST);
+            final Analysis fromDirty = analyze(cashflows, PriceConvention.DIRTY_PRICE, new PriceQuote(CLEAN + ACCRUED,
+                    SETTLE, SETTLE, Markets.DEFAULT_BOND_MARKET), Measures.YIELD_TO_WORST, Measures.PRESENT_VALUE);
 
-            YieldAnalysis fromClean = CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(cashflows, CLEAN,
-                    TEST_RATE_BASIS, SETTLE, SETTLE, options, PriceConvention.CLEAN_PRICE);
-            YieldAnalysis fromDirty = CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(cashflows,
-                    CLEAN + ACCRUED, TEST_RATE_BASIS, SETTLE, SETTLE, options, PriceConvention.DIRTY_PRICE);
-
-            assertEquals(ACCRUED, fromClean.getAccruedInterest(), 1e-9);
+            assertEquals(ACCRUED, fromClean.getDouble(Measures.ACCRUED), 1e-9);
             // The same present value goes to the same solver, so the yields agree to rounding.
-            assertEquals(fromClean.getYield(), fromDirty.getYield(), 1e-12);
-            // The price is recomputed from the solved yield, which the solver finds to 1e-5.
-            assertEquals(CLEAN + ACCRUED, fromDirty.getPrice(), TOLERANCE);
+            assertEquals(fromClean.getDouble(Measures.YIELD_TO_WORST), fromDirty.getDouble(Measures.YIELD_TO_WORST),
+                    1e-12);
+            // The dirty price at the solved yield to worst is the dirty price quoted, to the solver's accuracy: calc's
+            // price to worst under the dirty convention, as the analysis recomputed it until #74.
+            assertEquals(CLEAN + ACCRUED, CashflowYieldToWorstCalculations.priceFromYieldToWorst(cashflows,
+                    fromDirty.getDouble(Measures.YIELD_TO_WORST), TEST_RATE_BASIS, SETTLE, SETTLE,
+                    PriceConvention.DIRTY_PRICE, Collections.emptyList()), TOLERANCE);
         }
     }
 }

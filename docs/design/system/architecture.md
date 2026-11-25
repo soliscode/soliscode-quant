@@ -140,7 +140,7 @@ The edges that close the set, grouped into nine knots as the comment on #78 grou
    - `FixedCouponBond` uses `DefaultFixedCouponBondSpec.getInstance()` where it used `BondSpecs.DEFAULT_FIXED_COUPON_BOND`. They are the same object.
    - `MunicipalFixedCouponBondSpec` stays in `instrument.spec.us.municipal`.
    - Why: the base specs must share a package with the bonds they build. `BondSpecs` must be above the municipal spec, and staying keeps it where callers find it.
-9. **`model.termstructure` → `calc`, `instrument`, `market` and `market.quote`.** These were back edges only because `calc`'s bootstrap used the term structures. Once knot 6 moves the bootstrap, `model.termstructure` is the last layer, and nothing below it uses it.
+9. **`model.termstructure` → `calc`, `instrument`, `market` and `market.quote`.** These were back edges only because `calc`'s bootstrap used the term structures. Once knot 6 moves the bootstrap, `model.termstructure` is the last layer, and nothing below it uses it. Since #74 it also uses `pricing`: the bootstrap prices each term through the pricing engine (F-001 design section 22.4a), which the layering allows.
 
 Every capability is kept. Every option convention and exercise strategy, market, quote, curve, scenario and calculation path a caller can use today is still there. The bootstrap is still public, and so are the specs and the named specs. The only methods that change:
 - `FloatingRate`'s two methods and the three quote builders each take a supertype of what they took;

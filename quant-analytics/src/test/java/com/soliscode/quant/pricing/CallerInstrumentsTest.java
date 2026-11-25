@@ -7,13 +7,14 @@ package com.soliscode.quant.pricing;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.CashflowYieldCalculations;
-import com.soliscode.quant.calc.YieldAnalysis;
+import com.soliscode.quant.calc.CashflowYieldToWorstCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
@@ -467,18 +468,37 @@ class CallerInstrumentsTest {
                 analysis.result(Measures.YIELD)).kind());
 
         final double worst = analysis.getDouble(Measures.YIELD_TO_WORST);
-        assertThat(worst).isCloseTo(bond.yieldToWorstFromPrice(quote, scenario, worstConfig), within(1e-10));
-        final YieldAnalysis atWorst = bond.priceAnalysisFromYieldToWorst(Quote.ofYieldLike(quote, worst), scenario);
-        // The worst redemption is the call, which the convention's walk (to maturity) is not.
-        assertEquals(atWorst.getPriceToDate(), analysis.get(Measures.WORST_DATE));
+        final LocalDate settle = quote.getSettleDate();
+        final var discountTo = bond.getPricingTerms().getDiscountTo();
+        assertThat(worst).isCloseTo(CashflowYieldToWorstCalculations.yieldToWorstFromPrice(bond.getCashflows(), 110.0,
+                bond.getYieldBasis(), TRADE, settle, bond.getPriceConvention(), bond.getOptions(), scenario,
+                worstConfig, discountTo), within(1e-10));
+        // calc's worst redemption at that yield: the lowest price over the redemptions, the later on a tie (F-006
+        // requirements D-5). It is the call, which the convention's walk (to maturity) is not.
+        CashflowYieldToWorstCalculations.Redemption atWorst = null;
+        double lowest = Double.POSITIVE_INFINITY;
+        for (final CashflowYieldToWorstCalculations.Redemption redemption
+                : CashflowYieldToWorstCalculations.redemptionsToWorst(bond.getOptions(), TRADE, settle)) {
+            final double price = CashflowYieldCalculations.priceFromYield(bond.getCashflows(), TRADE, settle, worst,
+                    bond.getYieldBasis(), redemption.options(), redemption.convention(), bond.getPriceConvention(),
+                    scenario, discountTo);
+            if (price <= lowest) {
+                lowest = price;
+                atWorst = redemption;
+            }
+        }
+        final CashflowYieldToWorstCalculations.Redemption selected = Objects.requireNonNull(atWorst);
+        assertThat(selected.options()).isNotEmpty();
         assertThat(analysis.get(Measures.WORST_DATE)).isBefore(bond.getMaturityDate());
+        // The risk measures against central differences of calc's present value on that redemption's walk
+        // (design section 17: 1e-6 relative at h = 1e-6, 1e-5 at h = 1e-4).
+        final double[] risk = AnalyzeAgainstBondTest.durationAndConvexity(y -> CashflowYieldCalculations
+                .presentValueFromYield(bond.getCashflows(), TRADE, settle, y, bond.getYieldBasis(), selected.options(),
+                        selected.convention(), scenario, discountTo), worst);
         final double presentValue = analysis.getDouble(Measures.PRESENT_VALUE);
-        final double rawFirst = atWorst.getDuration();
-        final double rawSecond = atWorst.getConvexity();
-        assertThat(analysis.getDouble(duration)).isCloseTo(-rawFirst / presentValue,
-                within(Math.abs(rawFirst / presentValue) * 1e-12));
-        assertThat(analysis.getDouble(convexity)).isCloseTo(rawSecond / presentValue,
-                within(Math.abs(rawSecond / presentValue) * 1e-12));
-        assertThat(analysis.getDouble(dv01)).isCloseTo(-rawFirst * 0.0001, within(Math.abs(rawFirst) * 1e-16));
+        assertThat(analysis.getDouble(duration)).isCloseTo(risk[0], within(Math.abs(risk[0]) * 1e-6));
+        assertThat(analysis.getDouble(convexity)).isCloseTo(risk[1], within(Math.abs(risk[1]) * 1e-5));
+        assertThat(analysis.getDouble(dv01)).isCloseTo(presentValue * risk[0] * 0.0001,
+                within(Math.abs(presentValue * risk[0]) * 1e-4 * 1e-6));
     }
 }

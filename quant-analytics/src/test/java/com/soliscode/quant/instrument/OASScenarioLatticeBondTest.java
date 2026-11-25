@@ -12,13 +12,16 @@ import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowOASCalculations;
-import com.soliscode.quant.calc.OASAnalysis;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -28,7 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /// A bond's OAS from a price is solved on the lattice its price from an OAS uses: the one the scenario holds under
-/// the market's discount-lattice symbol, when it holds one (#55, F-007 requirements R-11).
+/// the market's discount-lattice symbol, when it holds one (#55, F-007 requirements R-11). Since #74 these are the
+/// engine's measures on the lattice for every bond, `LatticeModel.bdt(Scope.ALL)` (F-001 design section 11).
 ///
 /// The bond is [OASLatticeBondTest]'s: 5% semiannual coupons on 100 from 15 January 2025 to 15 January 2028, on the
 /// 30/360 day count of ISDA 2006 section 4.16(f), quoted on Friday 13 March 2026 and settled on Monday 16 March. The
@@ -81,26 +85,34 @@ class OASScenarioLatticeBondTest {
                 .overrideFactor(bond.getMarket().getDiscountLatticeSymbol(), lattice);
     }
 
+    /// A measure on the lattice, which the bond's methods named for an OAS valued every bond on (F-001 design section
+    /// 11: `LatticeModel.bdt(Scope.ALL)`); this bond has no option.
+    private static double onLattice(final FixedCouponBond bond, final Quote quote, final Scenario scenario,
+            final Measure<Double> measure) {
+        return TestEngines.value(TestEngines.onLattice(bond, scenario), bond, quote, measure);
+    }
+
     @Test
     @DisplayName("a price gives back the same price through its OAS")
     void priceOASPriceRoundTrip() {
         final FixedCouponBond bond = bond();
         final Scenario scenario = scenario(bond, lattice(bond));
-        final double oas = bond.oasFromPrice(Quote.ofPrice(101.0, TRADE, bond.getMarket()), scenario);
-        assertEquals(101.0, bond.priceFromOAS(Quote.ofOAS(oas, TRADE, bond.getMarket()), scenario),
+        final double oas = onLattice(bond, Quote.ofPrice(101.0, TRADE, bond.getMarket()), scenario, Measures.OAS);
+        assertEquals(101.0, onLattice(bond, Quote.ofOAS(oas, TRADE, bond.getMarket()), scenario, Measures.PRICE),
                 PRICE_TOLERANCE);
     }
 
     @Test
-    @DisplayName("an OAS gives back the same OAS through its price, solved alone or with its analysis")
+    @DisplayName("an OAS gives back the same OAS through its price, solved alone or with its durations")
     void oasPriceOASRoundTrip() {
         final FixedCouponBond bond = bond();
         final Scenario scenario = scenario(bond, lattice(bond));
-        final double price = bond.priceFromOAS(Quote.ofOAS(0.01, TRADE, bond.getMarket()), scenario);
-        assertEquals(0.01, bond.oasFromPrice(Quote.ofPrice(price, TRADE, bond.getMarket()), scenario),
+        final double price = onLattice(bond, Quote.ofOAS(0.01, TRADE, bond.getMarket()), scenario, Measures.PRICE);
+        assertEquals(0.01, onLattice(bond, Quote.ofPrice(price, TRADE, bond.getMarket()), scenario, Measures.OAS),
                 OAS_TOLERANCE);
-        assertEquals(0.01, bond.oasAnalysisFromPrice(Quote.ofPrice(price, TRADE, bond.getMarket()), scenario)
-                .getOas(), OAS_TOLERANCE);
+        assertEquals(0.01, TestEngines.analyze(TestEngines.onLattice(bond, scenario), bond,
+                Quote.ofPrice(price, TRADE, bond.getMarket()), Measures.OAS, Measures.OAS_DURATION)
+                .getDouble(Measures.OAS), OAS_TOLERANCE);
     }
 
     @Test
@@ -109,12 +121,16 @@ class OASScenarioLatticeBondTest {
         final FixedCouponBond bond = bond();
         final RateLattice lattice = lattice(bond);
         final Scenario scenario = scenario(bond, lattice);
-        final double price = bond.priceFromOAS(Quote.ofOAS(0.0, TRADE, bond.getMarket()), scenario);
-        final OASAnalysis analysis = bond.oasAnalysisFromPrice(Quote.ofPrice(price, TRADE, bond.getMarket()),
-                scenario);
-        assertEquals(0.0, analysis.getOas(), OAS_TOLERANCE);
-        assertEquals(102.5900298258584520682823048295534116300, analysis.getPresentValue(), PRICE_TOLERANCE);
-        assertSame(lattice.getRateCurve(), analysis.getZeroCurve());
+        final double price = onLattice(bond, Quote.ofOAS(0.0, TRADE, bond.getMarket()), scenario, Measures.PRICE);
+        final Analysis analysis = TestEngines.analyze(TestEngines.onLattice(bond, scenario), bond,
+                Quote.ofPrice(price, TRADE, bond.getMarket()), Measures.OAS, Measures.PRESENT_VALUE);
+        assertEquals(0.0, analysis.getDouble(Measures.OAS), OAS_TOLERANCE);
+        assertEquals(102.5900298258584520682823048295534116300, analysis.getDouble(Measures.PRESENT_VALUE),
+                PRICE_TOLERANCE);
+        // The analysis reports the scenario's curve, which its step read, though the OAS is on the held lattice's,
+        // built at 4% (F-001 design section 20.3); the OAS analysis reported the lattice's.
+        assertSame(scenario.requireFactor(bond.getMarket().getDiscountCurveSymbol()),
+                analysis.getCurve().orElseThrow());
     }
 
     @Test
@@ -123,10 +139,8 @@ class OASScenarioLatticeBondTest {
         final FixedCouponBond bond = bond();
         final Scenario scenario = Scenario.empty()
                 .overrideFactor(bond.getMarket().getDiscountLatticeSymbol(), lattice(bond));
-        final double price = bond.priceFromOAS(Quote.ofOAS(0.01, TRADE, bond.getMarket()), scenario);
-        assertEquals(0.01, bond.oasFromPrice(Quote.ofPrice(price, TRADE, bond.getMarket()), scenario),
+        final double price = onLattice(bond, Quote.ofOAS(0.01, TRADE, bond.getMarket()), scenario, Measures.PRICE);
+        assertEquals(0.01, onLattice(bond, Quote.ofPrice(price, TRADE, bond.getMarket()), scenario, Measures.OAS),
                 OAS_TOLERANCE);
-        assertEquals(0.01, bond.oasAnalysisFromPrice(Quote.ofPrice(price, TRADE, bond.getMarket()), scenario)
-                .getOas(), OAS_TOLERANCE);
     }
 }

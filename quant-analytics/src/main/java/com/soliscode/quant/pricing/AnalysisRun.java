@@ -89,7 +89,10 @@ final class AnalysisRun {
     private final PriceConvention priceConvention;
 
     private final Step<Double> accrued;
-    private final Step<Priced> priced;
+    // The quote's present value, forced for every measure, and its price, which only PRICE and PRICE_TO_WORST read
+    // (design section 22.11): a present value from a yield, spread, z-spread or OAS quote reads no accrued interest.
+    private final Step<Double> quotePresentValue;
+    private final Step<Double> quotePrice;
     private final Step<ResolvedCurve> resolvedCurve;
     private final Step<CurveStep> curveStep;
     private final Step<SpreadSolve> zSpread;
@@ -103,6 +106,8 @@ final class AnalysisRun {
     private final Step<Vega> volatilityBump;
     private final Map<BasisKey, Step<YieldSolve>> yields = new HashMap<>();
     private final Map<BasisKey, Step<YieldSolve>> worsts = new HashMap<>();
+    // The to-worst walks of this call, per basis, which YIELD_TO_WORST and PRICE_TO_WORST share (R-36).
+    private final Map<BasisKey, Step<List<CompiledYield>>> worstWalks = new HashMap<>();
     // The yield's compiled walks of this call, per basis, so that a call compiles each once whatever its cache.
     private final Map<BasisKey, CompiledYield> compiledYields = new HashMap<>();
     private @Nullable FactorPath<Double> usedVolatility;
@@ -126,7 +131,8 @@ final class AnalysisRun {
                 ? new IdentityKey(scenario) : null;
         this.priceConvention = terms.getPriceConvention();
         this.accrued = new Step<>(() -> terms.accruedInterest(settleDate, scenario));
-        this.priced = new Step<>(this::convert);
+        this.quotePresentValue = new Step<>(this::convert);
+        this.quotePrice = new Step<>(this::priceOfQuote);
         this.resolvedCurve = new Step<>(this::resolveCurve);
         this.curveStep = new Step<>(this::compileOnCurve);
         this.zSpread = new Step<>(this::solveZSpread);
@@ -181,6 +187,7 @@ final class AnalysisRun {
     private static int rank(final ValueMeasure.ValueKind kind) {
         return switch (kind) {
             case PRICE -> 0;
+            case PRICE_TO_WORST -> 8;
             case PRESENT_VALUE -> 1;
             case ACCRUED -> 2;
             case Z_SPREAD -> 9;
@@ -196,8 +203,15 @@ final class AnalysisRun {
     private MeasureResult<?> compute(final Measure<?> measure, final Set<MeasureNote> notes) {
         try {
             notApplicable(measure);
-            // If the quote cannot be converted, that is every measure's error.
-            priced.get();
+            if (measure.equals(Measures.PRICE_TO_WORST)
+                    && (quote instanceof YieldQuote || quote instanceof SpreadQuote)) {
+                // The price to worst of a yield prices the forced redemptions alone, not the convention's walk, as
+                // calc's price to worst did (design section 22.11): only the quote's own value is checked.
+                mapped(this::requireFiniteQuote);
+            } else {
+                // If the quote cannot be converted to a present value, that is every measure's error.
+                quotePresentValue.get();
+            }
             return new MeasureResult.Value<>(requireFinite(mapped(() -> value(measure, notes))));
         } catch (final StepFailure failure) {
             return new MeasureResult.Failure<>(failure.kind, measure.getName() + ": " + failure.getMessage(),
@@ -320,8 +334,9 @@ final class AnalysisRun {
 
     private double valueOf(final ValueMeasure.ValueKind kind, final Set<MeasureNote> notes) {
         return switch (kind) {
-            case PRICE -> priced.get().price();
-            case PRESENT_VALUE -> priced.get().presentValue();
+            case PRICE -> quotePrice.get();
+            case PRICE_TO_WORST -> priceToWorst();
+            case PRESENT_VALUE -> quotePresentValue.get();
             case ACCRUED -> accrued.get();
             case Z_SPREAD -> zSpread(notes).value();
             case Z_SPREAD_DURATION -> duration(zSpread(notes).derivatives().getPartialDerivative(1));
@@ -360,7 +375,7 @@ final class AnalysisRun {
 
     /// The present value a duration or convexity divides by, refused where it is zero.
     private double normalizer() {
-        final double presentValue = priced.get().presentValue();
+        final double presentValue = quotePresentValue.get();
         if (presentValue == 0.0) {
             throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE,
                     "a duration or convexity has no meaning at a present value of zero", null);
@@ -503,44 +518,78 @@ final class AnalysisRun {
     // ----------------------------------------------------------------------------------------------------------------
 
     /// The one conversion of the quote to a price and a present value (R-02; design section 19.6, steps 3 and 4).
-    private Priced convert() {
-        if (!Double.isFinite(quote.getValue())) {
-            throw new IllegalArgumentException("quote: its value must be finite: " + quote.getValue());
-        }
-        // An OAS the model cannot value is not applicable whatever the scenario holds, so before the accrued interest.
+    /// The quote's present value (design section 19.6, steps 3 and 4, as section 22.11 splits them): a price
+    /// quote's from its price and the accrued interest; any other quote's from its compiled form or the model at the
+    /// quoted variable, with no accrued interest.
+    private double convert() {
+        requireFiniteQuote();
+        // An OAS the model cannot value is not applicable whatever the scenario holds, so before anything is read.
         if (quote instanceof OASQuote) {
             requireModelApplies();
         }
-        final double accruedInterest = accrued.get();
-        return switch (quote) {
-            case PriceQuote price -> finite(price.getValue(),
-                    priceConvention.presentValueFromPrice(price.getValue(), accruedInterest));
-            case YieldQuote yield -> fromYield(yield, accruedInterest);
-            case SpreadQuote spread -> fromYield(spread.asYieldQuote(scenario), accruedInterest);
-            case ZSpreadQuote zSpreadQuote -> fromPresentValue(curve().presentValue(zSpreadQuote.getValue()),
-                    accruedInterest);
-            case OASQuote oas -> fromPresentValue(valuation.get().presentValue(oas.getValue()), accruedInterest);
+        final double value = switch (quote) {
+            case PriceQuote priceQuote -> priceConvention.presentValueFromPrice(priceQuote.getValue(), accrued.get());
+            case YieldQuote yield -> presentValueFromYield(yield);
+            case SpreadQuote spread -> presentValueFromYield(spread.asYieldQuote(scenario));
+            case ZSpreadQuote zSpreadQuote -> curve().presentValue(zSpreadQuote.getValue());
+            case OASQuote oas -> valuation.get().presentValue(oas.getValue());
             default -> throw new IllegalStateException("a quote of an unknown type: " + quote);
         };
+        return finite(value, "present value");
     }
 
-    private Priced fromYield(final YieldQuote yield, final double accruedInterest) {
-        final InterestRateBasis quoteBasis = yield.getBasis().orElseGet(() -> basis(null));
-        return fromPresentValue(compiledYield(quoteBasis).presentValue(yield.getValue()), accruedInterest);
-    }
-
-    private Priced fromPresentValue(final double presentValue, final double accruedInterest) {
-        return finite(priceConvention.priceFromPresentValue(presentValue, accruedInterest), presentValue);
-    }
-
-    /// The price and present value, refused where either is not finite: a finite quote can still give none (a yield
-    /// far below -100% whose factor underflows, a price whose accrued interest overflows or is a caller's NaN).
-    private Priced finite(final double price, final double presentValue) {
-        if (!Double.isFinite(presentValue) || !Double.isFinite(price)) {
-            throw new IllegalArgumentException("quote: " + quote.getValue() + " gives no finite price: "
-                    + price + ", present value " + presentValue);
+    /// Refuses a quote whose value is not finite, which no measure can be computed from.
+    ///
+    /// @return the quote's value.
+    private double requireFiniteQuote() {
+        if (!Double.isFinite(quote.getValue())) {
+            throw new IllegalArgumentException("quote: its value must be finite: " + quote.getValue());
         }
-        return new Priced(price, presentValue);
+        return quote.getValue();
+    }
+
+    private double presentValueFromYield(final YieldQuote yield) {
+        final InterestRateBasis quoteBasis = yield.getBasis().orElseGet(() -> basis(null));
+        // A spread over a benchmark rate that is not finite gives a yield that is not: refused, as a quote's is.
+        return compiledYield(quoteBasis).presentValue(finite(yield.getValue(), "yield"));
+    }
+
+    /// The quote's price: a price quote's own value; any other quote's from its present value and the accrued
+    /// interest.
+    private double priceOfQuote() {
+        if (quote instanceof PriceQuote priceQuote) {
+            return priceQuote.getValue();
+        }
+        return finite(priceConvention.priceFromPresentValue(quotePresentValue.get(), accrued.get()), "price");
+    }
+
+    /// A value of the conversion, refused where it is not finite: a finite quote can still give none (a yield far
+    /// below -100% whose factor underflows, a price whose accrued interest overflows or is a caller's NaN).
+    private double finite(final double value, final String what) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("quote: " + quote.getValue() + " gives no finite " + what + ": "
+                    + value);
+        }
+        return value;
+    }
+
+    /// The price to worst (design section 22.11): from a yield or spread quote, the lowest price at the quoted yield
+    /// over the redemptions to worst on the quote's basis, which inverts the yield to worst; from any other quote,
+    /// its price, which the yield to worst it implies prices back to, so nothing is solved.
+    private double priceToWorst() {
+        final YieldQuote quoted = quotedYield();
+        if (quoted == null) {
+            return quotePrice.get();
+        }
+        // A spread over a benchmark rate that is not finite gives a yield that is not: refused, as a quote's is.
+        final double yield = finite(quoted.getValue(), "yield");
+        final List<CompiledYield> walks = worstWalks(quoted.getBasis().orElseGet(() -> basis(null)));
+        // Nothing left after settlement is worth 0, as calc's price to worst gives it; only a solve refuses it.
+        double lowest = Double.POSITIVE_INFINITY;
+        for (final CompiledYield walk : walks) {
+            lowest = Math.min(lowest, walk.presentValue(yield));
+        }
+        return finite(priceConvention.priceFromPresentValue(lowest, accrued.get()), "price to worst");
     }
 
     /// The yield the quote carries, and its basis, where it is a yield or a benchmark spread.
@@ -592,24 +641,32 @@ final class AnalysisRun {
         final SolverConfig config = context.getYieldSolverConfig().orElse(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
         final SolverMethod method = config.getMethod().orElse(SolverMethod.NEWTON_BISECTION);
         final Scratch scratch = new Scratch();
-        final double yield = compiled.yieldFromPresentValue(priced.get().presentValue(), config, method,
+        final double yield = compiled.yieldFromPresentValue(quotePresentValue.get(), config, method,
                 context.getYieldSolverConfig().isPresent(), scratch);
         return new YieldSolve(yield, compiled, scratch.fellBack());
+    }
+
+    /// The walks of the redemptions to worst on a basis, each compiled as the yield is, once per call (R-36).
+    private List<CompiledYield> worstWalks(final InterestRateBasis basis) {
+        return worstWalks.computeIfAbsent(BasisKey.of(basis), b -> new Step<>(() -> {
+            final List<CompiledYield> walks = new ArrayList<>();
+            for (final CashflowYieldToWorstCalculations.Redemption redemption
+                    : CashflowYieldToWorstCalculations.redemptionsToWorst(terms.getOptions(), tradeDate, settleDate)) {
+                walks.add(Compiling.yieldWalk(terms, basis, tradeDate, settleDate, redemption.options(),
+                        redemption.convention(), scenario));
+            }
+            return List.copyOf(walks);
+        })).get();
     }
 
     /// The yield to worst on a basis (design section 19.6, step 6): over the redemptions to worst, each compiled as
     /// the yield is, the lowest present value solved for the quote's.
     private YieldSolve solveYieldToWorst(final InterestRateBasis basis) {
-        final List<CompiledYield> walks = new ArrayList<>();
-        for (final CashflowYieldToWorstCalculations.Redemption redemption
-                : CashflowYieldToWorstCalculations.redemptionsToWorst(terms.getOptions(), tradeDate, settleDate)) {
-            walks.add(Compiling.yieldWalk(terms, basis, tradeDate, settleDate, redemption.options(),
-                    redemption.convention(), scenario));
-        }
+        final List<CompiledYield> walks = worstWalks(basis);
         final SolverConfig config = context.getYieldToWorstSolverConfig()
                 .orElse(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
         final SolverMethod method = config.getMethod().orElse(SolverMethod.NEWTON_BISECTION);
-        final double presentValue = priced.get().presentValue();
+        final double presentValue = quotePresentValue.get();
         if (walks.size() == 1) {
             final Scratch scratch = new Scratch();
             final double yield = walks.get(0).yieldFromPresentValue(presentValue, config, method,
@@ -742,7 +799,7 @@ final class AnalysisRun {
         final SolverConfig config = context.getZSpreadSolverConfig()
                 .orElse(BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
         final Scratch scratch = new Scratch();
-        final double spread = curve.compiled().solve(curve.discounting(), "z-spread", priced.get().presentValue(),
+        final double spread = curve.compiled().solve(curve.discounting(), "z-spread", quotePresentValue.get(),
                 config, config.getMethod().orElse(SolverMethod.NEWTON_BISECTION), scratch);
         return SpreadSolve.onCurve(spread, curve, scratch.fellBack());
     }
@@ -854,7 +911,7 @@ final class AnalysisRun {
                 : BondCalculations.DEFAULT_OAS_SOLVER_CONFIG);
         final SolverMethod method = config.getMethod()
                 .orElse(asZSpread ? SolverMethod.NEWTON_BISECTION : SolverMethod.BRENT);
-        final double target = priced.get().presentValue();
+        final double target = quotePresentValue.get();
         final DifferentiableFunction function = new DifferentiableFunction() {
             @Override
             public double value(final double x) {
@@ -898,10 +955,6 @@ final class AnalysisRun {
     // ----------------------------------------------------------------------------------------------------------------
     // The steps' values
     // ----------------------------------------------------------------------------------------------------------------
-
-    /// The quote's price and present value.
-    private record Priced(double price, double presentValue) {
-    }
 
     /// Vega, and whether it is the forward difference.
     private record Vega(double value, boolean forward) {

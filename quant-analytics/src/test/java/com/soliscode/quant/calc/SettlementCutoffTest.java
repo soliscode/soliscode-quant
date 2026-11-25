@@ -18,11 +18,18 @@ import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.ListCashflowSchedule;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -143,8 +150,14 @@ class SettlementCutoffTest {
 
         final double ytw = CashflowYieldToWorstCalculations.priceFromYieldToWorst(bullet(), 0.02, BASIS, trade, C1,
                 PriceConvention.DIRTY_PRICE, options);
-        final YieldAnalysis analysis = CashflowYieldToWorstCalculations.priceFromYieldToWorstAnalysis(bullet(), 0.02,
-                BASIS, trade, C1, PriceConvention.DIRTY_PRICE, options);
+        // The date the price to worst redeems on, by the pricing engine on the cash flows: `PRICE` from the yield
+        // under ONLY_OPTIMAL_CALLS (F-001 design section 11), which `calc`'s analysis gave until #74.
+        final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty())
+                        .setOptionConvention(OptionConventions.ONLY_OPTIMAL_CALLS).build())
+                .analyze(CashflowInstrument.builder(bullet(), Markets.DEFAULT_BOND_MARKET, BASIS,
+                        PriceConvention.DIRTY_PRICE).setOptions(options).setDiscountTo(Cashflow::getDate).build(),
+                        new YieldQuote(0.02, trade, C1, Markets.DEFAULT_BOND_MARKET), Measures.PRICE,
+                        Measures.REDEMPTION_DATE);
         final double yield = CashflowYieldToWorstCalculations.yieldToWorstFromPrice(bullet(), PRICE_AT_2, BASIS, trade,
                 C1, PriceConvention.DIRTY_PRICE, options);
 
@@ -152,7 +165,8 @@ class SettlementCutoffTest {
                 .size());
         assertEquals(PRICE_AT_2, ytw, TOLERANCE);
         assertEquals(presentValue(bullet(), trade, C1, 0.02, options), ytw, TOLERANCE);
-        assertEquals(C4, analysis.getPriceToDate());
+        assertEquals(PRICE_AT_2, analysis.getDouble(Measures.PRICE), TOLERANCE);
+        assertEquals(C4, analysis.get(Measures.REDEMPTION_DATE));
         assertEquals(0.02, yield, YIELD_TOLERANCE);
     }
 

@@ -7,6 +7,7 @@ package com.soliscode.quant.instrument.convention;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,8 @@ import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.math.solver.SolverFailures;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.MeasureException;
+import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBases;
@@ -121,12 +124,12 @@ class MaturityOnHolidayBondTest {
         // January, so 179/180 of it and 6 more half-years to go: P = 100 v^(6 + 179/180), v = 1/1.02, at 4% =
         // 87.0655958208816.
         final LocalDate settle = LocalDate.of(2026, 1, 5);
-        assertEquals(87.0655958208816, bond.priceFromYield(yieldQuote(0.04, settle, MUNICIPAL), Scenario.empty()),
+        assertEquals(87.0655958208816, bond.priceFromQuote(yieldQuote(0.04, settle, MUNICIPAL), Scenario.empty()),
             PRICE_TOLERANCE);
-        assertEquals(0.04, bond.yieldFromPrice(priceQuote(87.0655958208816, settle, MUNICIPAL), Scenario.empty()),
+        assertEquals(0.04, bond.yieldFromQuote(priceQuote(87.0655958208816, settle, MUNICIPAL), Scenario.empty()),
             YIELD_TOLERANCE);
-        assertEquals(NEXT_BUSINESS_DAY, bond.priceAnalysisFromYield(yieldQuote(0.04, settle, MUNICIPAL),
-            Scenario.empty()).getPriceToDate());
+        assertEquals(NEXT_BUSINESS_DAY, bond.analyze(yieldQuote(0.04, settle, MUNICIPAL),
+            Set.of(Measures.REDEMPTION_DATE), Scenario.empty()).get(Measures.REDEMPTION_DATE));
     }
 
     @Test
@@ -141,14 +144,14 @@ class MaturityOnHolidayBondTest {
         // DIR = 359, A = 90, B = 360, R = 4%, at 4.5%: P = [(100 + (359/360) 4) / (1 + (269/360) 0.045)] - (90/360) 4
         // = 99.60601174399699. The interest accrues to 4 July: (359/360) 4.
         final LocalDate settle = LocalDate.of(2028, 10, 5);
-        assertEquals(99.60601174399699, bond.priceFromYield(yieldQuote(0.045, settle, MUNICIPAL), Scenario.empty()),
+        assertEquals(99.60601174399699, bond.priceFromQuote(yieldQuote(0.045, settle, MUNICIPAL), Scenario.empty()),
             PRICE_TOLERANCE);
-        assertEquals(0.045, bond.yieldFromPrice(priceQuote(99.60601174399699, settle, MUNICIPAL), Scenario.empty()),
+        assertEquals(0.045, bond.yieldFromQuote(priceQuote(99.60601174399699, settle, MUNICIPAL), Scenario.empty()),
             YIELD_TOLERANCE);
         assertEquals(359.0 / 360.0 * 4.0, interest(bond),
             PRICE_TOLERANCE);
-        assertEquals(NEXT_BUSINESS_DAY, bond.priceAnalysisFromYield(yieldQuote(0.045, settle, MUNICIPAL),
-            Scenario.empty()).getPriceToDate());
+        assertEquals(NEXT_BUSINESS_DAY, bond.analyze(yieldQuote(0.045, settle, MUNICIPAL),
+            Set.of(Measures.REDEMPTION_DATE), Scenario.empty()).get(Measures.REDEMPTION_DATE));
     }
 
     @Test
@@ -160,9 +163,9 @@ class MaturityOnHolidayBondTest {
         // P = 100 v^(2t), v = 1/(1 + 0.04/2), t by Actual/Actual (ISDA) from 5 January 2026 to 5 July 2029:
         // 361/365 + 1 + 1 + 185/365, P = 87.07018836696736 (to 4 July, 184/365, it would be 87.0796366521048).
         final LocalDate settle = LocalDate.of(2026, 1, 5);
-        assertEquals(87.07018836696736, bond.priceFromYield(yieldQuote(0.04, settle, PAYMENT_DATED),
+        assertEquals(87.07018836696736, bond.priceFromQuote(yieldQuote(0.04, settle, PAYMENT_DATED),
             Scenario.empty()), PRICE_TOLERANCE);
-        assertEquals(0.04, bond.yieldFromPrice(priceQuote(87.07018836696736, settle, PAYMENT_DATED),
+        assertEquals(0.04, bond.yieldFromQuote(priceQuote(87.07018836696736, settle, PAYMENT_DATED),
             Scenario.empty()), YIELD_TOLERANCE);
     }
 
@@ -182,9 +185,9 @@ class MaturityOnHolidayBondTest {
         assertEquals(4.023160209036214, interest(bond),
             PRICE_TOLERANCE);
         assertEquals(1.0005139230397253, bond.accruedInterest(settle, Scenario.empty()), PRICE_TOLERANCE);
-        assertEquals(99.62022718957704, bond.priceFromYield(yieldQuote(0.045, settle, PAYMENT_DATED),
+        assertEquals(99.62022718957704, bond.priceFromQuote(yieldQuote(0.045, settle, PAYMENT_DATED),
             Scenario.empty()), PRICE_TOLERANCE);
-        assertEquals(0.045, bond.yieldFromPrice(priceQuote(99.62022718957704, settle, PAYMENT_DATED),
+        assertEquals(0.045, bond.yieldFromQuote(priceQuote(99.62022718957704, settle, PAYMENT_DATED),
             Scenario.empty()), YIELD_TOLERANCE);
     }
 
@@ -237,10 +240,11 @@ class MaturityOnHolidayBondTest {
             .build();
         final LocalDate settle = LocalDate.of(2029, 6, 29);
         assertEquals(List.of(settle), paymentDates(bond));
-        assertEquals(100.0, bond.priceFromYield(yieldQuote(0.04, settle, preceding), Scenario.empty()),
+        assertEquals(100.0, bond.priceFromQuote(yieldQuote(0.04, settle, preceding), Scenario.empty()),
             PRICE_TOLERANCE);
-        assertThatThrownBy(() -> bond.yieldFromPrice(priceQuote(99.0, settle, preceding), Scenario.empty()))
-            .satisfies(SolverFailures::notBracketing);
+        assertThatThrownBy(() -> bond.yieldFromQuote(priceQuote(99.0, settle, preceding), Scenario.empty()))
+            .isInstanceOf(MeasureException.class)
+            .satisfies(e -> SolverFailures.notBracketing(e.getCause()));
     }
 
     @Test

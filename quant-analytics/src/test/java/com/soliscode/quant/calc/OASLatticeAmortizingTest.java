@@ -16,7 +16,12 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.OASQuote;
+import com.soliscode.quant.market.quote.PriceQuote;
+import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.Scenario;
@@ -25,6 +30,12 @@ import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.LatticeModel;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -100,16 +111,37 @@ class OASLatticeAmortizingTest {
                 .addPoint(30.0, rate).build();
     }
 
-    private static OASAnalysis analysis(final LocalDate settle, final double rate,
-            final List<EmbeddedOption> options) {
-        return CashflowOASCalculations.priceAnalysisFromOAS(amortizing(), settle, settle, 0.0, flat(settle, rate),
-                new ConstantFactorPath<>(0.0), options, OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty(),
-                PriceConvention.DIRTY_PRICE);
+    /// The bond on the lattice at a zero OAS and zero volatility, by the pricing engine (F-001 requirements R-04,
+    /// R-24): the price, accrued interest and lives that `calc`'s OAS analysis gave until #74, on the same lattice
+    /// and walk (design section 22.4).
+    private static Analysis analysis(final LocalDate settle, final double rate, final List<EmbeddedOption> options,
+            final PriceConvention priceConvention, final Quote quote) {
+        final BondMarket market = Markets.DEFAULT_BOND_MARKET;
+        final CashflowInstrument instrument = CashflowInstrument.builder(amortizing(), market, BASIS,
+                priceConvention).setOptions(options).build();
+        final Scenario scenario = Scenario.empty().overrideFactor(market.getDiscountCurveSymbol(),
+                flat(settle, rate)).overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.0));
+        return PricingEngine.of(PricingContext.builder(scenario).setModel(LatticeModel.bdt(LatticeModel.Scope.ALL))
+                        .setOptionConvention(OptionConventions.ONLY_OPTIMAL_CALLS).setModelSpreadSolverConfig(SOLVER)
+                        .build())
+                .analyze(instrument, quote, Measures.PRICE, Measures.ACCRUED, Measures.OAS, Measures.AVERAGE_LIFE,
+                        Measures.MAXIMUM_LIFE);
     }
 
-    /// The analysis's price, checked against the curve's present value with the same options (R-16), and returned.
+    /// [#analysis] at a zero OAS, dirty.
+    private static Analysis analysis(final LocalDate settle, final double rate, final List<EmbeddedOption> options) {
+        final BondMarket market = Markets.DEFAULT_BOND_MARKET;
+        return analysis(settle, rate, options, PriceConvention.DIRTY_PRICE, new OASQuote(0.0,
+                market.getDiscountCurveSymbol(), market.getVolatilitySymbol(), settle, settle, market));
+    }
+
+    /// The analysis's price, checked against `calc`'s OAS price and the curve's present value with the same options
+    /// (R-16), and returned.
     private static double price(final LocalDate settle, final double rate, final List<EmbeddedOption> options) {
-        final double price = analysis(settle, rate, options).getPrice();
+        final double price = analysis(settle, rate, options).getDouble(Measures.PRICE);
+        assertEquals(CashflowOASCalculations.priceFromOAS(amortizing(), settle, settle, 0.0, flat(settle, rate),
+                new ConstantFactorPath<>(0.0), options, OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty(),
+                PriceConvention.DIRTY_PRICE), price, TOLERANCE, "calc's OAS price");
         assertEquals(CashflowZSpreadCalculations.presentValueFromZSpread(amortizing(), settle, settle, 0.0,
                 flat(settle, rate), options, OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty()), price,
                 TOLERANCE, "the z-spread present value");
@@ -148,12 +180,12 @@ class OASLatticeAmortizingTest {
         // Settled on 15 July 2025, on the curve's day count (30/360): at 6% 50 at 0.5 years and 50 at 1.5, an
         // average life of 1.0 and a maximum of 1.5; at 2% called on 15 July 2026, 50 at 0.5 and 50 at 1.0, 0.75 and
         // 1.0. The figures are exact in doubles.
-        final OASAnalysis toMaturity = analysis(C1, 0.06, callAt101(C3));
-        assertEquals(1.0, toMaturity.getAverageLife(), 1e-12);
-        assertEquals(1.5, toMaturity.getMaxLife(), 1e-12);
-        final OASAnalysis toCall = analysis(C1, 0.02, callAt101(C3));
-        assertEquals(0.75, toCall.getAverageLife(), 1e-12);
-        assertEquals(1.0, toCall.getMaxLife(), 1e-12);
+        final Analysis toMaturity = analysis(C1, 0.06, callAt101(C3));
+        assertEquals(1.0, toMaturity.getDouble(Measures.AVERAGE_LIFE), 1e-12);
+        assertEquals(1.5, toMaturity.getDouble(Measures.MAXIMUM_LIFE), 1e-12);
+        final Analysis toCall = analysis(C1, 0.02, callAt101(C3));
+        assertEquals(0.75, toCall.getDouble(Measures.AVERAGE_LIFE), 1e-12);
+        assertEquals(1.0, toCall.getDouble(Measures.MAXIMUM_LIFE), 1e-12);
     }
 
     private static double cleanPrice(final LocalDate settle, final double rate,
@@ -176,7 +208,7 @@ class OASLatticeAmortizingTest {
         // Settled after the repayment, the accrued interest is on the 50 outstanding, as the coupons are (#51).
         assertEquals(ACCRUED_AFTER, CashflowCalculations.accruedInterest(amortizing(), AFTER, Scenario.empty()),
                 TOLERANCE);
-        assertEquals(ACCRUED_AFTER, analysis(AFTER, 0.06, callAt101(C3)).getAccruedInterest(), TOLERANCE);
+        assertEquals(ACCRUED_AFTER, analysis(AFTER, 0.06, callAt101(C3)).getDouble(Measures.ACCRUED), TOLERANCE);
         assertEquals(CLEAN_MATURITY_AFTER_AT_6, cleanPrice(AFTER, 0.06, callAt101(C3)), TOLERANCE);
         assertEquals(CLEAN_CALL_AFTER_AT_2, cleanPrice(AFTER, 0.02, callAt101(C3)), TOLERANCE);
         assertEquals(CLEAN_MATURITY_AFTER_AT_6, cleanPrice(AFTER, 0.06, List.of()), TOLERANCE);
@@ -187,13 +219,12 @@ class OASLatticeAmortizingTest {
                 SOLVER.getAccuracy());
         assertEquals(0.0, oasFromCleanPrice(AFTER, 0.06, CLEAN_MATURITY_AFTER_AT_6, List.of()), SOLVER.getAccuracy());
         // The analysis from a clean price takes off the same accrued interest.
-        final OASAnalysis fromClean = CashflowOASCalculations.oasAnalysisFromPrice(amortizing(), AFTER, AFTER,
-                CLEAN_MATURITY_AFTER_AT_6, flat(AFTER, 0.06), new ConstantFactorPath<>(0.0), callAt101(C3),
-                OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty(), PriceConvention.CLEAN_PRICE, SOLVER);
-        assertEquals(0.0, fromClean.getOas(), SOLVER.getAccuracy());
-        assertEquals(ACCRUED_AFTER, fromClean.getAccruedInterest(), TOLERANCE);
+        final Analysis fromClean = analysis(AFTER, 0.06, callAt101(C3), PriceConvention.CLEAN_PRICE,
+                new PriceQuote(CLEAN_MATURITY_AFTER_AT_6, AFTER, AFTER, Markets.DEFAULT_BOND_MARKET));
+        assertEquals(0.0, fromClean.getDouble(Measures.OAS), SOLVER.getAccuracy());
+        assertEquals(ACCRUED_AFTER, fromClean.getDouble(Measures.ACCRUED), TOLERANCE);
         // Settled before the repayment, on a coupon date, nothing has accrued: the clean price is the dirty price.
-        assertEquals(0.0, analysis(C1, 0.06, callAt101(C3)).getAccruedInterest(), TOLERANCE);
+        assertEquals(0.0, analysis(C1, 0.06, callAt101(C3)).getDouble(Measures.ACCRUED), TOLERANCE);
         assertEquals(MATURITY_BEFORE_AT_6, cleanPrice(C1, 0.06, callAt101(C3)), TOLERANCE);
         assertEquals(CALL_BEFORE_AT_2, cleanPrice(C1, 0.02, callAt101(C3)), TOLERANCE);
         assertEquals(0.0, oasFromCleanPrice(C1, 0.06, MATURITY_BEFORE_AT_6, callAt101(C3)), SOLVER.getAccuracy());

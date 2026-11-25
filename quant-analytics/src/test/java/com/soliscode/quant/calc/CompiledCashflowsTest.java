@@ -458,9 +458,12 @@ class CompiledCashflowsTest {
                 OptionConventions.ALL_NEVER, CONFIG);
         // The closed form: the basis's implied rate of 100 over 90 to the scheduled date.
         assertEquals(basis.impliedRate(100.0 / 90.0, SETTLE, LocalDate.of(2028, 12, 31)), yield);
-        assertThrows(IllegalStateException.class, () -> DiscountBondYieldCalculations.priceFromYieldAnalysis(
-                redemption, Cashflow::getScheduledDate, 100.0, yield, basis, SETTLE, SETTLE, List.of(), List.of(),
-                OptionConventions.ALL_NEVER));
+        // The analysis of the same walk, which `DiscountBondYieldCalculations`' yield analysis took until #74.
+        final CompiledYield walk = CompiledYield.discountBond(CompiledCashflows.compileDiscountBond(
+                LocalDate.of(2028, 12, 31), LocalDate.of(2029, 1, 2), LocalDate.of(2028, 12, 31), 100.0, 100.0, SETTLE,
+                SETTLE, List.of(), List.of(), OptionConventions.ALL_NEVER, basis.getDayCount(), Scenario.empty()),
+                LocalDate.of(2028, 12, 31), LocalDate.of(2028, 12, 31), 100.0, basis, basis);
+        assertThrows(IllegalStateException.class, () -> walk.getCompiled().analysis(walk.getDiscounting(), yield));
     }
 
     @Test

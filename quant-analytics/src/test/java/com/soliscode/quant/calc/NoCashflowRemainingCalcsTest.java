@@ -8,7 +8,9 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,8 +22,10 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.FactorPath;
@@ -31,12 +35,22 @@ import com.soliscode.quant.model.lattice.RateLattice;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.CashflowInstrument;
+import com.soliscode.quant.pricing.LatticeModel;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.MeasureErrorKind;
+import com.soliscode.quant.pricing.MeasureResult;
+import com.soliscode.quant.pricing.Measures;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -104,15 +118,6 @@ class NoCashflowRemainingCalcsTest {
                         BASIS, OPTIONS, CONVENTION, DIRTY, SCENARIO)),
                 call("yieldFromPrice, discountTo", () -> CashflowYieldCalculations.yieldFromPrice(cf, trade,
                         settle, 100.0, BASIS, OPTIONS, CONVENTION, DIRTY, SCENARIO, Cashflow::getDate)),
-                call("yieldAnalysisFromPrice, config", () -> CashflowYieldCalculations.yieldAnalysisFromPrice(cf,
-                        trade, settle, 100.0, BASIS, OPTIONS, CONVENTION, DIRTY, SCENARIO, YIELD_CONFIG)),
-                call("yieldAnalysisFromPrice, config, discountTo", () ->
-                        CashflowYieldCalculations.yieldAnalysisFromPrice(cf, trade, settle, 100.0, BASIS, OPTIONS,
-                                CONVENTION, DIRTY, SCENARIO, YIELD_CONFIG, Cashflow::getDate)),
-                call("yieldAnalysisFromPrice", () -> CashflowYieldCalculations.yieldAnalysisFromPrice(cf, trade,
-                        settle, 100.0, BASIS, OPTIONS, CONVENTION, DIRTY, SCENARIO)),
-                call("yieldAnalysisFromPrice, discountTo", () -> CashflowYieldCalculations.yieldAnalysisFromPrice(
-                        cf, trade, settle, 100.0, BASIS, OPTIONS, CONVENTION, DIRTY, SCENARIO, Cashflow::getDate)),
                 call("yieldFromPresentValue, config", () -> CashflowYieldCalculations.yieldFromPresentValue(cf,
                         trade, settle, 100.0, BASIS, OPTIONS, CONVENTION, SCENARIO, YIELD_CONFIG)),
                 call("yieldFromPresentValue, config, discountTo", () ->
@@ -124,48 +129,57 @@ class NoCashflowRemainingCalcsTest {
                         cf, trade, settle, 100.0, BASIS, OPTIONS, CONVENTION, SCENARIO, Cashflow::getDate)),
                 call("zSpreadFromPrice", () -> CashflowZSpreadCalculations.zSpreadFromPrice(cf, trade, settle,
                         100.0, curve, OPTIONS, CONVENTION, SCENARIO, DIRTY, SPREAD_CONFIG)),
-                call("zSpreadAnalysisFromPrice", () -> CashflowZSpreadCalculations.zSpreadAnalysisFromPrice(cf,
-                        trade, settle, 100.0, curve, OPTIONS, CONVENTION, SCENARIO, DIRTY, SPREAD_CONFIG)),
                 call("zSpreadFromPresentValue", () -> CashflowZSpreadCalculations.zSpreadFromPresentValue(cf,
                         trade, settle, 100.0, curve, OPTIONS, CONVENTION, SCENARIO, SPREAD_CONFIG)),
                 call("oasFromPrice, curve", () -> CashflowOASCalculations.oasFromPrice(cf, trade, settle, 100.0,
                         curve, VOLATILITY, OPTIONS, CONVENTION, SCENARIO, DIRTY, SPREAD_CONFIG)),
                 call("oasFromPrice, lattice", () -> CashflowOASCalculations.oasFromPrice(cf, trade, settle,
                         100.0, lattice, OPTIONS, CONVENTION, SCENARIO, DIRTY, SPREAD_CONFIG)),
-                call("oasAnalysisFromPrice, curve", () -> CashflowOASCalculations.oasAnalysisFromPrice(cf, trade,
-                        settle, 100.0, curve, VOLATILITY, OPTIONS, CONVENTION, SCENARIO, DIRTY, SPREAD_CONFIG)),
-                call("oasAnalysisFromPrice, lattice", () -> CashflowOASCalculations.oasAnalysisFromPrice(cf,
-                        trade, settle, 100.0, lattice, OPTIONS, CONVENTION, SCENARIO, DIRTY, SPREAD_CONFIG)),
                 call("oasFromPresentValue, curve", () -> CashflowOASCalculations.oasFromPresentValue(cf, trade,
                         settle, 100.0, curve, VOLATILITY, OPTIONS, CONVENTION, SCENARIO, SPREAD_CONFIG)),
                 call("oasFromPresentValue, lattice", () -> CashflowOASCalculations.oasFromPresentValue(cf, trade,
                         settle, 100.0, lattice, OPTIONS, CONVENTION, SCENARIO, SPREAD_CONFIG)),
                 call("yieldToWorstFromPrice", () -> CashflowYieldToWorstCalculations.yieldToWorstFromPrice(cf, 100.0,
                         BASIS, trade, settle, DIRTY, OPTIONS)),
-                call("yieldToWorstFromPriceAnalysis", () ->
-                        CashflowYieldToWorstCalculations.yieldToWorstFromPriceAnalysis(cf, 100.0, BASIS, trade, settle,
-                                OPTIONS, DIRTY)),
                 call("discount yieldFromPrice, config", () -> DiscountBondYieldCalculations.yieldFromPrice(
                         MATURITY, 100.0, 100.0, BASIS, settle, OPTIONS, CONVENTION, YIELD_CONFIG)),
                 call("discount yieldFromPrice, trade, config", () -> DiscountBondYieldCalculations.yieldFromPrice(
                         MATURITY, 100.0, 100.0, BASIS, trade, settle, periods, OPTIONS, CONVENTION, YIELD_CONFIG)),
                 call("discount yieldFromPrice, trade", () -> DiscountBondYieldCalculations.yieldFromPrice(
                         MATURITY, 100.0, 100.0, BASIS, trade, settle, periods, OPTIONS, CONVENTION)),
-                call("discount yieldFromPriceAnalysis, config", () ->
-                        DiscountBondYieldCalculations.yieldFromPriceAnalysis(MATURITY, 100.0, 100.0, BASIS, settle,
-                                OPTIONS, CONVENTION, YIELD_CONFIG)),
-                call("discount yieldFromPriceAnalysis, trade, config", () ->
-                        DiscountBondYieldCalculations.yieldFromPriceAnalysis(MATURITY, 100.0, 100.0, BASIS, trade,
-                                settle, periods, OPTIONS, CONVENTION, YIELD_CONFIG)),
-                call("discount yieldFromPriceAnalysis, trade", () ->
-                        DiscountBondYieldCalculations.yieldFromPriceAnalysis(MATURITY, 100.0, 100.0, BASIS, trade,
-                                settle, periods, OPTIONS, CONVENTION)),
                 call("discount yieldFromPresentValue, config", () ->
                         DiscountBondYieldCalculations.yieldFromPresentValue(MATURITY, 100.0, 100.0, BASIS, settle,
                                 OPTIONS, CONVENTION, YIELD_CONFIG)),
                 call("discount yieldFromPresentValue, trade, config", () ->
                         DiscountBondYieldCalculations.yieldFromPresentValue(MATURITY, 100.0, 100.0, BASIS, trade,
                                 settle, periods, OPTIONS, CONVENTION, YIELD_CONFIG)));
+    }
+
+    /// The measures that `calc`'s analysis overloads gave until #74 (F-001 design section 22.4), now the engine's on
+    /// the same cash flows: each fails `INVALID_INPUT`, its cause the refusal naming the settlement date.
+    @ParameterizedTest(name = "settled {0}")
+    @ValueSource(strings = {"2028-01-15", "2028-03-15"})
+    @DisplayName("the engine's measures of the removed analysis overloads refuse alike, as INVALID_INPUT")
+    void engineRefuses(final String settleDate) {
+        final LocalDate settle = LocalDate.parse(settleDate);
+        final BondMarket market = Markets.DEFAULT_BOND_MARKET.withBasis(BASIS);
+        final CashflowInstrument instrument = CashflowInstrument.builder(cashflows(), market, BASIS, DIRTY).build();
+        final Scenario scenario = Scenario.empty().overrideFactor(market.getDiscountCurveSymbol(), curve(settle))
+                .overrideFactor(market.getVolatilitySymbol(), VOLATILITY);
+        final List<Measure<Double>> measures = List.of(Measures.YIELD, Measures.MODIFIED_DURATION,
+                Measures.YIELD_TO_WORST, Measures.Z_SPREAD, Measures.Z_SPREAD_DURATION, Measures.OAS,
+                Measures.OAS_DURATION);
+        final Analysis analysis = PricingEngine.of(PricingContext.builder(scenario)
+                        .setModel(LatticeModel.bdt(LatticeModel.Scope.ALL)).build())
+                .analyze(instrument, new PriceQuote(100.0, settle.minusDays(1), settle, market), Set.copyOf(measures));
+        for (final Measure<Double> measure : measures) {
+            final MeasureResult.Failure<?> failure = (MeasureResult.Failure<?>) analysis.result(measure);
+            assertEquals(MeasureErrorKind.INVALID_INPUT, failure.kind(), measure.getName());
+            assertThat(failure.getCause()).get(InstanceOfAssertFactories.THROWABLE).as(measure.getName())
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("settleDate: " + settle)
+                    .hasMessageContaining("no cash flow remains");
+        }
     }
 
     @ParameterizedTest(name = "settled {0}")

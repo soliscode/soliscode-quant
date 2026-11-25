@@ -12,7 +12,6 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 
 import com.soliscode.common.collection.view.Views;
@@ -86,49 +85,6 @@ final class LegacyDiscountBondWalk {
                 options, optionConvention);
     }
 
-    /**
-     * Calculate the price and associated values from the yield for a discount bond, with the settlement date as the
-     * trade date and no final period, as the class description says.
-     *
-     * @param maturityDate     The maturity date.
-     * @param notional         The notional amount of the bond.
-     * @param yield            The yield to use as the discount rate.
-     * @param yieldBasis       The basis (convention) for the provided yield.
-     * @param settleDate       The settlement date to discount the cashflows to, and the trade date.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @return An analysis of the price.
-     */
-    public static YieldAnalysis priceFromYieldAnalysis(final LocalDate maturityDate, final Double notional,
-            final double yield, final InterestRateBasis yieldBasis, final LocalDate settleDate,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention) {
-        return analysis(Redemption.on(maturityDate), notional, yield, yieldBasis, yieldBasis, settleDate, settleDate,
-                List.of(), options, optionConvention);
-    }
-
-    /**
-     * Calculate the price and associated values from the yield for a discount bond, as the class description says.
-     *
-     * @param maturityDate     The maturity date.
-     * @param notional         The notional amount of the bond.
-     * @param yield            The yield to use as the discount rate.
-     * @param yieldBasis       The basis (convention) for the provided yield, with its final-period basis if any.
-     * @param tradeDate        The trade date, which decides the options remaining.
-     * @param settleDate       The settlement date to discount the cashflows to.
-     * @param periodDates      The bond's (quasi-)coupon dates in increasing order, which bound its final periods.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @return An analysis of the price.
-     * @throws NullPointerException if an argument is {@code null}.
-     */
-    public static YieldAnalysis priceFromYieldAnalysis(final LocalDate maturityDate, final double notional,
-            final double yield, final InterestRateBasis yieldBasis, final LocalDate tradeDate,
-            final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> options,
-            final OptionConvention optionConvention) {
-        return analysis(Redemption.on(maturityDate), notional, yield, yieldBasis, finalPeriodBasis(yieldBasis),
-                tradeDate, settleDate, periodDates, options, optionConvention);
-    }
-
     // Price -> Yield Calculations
 
     /**
@@ -182,59 +138,6 @@ final class LegacyDiscountBondWalk {
                 options, optionConvention, solverConfig);
     }
 
-    /**
-     * Calculate the yield and associated values from the price for a discount bond, with the settlement date as the
-     * trade date and no final period, as the class description says.
-     *
-     * @param maturityDate     The maturity date.
-     * @param notional         The notional amount of the bond.
-     * @param price            The price of the bond.
-     * @param yieldBasis       The basis (convention) for the provided yield.
-     * @param settleDate       The settlement date to discount the cashflows to, and the trade date.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @param solverConfig     The configuration of the yield solver.
-     * @return An analysis of the yield.
-     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
-     *         remains (#54).
-     */
-    public static YieldAnalysis yieldFromPriceAnalysis(final LocalDate maturityDate, final double notional,
-            final double price, final InterestRateBasis yieldBasis, final LocalDate settleDate,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final SolverConfig solverConfig) {
-        double yield = yieldFromPrice(maturityDate, notional, price, yieldBasis, settleDate, options, optionConvention,
-                solverConfig);
-        return priceFromYieldAnalysis(maturityDate, notional, yield, yieldBasis, settleDate, options, optionConvention);
-    }
-
-    /**
-     * Calculate the yield and associated values from the price for a discount bond, as the class description says.
-     *
-     * @param maturityDate     The maturity date.
-     * @param notional         The notional amount of the bond.
-     * @param price            The price of the bond.
-     * @param yieldBasis       The basis (convention) for the provided yield, with its final-period basis if any.
-     * @param tradeDate        The trade date, which decides the options remaining.
-     * @param settleDate       The settlement date to discount the cashflows to.
-     * @param periodDates      The bond's (quasi-)coupon dates in increasing order, which bound its final periods.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @param solverConfig     The configuration of the yield solver.
-     * @return An analysis of the yield.
-     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
-     *         remains (#54).
-     * @throws NullPointerException if an argument is {@code null}.
-     */
-    public static YieldAnalysis yieldFromPriceAnalysis(final LocalDate maturityDate, final double notional,
-            final double price, final InterestRateBasis yieldBasis, final LocalDate tradeDate,
-            final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> options,
-            final OptionConvention optionConvention, final SolverConfig solverConfig) {
-        double yield = yieldFromPrice(maturityDate, notional, price, yieldBasis, tradeDate, settleDate, periodDates,
-                options, optionConvention, solverConfig);
-        return priceFromYieldAnalysis(maturityDate, notional, yield, yieldBasis, tradeDate, settleDate, periodDates,
-                options, optionConvention);
-    }
-
     // Yield -> Present Value Calculations
 
     /**
@@ -279,26 +182,6 @@ final class LegacyDiscountBondWalk {
         return presentValue(Algebras.DOUBLE, 0.0, Redemption.on(maturityDate), notional, yield, yieldBasis,
                 finalPeriodBasis(yieldBasis), tradeDate, settleDate, periodDates, options, optionConvention)
                 .getPresentValue();
-    }
-
-    /**
-     * Calculate the present value and associated values from the yield for a discount bond, with the settlement date
-     * as the trade date and no final period, as the class description says.
-     *
-     * @param maturityDate     The maturity date.
-     * @param notional         The notional amount of the bond.
-     * @param yield            The yield to use as the discount rate.
-     * @param yieldBasis       The basis (convention) for the provided yield.
-     * @param settleDate       The settlement date to discount the cashflows to, and the trade date.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @return An analysis of the present value.
-     */
-    public static YieldAnalysis presentValueFromYieldAnalysis(final LocalDate maturityDate, final double notional,
-            final double yield, final InterestRateBasis yieldBasis, final LocalDate settleDate,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention) {
-        return analysis(Redemption.on(maturityDate), notional, yield, yieldBasis, yieldBasis, settleDate, settleDate,
-                List.of(), options, optionConvention);
     }
 
     /**
@@ -388,35 +271,6 @@ final class LegacyDiscountBondWalk {
                 BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG, false);
     }
 
-    /**
-     * Calculate the yield and associated values from the price for a discount bond with no solver configuration
-     * given, as {@link #yieldFromPrice(LocalDate, double, double, InterestRateBasis, LocalDate, LocalDate, List, List,
-     * OptionConvention)} does.
-     *
-     * @param maturityDate     The maturity date.
-     * @param notional         The notional amount of the bond.
-     * @param price            The price of the bond.
-     * @param yieldBasis       The basis (convention) for the provided yield, with its final-period basis if any.
-     * @param tradeDate        The trade date, which decides the options remaining.
-     * @param settleDate       The settlement date to discount the cashflows to.
-     * @param periodDates      The bond's (quasi-)coupon dates in increasing order, which bound its final periods.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @return An analysis of the yield.
-     * @throws IllegalArgumentException if the settlement date is on or after the maturity date, when no cash flow
-     *         remains (#54).
-     * @throws NullPointerException if an argument is {@code null}.
-     */
-    public static YieldAnalysis yieldFromPriceAnalysis(final LocalDate maturityDate, final double notional,
-            final double price, final InterestRateBasis yieldBasis, final LocalDate tradeDate,
-            final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> options,
-            final OptionConvention optionConvention) {
-        final double yield = yieldFromPrice(maturityDate, notional, price, yieldBasis, tradeDate, settleDate,
-                periodDates, options, optionConvention);
-        return priceFromYieldAnalysis(maturityDate, notional, yield, yieldBasis, tradeDate, settleDate, periodDates,
-                options, optionConvention);
-    }
-
     // A redemption paid on a date of its own (F-006 design section 11.2)
 
     /**
@@ -445,34 +299,6 @@ final class LegacyDiscountBondWalk {
             final List<EmbeddedOption> options, final OptionConvention optionConvention) {
         return presentValueFromYield(redemption, discountTo, notional, yield, yieldBasis, tradeDate, settleDate,
                 periodDates, options, optionConvention);
-    }
-
-    /**
-     * Calculate the price and associated values from the yield for a discount bond whose redemption at maturity is
-     * paid on a date of its own, as {@link #priceFromYield(PrincipalPayment, Function, double, double,
-     * InterestRateBasis, LocalDate, LocalDate, List, List, OptionConvention)} does.
-     *
-     * @param redemption       The redemption at maturity: its scheduled date is the maturity, and it is paid on its
-     *                         payment date; only its dates are read.
-     * @param discountTo       The date the redemption is discounted to, its scheduled or its payment date.
-     * @param notional         The notional amount of the bond.
-     * @param yield            The yield to use as the discount rate.
-     * @param yieldBasis       The basis (convention) for the provided yield, with its final-period basis if any.
-     * @param tradeDate        The trade date, which decides the options remaining.
-     * @param settleDate       The settlement date to discount the cashflows to.
-     * @param periodDates      The bond's (quasi-)coupon dates in increasing order, which bound its final periods.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @return An analysis of the price.
-     * @throws NullPointerException if an argument is {@code null}.
-     */
-    public static YieldAnalysis priceFromYieldAnalysis(final PrincipalPayment redemption,
-            final Function<Cashflow, LocalDate> discountTo, final double notional, final double yield,
-            final InterestRateBasis yieldBasis,
-            final LocalDate tradeDate, final LocalDate settleDate, final List<LocalDate> periodDates,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention) {
-        return analysis(Redemption.of(redemption, discountTo), notional, yield, yieldBasis,
-                finalPeriodBasis(yieldBasis), tradeDate, settleDate, periodDates, options, optionConvention);
     }
 
     /**
@@ -604,72 +430,6 @@ final class LegacyDiscountBondWalk {
                 BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG, false);
     }
 
-    /**
-     * Calculate the yield and associated values from the price for a discount bond whose redemption at maturity is
-     * paid on a date of its own, as {@link #yieldFromPrice(PrincipalPayment, Function, double, double,
-     * InterestRateBasis, LocalDate, LocalDate, List, List, OptionConvention, SolverConfig)} does.
-     *
-     * @param redemption       The redemption at maturity: its scheduled date is the maturity, and it is paid on its
-     *                         payment date; only its dates are read.
-     * @param discountTo       The date the redemption is discounted to, its scheduled or its payment date.
-     * @param notional         The notional amount of the bond.
-     * @param price            The price of the bond.
-     * @param yieldBasis       The basis (convention) for the provided yield, with its final-period basis if any.
-     * @param tradeDate        The trade date, which decides the options remaining.
-     * @param settleDate       The settlement date to discount the cashflows to.
-     * @param periodDates      The bond's (quasi-)coupon dates in increasing order, which bound its final periods.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @param solverConfig     The configuration of the yield solver.
-     * @return An analysis of the yield.
-     * @throws IllegalArgumentException if the settlement date is on or after the redemption's scheduled date, when
-     *         no cash flow remains (#54).
-     * @throws NullPointerException if an argument is {@code null}.
-     */
-    public static YieldAnalysis yieldFromPriceAnalysis(final PrincipalPayment redemption,
-            final Function<Cashflow, LocalDate> discountTo, final double notional, final double price,
-            final InterestRateBasis yieldBasis,
-            final LocalDate tradeDate, final LocalDate settleDate, final List<LocalDate> periodDates,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention,
-            final SolverConfig solverConfig) {
-        final double yield = yieldFromPrice(redemption, discountTo, notional, price, yieldBasis, tradeDate, settleDate,
-                periodDates, options, optionConvention, solverConfig);
-        return priceFromYieldAnalysis(redemption, discountTo, notional, yield, yieldBasis, tradeDate, settleDate,
-                periodDates, options, optionConvention);
-    }
-
-    /**
-     * Calculate the yield and associated values from the price for a discount bond whose redemption at maturity is
-     * paid on a date of its own, with no solver configuration given, as {@link #yieldFromPrice(PrincipalPayment,
-     * Function, double, double, InterestRateBasis, LocalDate, LocalDate, List, List, OptionConvention)} does.
-     *
-     * @param redemption       The redemption at maturity: its scheduled date is the maturity, and it is paid on its
-     *                         payment date; only its dates are read.
-     * @param discountTo       The date the redemption is discounted to, its scheduled or its payment date.
-     * @param notional         The notional amount of the bond.
-     * @param price            The price of the bond.
-     * @param yieldBasis       The basis (convention) for the provided yield, with its final-period basis if any.
-     * @param tradeDate        The trade date, which decides the options remaining.
-     * @param settleDate       The settlement date to discount the cashflows to.
-     * @param periodDates      The bond's (quasi-)coupon dates in increasing order, which bound its final periods.
-     * @param options          The embedded options.
-     * @param optionConvention The convention for considering the options.
-     * @return An analysis of the yield.
-     * @throws IllegalArgumentException if the settlement date is on or after the redemption's scheduled date, when
-     *         no cash flow remains (#54).
-     * @throws NullPointerException if an argument is {@code null}.
-     */
-    public static YieldAnalysis yieldFromPriceAnalysis(final PrincipalPayment redemption,
-            final Function<Cashflow, LocalDate> discountTo, final double notional, final double price,
-            final InterestRateBasis yieldBasis,
-            final LocalDate tradeDate, final LocalDate settleDate, final List<LocalDate> periodDates,
-            final List<EmbeddedOption> options, final OptionConvention optionConvention) {
-        final double yield = yieldFromPrice(redemption, discountTo, notional, price, yieldBasis, tradeDate, settleDate,
-                periodDates, options, optionConvention);
-        return priceFromYieldAnalysis(redemption, discountTo, notional, yield, yieldBasis, tradeDate, settleDate,
-                periodDates, options, optionConvention);
-    }
-
     // Internal Calculations
 
     /// The redemption at maturity: its scheduled date, which bounds the walk, the date it is paid on, and the date it
@@ -742,21 +502,6 @@ final class LegacyDiscountBondWalk {
                         optionConvention).getPresentValue();
             }
         });
-    }
-
-    private static YieldAnalysis analysis(final Redemption redemption, final double notional, final double yield,
-            final InterestRateBasis yieldBasis, final InterestRateBasis finalBasis, final LocalDate tradeDate,
-            final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> options,
-            final OptionConvention optionConvention) {
-        DerivativeStructure yieldD = new DSFactory(1, 2).variable(0, yield);
-        PVAnalysis<DerivativeStructure> pva = presentValue(Algebras.DERIVATIVE_STRUCTURE,
-                yieldD.getFactory().constant(0.0), redemption, notional, yieldD, yieldBasis, finalBasis, tradeDate,
-                settleDate, periodDates, options, optionConvention);
-
-        DerivativeStructure pvD = pva.getPresentValue();
-        double price = pvD.getValue();
-        return new YieldAnalysis(pvD, price, yield, settleDate, pva.getRedemptionDate(), pva.getRedemptionPrice(),
-                0.0);
     }
 
     /// The exercise evaluations in the walk: those remaining on the trade date under the convention, after the

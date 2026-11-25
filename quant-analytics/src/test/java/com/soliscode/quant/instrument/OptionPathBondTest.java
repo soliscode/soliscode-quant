@@ -7,16 +7,13 @@ package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.calc.BondAnalysis;
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowOASCalculations;
-import com.soliscode.quant.calc.OASAnalysis;
-import com.soliscode.quant.calc.YieldAnalysis;
-import com.soliscode.quant.calc.ZSpreadAnalysis;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.OASQuote;
@@ -29,6 +26,8 @@ import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.BermudanOptionStyle;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -36,7 +35,6 @@ import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// A bond with embedded options takes the option path through `Bond`'s generic analytics (#52): `presentValue` and
@@ -175,9 +173,11 @@ class OptionPathBondTest {
         assertEquals(CALLABLE_AT_35, bond.presentValueFromQuote(oasQuote(), scenario), HAND_TOLERANCE);
         assertEquals(CALLABLE_AT_35, bond.priceFromQuote(oasQuote(), scenario), HAND_TOLERANCE);
 
-        final BondAnalysis analysis = bond.priceAnalysisFromQuote(oasQuote(), scenario);
-        assertInstanceOf(OASAnalysis.class, analysis);
-        assertEquals(CALLABLE_AT_35, analysis.getPrice(), HAND_TOLERANCE);
+        // Analyzed on the lattice: the default model, BDT, with the scenario's volatility (F-001 R-16).
+        final Analysis analysis = bond.analyze(oasQuote(), Set.of(Measures.PRICE), scenario);
+        assertEquals("BDT", analysis.getModelName());
+        assertTrue(analysis.getVolatility().isPresent());
+        assertEquals(CALLABLE_AT_35, analysis.getDouble(Measures.PRICE), HAND_TOLERANCE);
     }
 
     @Test
@@ -185,12 +185,12 @@ class OptionPathBondTest {
     void yieldFromQuote() {
         final FixedCouponBond bond = callable();
         final Scenario scenario = scenario();
-        final double yield = bond.yieldFromPrice(handPrice(), scenario);
+        final double yield = bond.yieldFromQuote(handPrice(), scenario);
         assertEquals(yield, bond.yieldFromQuote(oasQuote(), scenario), YIELD_TOLERANCE);
 
-        final YieldAnalysis analysis = bond.yieldAnalysisFromQuote(oasQuote(), scenario);
-        assertEquals(CALLABLE_AT_35, analysis.getPrice(), HAND_TOLERANCE);
-        assertEquals(yield, analysis.getYield(), YIELD_TOLERANCE);
+        final Analysis analysis = bond.analyze(oasQuote(), Set.of(Measures.PRICE, Measures.YIELD), scenario);
+        assertEquals(CALLABLE_AT_35, analysis.getDouble(Measures.PRICE), HAND_TOLERANCE);
+        assertEquals(yield, analysis.getDouble(Measures.YIELD), YIELD_TOLERANCE);
     }
 
     @Test
@@ -198,12 +198,12 @@ class OptionPathBondTest {
     void zSpreadFromQuote() {
         final FixedCouponBond bond = callable();
         final Scenario scenario = scenario();
-        final double zSpread = bond.zSpreadFromPrice(handPrice(), scenario);
+        final double zSpread = bond.zSpreadFromQuote(handPrice(), scenario);
         assertEquals(zSpread, bond.zSpreadFromQuote(oasQuote(), scenario), SOLVED_TOLERANCE);
 
-        final ZSpreadAnalysis analysis = bond.zSpreadAnalysisFromQuote(oasQuote(), scenario);
-        assertEquals(CALLABLE_AT_35, analysis.getPrice(), HAND_TOLERANCE);
-        assertEquals(zSpread, analysis.getSpread(), SOLVED_TOLERANCE);
+        final Analysis analysis = bond.analyze(oasQuote(), Set.of(Measures.PRICE, Measures.Z_SPREAD), scenario);
+        assertEquals(CALLABLE_AT_35, analysis.getDouble(Measures.PRICE), HAND_TOLERANCE);
+        assertEquals(zSpread, analysis.getDouble(Measures.Z_SPREAD), SOLVED_TOLERANCE);
     }
 
     @Test
@@ -211,9 +211,9 @@ class OptionPathBondTest {
     void oasFromZSpreadQuote() {
         final FixedCouponBond bond = callable();
         final Scenario scenario = scenario();
-        final double zSpread = bond.zSpreadFromPrice(handPrice(), scenario);
+        final double zSpread = bond.zSpreadFromQuote(handPrice(), scenario);
         final ZSpreadQuote quote = Quote.ofZSpread(zSpread, TRADE, MARKET);
-        final double price = bond.priceFromZSpread(quote, scenario);
+        final double price = bond.priceFromQuote(quote, scenario);
         final double expected = CashflowOASCalculations.oasFromPrice(bond.getCashflows(), TRADE, SETTLE, price,
                 curve(), new ConstantFactorPath<>(VOLATILITY), bond.getOptions(), bond.getOptionConvention(),
                 scenario, bond.getPriceConvention(), BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
@@ -225,11 +225,12 @@ class OptionPathBondTest {
     @DisplayName("an OAS quote's OAS analysis is the callable bond's on the lattice, at the quoted OAS")
     void oasAnalysisFromQuote() {
         final FixedCouponBond bond = callable();
-        final OASAnalysis analysis = bond.oasAnalysisFromQuote(oasQuote(), scenario());
-        // The analysis solves the OAS back from the quote's price and reprices at the OAS solved, so its price is
-        // the hand figure to the OAS solver's accuracy on the residual, 1e-6 per 100 (F-001 design section 12.4).
-        assertEquals(CALLABLE_AT_35, analysis.getPrice(),
+        final Analysis analysis = bond.analyze(oasQuote(), Set.of(Measures.PRICE, Measures.OAS), scenario());
+        // The engine prices the quote at its OAS and takes the quoted OAS as the solved one (F-001 R-02); the OAS
+        // analysis this replaces solved the OAS back and repriced at it, so the tolerance is still the OAS solver's
+        // accuracy on the residual, 1e-6 per 100 (F-001 design section 12.4), which the engine's price is well within.
+        assertEquals(CALLABLE_AT_35, analysis.getDouble(Measures.PRICE),
                 BondCalculations.DEFAULT_OAS_SOLVER_CONFIG.getFunctionAccuracy());
-        assertEquals(OAS, analysis.getOas(), SOLVED_TOLERANCE);
+        assertEquals(OAS, analysis.getDouble(Measures.OAS), SOLVED_TOLERANCE);
     }
 }
