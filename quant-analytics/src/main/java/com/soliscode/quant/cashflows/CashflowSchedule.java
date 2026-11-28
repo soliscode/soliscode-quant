@@ -10,9 +10,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import com.soliscode.quant.calc.CashflowPresentValueCalculations;
-import com.soliscode.quant.calc.CashflowYieldCalculations;
-import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.model.Scenario;
 
 /**
@@ -21,12 +18,8 @@ import com.soliscode.quant.model.Scenario;
  * from the exercise of any options. For optional cashflows, see {@link com.soliscode.quant.option}.
  * <p>
  * Modeling the cashflow schedule of an instrument allows analyses to be written that will work on any instrument
- * for which the cashflows are available. For examples of calculations on cashflows see:
- * <ul>
- *  <li> {@link CashflowPresentValueCalculations} </li>
- *  <li> {@link CashflowYieldCalculations} </li>
- *  <li> {@link CashflowZSpreadCalculations} </li>
- * </ul>
+ * for which the cashflows are available: the pricing engine ({@link com.soliscode.quant.pricing.PricingEngine})
+ * values any schedule as a {@link com.soliscode.quant.pricing.CashflowInstrument}.
  *
  * @author evanbergstrom
  * @since 1.0.0

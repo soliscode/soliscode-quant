@@ -13,7 +13,6 @@ import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.calc.CashflowCalculations;
-import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
@@ -44,10 +43,10 @@ import com.soliscode.quant.time.daycount.IssueDateDayCount;
  * so a {@code SIMPLE} basis pays MSRB Rule G-33(b)(i)(A)'s (DIR/B)&middot;R&middot;100 and a compounded one
  * compounds. Where the caller gives the accrual no compounding, it takes the market convention's
  * ({@link MarketConvention#getInterestAtMaturityAccrualCompounding()}), else the market's coupon basis's. Its price,
- * yield and accrued interest are those of the cash-flow present value ({@link CashflowYieldCalculations}) on its
- * yield basis (requirements D-1): under a {@code SIMPLE} yield basis on a day count measured from the issue date, the
- * price is MSRB Rule G-33(b)(i)(A)'s P = [(RV + (DIR/B)&middot;R&middot;100) / (1 + ((DIR &minus; A)/B)&middot;Y)]
- * &minus; (A/B)&middot;R&middot;100.
+ * yield and accrued interest are those of the cash-flow present value (the pricing engine's,
+ * {@link com.soliscode.quant.pricing.PricingEngine}) on its yield basis (requirements D-1): under a {@code SIMPLE}
+ * yield basis on a day count measured from the issue date, the price is MSRB Rule G-33(b)(i)(A)'s
+ * P = [(RV + (DIR/B)&middot;R&middot;100) / (1 + ((DIR &minus; A)/B)&middot;Y)] &minus; (A/B)&middot;R&middot;100.
  *
  * @author evanbergstrom
  * @since 1.0.0

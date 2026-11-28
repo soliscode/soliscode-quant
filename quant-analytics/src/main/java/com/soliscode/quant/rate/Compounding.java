@@ -17,8 +17,13 @@ import com.soliscode.quant.time.Frequency;
 /// present value of future cash flows by adjusting them for the time value of money.
 ///
 /// ## Using Other Numeric Types
-/// Each method has a version that operates on `double` arguments and a second version that takes any numeric type
-/// supported by the [Algebra] classes.
+/// Each method has a version that operates on `double` arguments and a second version that takes the rate as a
+/// `Double` or as a Hipparchus `DerivativeStructure`, which carries the result's derivatives with respect to the
+/// rate. Another numeric type is refused with `UnsupportedOperationException`.
+///
+/// An implementation of this interface implements the generic `compoundFactor` for a `DerivativeStructure`, which the
+/// pricing engine's durations and convexities pass, with Hipparchus's own arithmetic or by delegating to one of the
+/// library's compoundings ([CompoundingMethod]).
 ///
 /// @author evanbergstrom
 /// @since 1.0.0
@@ -44,8 +49,8 @@ public interface Compounding {
     double compoundFactor(double annualRate, double years, Frequency frequency);
 
     /// Returns a factor that can be used to find the future value (*i.e.* the sum of the principal amount and the
-    /// interest accumulated at a future time). This version of the function accepts the rate as any numeric type
-    /// supported by the [Algebra] class.
+    /// interest accumulated at a future time). This version of the function accepts the rate as a `Double` or a
+    /// `DerivativeStructure` (the interface's description says more).
     ///
     /// @param <N>        The numeric type  for the annual rate and the result.
     /// @param annualRate The annual interest rate at which interest is accruing. The order of this parameter will
@@ -71,7 +76,7 @@ public interface Compounding {
     }
 
     /// Returns a factor that can be used to find the interest that has accumulated at a future time. This version of
-    /// the function accepts the rate as any numeric type supported by the [Algebra] class.
+    /// the function accepts the rate as a `Double` or a `DerivativeStructure` (the interface's description says more).
     ///
     /// @param <N>        The numeric type  for the annual rate and the result.
     /// @param annualRate The annual interest rate at which interest is accruing. The order of this parameter will
@@ -103,7 +108,7 @@ public interface Compounding {
     /// Returns a factor that can be used to calculates the present value of future cashflows. This is the current
     /// principal amount that would be need to accrue interest such that the sum of the principal and interest would
     /// equal the future amount. It is the inverse of the compounding factor. This version of the function accepts the
-    /// rate as any numeric type supported by the [Algebra] class.
+    /// rate as a `Double` or a `DerivativeStructure` (the interface's description says more).
     ///
     /// @param <N>        The numeric type for the annual rate and the result.
     /// @param annualRate The annual interest rate at which interest is accruing. The order of this parameter will

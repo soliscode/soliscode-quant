@@ -11,7 +11,7 @@ For the full list of changes in each release, see [RELEASES.md](../../RELEASES.m
 
 ## Upgrading to the next release from 0.1.2
 
-**Summary:** the next release adds the pricing engine (`PricingEngine.analyze`), makes a bond a facade over it, and gives every market a currency. Code that calls a bond's `priceFromQuote`, `yieldFromQuote`, `zSpreadFromQuote`, `oasFromQuote` or `presentValueFromQuote` builds unchanged. Code that calls the bond's other calculation methods or the analysis types, sets a bond's option convention, catches a calculation's exceptions, implements `Market`, `BondMarket` or `Instrument` itself, or builds a custom market, needs the changes below. These are on `main`, under `## Unreleased` in [RELEASES.md](../../RELEASES.md).
+**Summary:** the next release adds the pricing engine (`PricingEngine.analyze`), makes a bond a facade over it, and gives every market a currency. Code that calls a bond's `priceFromQuote`, `yieldFromQuote`, `zSpreadFromQuote`, `oasFromQuote` or `presentValueFromQuote` builds unchanged. Code that calls the bond's other calculation methods or the analysis types, sets a bond's option convention, catches a calculation's exceptions, implements `Market`, `BondMarket`, `Instrument` or `Compounding` itself, builds a custom market, calls `calc`, `math` or `math.algebra` (`BondCalculations`' default solver configurations among them) or `ZeroRateCurve.discountFactor` with a `DerivativeStructure`, or names the jar's module on the module path, needs the changes below. These are on `main`, under `## Unreleased` in [RELEASES.md](../../RELEASES.md).
 
 The next release builds on the SolisCode parent 0.1.19, where 0.1.2 builds on 0.1.14: install the parent 0.1.19 from its tag, `v0.1.19`, as step 1 of [Installation](getting-started/installation.md#1-the-soliscode-parent) says for 0.1.14.
 
@@ -111,6 +111,27 @@ A curve bootstrapped from bonds that carried their own conventions takes a funct
 ```
 
 or read `e.getError().kind()` (`MISSING_DATA`, `NOT_CONVERGED`, `CALIBRATION_FAILED`, `INVALID_INPUT`, `NOT_APPLICABLE`).
+
+#### `calc`, `math` and `math.algebra` are not public API
+
+**What changed:** the packages `calc`, `math` and `math.algebra` leave the supported API: their public classes are the engine's internals, and may change in any release. The Java module system does not enforce this yet: as an automatic module the jar still exports and opens every package, so code on the module path can still compile against them, until `module-info.java` comes (F-001 D-7). The jar declares the module name `com.soliscode.quant` (`Automatic-Module-Name`). `ZeroRateCurve.discountFactor(LocalDate, LocalDate, DerivativeStructure)` is gone from the curve; its `double` overloads stay. `Compounding`'s generic methods stay, but `Algebras`, with which the library's compoundings implement them, is no longer API.
+**Why:** the library's API is the pricing engine and the types it takes, with no Hipparchus type in it ([F-001](../design/features/001-pricing-engine/requirements.md), D-1, D-5, D-7, R-34, R-35).
+**What you do:** call the engine, or a bond's facade, where you called `calc`'s methods; pass your own `SolverConfig`, or none for the default, where you named `BondCalculations`' default configurations. On the module path, `requires com.soliscode.quant;`. For the curve's discount factor with its derivatives, use the curve's basis, as its overload did: `curve.getBasis().discountFactor(spread.add(curve.getAtDate(future)), curve.getBaseDate(), future)`, times `curve.getBasis().compoundFactor(spread.add(curve.getAtDate(settle)), curve.getBaseDate(), settle)` where settlement is not the curve's base date. A `Compounding` of your own implements its generic `compoundFactor` for a `DerivativeStructure`, which the engine's durations and convexities pass, with Hipparchus's arithmetic or by delegating to one of the library's compoundings.
+
+Each argument of a `calc` method has its place in the engine. The cash flows, their market, yield basis, price convention and options go into a `CashflowInstrument`; the trade date, settlement date, yield and basis into the quote; the scenario and the option convention into the context:
+
+```diff
+- double price = CashflowYieldCalculations.priceFromYield(cashflows, tradeDate, settleDate, yield, basis,
+-         options, optionConvention, priceConvention, scenario);
++ CashflowInstrument instrument = CashflowInstrument.builder(cashflows, market, basis, priceConvention)
++         .setOptions(options).setDiscountTo(Cashflow::getDate).build();
++ YieldQuote yieldQuote = YieldQuote.builder(instrument).setTradeDate(tradeDate).setSettleDate(settleDate)
++         .setYield(yield).setBasis(basis).build();
++ PricingContext context = PricingContext.builder(scenario).setOptionConvention(optionConvention).build();
++ double price = PricingEngine.of(context).analyze(instrument, yieldQuote, Measures.PRICE).getDouble(Measures.PRICE);
+```
+
+That overload discounted each payment to its paid date, `Cashflow::getDate`, so the instrument says so; left unset, it takes the market's discount date, which is the scheduled date for the US markets. That overload also used the yield basis in the final period, where the engine uses the basis's final-period basis if it has one: pass `basis.withoutFinalPeriodBasis()` to keep the old result. Where `calc` took a discount-to function, `CashflowInstrument.Builder.setDiscountTo` takes it; a zero-coupon bond's time measure is `setTimeMeasure(TimeMeasure.DiscountBond…)`. A bond already has its terms: call its facade, or `analyze` with the bond in place of the instrument.
 
 ### Changed results
 

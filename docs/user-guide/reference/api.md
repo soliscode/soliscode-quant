@@ -47,9 +47,9 @@ Every package is under `com.soliscode.quant`; the names below leave that out.
 
 | Package | Purpose |
 |---|---|
-| [`calc`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/calc/package-summary.html) | The calculations the bonds and the engine run on. It stops being public API in a later release, when the engine takes its place ([F-001](../../design/features/001-pricing-engine/requirements.md), D-1) |
+| [`calc`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/calc/package-summary.html) | The calculations the bonds and the engine run on. It is not public API from the next release, where the engine takes its place ([F-001](../../design/features/001-pricing-engine/requirements.md), D-1) |
 | [`math.solver`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/math/solver/package-summary.html) | The solver's settings (`SolverConfig`) and its failure (`SolverException`) |
-| [`math`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/math/package-summary.html), [`math.algebra`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/math/algebra/package-summary.html) | The solvers and the numeric support they use. They stop being public API with `calc` (F-001, D-5) |
+| [`math`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/math/package-summary.html), [`math.algebra`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/math/algebra/package-summary.html) | The solvers and the numeric support they use. They are not public API from the next release, with `calc` (F-001, D-5) |
 
 ### Dates and calendars
 
@@ -63,7 +63,7 @@ Every package is under `com.soliscode.quant`; the names below leave that out.
 
 ## Stability and versioning
 
-- Every public class and member in the Javadoc is **public API**, except in a package named `internal`, such as `com.soliscode.example.internal`. An `internal` package is for the use of the package tree that holds it, and may change in any release. The SolisCode build fails a SolisCode library's code that uses one from outside that tree; your own code should not use one either. SolisCode Quant has no `internal` package; `calc`, `math` and `math.algebra` leave the public API as the table says.
+- Every public class and member in the Javadoc is **public API**, except in a package named `internal`, such as `com.soliscode.example.internal`. An `internal` package is for the use of the package tree that holds it, and may change in any release. The SolisCode build fails a SolisCode library's code that uses one from outside that tree; your own code should not use one either. SolisCode Quant has no `internal` package; `calc`, `math` and `math.algebra` leave the public API in the next release, as the table says, though the Java module system does not enforce it until `module-info.java` comes (the jar is an automatic module, which exports every package). This is on `main` already, where a test fails when a public signature of the API names one of their types or a Hipparchus type. The jar's module name is `com.soliscode.quant`.
 - Before 1.0.0, versions are `0.1.N`, and **any release may change the public API**. [RELEASES.md](../../../RELEASES.md) lists each change, and [Upgrading](../upgrading.md) says what you must do.
 - A deprecated class or member is marked `@Deprecated(since = "<version>", forRemoval = <true or false>)`. Its Javadoc names what to use instead. `forRemoval = true` means a later release removes it.
 

@@ -13,7 +13,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.calc.DiscountBondYieldCalculations;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.market.BondMarket;
@@ -124,8 +123,8 @@ public class ZeroCouponBond extends AbstractBond implements FixedRateBond {
      * final-period compounding, if any; otherwise
      * the market's default yield basis, as before F-006. A yield basis given is used as given. With the discount
      * time in coupon periods the quasi-coupon dates bound the final periods of the calculation
-     * ({@link DiscountBondYieldCalculations}). Every option whose style was given no days of notice after trade
-     * takes the market convention's ({@link EmbeddedOption#withMarketNoticeAfterTradeDays(int)}).
+     * ({@link com.soliscode.quant.pricing.TimeMeasure.DiscountBond}). Every option whose style was given no days of
+     * notice after trade takes the market convention's ({@link EmbeddedOption#withMarketNoticeAfterTradeDays(int)}).
      *
      * @param market                Market the bonds trades in.
      * @param firstSettleDate       Date the bond can settle after issuance, its issue date.

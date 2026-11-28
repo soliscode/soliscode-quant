@@ -51,17 +51,17 @@ import com.soliscode.quant.time.daycount.DayCount;
 /// - **Zero-coupon convention**: how the market's zero-coupon bonds get their yield basis ([ZeroCouponConvention]).
 /// - **Yield solver**: the accuracy, evaluations and bounds of the yield solver (requirements D-8), if the convention
 ///   sets one. With one set, a yield is solved within it, and a closed-form yield (an option-free zero's) outside its
-///   bounds is refused, as a solved one is. With none, a yield is solved with
-///   [com.soliscode.quant.calc.BondCalculations#DEFAULT_YIELD_SOLVER_CONFIG] and a closed-form yield is returned
-///   whatever it is, as before F-006.
+///   bounds is refused, as a solved one is. With none, a yield is solved with the default yield solver
+///   ([com.soliscode.quant.math.solver.SolverMethod#NEWTON_BISECTION], an accuracy of 1e-5 on the yield and 1e-6 on
+///   the present value, at most 20 evaluations, for yields from -10% to 20%; F-001 design section 12.4) and a
+///   closed-form yield is returned whatever it is, as before F-006.
 ///
 /// [#DEFAULT] reproduces the calculation as it was before F-006: the discount time as the yield basis's year fraction
 /// (a short first period in its quasi-coupon period, should the time in coupon periods be set), no final-period
 /// basis, accrual by the coupon's day count, discounting to the payment date, no days of notice after trade,
 /// interest-at-maturity bonds
 /// on the market's yield and coupon bases, zeros on the market's yield basis, and no yield solver configuration of
-/// its own ([com.soliscode.quant.calc.BondCalculations#DEFAULT_YIELD_SOLVER_CONFIG] for a solved yield, no bounds on
-/// a closed-form one).
+/// its own (the default yield solver for a solved yield, no bounds on a closed-form one).
 ///
 /// Instances are immutable; build one with [#builder()].
 ///
@@ -261,9 +261,8 @@ public final class MarketConvention {
 
     /// The yield solver's accuracy, evaluations and bounds, if the convention sets them.
     ///
-    /// @return the solver configuration, or empty for
-    ///     [com.soliscode.quant.calc.BondCalculations#DEFAULT_YIELD_SOLVER_CONFIG] in a solve and no bounds on a
-    ///     closed-form yield
+    /// @return the solver configuration, or empty for the default yield solver in a solve (the class's description
+    ///     gives it) and no bounds on a closed-form yield
     public Optional<SolverConfig> getYieldSolverConfig() {
         return Optional.ofNullable(yieldSolverConfig);
     }
@@ -530,9 +529,8 @@ public final class MarketConvention {
             return this;
         }
 
-        /// Removes the yield solver configuration: a yield is then solved with
-        /// [com.soliscode.quant.calc.BondCalculations#DEFAULT_YIELD_SOLVER_CONFIG], and a closed-form yield is not
-        /// bounded.
+        /// Removes the yield solver configuration: a yield is then solved with the default yield solver (the
+        /// description of [MarketConvention] gives it), and a closed-form yield is not bounded.
         ///
         /// @return this builder
         public Builder clearYieldSolverConfig() {

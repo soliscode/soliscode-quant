@@ -8,10 +8,7 @@ package com.soliscode.quant.model.curve;
 import java.time.LocalDate;
 import java.util.Objects;
 
-import org.hipparchus.analysis.differentiation.DerivativeStructure;
-
 import com.soliscode.common.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.instrument.FixedRateBond;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
@@ -29,8 +26,8 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * </ul>
  * These calculation are provided between any two points represented by the curve. This class is generally used
  * for discounting cashflows when calculating the present value of a security. It is provided as an input to
- * {@link FixedRateBond#presentValueFromZSpread(LocalDate, double, ZeroRateCurve)}. To see how it is used, see
- * {@link CashflowZSpreadCalculations}.
+ * {@link FixedRateBond#presentValueFromZSpread(LocalDate, double, ZeroRateCurve)}. The pricing engine
+ * ({@link com.soliscode.quant.pricing.PricingEngine}) discounts on it for a z-spread and the curve's risk measures.
  *
  * @author evanbergstrom
  * @since 1.0.0
@@ -134,28 +131,6 @@ public class ZeroRateCurve extends AbstractRateCurve {
             return discountFactor;
         } else {
             return discountFactor * getBasis().compoundFactor(getAtYear(settleYears) + spread, settleYears);
-        }
-    }
-
-    /**
-     * Computes the discount factor that can be used to discount a cashflow from a future date to a settlement date
-     * using the zero rates and a spread. This version of the function returns the discount factor and the first n
-     * derivatives of future value with respect to the discount rate.
-     *
-     * @param settleDate    The settlement date to discount the cashflow to.
-     * @param futureDate    The future date of the cashflow.
-     * @param spread        A spread to apply to the zero rates.
-     * @return the discount factor to discount from the future date to the settlement date.
-     */
-    public final DerivativeStructure discountFactor(final LocalDate settleDate, final LocalDate futureDate,
-            final DerivativeStructure spread) {
-        DerivativeStructure discountFactor = getBasis().discountFactor(spread.add(getAtDate(futureDate)), getBaseDate(),
-                futureDate);
-        if (settleDate.isEqual(getBaseDate())) {
-            return discountFactor;
-        } else {
-            return discountFactor.multiply(
-                    getBasis().compoundFactor(spread.add(getAtDate(settleDate)), getBaseDate(), settleDate));
         }
     }
 

@@ -304,7 +304,8 @@ class CompiledCashflowsTest {
                 final double central = (discounting.discountFactor(slot, false, spread + h)
                         - discounting.discountFactor(slot, false, spread - h)) / (2.0 * h);
                 assertEquals(central, discounting.discountFactorDerivative(slot, false, spread), 1e-8);
-                assertEquals(curve.discountFactor(SETTLE, date, new DSFactory(1, 1).variable(0, spread))
+                assertEquals(CashflowZSpreadCalculations.discountFactor(curve, SETTLE, date,
+                        new DSFactory(1, 1).variable(0, spread))
                         .getPartialDerivative(1), discounting.discountFactor(slot, false,
                         new DSFactory(1, 1).variable(0, spread)).getPartialDerivative(1), 1e-12);
             }

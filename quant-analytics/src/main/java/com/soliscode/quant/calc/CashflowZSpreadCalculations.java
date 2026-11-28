@@ -8,6 +8,8 @@ package com.soliscode.quant.calc;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.hipparchus.analysis.differentiation.DerivativeStructure;
+
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.calc.CompiledCashflows.Scratch;
 import com.soliscode.quant.cashflows.Cashflow;
@@ -182,6 +184,35 @@ public final class CashflowZSpreadCalculations {
             final List<EmbeddedOption> options, final OptionConvention optionConvention, final Scenario scenario) {
         return presentValueFromZSpreadToOptionExercise(cashflows, tradeDate, settleDate, zSpread, zeroCurve,
                 options, optionConvention, scenario).getPresentValue();
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // Calculations: Discount Factor
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /**
+     * Computes the discount factor from a future date to a settlement date on a zero curve's rates plus a spread, and
+     * its derivatives with respect to the spread. It is the value
+     * {@link ZeroRateCurve#discountFactor(LocalDate, LocalDate, double)} gives, carried as a
+     * {@code DerivativeStructure}. It was {@code ZeroRateCurve}'s own overload until #75, which moved it here so
+     * that no exported type names a Hipparchus type (F-001 D-5, design section 13).
+     *
+     * @param zeroCurve  The zero curve whose rates discount the cashflow.
+     * @param settleDate The settlement date to discount the cashflow to.
+     * @param futureDate The future date of the cashflow.
+     * @param spread     A spread to apply to the zero rates.
+     * @return the discount factor from the future date to the settlement date, with its derivatives.
+     */
+    public static DerivativeStructure discountFactor(final ZeroRateCurve zeroCurve, final LocalDate settleDate,
+            final LocalDate futureDate, final DerivativeStructure spread) {
+        final LocalDate baseDate = zeroCurve.getBaseDate();
+        final DerivativeStructure discountFactor = zeroCurve.getBasis().discountFactor(
+                spread.add(zeroCurve.getAtDate(futureDate)), baseDate, futureDate);
+        if (settleDate.isEqual(baseDate)) {
+            return discountFactor;
+        }
+        return discountFactor.multiply(
+                zeroCurve.getBasis().compoundFactor(spread.add(zeroCurve.getAtDate(settleDate)), baseDate, settleDate));
     }
 
     // Internal Calculations

@@ -64,6 +64,23 @@
         </dependency>
     </dependencies>
 
+    <build>
+        <plugins>
+            <!-- The module name, until module-info.java can declare it (F-001 D-7, design section 13) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Automatic-Module-Name>com.soliscode.quant</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
     <reporting>
         <plugins>
             <plugin>
