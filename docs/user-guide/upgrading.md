@@ -13,7 +13,7 @@ For the full list of changes in each release, see [RELEASES.md](../../RELEASES.m
 
 **Summary:** the next release adds the pricing engine (`PricingEngine.analyze`), makes a bond a facade over it, and gives every market a currency. Code that calls a bond's `priceFromQuote`, `yieldFromQuote`, `zSpreadFromQuote`, `oasFromQuote` or `presentValueFromQuote` builds unchanged. Code that calls the bond's other calculation methods or the analysis types, sets a bond's option convention, catches a calculation's exceptions, implements `Market`, `BondMarket` or `Instrument` itself, or builds a custom market, needs the changes below. These are on `main`, under `## Unreleased` in [RELEASES.md](../../RELEASES.md).
 
-The next release builds on the SolisCode parent 0.1.17, where 0.1.2 builds on 0.1.14: install the parent 0.1.17 from its tag, `v0.1.17`, as step 1 of [Installation](getting-started/installation.md#1-the-soliscode-parent) says for 0.1.14.
+The next release builds on the SolisCode parent 0.1.19, where 0.1.2 builds on 0.1.14: install the parent 0.1.19 from its tag, `v0.1.19`, as step 1 of [Installation](getting-started/installation.md#1-the-soliscode-parent) says for 0.1.14.
 
 ### Breaking changes
 

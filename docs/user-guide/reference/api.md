@@ -4,7 +4,7 @@ The complete API reference is the Javadoc, generated from the source code. The n
 
 ### [SolisCode Quant API reference](https://soliscode.gitlab.io/soliscode-quant/latest/)
 
-Each release's Javadoc stays published at `https://soliscode.gitlab.io/soliscode-quant/<version>/`, such as `https://soliscode.gitlab.io/soliscode-quant/0.1.2/` for 0.1.2. `https://soliscode.gitlab.io/soliscode-quant/` lists every version.
+The Javadoc of each of the newest three releases is at `https://soliscode.gitlab.io/soliscode-quant/<version>/`, such as `https://soliscode.gitlab.io/soliscode-quant/0.1.2/` for 0.1.2; an older release's leaves the site. `https://soliscode.gitlab.io/soliscode-quant/` lists the versions the site keeps.
 
 The project is private, so its Pages site is for its members only: you must be signed in to GitLab as a member, or the link sends you to the sign-in page.
 
