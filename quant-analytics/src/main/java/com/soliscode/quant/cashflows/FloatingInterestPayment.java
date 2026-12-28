@@ -40,8 +40,9 @@ public interface FloatingInterestPayment extends InterestPayment {
     }
 
     /**
-     * Calculate the accrued interest that is owed to the seller of an instrument by the
-     * purchaser at the settlement date.
+     * Calculate the interest accrued from the start of the period to the settlement date, whether or not the coupon
+     * is ex-coupon at that date. The purchaser owes it to the seller before the ex-coupon date; from that date the
+     * accrued interest of the instrument takes the coupon off it.
      * @param settleDate        The settlement date.
      * @param benchmarkRatePath The benchmark rate that the accrual rate floats on.
      * @param notional          amount the payment is based upon.
@@ -50,8 +51,9 @@ public interface FloatingInterestPayment extends InterestPayment {
     double accruedInterest(LocalDate settleDate, RatePath benchmarkRatePath, double notional);
 
     /**
-     * Calculate the accrued interest that is owed to the seller of an instrument by the
-     * purchaser at the settlement date.
+     * Calculate the interest accrued from the start of the period to the settlement date, whether or not the coupon
+     * is ex-coupon at that date. The purchaser owes it to the seller before the ex-coupon date; from that date the
+     * accrued interest of the instrument takes the coupon off it.
      * @param scenario    The market scenario to use. This must have a facto for the benchmark rate identified
      *                    by the {@link #getBenchmarkRateSymbol()} method.
      * @param settleDate  The settlement date.

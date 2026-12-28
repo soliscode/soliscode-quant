@@ -236,11 +236,12 @@ public interface Bond  extends Instrument<BondMarket> {
 
     /**
      * Calculate the accrued interest for the bond. For discount bonds that do not pay coupons, this will always return
-     * zero.
+     * zero. From a coupon's ex-coupon date it is the interest accrued less the coupon, a negative amount.
      *
      * @param settleDate The settlement date.
      * @param scenario   The market scenario to use.
-     * @return The accrued interest paid by the purchaser to the seller on the settlement date.
+     * @return The accrued interest paid by the purchaser to the seller on the settlement date; where it is negative,
+     *         the seller pays the purchaser.
      * @throws MissingFactorException if a required market factor is missing from the scenario.
      */
     double accruedInterest(LocalDate settleDate, Scenario scenario);

@@ -39,8 +39,9 @@ public interface FixedInterestPayment extends InterestPayment {
     }
 
     /**
-     * Calculate the accrued interest that is owed to the seller of an instrument by the
-     * purchaser at the settlement date.
+     * Calculate the interest accrued from the start of the period to the settlement date, whether or not the coupon
+     * is ex-coupon at that date. The purchaser owes it to the seller before the ex-coupon date; from that date the
+     * accrued interest of the instrument takes the coupon off it.
      * @param settleDate The settlement date.
      * @param notional   The notional amount during the payment period.
      * @return The accrued interest.

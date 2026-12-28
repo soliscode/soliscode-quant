@@ -2,7 +2,7 @@
 
 What the library must do so that an instrument is described by its parts (legs, coupons, principal, schedule, indexation and options), turned into cash flows by one generator, and priced by the engine of F-001 without the engine knowing what kind of instrument it is. Label `quant::F-002`, task #35. The design is in [design.md](design.md); the conventions' sources are in [sources.md](sources.md).
 
-Status: Designed (#35). Nothing here is built. Where a rule rests on code that exists, it says so. The numbers R-28, R-29 and R-47 to R-49 and R-57 to R-59 are not used: each group starts on a round number.
+Status: Partly built (#35). Built (#91): the multiplier of R-11, and the negative accrued interest of R-16. Nothing else here is built. Where a rule rests on code that exists, it says so. The numbers R-28, R-29 and R-47 to R-49 and R-57 to R-59 are not used: each group starts on a round number.
 
 ## Goals served
 
@@ -40,7 +40,7 @@ It also carries section 6 of the constitution to the new instruments: price and 
 - **R-08. Fixed coupons.** A fixed coupon has a rate, or a rate with dated steps up or down. It has a rule for a regular period's amount (the three of `FixedCoupon.AmountRule`: by day count, the rate over the number of payments, or compounded), a day count for accrued interest that may differ from the one for the amount (Peru, Italy, Switzerland), and a rule for an irregular first coupon: prorated, or paid in full (Brazil, Sweden, Denmark).
 - **R-09. Interest at maturity, and none.** A leg may pay all its interest at redemption, simple or compounded, or pay none.
 - **R-10. Fixed-to-float and changes of frequency.** A leg's coupons are a list of segments, each with its start, its coupon and its schedule, so the frequency, day count and date adjustment may change with the coupon.
-- **R-11. Floating coupons.** A floating coupon is a multiplier times an observed index, plus a spread, between a cap and a floor. The multiplier is applied (today `FloatingRate.getAnnualRate` ignores it, a bug that this feature's tasks fix with a test). The cap and floor act where the terms say: on each day's index, on each day's index plus spread, on the period's rate, or on the coupon.
+- **R-11. Floating coupons.** A floating coupon is a multiplier times an observed index, plus a spread, between a cap and a floor. The multiplier is applied (Built, #91, in `FloatingRate.getAnnualRate`, which ignored it). The cap and floor act where the terms say: on each day's index, on each day's index plus spread, on the period's rate, or on the coupon.
 - **R-12. How the index is observed is a part of its own**, with these from the library:
   - a term rate set a number of business days before the period, or in arrears;
   - an overnight rate compounded in arrears, with a lookback, an observation shift, a lockout and a payment delay, each separate and combinable as the ISDA and ARRC documents define them;
@@ -54,7 +54,7 @@ It also carries section 6 of the constitution to the new instruments: price and 
   - whether interest follows the adjusted date (Hong Kong's Exchange Fund Notes) or not;
   - a payment lag.
 - **R-15. Ex-coupon dates.** A leg may have an ex-coupon rule: a count of calendar or business days before the coupon's scheduled or payment date, whether the date counted rolls back to a business day, and whether the first settlement without the coupon is that date or the next day or business day. A date can be replaced for one coupon. The rule comes from the caller's terms or the market.
-- **R-16. The buyer's cash flows and accrued interest follow the ex-coupon date.** From the first settlement without the coupon, the buyer does not get it. Accrued interest is then negative, the interest accrued less the whole coupon, unless the terms say it is zero. Today `CashflowCalculations.accruedInterest` keeps it positive, a gap that this feature's tasks fix with a test. *Source:* DMO, *Formulae for Calculating Gilt Prices from Yields*, section 3; settlement on the ex-dividend date itself still carries the coupon.
+- **R-16. The buyer's cash flows and accrued interest follow the ex-coupon date.** From the first settlement without the coupon, the buyer does not get it. Accrued interest is then negative, the interest accrued less the whole coupon, unless the terms say it is zero. Built (#91) in `CashflowCalculations.accruedInterest`, which kept it positive; the terms that say zero are Designed. *Source:* DMO, *Formulae for Calculating Gilt Prices from Yields*, section 3; settlement on the ex-dividend date itself still carries the coupon.
 
 ## Principal
 

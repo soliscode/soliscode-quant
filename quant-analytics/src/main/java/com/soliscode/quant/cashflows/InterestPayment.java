@@ -24,8 +24,9 @@ public interface InterestPayment extends Cashflow {
      *
      * @param scenario    The market scenario to use.
      * @param settleDate  The settlement date.
-     * @param notional    The accrued interest on the settlement date.
-     * @return The accrued interest on the settlement date.
+     * @param notional    The notional amount during the payment period.
+     * @return The interest accrued from the start of the period, whether or not the coupon is ex-coupon at the date:
+     *         the accrued interest of a schedule takes the coupon off from its ex-coupon date.
      * @see Scenario
      */
     double accruedInterest(Scenario scenario, LocalDate settleDate, double notional);
@@ -48,9 +49,11 @@ public interface InterestPayment extends Cashflow {
     boolean hasExCouponDate();
 
     /**
-     * Gets the ex-coupon date for the coupon payment. Whoever holds the bond on the ex-coupon date will get the coupon
-     * payment, even if the bond is traded before the payment date. If there is no ex-coupon date prior to the coupon
-     * date, the coupon date will be returned.
+     * Gets the ex-coupon date for the coupon payment: the first settlement date without the coupon. The buyer of a
+     * trade that settles on or after it does not get the coupon, which stays with the seller
+     * ({@link #isExCoupon(LocalDate)}). A market may give the name to the day before: the UK Debt Management Office's
+     * ex-dividend date is the last settlement with the dividend, so the date here is the business day after it. If
+     * there is no ex-coupon date prior to the coupon date, the coupon date will be returned.
      *
      * @return the ex-coupon date.
      */

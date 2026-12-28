@@ -2,7 +2,7 @@
 
 How the library meets [requirements.md](requirements.md). Label `quant::F-002`, task #35.
 
-Status: Designed (#35). Every section is Designed unless it says Built. What exists today is named as such.
+Status: Partly built (#35). Built: the multiplier of `FloatingRate` (section 2.1) and the accrued interest from an ex-coupon date (section 2.3), both #91. Every section is Designed unless it says Built. What exists today is named as such.
 
 ## 1. The shape
 
@@ -117,7 +117,7 @@ public interface RateObservation {
 
 `BenchmarkRates` gains nothing. A compounded coupon over a projected path would call it once a day for 30 years, so `OvernightObservation` asks whether the path also implements the new `rate.CompoundedRates` (`LocalDate projectedFrom()`, `double compoundFactor(LocalDate from, LocalDate to)`), `projectedFrom` being the day from which the path holds no fixing. If it does, then for the days from there on, where the averaging is `COMPOUNDED` over `BUSINESS_DAYS` and there is no lockout, daily limit or lookback without a shift, it uses the one factor. The days before are compounded one by one. The overnight forward runs from a business day to the next, over the days it is weighted by (section 8.1), so the daily product is P(from)/P(to) on any curve, where both are business days. A period that ends on another day weights its last rate by fewer days than the rate was projected over, so its last business day is taken by itself, not in the factor. A test holds the two routes to 1e-12 on a sloped curve, over a period with weekends, with today's fixing given and without it, unshifted and under a bump.
 
-`FloatingRate` and `FloatingCoupon` stay for callers who use them. `FloatingRate.getAnnualRate` applies its multiplier: rate = multiplier × benchmark + spread, then cap, then floor.
+`FloatingRate` and `FloatingCoupon` stay for callers who use them. `FloatingRate.getAnnualRate` applies its multiplier (Built, #91): rate = multiplier × benchmark + spread, then cap, then floor.
 
 ### 2.2 Principal (R-17 to R-19)
 
@@ -163,9 +163,11 @@ The date it gives the coupon is the first settlement without it, which is what `
 | Norway, Hungary | 2 business days | the next business day |
 | Euro area, Denmark, Switzerland, Taiwan, UAE, Eurobonds | none | the payment date, so no rule is needed |
 
-The DMO's example is a test: for the dividend of 31 January 2025 the ex-dividend date is 22 January, so 22 January carries the coupon and 23 January does not.
+The DMO's example is a test (Built, #91, on a coupon given the date; the rule that counts it is Designed): for the dividend of 31 January 2025 the ex-dividend date is 22 January, so 22 January carries the coupon and 23 January does not.
 
-**Accrued interest.** `CashflowCalculations.accruedInterest` (Built) adds a coupon's accrual even after it is ex. It changes to accrual less the coupon's amount when the coupon is ex. The generator's schedule, with `ZERO`, gives 0 there. No library bond sets an ex date today, so only a caller's own coupons change, and `RELEASES.md` says so. Dirty price less accrued is then continuous across the ex date, which a test shows.
+**Accrued interest** (Built, #91, but for `ZERO`). `CashflowCalculations.accruedInterest`, `accruedFixedInterest` and `accrueFloatingInterest` give a coupon's accrual, less the coupon's amount when the coupon is ex. Both are on the notional outstanding when the period starts. The generator's schedule, with `ZERO`, gives 0 there (Designed). No library bond sets an ex date today, so only a caller's own coupons changed, and `RELEASES.md` says so. Dirty price less accrued is then continuous across the ex date but for discounting: going ex takes the coupon's present value from the one and the whole coupon from the other, so the difference moves by the coupon's discount over the days left to it, and by nothing at a yield of zero, where no principal is repaid inside the coupon's period. A test shows both.
+
+An option's redemption inside the ex-coupon period that holds the settlement date pays no negative accrual (`CashflowCalculations.interestAtRedemption`): the buyer's cash flows have lost the coupon, so it pays the redemption price alone. No rule is decided for it, and no library bond reaches it. It is to be decided before a callable bond has an ex-coupon rule.
 
 ### 2.4 Indexation (R-22 to R-27)
 
@@ -440,7 +442,7 @@ It is `NOT_APPLICABLE` where the function is not set, and, in the linear case, `
 
 Every change to `pricing`, `calc`, `market`, `model`, `rate` and `cashflows` in this design is an addition with a default that keeps today's result: `YieldView`, `YieldFlows`, `PerpetualTail`, six builder settings on `PricingTerms` (the yield view, the exercise scale, the perpetual tail, the spread and notional flags, and the par rate's cash flows), two measures, two notes, `ValuationModel.prepareShifted` and `valuesPerpetualTail`, `EmbeddedOption.isDelivery` with its step in the lattice's walk, the market's settings above, `CurveShiftable`, `CompoundedRates`, `Compounding.isGeometric`. None names an instrument. `Measure` is sealed, and the two measures are new `ValueKind`s, so a caller's exhaustive `switch` over that enum has two more cases. `ValueKind` is public, and so are `MeasureNote`, with two more constants, and `MarketConvention.DiscountTo`, with one. Section 13 lists the three as breaks.
 
-The accrued interest after an ex-coupon date and the multiplier are the only changes in results.
+The accrued interest from an ex-coupon date and the multiplier (both Built, #91) are the only changes in results.
 
 ## 9. The instruments
 
@@ -656,7 +658,7 @@ Swaps: `USD.SOFR.OIS`, `GBP.SONIA.OIS`, `EUR.ESTR.OIS`, `JPY.TONA.OIS`, `CHF.SAR
 - **Exported:** `terms`, `terms.catalog`. `ExportedApiTest`'s list (Built) gains both and loses the four `instrument` subpackages.
 - **Package-private:** `ObservedCoupon`, `IndexedInterest`, `IndexedPrincipal`, `SignedCashflow`, the period chain's day count and compounding, the builders' defaulting.
 - **Breaks, for `RELEASES.md`:** the classes of section 12; `Bond` from interface to final class, so code compiled against it is recompiled; `Bond.Builder` losing its type parameters; the term-structure types of section 12, whose parameters and results are `Instrument<BondMarket>` where they were `Bond`; the setters and getters of interest at maturity, renamed (section 12); and three public enums with new constants, so that a caller's exhaustive `switch` no longer compiles: `ValueKind` (two), `MeasureNote` (two: `INTRINSIC_LIMITS` and `PROJECTED_COUPONS`) and `MarketConvention.DiscountTo` (`SCHEDULED_EXCEPT_REDEMPTION`).
-- **Changes in results:** the multiplier of `FloatingRate`; accrued interest after an ex-coupon date.
+- **Changes in results** (Built, #91): the multiplier of `FloatingRate`; accrued interest from an ex-coupon date.
 - **Additions:** the rest of this design.
 
 A caller's own `Market`, `Instrument`, `Compounding`, `ValuationModel` or `Cashflow` compiles unchanged: every new method on those interfaces is a default.

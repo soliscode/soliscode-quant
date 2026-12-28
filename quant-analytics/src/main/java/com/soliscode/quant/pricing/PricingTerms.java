@@ -128,7 +128,8 @@ public final class PricingTerms {
         return timeMeasure;
     }
 
-    /// Returns the accrued interest at a date.
+    /// Returns the accrued interest at a date. By default it is the schedule's: from a coupon's ex-coupon date, the
+    /// interest accrued less the coupon, a negative amount that the seller pays the buyer.
     ///
     /// @param date     the date.
     /// @param scenario the scenario that floating cash flows are read from.

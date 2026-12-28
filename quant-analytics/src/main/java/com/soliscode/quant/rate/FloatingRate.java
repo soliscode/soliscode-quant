@@ -13,9 +13,9 @@ import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.time.Dates;
 import com.soliscode.quant.time.Frequency;
 
-/// Represents a rate of interest that floats on an benchmark rate. The rate is computed by adding a spread to the
-/// underlying benchmark rate. The rate may be constrained by a minimum (*i.e.* floor) and maximum (*i.e.* cap) value
-/// that it can be, regardless of the benchmark rate. In some cases the rate is based upon a percentage of the
+/// Represents a rate of interest that floats on an benchmark rate. The rate is a multiplier times the underlying
+/// benchmark rate, plus a spread. The rate may be constrained by a minimum (*i.e.* floor) and maximum (*i.e.* cap)
+/// value that it can be, regardless of the benchmark rate. In some cases the rate is based upon a percentage of the
 /// benchmark rate. This class supports a fixed spread value, a multiplier on the benchmark rate, or both in
 /// combination.
 ///
@@ -153,14 +153,16 @@ public final class FloatingRate extends InterestRate {
         return new FixedRate(weightedAverageRate, getBasis());
     }
 
-    /// Calculates the interest rate from the benchmark rate for a reset date.
+    /// Calculates the interest rate from the benchmark rate for a reset date: the multiplier times the benchmark
+    /// rate, plus the spread, then no more than the cap, then no less than the floor. The floor is applied last, so it
+    /// wins over a cap below it.
     ///
     /// @param benchmarkRatePath the benchmark rates.
     /// @param resetDate the reset date to calculate the rate for.
     /// @return the annual rate for the reset date.
 
     public double getAnnualRate(final BenchmarkRates benchmarkRatePath, final LocalDate resetDate) {
-        double rate = benchmarkRatePath.getAtDate(resetDate) + spread;
+        double rate = multiplier * benchmarkRatePath.getAtDate(resetDate) + spread;
         if (rateCap.isPresent()) {
             rate = Math.min(rate, rateCap.get());
         }

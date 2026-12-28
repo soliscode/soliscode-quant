@@ -30,11 +30,12 @@ public final class CashflowCalculations {
     }
 
     /// Calculates the accrued interest at the settlement date based upon the current coupon period in
-    /// the cashflow schedule. This calculation only handles fixed interest payments.
+    /// the cashflow schedule. This calculation only handles fixed interest payments. From an ex-coupon date it is
+    /// the accrual less the coupon, as [#accruedInterest(CashflowSchedule, LocalDate, Scenario)] says.
     ///
     /// @param cashflows   The cashflows for the instrument.
     /// @param settleDate  The settlement date to compute the accrued interest for.
-    /// @return The accrued interest at the settlement date.
+    /// @return The accrued interest at the settlement date, negative from an ex-coupon date.
     /// @throws NullPointerException if any of the parameters are `null`.
     /// @see FixedInterestPayment
     /// @complexity _linear time_ based on the number of cashflows.
@@ -46,19 +47,21 @@ public final class CashflowCalculations {
                 .map(cp -> {
                     final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,
                         Scenario.empty());
-                    return cp.accruedInterest(settleDate, notionalAtAccrualStart);
+                    final double accrual = cp.accruedInterest(settleDate, notionalAtAccrualStart);
+                    return cp.isExCoupon(settleDate) ? accrual - cp.getCashAmount(notionalAtAccrualStart) : accrual;
                 })
                 .reduce(Double::sum)
                 .orElse(0.0);
     }
 
     /// Calculates the accrued interest at the settlement date based upon the current coupon period in
-    /// the cashflow schedule. This calculation only handles floating interest payments.
+    /// the cashflow schedule. This calculation only handles floating interest payments. From an ex-coupon date it is
+    /// the accrual less the coupon, as [#accruedInterest(CashflowSchedule, LocalDate, Scenario)] says.
     ///
     /// @param cashflows          The cashflows for the instrument.
     /// @param settleDate         The settlement date to compute the accrued interest for.
     /// @param benchmarkRatePath  The benchmark rate that the coupons float on.
-    /// @return The accrued interest at the settlement date.
+    /// @return The accrued interest at the settlement date, negative from an ex-coupon date.
     /// @throws NullPointerException if any of the parameters are `null`.
     /// @see FloatingInterestPayment
     /// @complexity _linear time_ based on the number of cashflows.
@@ -71,7 +74,9 @@ public final class CashflowCalculations {
                 .map(cp -> {
                     final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,
                             Scenario.empty());
-                    return cp.accruedInterest(settleDate, benchmarkRatePath, notionalAtAccrualStart);
+                    final double accrual = cp.accruedInterest(settleDate, benchmarkRatePath, notionalAtAccrualStart);
+                    return cp.isExCoupon(settleDate)
+                            ? accrual - cp.getCashAmount(benchmarkRatePath, notionalAtAccrualStart) : accrual;
                 })
                 .reduce(Double::sum)
                 .orElse(0.0);
@@ -81,11 +86,17 @@ public final class CashflowCalculations {
     /// the cashflow schedule. This calculation works for any interest payments. A market scenario must be provided
     /// to calculate floating or indexed cashflows.
     ///
+    /// For each coupon whose accrual period holds the settlement date, it is the interest accrued to that date. From
+    /// the coupon's ex-coupon date ([InterestPayment#isExCoupon(LocalDate)]) it is that interest less the whole
+    /// coupon, which is negative: the seller keeps the coupon, and pays the buyer for the days left (UK Debt
+    /// Management Office, *Formulae for Calculating Gilt Prices from Yields*, 4th edition, section 3). Both are on
+    /// the notional outstanding when the period starts.
+    ///
     /// @param cashflows          The cashflows for the instrument.
     /// @param settleDate         The settlement date to compute the accrued interest for.
     /// @param scenario           The market scenario to use.
     /// @throws NullPointerException if any of the parameters are `null`.
-    /// @return The accrued interest at the settlement date.
+    /// @return The accrued interest at the settlement date, negative from an ex-coupon date.
     /// @complexity _linear time_ based on the number of cashflows.
     public static double accruedInterest(final CashflowSchedule cashflows, final LocalDate settleDate,
                                          final Scenario scenario) {
@@ -95,7 +106,9 @@ public final class CashflowCalculations {
                 .map(cp -> {
                     final double notionalAtAccrualStart = remainingNotional(cashflows, cp.getAccrualStartDate(), true,
                             scenario);
-                    return cp.accruedInterest(scenario, settleDate, notionalAtAccrualStart);
+                    final double accrual = cp.accruedInterest(scenario, settleDate, notionalAtAccrualStart);
+                    return cp.isExCoupon(settleDate)
+                            ? accrual - cp.getCashAmount(scenario, notionalAtAccrualStart) : accrual;
                 })
                 .reduce(Double::sum)
                 .orElse(0.0);

@@ -41,7 +41,8 @@ public final class Measures {
     /// The value at settlement: the price with the accrued interest the price convention adds (R-12).
     public static final Measure<Double> PRESENT_VALUE = new ValueMeasure(ValueMeasure.ValueKind.PRESENT_VALUE);
 
-    /// The accrued interest at settlement, by the market convention (R-13; F-006).
+    /// The accrued interest at settlement, by the market convention (R-13; F-006). From a coupon's ex-coupon date it is
+    /// the interest accrued less the coupon, a negative amount that the seller pays the buyer.
     public static final Measure<Double> ACCRUED = new ValueMeasure(ValueMeasure.ValueKind.ACCRUED);
 
     /// The yield on the instrument's yield basis that gives the price by F-006's calculation, with the options
