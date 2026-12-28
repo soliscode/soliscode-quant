@@ -74,7 +74,7 @@ public abstract class AbstractCalendar implements Calendar {
      * @param yearsArg The years the calendar's sources give.
      */
     protected AbstractCalendar(final String nameArg, final YearRange yearsArg) {
-        Preconditions.notNull(nameArg);
+        Preconditions.notNull(nameArg, "name");
         this.name = nameArg;
         this.years = Objects.requireNonNull(yearsArg, "years");
     }

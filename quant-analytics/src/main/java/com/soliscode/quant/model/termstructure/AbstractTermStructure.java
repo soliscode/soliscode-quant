@@ -34,7 +34,8 @@ public class AbstractTermStructure<T extends Term> implements TermStructure<T> {
      * @throws NullPointerException if the {@code baseDateArg} or {@code termsArg} arguments are null.
      */
     protected AbstractTermStructure(final LocalDate baseDateArg, final DateSeries<T> termsArg) {
-        Preconditions.notNull(baseDateArg, termsArg);
+        Preconditions.notNull(baseDateArg, "baseDate");
+        Preconditions.notNull(termsArg, "terms");
         this.baseDate = baseDateArg;
         this.terms = termsArg;
     }

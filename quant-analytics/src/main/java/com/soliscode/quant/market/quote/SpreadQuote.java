@@ -55,7 +55,7 @@ public final class SpreadQuote extends AbstractQuote {
     public SpreadQuote(final double spreadArg, final Symbol<RatePath> benchmarkRateSymbolArg, final LocalDate tradeDate,
             final LocalDate settleDate, final Market market) {
         super(tradeDate, settleDate, market);
-        Preconditions.notNull(benchmarkRateSymbolArg);
+        Preconditions.notNull(benchmarkRateSymbolArg, "benchmarkRateSymbol");
         this.spread = spreadArg;
         this.benchmarkRateSymbol = benchmarkRateSymbolArg;
     }

@@ -60,7 +60,11 @@ public final class OASQuote extends AbstractQuote {
             final Symbol<FactorPath<Double>> volatilitySymbolArg, final LocalDate tradeDate,
             final LocalDate settleDate, final Market market) {
         super(tradeDate, settleDate, market);
-        Preconditions.notNull(discountCurveSymbolArg, volatilitySymbolArg, tradeDate, settleDate, market);
+        Preconditions.notNull(discountCurveSymbolArg, "discountCurveSymbol");
+        Preconditions.notNull(volatilitySymbolArg, "volatilitySymbol");
+        Preconditions.notNull(tradeDate, "tradeDate");
+        Preconditions.notNull(settleDate, "settleDate");
+        Preconditions.notNull(market, "market");
         this.oas = oasArg;
         this.discountCurveSymbol = discountCurveSymbolArg;
         this.volatilitySymbol = volatilitySymbolArg;

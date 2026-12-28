@@ -47,7 +47,10 @@ public final class FloatingRate extends InterestRate {
             final InterestRateBasis basis, final Frequency resetFrequencyArg, final Optional<Double> rateCapArg,
             final Optional<Double> rateFloorArg) {
         super(basis);
-        Preconditions.notNull(benchmarkSymbolArg, resetFrequencyArg, rateCapArg, rateFloorArg);
+        Preconditions.notNull(benchmarkSymbolArg, "benchmarkSymbol");
+        Preconditions.notNull(resetFrequencyArg, "resetFrequency");
+        Preconditions.notNull(rateCapArg, "rateCap");
+        Preconditions.notNull(rateFloorArg, "rateFloor");
         this.benchmarkSymbol = benchmarkSymbolArg;
         this.multiplier = multiplierArg;
         this.spread = spreadArg;

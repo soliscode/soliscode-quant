@@ -139,7 +139,7 @@ public class AbstractRateCurve implements RateCurve {
          * @param curveBuilderArg the curve builder for the underlying curve representation.
          */
         protected Builder(final Curve.Builder curveBuilderArg) {
-            Preconditions.notNull(curveBuilderArg);
+            Preconditions.notNull(curveBuilderArg, "curveBuilder");
             this.curveBuilder = curveBuilderArg;
         }
 

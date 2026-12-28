@@ -136,7 +136,7 @@ public class SolverConfig {
 
     private SolverConfig(final double accuracyArg, final double functionAccuracyArg, final int maxEvalsArg,
         final double minValueArg, final double maxValueArg, final @Nullable SolverMethod methodArg) {
-        Preconditions.notNegative(maxEvalsArg);
+        Preconditions.notNegative(maxEvalsArg, "maxEvals");
         if (Double.isNaN(accuracyArg)) {
             throw new IllegalArgumentException("accuracy must not be NaN");
         }

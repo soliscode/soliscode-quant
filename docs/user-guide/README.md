@@ -2,7 +2,9 @@
 
 This guide is for **fixed-income analysts and developers who use SolisCode Quant as a Java library** who want to price bonds, including bonds with embedded options, from a price, yield or spread quote, and to read their yields, spreads and risk measures. It assumes you know Java and Maven, and the basics of bond pricing: a bond's price, its yield, accrued interest and its market's conventions.
 
-> It describes `main`. The newest release is 0.1.2; [Upgrading](upgrading.md) says what changed.
+> **SolisCode Quant is an alpha**, not ready for a 1.0 release: any release may change the public API ([Version support](upgrading.md#version-support)).
+>
+> This guide describes `main`. The newest release is 0.1.2; [Upgrading](upgrading.md) says what changed.
 
 ## How this guide is organised
 

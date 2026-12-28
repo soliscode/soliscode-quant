@@ -28,7 +28,7 @@ public class ZeroAtValueFunction implements UnivariateDifferentiableFunction {
      * @throws NullPointerException if the {@code function} argument is null.
      */
     public ZeroAtValueFunction(final double valueArg, final UnivariateDifferentiableFunction functionArg) {
-        Preconditions.notNull(functionArg);
+        Preconditions.notNull(functionArg, "function");
         this.value = valueArg;
         this.function = functionArg;
     }

@@ -135,9 +135,10 @@ public abstract class EmbeddedCallOption extends EmbeddedOption {
          *
          * @param price The exercise price of the call option.
          * @return The builder instance.
+         * @throws IllegalArgumentException if {@code price} is negative or NaN.
          */
         public B setPrice(final double price) {
-            Preconditions.notNegative(price);
+            Preconditions.notNegative(price, "price");
             this.priceOption = Optional.of(price);
             return self();
         }

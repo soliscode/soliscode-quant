@@ -32,8 +32,9 @@ public class ConstantRatePath implements RatePath {
      * @throws IllegalArgumentException if the {@code rate} or {@code tenor} arguments are not valid double values.
      */
     public ConstantRatePath(final double rateArg, final InterestRateBasis basisArg, final double tenorArg) {
-        Preconditions.notNull(basisArg);
-        Preconditions.isValid(rateArg, tenorArg);
+        Preconditions.notNull(basisArg, "basis");
+        Preconditions.isValid(rateArg, "rate");
+        Preconditions.isValid(tenorArg, "tenor");
         this.rate = new FixedRate(rateArg, basisArg);
         this.basis = basisArg;
         this.tenor = tenorArg;

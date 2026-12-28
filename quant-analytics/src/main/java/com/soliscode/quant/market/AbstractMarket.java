@@ -29,7 +29,7 @@ public abstract class AbstractMarket implements Market {
      * @throws NullPointerException if {@code name} is null.
      */
     protected AbstractMarket(final String nameArg) {
-        Preconditions.notNull(nameArg);
+        Preconditions.notNull(nameArg, "name");
         this.name = nameArg;
     }
 

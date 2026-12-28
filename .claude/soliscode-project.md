@@ -1,6 +1,5 @@
 ---
-gitlab-project: soliscode/soliscode-quant
-gitlab-project-id: 88456548
+github-repo: soliscode/soliscode-quant
 ---
 # soliscode-quant: the project file for the soliscode plugin
 
@@ -13,13 +12,13 @@ SolisCode Quant, a Java library for fixed-income analytics (`quant-analytics`), 
 ## Labels
 
 - `module::quant-analytics`: the module a task touches. A task for `common-core`, `common-collection` or `soliscode-test` belongs in soliscode/soliscode-common or soliscode/soliscode-test, not here. `area::build` for the build and its gates, `area::ai-dev` for the agent instructions, skills and reviewers. These are the project's own.
-- `fix` (a bug) and `quality` are group labels this project may use.
-- `quant::F-NNN`: the feature a task designs or builds, one label per row of the table in `docs/design/features/README.md`, which lists them (the user's decision, #23). These are the project's own, `quant::F-001` to `quant::F-008` today (pricing engine; instruments built from parts; curves and the zero-OAS fit; option models; portfolio analytics; market yield conventions; the OAS rate lattice; holiday calendars), and the README's table wins where this list falls behind it. A new feature's label is made in the project, never the group (`docs/design/features/README.md`, "Labels"). The group's `feature::F-###` labels belong to other projects and mean something else there; never use them here.
-- The label picker shows every group label. Never put one on an issue here unless it is listed above, and never delete or rename a group label: that changes it for every project in the group.
+- `fix` (a bug) and `quality` may be used too, and the status labels `workflow::planned`, `workflow::in-progress` and `workflow::blocked`.
+- `quant::F-NNN`: the feature a task designs or builds, one label per row of the table in `docs/design/features/README.md`, which lists them (the user's decision, #23). These are the project's own, `quant::F-001` to `quant::F-008` today (pricing engine; instruments built from parts; curves and the zero-OAS fit; option models; portfolio analytics; market yield conventions; the OAS rate lattice; holiday calendars), and the README's table wins where this list falls behind it. `quant::F-008` did not come over from GitLab: it is made again on the user's word. A new feature's label is made in this repository (`docs/design/features/README.md`, "Labels").
+- GitHub has no group labels: each label is this repository's own (#89). `gitlab-placeholder` marks an issue that only keeps the numbers aligned with GitLab's, from the move; put it on nothing else, and don't use GitHub's default labels (`bug`, `enhancement` and the rest). Put no label on an issue unless it is listed above, and don't create, rename or delete one without the user's ask, a new feature's apart.
 
 ## Other projects
 
-soliscode-parent is `soliscode/soliscode-parent` (`72688995`), soliscode-common `soliscode/soliscode-common` (`88563715`), soliscode-test `soliscode/soliscode-test` (`72689075`). A blocker there is written fully qualified (`**Blocked by:** soliscode/soliscode-parent#M`) and linked with that project's ID as `target_project_id`.
+soliscode-parent is the GitHub repository `soliscode/soliscode-parent`, soliscode-common `soliscode/soliscode-common`, soliscode-test `soliscode/soliscode-test`. A blocker there is written fully qualified (`**Blocked by:** soliscode/soliscode-parent#M`) and linked as a *blocked by* dependency on that issue (`soliscode:github-task`). Issues kept their GitLab numbers when the projects moved, so a reference to one means the issue it did.
 
 ## Decisions that are the user's
 
@@ -27,6 +26,7 @@ soliscode-parent is `soliscode/soliscode-parent` (`72688995`), soliscode-common 
 - a new compile-scope dependency;
 - a change to public API that breaks callers once 0.1.1 is released (before 0.1.1, public API may break where the task or its feature design calls for it, each break recorded in `RELEASES.md`), and a change of accessor style at any time (#23);
 - removing or narrowing a capability, before 0.1.1 too: anything a caller could do or choose before (an option convention or exercise strategy, a schedule, day-count or compounding choice, a builder setting, a calculation path) that a change takes away, ignores or overrides. A design, a feature requirement or a reviewer's finding is not that decision;
+- a version of 1.0 or later: every release is an alpha, `0.MINOR.N`, until the user says otherwise (#89), and so is a deploy to Maven Central, which nothing here makes yet;
 - a gate rule that doesn't fit the code, and anything on `CLAUDE.md`'s approval list.
 
 ## Design
@@ -56,9 +56,9 @@ Read `docs/design/system/constitution.md` and `architecture.md` before writing c
 - **Tests that cannot fail**, besides the standard's: a tolerance so wide that a wrong formula passes, or an expected figure for a calculation that does not say which independent source (a published example, a worked calculation, another library) it comes from.
 - **The public API.** A change to a public type or method that breaks callers without being recorded in `RELEASES.md`, or a type made public that need not be.
 - **Capabilities lost.** A change that removes or narrows something a caller could do or choose before, or takes it away by ignoring or overriding it, without the user's decision recorded on the issue or in `RELEASES.md` ("Decisions that are the user's" above). A bug fix should keep the choice; consolidated types are fine when every choice survives under the new names. Report it at least Major, and in a design review too.
-- **The modules.** A dependency against the graph in `architecture.md` (for example a main source set depending on `soliscode-test`, or a dependency on a SolisCode library that is not a release installed in `~/.m2`); public API placed in the wrong package.
+- **The modules.** A dependency against the graph in `architecture.md` (for example a main source set depending on `soliscode-test`, or a dependency on a SolisCode library that is not a release on Maven Central); public API placed in the wrong package.
 - **A design**: each part marked Built, Partly built or Designed, and a structural claim ("nothing else calls it", "every calendar") checked with the command that proves it; precision, tolerances and convergence stated where they matter, and the expected figures a test will use, with where they come from.
 
 **Finding uses:** every use of a symbol is found with a text search across `quant-*/src`, main and test (`grep -rn '<Name>' quant-*/src`); the Java language server's answers are a lower bound (`CLAUDE.md`, "Java tooling").
 
-**Commands a reviewer may run** (read-only): `git diff`, `git log`, `grep`, `glab issue view`, and a single targeted Maven test (`mvn -B -pl quant-analytics -Dtest=Class test`) to confirm a finding, only if no other build is running (`pgrep -f maven` shows none). No Maven build in a design review, and never `mvn install`.
+**Commands a reviewer may run** (read-only): `git diff`, `git log`, `grep`, `gh issue view`, and a single targeted Maven test (`mvn -B -pl quant-analytics -Dtest=Class test`) to confirm a finding, only if no other build is running (`pgrep -f maven` shows none). No Maven build in a design review, and never `mvn install`.

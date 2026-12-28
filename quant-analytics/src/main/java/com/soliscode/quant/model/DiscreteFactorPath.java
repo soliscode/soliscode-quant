@@ -33,7 +33,7 @@ public class DiscreteFactorPath<T> implements FactorPath<T> {
      * @throws NullPointerException if the {@code factorSeriesArg} argument is null.
      */
     public DiscreteFactorPath(final DateSeries<T> factorSeriesArg) {
-        Preconditions.notNull(factorSeriesArg);
+        Preconditions.notNull(factorSeriesArg, "factorSeries");
         this.factorSeries = factorSeriesArg;
     }
 
@@ -45,7 +45,7 @@ public class DiscreteFactorPath<T> implements FactorPath<T> {
      * @throws NullPointerException if the {@code factorSeries} argument is null.
      */
     public static FactorPath<Double> ofDoubles(final DoubleDateSeries factorSeries) {
-        Preconditions.notNull(factorSeries);
+        Preconditions.notNull(factorSeries, "factorSeries");
         return new DoublePath(factorSeries);
     }
 

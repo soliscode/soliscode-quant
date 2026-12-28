@@ -31,7 +31,8 @@ public class AbstractTerm implements Term {
      * @throws NullPointerException if the {@code instrument} or {@code quote} arguments are null.
      */
     public AbstractTerm(final Bond instrumentArg, final Quote quoteArg) {
-        Preconditions.notNull(instrumentArg, quoteArg);
+        Preconditions.notNull(instrumentArg, "instrument");
+        Preconditions.notNull(quoteArg, "quote");
         this.instrument = instrumentArg;
         this.quote = quoteArg;
     }

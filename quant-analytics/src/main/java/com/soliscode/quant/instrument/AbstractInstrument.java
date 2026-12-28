@@ -32,7 +32,8 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
      * @throws NullPointerException If the {@code market} or {@code calendar} arguments are {@code null}.
      */
     protected AbstractInstrument(final M marketArg, final Calendar calendarArg) {
-        Preconditions.notNull(marketArg, calendarArg);
+        Preconditions.notNull(marketArg, "market");
+        Preconditions.notNull(calendarArg, "calendar");
         this.market = marketArg;
         this.calendar = calendarArg;
     }

@@ -12,6 +12,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.soliscode.common.core.builder.NestedAdder;
 
@@ -92,5 +94,16 @@ class OptionHostBuilderTest {
         assertThatThrownBy(style::done)
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("noticeDays");
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {-1.0, Double.NaN})
+    @DisplayName("A call price that is negative or NaN is refused, naming price")
+    void invalidCallPriceIsRefused(final double price) {
+        EmbeddedFullCallOption.Builder<Host> option = new Host(15).addFullCallOption();
+
+        assertThatThrownBy(() -> option.setPrice(price))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("price must be 0 or more");
     }
 }

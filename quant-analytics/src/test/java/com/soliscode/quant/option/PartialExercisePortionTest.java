@@ -10,9 +10,11 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Tests for PartialExercisePortion")
 public class PartialExercisePortionTest {
@@ -48,5 +50,15 @@ public class PartialExercisePortionTest {
             final double proportional, final double full) {
         double portion = PartialExercisePortion.FULL.exerciseAmount(partial, remaining);
         assertThat(portion).isEqualTo(full);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"100.5, 100.0", "NaN, 100.0", "10.0, NaN"})
+    @DisplayName("A proportional exercise of more than what remains, or of a NaN amount, is refused, naming both")
+    void proportionalRefusesMoreThanRemains(final double partial, final double remaining) {
+        assertThatThrownBy(() -> PartialExercisePortion.PROPORTIONAL.exerciseAmount(partial, remaining))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("partialNotionalAmount")
+            .hasMessageContaining("remainingNotionalAmount");
     }
 }

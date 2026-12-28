@@ -54,7 +54,10 @@ public final class ZSpreadQuote extends AbstractQuote {
     public ZSpreadQuote(final double zSpreadArg, final Symbol<ZeroRateCurve> discountCurveSymbolArg,
             final LocalDate tradeDate, final LocalDate settleDate, final Market market) {
         super(tradeDate, settleDate, market);
-        Preconditions.notNull(discountCurveSymbolArg, tradeDate, settleDate,  market);
+        Preconditions.notNull(discountCurveSymbolArg, "discountCurveSymbol");
+        Preconditions.notNull(tradeDate, "tradeDate");
+        Preconditions.notNull(settleDate, "settleDate");
+        Preconditions.notNull(market, "market");
         this.zSpread = zSpreadArg;
         this.discountCurveSymbol = discountCurveSymbolArg;
     }

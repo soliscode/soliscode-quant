@@ -33,7 +33,9 @@ public abstract sealed class AbstractQuote implements Quote
      * @param marketArg the market the instrument would be quoted on.
      */
     public AbstractQuote(final LocalDate tradeDateArg, final LocalDate settleDateArg, final Market marketArg) {
-        Preconditions.notNull(tradeDateArg, settleDateArg, marketArg);
+        Preconditions.notNull(tradeDateArg, "tradeDate");
+        Preconditions.notNull(settleDateArg, "settleDate");
+        Preconditions.notNull(marketArg, "market");
         this.tradeDate = tradeDateArg;
         this.settleDate = settleDateArg;
         this.market = marketArg;

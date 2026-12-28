@@ -23,7 +23,7 @@ Built (#40). A Java library, built with Maven, in one module:
 
 It is built on the other SolisCode libraries, each a project of its own: soliscode-common (`common-core`: argument checks, builders, mutable holders, object proxies; `common-collection`: sorted array lists, series keyed by date, typed maps, views) and, for its tests, soliscode-test (JUnit 6 contracts, breakable implementations, providers and assertions), with the shared build of soliscode-parent. Until #40 this project held those libraries as its modules `quant-core`, `quant-collection` and `quant-test` (the user's decision of 2026-11-05, #6; [architecture.md](architecture.md) section 1).
 
-It is a library: there is no application, server or command line. It is not released yet. [RELEASES.md](../../../RELEASES.md) has the version scheme.
+It is a library: there is no application, server or command line. It is an alpha (the user's decision, #89): its releases are `0.MINOR.N`, installed in the local Maven repository, any of them may change the public API, and none is 1.0 until the user decides the library is ready. [RELEASES.md](../../../RELEASES.md) has the version scheme.
 
 ## 3. Goals
 
@@ -76,7 +76,7 @@ The markets (the user's decision, 2026-11-16, #61, which lifts the USD-only rule
 ## 5. Constraints
 
 - Java 25 and Maven 3.9 or later (Built, #3; the enforcer refuses older).
-- Third-party dependencies come from Maven Central only. Nothing depends on a path outside this repository, or on another local project but the released SolisCode libraries: `com.soliscode` artifacts of soliscode-parent (with soliscode-build-tools), soliscode-common and soliscode-test, at a released version installed in `~/.m2`, never a snapshot (#40). A change this project needs in one of them is made there, in a task of that project, and released; then this project moves to the release.
+- Third-party dependencies come from Maven Central only. Nothing depends on a path outside this repository, or on another local project but the released SolisCode libraries: `com.soliscode` artifacts of soliscode-parent (with soliscode-build-tools), soliscode-common and soliscode-test, at a released version from Maven Central (since #89; installed in `~/.m2` until then), never a snapshot (#40). A change this project needs in one of them is made there, in a task of that project, and released; then this project moves to the release.
 - A module may depend only on what [architecture.md](architecture.md) section 2 allows.
 
 ## 6. Quality requirements
@@ -98,7 +98,7 @@ The rules every change keeps:
 - **Precision stated.** A calculation's tests state their tolerance and why. A comparison of doubles always has one.
 - **Solvers bounded.** Every iterative method has a bound on its iterations and a defined outcome when it does not converge.
 - **Values immutable.** Instruments, curves, quotes, schedules and results are immutable once built, and safe to share between threads. A type that is not says so in its Javadoc. The process-wide registries in `market.Symbols` ([architecture.md](architecture.md) section 1) are a known exception.
-- **Invalid input refused.** A public method refuses invalid arguments with an exception that names the argument, and does not return a wrong answer. `Objects.requireNonNull(x, "x")` names it. `Preconditions` does not yet: its messages say "value: -1 cannot be negative". Until it takes a name, give the check an explicit message.
+- **Invalid input refused.** A public method refuses invalid arguments with an exception that names the argument, and does not return a wrong answer. `Objects.requireNonNull(x, "x")` names it. So does `Preconditions` since common-core 1.0.0 (#89), whose checks take the name after the value: `Preconditions.notNegative(n, "n")` says "n must be 0 or more: -1".
 - **Analytics shown against an independent source.** A calculation gives the result its published convention defines, to a stated precision, and its tests show it against figures from an independent source.
 - **Collection contracts kept.** Every collection keeps the contract of the `java.util` interface it implements, shown by the contract tests of soliscode-test.
 - **Public API recorded.** Before the first release, 0.1.1, public API may be broken freely by a task or feature design that calls for the break (the user's decision, #23); after it, a break is the user's decision. Removing or narrowing a capability, a choice a caller had, is the user's decision before 0.1.1 too (the user's decision, 2026-11-09, #44). Either way each break is recorded in `RELEASES.md` ([java-conventions.md](../reference/java-conventions.md), "Public API").
@@ -121,7 +121,7 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 - A `double` compared with `==`, or with a tolerance chosen to make the test pass.
 - A convention implemented from memory, without its source.
 - A public mutable field, or a getter that returns a mutable internal array or collection.
-- A to-do list in a document: work is tracked as GitLab issues (`CLAUDE.md`, "Tasks").
+- A to-do list in a document: work is tracked as GitHub issues (`CLAUDE.md`, "Tasks").
 - Describing what is designed as if it were built.
 
 ## 9. Success criteria
@@ -130,7 +130,7 @@ Gates fail the build like a compile error; "the tests pass" is no substitute. `C
 |-----------|-------|
 | Every test passes | Yes (#2) |
 | Every gate in section 7 runs and passes in every module | Yes: the coverage checks and the enforcer (#3), Checkstyle and Javadoc (#4), ErrorProne and NullAway (#5), all soliscode-parent's since #40, with its licence gate |
-| A first release, `0.1.1`, installed from a tag | Not yet |
+| A first release, `0.1.1`, installed from a tag | Yes: 0.1.1 and 0.1.2, 2026-11-22 |
 | Goal 1: one entry point answers every measure, with a value or the typed not-applicable error, for each instrument in scope under each model; a zero-volatility tree matches discounting | Not yet: designed in F-001 (#34) and F-004 (#37) |
 | Goal 2: every benchmark meets its feature's target (no allocation on the primitive path or a curve lookup, F-003's fit cost, F-005's scaling), and the benchmark gate passes | Not yet: the gate is #31 (superseded by soliscode/soliscode-parent#21), the targets F-001 (#34), #33, F-003 (#36) and F-005 (#38). A curve lookup allocates nothing by test since #33 (`DiscreteCurveTest`); the `-prof gc` benchmark is still to come |
 | Goal 3: the FRN, the amortizing and sinking-fund bond, the swap and a worked example use only the engine's exported API, shown by a check that can fail, the example running as a test | Not yet: designed in F-002 (#35) |

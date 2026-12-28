@@ -27,7 +27,7 @@ public abstract sealed class InterestRate permits FixedRate, FloatingRate {
     /// @throws NullPointerException if the `basis` argument is null.
 
     protected InterestRate(final InterestRateBasis basisArg) {
-        Preconditions.notNull(basisArg);
+        Preconditions.notNull(basisArg, "basis");
         this.basis = basisArg;
     }
 

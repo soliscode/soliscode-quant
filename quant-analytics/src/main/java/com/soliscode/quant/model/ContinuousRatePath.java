@@ -34,7 +34,9 @@ public class ContinuousRatePath implements RatePath {
      * @throws NullPointerException if the {@code rates}, {@code baseDate}, or {@code basis} arguments are null.
      */
     public ContinuousRatePath(final Curve ratesArg, final LocalDate baseDateArg, final InterestRateBasis basisArg) {
-        Preconditions.notNull(ratesArg, baseDateArg, basisArg);
+        Preconditions.notNull(ratesArg, "rates");
+        Preconditions.notNull(baseDateArg, "baseDate");
+        Preconditions.notNull(basisArg, "basis");
         this.rates = ratesArg.asFunction();
         this.baseDate = baseDateArg;
         this.basis = basisArg;
@@ -50,7 +52,9 @@ public class ContinuousRatePath implements RatePath {
      */
     public ContinuousRatePath(final Function<Double, Double> ratesArg, final LocalDate baseDateArg,
             final InterestRateBasis basisArg) {
-        Preconditions.notNull(ratesArg, baseDateArg, basisArg);
+        Preconditions.notNull(ratesArg, "rates");
+        Preconditions.notNull(baseDateArg, "baseDate");
+        Preconditions.notNull(basisArg, "basis");
         this.rates = ratesArg;
         this.baseDate = baseDateArg;
         this.basis = basisArg;

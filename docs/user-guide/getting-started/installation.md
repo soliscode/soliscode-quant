@@ -11,20 +11,28 @@
 
 ## Install
 
-Before 1.0.0, no SolisCode release is deployed to a remote repository. You build each one from its tag and install it into your local Maven repository, `~/.m2/repository`. Do it in this order, since each build needs the ones before it:
+SolisCode Quant is an alpha, and no release of it is on Maven Central. You build it from its tag and install it into your local Maven repository, `~/.m2/repository`. The newest release, 0.1.2, is built on SolisCode releases that are not on Maven Central either, so you install those first, in this order, since each build needs the ones before it:
 
 1. the SolisCode parent 0.1.8;
 2. soliscode-test 0.1.3, then soliscode-common 0.1.3, whose tests use soliscode-test;
 3. the SolisCode parent 0.1.14;
 4. SolisCode Quant 0.1.2.
 
-Each step checks out a release's tag. If a tag is not on GitLab, check out the release's commit instead: each release's entry in its project's `RELEASES.md` names it (`a750e6c` for SolisCode Quant 0.1.2), as the parent's guide does for its own releases.
+From the next release, only the last step is left: `main` builds on the SolisCode parent 1.1.0, soliscode-common 1.0.0 and soliscode-test 1.0.0, which Maven downloads from Maven Central.
 
-soliscode-parent and soliscode-test are public. soliscode-common and soliscode-quant are private: you need to be a member of each, and to clone it over SSH with your GitLab key, as below.
+Each step checks out a release's tag, from a public repository on GitHub.
 
 ### 1. The SolisCode parent
 
-SolisCode Quant 0.1.2 builds on the SolisCode parent 0.1.14. The libraries of step 2 build on the parent 0.1.8, so you need both releases of the parent: install 0.1.8 now, and 0.1.14 after step 2. Install each as the parent's guide says, in [Installing a release on another machine](https://gitlab.com/soliscode/soliscode-parent/-/blob/v0.1.14/docs/guide/08-maintainers.md#installing-a-release-on-another-machine), from its tag, `v0.1.8` and `v0.1.14`.
+SolisCode Quant 0.1.2 builds on the SolisCode parent 0.1.14. The libraries of step 2 build on the parent 0.1.8, so you need both releases of the parent: install 0.1.8 now, and 0.1.14 after step 2. Each build tests the parent's own child projects first, and takes a few minutes.
+
+```sh
+git clone https://github.com/soliscode/soliscode-parent.git soliscode-parent
+cd soliscode-parent
+git checkout v0.1.8
+mvn -B -Drevision=0.1.8 clean install
+cd ..
+```
 
 ### 2. The SolisCode libraries it depends on
 
@@ -32,39 +40,42 @@ SolisCode Quant 0.1.2 uses these SolisCode libraries, its tests' included: the i
 
 | Order | Library | Version | Repository |
 |---|---|---|---|
-| 1 | `com.soliscode:soliscode-test` | 0.1.3 | `https://gitlab.com/soliscode/soliscode-test` (public) |
-| 2 | `com.soliscode:common-core` and `com.soliscode:common-collection` | 0.1.3 | `git@gitlab.com:soliscode/soliscode-common.git` (private; one build installs both, with their parent POM, `com.soliscode:soliscode-common`) |
+| 1 | `com.soliscode:soliscode-test` | 0.1.3 | `https://github.com/soliscode/soliscode-test` |
+| 2 | `com.soliscode:common-core` and `com.soliscode:common-collection` | 0.1.3 | `https://github.com/soliscode/soliscode-common` (one build installs both, with their parent POM, `com.soliscode:soliscode-common`) |
 
 ```sh
-git clone https://gitlab.com/soliscode/soliscode-test.git soliscode-test
+git clone https://github.com/soliscode/soliscode-test.git soliscode-test
 cd soliscode-test
 git checkout v0.1.3
 mvn -B -Drevision=0.1.3 install
 cd ..
 
-git clone git@gitlab.com:soliscode/soliscode-common.git soliscode-common
+git clone https://github.com/soliscode/soliscode-common.git soliscode-common
 cd soliscode-common
 git checkout v0.1.3
 mvn -B -Drevision=0.1.3 install
 cd ..
 ```
 
-Then install the parent 0.1.14, as step 1 says.
+Then install the parent 0.1.14:
 
-[Prerequisites](../../design/reference/build-and-test.md#prerequisites) in `build-and-test.md` lists every artifact the build needs, with its version.
+```sh
+cd soliscode-parent
+git checkout v0.1.14
+mvn -B -Drevision=0.1.14 clean install
+cd ..
+```
 
 ### 3. SolisCode Quant
 
 ```sh
-git clone git@gitlab.com:soliscode/soliscode-quant.git soliscode-quant
+git clone https://github.com/soliscode/soliscode-quant.git soliscode-quant
 cd soliscode-quant
 git checkout v0.1.2
 mvn -B -Drevision=0.1.2 install
 ```
 
 The POM at a tag says `0.1-SNAPSHOT`. `-Drevision=0.1.2` gives the build the release's own version, so that it installs `0.1.2`. The build runs every test and gate first, and takes a few minutes.
-
-The project is private: you need to be a member of it, and a GitLab key for SSH.
 
 ### 4. Add it to your POM
 
@@ -80,7 +91,7 @@ The project is private: you need to be a member of it, and a GitLab key for SSH.
 
 ### From source
 
-To build `main` rather than a release, see [Prerequisites](../../design/reference/build-and-test.md#prerequisites) and the commands after it in `build-and-test.md`. `main` builds on the same releases as 0.1.2.
+To build `main` rather than a release, see [Prerequisites](../../design/reference/build-and-test.md#prerequisites) and the commands after it in `build-and-test.md`. Maven downloads everything `main` builds on from Maven Central, so none of the steps above are needed, and `mvn -B install` installs it as `0.2-SNAPSHOT`.
 
 ## Verify the installation
 

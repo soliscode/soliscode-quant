@@ -33,7 +33,9 @@ public class ContinuousFactorPath implements FactorPath<Double> {
      * @throws NullPointerException if the {@code Factors}, {@code baseDate}. or {@code dayCount} arguments are null.
      */
     public ContinuousFactorPath(final Curve factorsArg, final LocalDate baseDateArg, final DayCount dayCountArg) {
-        Preconditions.notNull(factorsArg, baseDateArg, dayCountArg);
+        Preconditions.notNull(factorsArg, "factors");
+        Preconditions.notNull(baseDateArg, "baseDate");
+        Preconditions.notNull(dayCountArg, "dayCount");
         this.factors = factorsArg.asFunction();
         this.baseDate = baseDateArg;
         this.dayCount = dayCountArg;
@@ -49,7 +51,9 @@ public class ContinuousFactorPath implements FactorPath<Double> {
      */
     public ContinuousFactorPath(final Function<Double, Double> factorsArg, final LocalDate baseDateArg,
             final DayCount dayCountArg) {
-        Preconditions.notNull(factorsArg, baseDateArg, dayCountArg);
+        Preconditions.notNull(factorsArg, "factors");
+        Preconditions.notNull(baseDateArg, "baseDate");
+        Preconditions.notNull(dayCountArg, "dayCount");
         this.factors = factorsArg;
         this.baseDate = baseDateArg;
         this.dayCount = dayCountArg;

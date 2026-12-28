@@ -24,7 +24,7 @@ public class ConstantFactorPath<T> implements FactorPath<T> {
      * @param factorArg The constant value of the factor.
      */
     public ConstantFactorPath(final T factorArg) {
-        Preconditions.notNull(factorArg);
+        Preconditions.notNull(factorArg, "factor");
         this.factor = factorArg;
     }
 

@@ -22,6 +22,6 @@ A task that adds or changes behaviour worth its own design starts a feature fold
 
 The feature's design is reviewed before its code (the `soliscode:codex-review` skill, "Design"). Its task's issue links the folder, and the folder never holds a to-do list.
 
-**Labels.** Feature F-NNN has the GitLab label `quant::F-NNN`, a label of this project, not of the group (the user's decision, #23). Every task that designs or builds a feature carries its label. A new feature takes the next number, and its label is made in the project with the feature's name as its description (`glab label create -n quant::F-NNN -d "Feature NNN: <name>" -c '#6699cc'`, the colour of the five).
+**Labels.** Feature F-NNN has the GitHub label `quant::F-NNN`, this repository's own (the user's decision, #23). Every task that designs or builds a feature carries its label. A new feature takes the next number, and its label is made in the project with the feature's name as its description (`gh label create quant::F-NNN --description "Feature NNN: <name>" --color 6699cc`, the colour of the others).
 
 Each feature's requirements say which goals of constitution section 3 it serves and give its testable "strong means" criteria, and meet the requirements of constitution section 6.

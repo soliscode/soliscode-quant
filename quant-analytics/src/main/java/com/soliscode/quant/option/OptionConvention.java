@@ -120,7 +120,7 @@ public interface OptionConvention {
          * @throws NullPointerException if the {@code defaultStrategyArg} argument is null.
          */
         public final Builder setDefaultStrategy(final ExerciseStrategy defaultStrategyArg) {
-            Preconditions.notNull(defaultStrategyArg);
+            Preconditions.notNull(defaultStrategyArg, "defaultStrategy");
             this.defaultStrategy = defaultStrategyArg;
             return self();
         }

@@ -13,7 +13,7 @@ The figures are 31 CFR Part 356, Appendix B, Section II, Example A: an 8 3/4% Tr
 
 ## Step 1: Build the bond
 
-A bond is built in a [market](../glossary.md), whose conventions it takes: here the US Treasury market, whose [yield basis](../glossary.md) is Actual/Actual (ICMA), compounded semiannually, as [`USTreasuryBondMarket`](https://soliscode.gitlab.io/soliscode-quant/latest/com/soliscode/quant/market/us/USTreasuryBondMarket.html)'s Javadoc says, with its sources. Make a class with a `main` method, and build the bond:
+A bond is built in a [market](../glossary.md), whose conventions it takes: here the US Treasury market, whose [yield basis](../glossary.md) is Actual/Actual (ICMA), compounded semiannually, as [`USTreasuryBondMarket`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/market/us/USTreasuryBondMarket.html)'s Javadoc says, with its sources. Make a class with a `main` method, and build the bond:
 
 ```java
 import java.time.LocalDate;

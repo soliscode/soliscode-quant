@@ -2,36 +2,45 @@
 
 ## The version scheme
 
-- `main` is `0.1-SNAPSHOT`.
-- A release is `0.1.N`: one past the highest `v0.1.*` tag, starting at `0.1.1`. It is tagged `v0.1.N`.
-- A release is installed into the local Maven repository (`~/.m2`) as `com.soliscode:quant-analytics:0.1.N`, with its parent POM `com.soliscode:soliscode-quant:0.1.N`. Until T-0040 the modules `quant-core`, `quant-collection` and `quant-test` were to be released with it; they are now released by soliscode-common and soliscode-test.
-- Releases are installed locally: no Maven artifact is deployed to a remote repository, and tags are pushed only when the user asks. A release pushes `main` and publishes its Javadoc to GitLab Pages, from 0.1.2 (T-0080).
+- **Every release is an alpha** (the user's decision, #89). The library is not ready for an official 1.0 release: until it is, which is the user's decision, versions are `0.MINOR.N`, and any release may change the public API, each break recorded in its entry. That is what a user may expect of an alpha; within the project, a break is still the user's decision, as it has been since 0.1.1 (`CLAUDE.md`, "Tasks"). The version has no `-alpha` suffix, which the Javadoc's publishing does not take; each entry, the user guide and the GitHub release, marked a pre-release, say it.
+- `main` is `0.2-SNAPSHOT`, the series the next release is in (`0.1-SNAPSHOT` until T-0089). A task that begins a new series moves the POM's `revision`, on the user's word.
+- A release is `0.2.N`: one past the series' highest `v0.2.*` tag, starting at `0.2.0`. It is tagged `v0.2.N`.
+- A release is installed into the local Maven repository (`~/.m2`) as `com.soliscode:quant-analytics:<version>`, with its parent POM `com.soliscode:soliscode-quant:<version>`. No artifact is deployed to Maven Central, though what the library is built on is there since T-0089. Until T-0040 the modules `quant-core`, `quant-collection` and `quant-test` were to be released with it; they are now released by soliscode-common and soliscode-test.
+- A release pushes `main` and its tag to GitHub, and publishes its Javadoc to GitHub Pages (T-0089; 0.1.2's was on GitLab Pages, T-0080).
 - A release is made only when the user runs `/release`, never on a merge (the `release` skill).
 - Until 0.1.1, public API may be broken freely where a task or its feature design calls for it, and each break is recorded under `## Unreleased` (the user's decision, #23; [java-conventions.md](docs/design/reference/java-conventions.md), "Public API").
 
-Built (#3): the POM's version is `${revision}`, `0.1-SNAPSHOT` unless a release sets it, and the flatten plugin (soliscode-parent's since T-0040) installs each POM with the version resolved. `scripts/release/release.sh` makes and records a release; it needs a green full verify recorded by `scripts/verify.sh` for the tree it releases ([build-and-test.md](docs/design/reference/build-and-test.md), "Releases").
+Built (#3): the POM's version is `${revision}`, `0.2-SNAPSHOT` unless a release sets it, and the flatten plugin (soliscode-parent's since T-0040) installs each POM with the version resolved. `scripts/release/release.sh` makes and records a release; it needs a green full verify recorded by `scripts/verify.sh` for the tree it releases, and tags that agree with `origin`'s ([build-and-test.md](docs/design/reference/build-and-test.md), "Releases").
 
 ## Entry format
 
 Each release gets an entry, newest first, written by `release.sh`:
 
 ```markdown
-## 0.1.N — YYYY-MM-DD
+## <version> — YYYY-MM-DD
+
+An alpha release: before 1.0, any release may change the public API.
 
 Commit `<hash>`. Full verify: Tests run: <n>, Failures: 0, Errors: 0.
 
-Install coordinates: `com.soliscode:<module>:0.1.N`.
+Install coordinates: `com.soliscode:<module>:<version>`.
 
 ### Changes
 - **<What a user of the libraries sees, in one sentence> (T-####).** <Detail: the types and methods, the old and new behaviour.>
 ```
 
-As a task merges, it adds what a user of the libraries will see differently under `## Unreleased`, below. That covers new or changed public API, a changed calculation result, a removed or deprecated type, and a new dependency. At a release, the `release` skill writes the release's changes to a file, as bullets without a heading, starting from those under `## Unreleased`, and `release.sh --changes <file>` replaces `## Unreleased` with the release's entry made from that file.
+As a task merges, it adds what a user of the libraries will see differently under `## Unreleased`, below. That covers new or changed public API, a changed calculation result, a removed or deprecated type, and a new dependency. At a release, the `release` skill writes the release's changes to a file, as bullets without a heading, starting from those under `## Unreleased`, and `release.sh --changes <file>` puts the release's entry, made from that file, in place of the contents of `## Unreleased`, and leaves an empty `## Unreleased` above it.
 
 ## Unreleased
 
-- **`quant-analytics` is built on soliscode-parent 0.1.19 (T-0087).** It was built on 0.1.17 (T-0085, below). A user who installs it needs `com.soliscode:soliscode-parent:0.1.19` in `~/.m2`, with `soliscode-build-tools` and `soliscode-architecture` 0.1.19. 0.1.18 and 0.1.19 add gates (the enforcer's dependency-version and banned-artifact rules, NullAway's JSpecify mode, the shipped-licence check), each of which this project passes with no change to its code, and manage no new version of what it uses, so the library, its dependencies and its results are as they were. The published Javadoc site keeps the newest three versions, and its `latest/` sends the reader to the newest version's pages where it was a copy of them; older versions stay in the package registry (the parent's `scripts/publish-javadoc.sh`, `scripts/pages-site.sh` and `.gitlab-ci.yml` of 0.1.19).
-- **`quant-analytics` is built on soliscode-parent 0.1.17 (T-0085).** It was built on 0.1.14 (T-0079). A user who installs it needs `com.soliscode:soliscode-parent:0.1.17` in `~/.m2`, with `soliscode-build-tools` and `soliscode-architecture` 0.1.17. 0.1.15 to 0.1.17 change no gate and no managed version, so the library, its dependencies and its results are as they were. The published Javadoc is built by the parent's 0.1.17 `scripts/publish-javadoc.sh`, which no longer runs the tests to build it, and leaves out nothing it published before.
+- **The next release is `0.2.0`, an alpha, and the project is on GitHub (T-0089).** The code, the issues (with their numbers) and the tag `v0.1.2` are at https://github.com/soliscode/soliscode-quant, which is public; the POM's `<url>` and `<scm>` name it. The Javadoc is published to GitHub Pages, https://soliscode.github.io/soliscode-quant/latest/, readable by everyone, from the first release published there; the GitLab Pages site is no longer updated.
+  - **Everything the library is built on comes from Maven Central:** soliscode-parent 1.1.0 (was 0.1.19, T-0087), `common-core` and `common-collection` 1.0.0 (were 0.1.3) and, for the tests, soliscode-test 1.0.0 (was 0.1.3). A user who builds it no longer installs any of them. `quant-analytics` itself is still installed from its tag.
+  - **`common-core` and `common-collection` 1.0.0 reach your code too**, as compile-scope dependencies: their upgrading page says what changed since 0.1.3 (https://github.com/soliscode/soliscode-common/blob/v1.0.0/docs/user-guide/upgrading.md).
+  - **An exception for a null, negative or empty argument names it** (`basis must not be null`, `maxEvals must be 0 or more: -1`), where it gave a position or only the value (`[0]`, `value: -1 cannot be negative`). Its type is unchanged.
+  - **NaN is refused** with `IllegalArgumentException` as a call option's price (`setPrice`) and as either amount of `PartialExercisePortion.PROPORTIONAL.exerciseAmount`. It was let through.
+  - **`CashflowCursor.subList` gives the right cash flows for a period that ends on the first one's date:** none, where it could give cash flows outside the period; and none for an empty schedule, where it threw an `IndexOutOfBoundsException`. Each call returns a new list, equal for the same dates, where a repeated call returned the same object. The fixes are `common-collection` 1.0.0's.
+  - No bond's or engine's calculation changes its result.
+- **The build's gates check more (T-0085, T-0087).** On the way from soliscode-parent 0.1.14 to 1.1.0 (T-0089, above), 0.1.17 changed no gate, and 0.1.18 and 0.1.19 added the enforcer's dependency-version and banned-artifact rules, NullAway's JSpecify mode and the shipped-licence check. This project passed each with no change to its code, so the library and its results are as they were. The published Javadoc site keeps the newest three versions, and its `latest/` sends the reader to the newest version's pages.
 - **The pricing engine's primitive path, and one compiled calculation of the present value (T-0070; F-001 requirements R-36 to R-38, design section 14.1).** Nothing is removed, and no signature changes.
   - **New types in `com.soliscode.quant.pricing`:**
     - `Priceable` (an instrument's market and terms);

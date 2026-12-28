@@ -58,7 +58,7 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
     private BermudanOptionStyle(final List<LocalDate> exerciseDatesArg, final int noticeDays,
             final int noticeAfterTradeDays, final boolean noticeAfterTradeDaysGiven) {
         super(noticeDays, noticeAfterTradeDays, noticeAfterTradeDaysGiven);
-        Preconditions.notEmpty(exerciseDatesArg);
+        Preconditions.notEmpty(exerciseDatesArg, "exerciseDates");
         this.exerciseDates = exerciseDatesArg;
     }
 

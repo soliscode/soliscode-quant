@@ -61,7 +61,8 @@ public class AmericanOptionStyle extends AbstractOptionStyle {
     private AmericanOptionStyle(final LocalDate initialExerciseDateArg, final LocalDate expirationDateArg,
             final int noticeDays, final int noticeAfterTradeDays, final boolean noticeAfterTradeDaysGiven) {
         super(noticeDays, noticeAfterTradeDays, noticeAfterTradeDaysGiven);
-        Preconditions.notNull(initialExerciseDateArg, expirationDateArg);
+        Preconditions.notNull(initialExerciseDateArg, "initialExerciseDate");
+        Preconditions.notNull(expirationDateArg, "expirationDate");
         this.initialExerciseDate = initialExerciseDateArg;
         this.expirationDate = expirationDateArg;
     }

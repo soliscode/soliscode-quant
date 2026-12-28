@@ -58,7 +58,7 @@ public class EuropeanOptionStyle extends AbstractOptionStyle {
     private EuropeanOptionStyle(final LocalDate expirationDateArg, final int noticeDays,
             final int noticeAfterTradeDays, final boolean noticeAfterTradeDaysGiven) {
         super(noticeDays, noticeAfterTradeDays, noticeAfterTradeDaysGiven);
-        Preconditions.notNull(expirationDateArg);
+        Preconditions.notNull(expirationDateArg, "expirationDate");
         this.expirationDate = expirationDateArg;
     }
 

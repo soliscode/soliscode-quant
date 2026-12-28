@@ -30,7 +30,8 @@ public class EmbeddedOptionEval implements Comparable<EmbeddedOptionEval> {
      * @param optionArg  the option being evaluated.
      */
     public EmbeddedOptionEval(final LocalDate dateArg, final EmbeddedOption optionArg) {
-        Preconditions.notNull(dateArg, optionArg);
+        Preconditions.notNull(dateArg, "date");
+        Preconditions.notNull(optionArg, "option");
         this.date = dateArg;
         this.option = optionArg;
     }

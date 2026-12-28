@@ -17,9 +17,8 @@ import com.soliscode.common.collection.list.MappedListCursor;
  * in the location of the most recently returned sub-range. Walking the entire list by sub-ranges will be performed
  * in linear time.
  * <p>
- * It rests on soliscode-common's {@code MappedListCursor}, whose {@code findIndex} always scans from index 0
- * (soliscode/soliscode-common#12), so the search does not start where the last sub-range ended. The OAS walk no
- * longer uses it (F-007, #24); the library does not use it today.
+ * It rests on soliscode-common's {@code MappedListCursor}. The OAS walk no longer uses it (F-007, #24); the library
+ * does not use it today.
  *
  * @author evanbergstrom
  * @since 1.0.0
@@ -60,9 +59,8 @@ public final class CashflowCursor {
      * begin the search using the previous value as the starting point, so it will work best when called successively
      * on adjacent ranges.
      *
-     * If it is called on the same values consecutively it will return the same sublist without performing
-     * the search. In this case the cost of the function will be two date comparisons, to establish that
-     * it is the same range.
+     * Each call returns a new view of the schedule. If it is called on the same values consecutively the sublists are
+     * equal, and the cost is at most two date comparisons for each end, to establish that it is the same range.
      *
      * @param fromDate The minimum date for the first cashflow (inclusive).
      * @param toDate The maximum date for the last cashflow (exclusive).

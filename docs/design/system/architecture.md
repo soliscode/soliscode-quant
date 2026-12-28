@@ -16,12 +16,12 @@ Built (#40). The graph as the POMs declare it today:
 
 ```mermaid
 graph LR
-  parent[soliscode-parent 0.1.19]
+  parent[soliscode-parent 1.1.0]
   root[soliscode-quant]
   ana[quant-analytics]
-  core[common-core 0.1.3]
-  coll[common-collection 0.1.3]
-  test[soliscode-test 0.1.3]
+  core[common-core 1.0.0]
+  coll[common-collection 1.0.0]
+  test[soliscode-test 1.0.0]
   parent -. parent POM .-> root
   root -. parent POM .-> ana
   coll --> core
@@ -33,12 +33,12 @@ graph LR
 | Module or library | Where | Depends on (compile) | Test scope | Outside libraries |
 |-------------------|-------|----------------------|------------|-------------------|
 | `quant-analytics` | this project | `common-core`, `common-collection` | soliscode-test, JUnit, AssertJ | Hipparchus (`hipparchus-core`; Apache Commons Math 3, Commons Lang and StreamEx until #30), JSpecify |
-| `common-core` | soliscode-common, released in `~/.m2` | nothing in the SolisCode libraries | | JSpecify (Apache Commons Lang until its 0.1.3) |
-| `common-collection` | soliscode-common, released in `~/.m2` | `common-core` | | JSpecify |
-| `soliscode-test` | soliscode-test, released in `~/.m2` | nothing in the SolisCode libraries | | JUnit 6 at compile scope (it is a test library), JSpecify |
+| `common-core` | soliscode-common, on Maven Central | nothing in the SolisCode libraries | | JSpecify (Apache Commons Lang until its 0.1.3) |
+| `common-collection` | soliscode-common, on Maven Central | `common-core` | | JSpecify |
+| `soliscode-test` | soliscode-test, on Maven Central | `soliscode-performance-api` (soliscode-parent's) | | JUnit 6 and HdrHistogram at compile scope (it is a test library), JSpecify |
 
 The rules:
-- `quant-analytics` depends on the SolisCode libraries only at their released versions in `~/.m2`, never on a snapshot or a path outside this repository (constitution section 5). The versions are root-POM properties ([dependency-management.md](../reference/dependency-management.md)).
+- `quant-analytics` depends on the SolisCode libraries only at their released versions, from Maven Central (since #89), never on a snapshot or a path outside this repository (constitution section 5). The versions are root-POM properties ([dependency-management.md](../reference/dependency-management.md)).
 - A main source set never depends on soliscode-test; only test scope may.
 - `quant-analytics` is the only module that may hold financial logic. A change it needs in soliscode-common, soliscode-test or soliscode-parent is made in that project (a task there, a release), and then this project moves to the release.
 
@@ -48,7 +48,7 @@ Built (#30): **Hipparchus** replaced Apache Commons Math 3 in `quant-analytics`,
 
 Designed, the changes to come:
 - **`quant-benchmarks`**, a module of JMH benchmarks that depends on `quant-analytics` and is never deployed or released (#31; [build-and-test.md](../reference/build-and-test.md), "Benchmarks").
-- **`module-info.java`** in `quant-analytics`, exporting only its API (the user's decision, #23). Its exports are specified by the feature designs F-001 to F-005 (#34–#38): F-001 sets the first list of exported packages, without `calc`, `math` or `math.algebra` (the engine's internals are package-private in `pricing`, the user's decision on #71), enforced by a test until `module-info.java` can be written: common-core, common-collection and Hipparchus have no module names yet (the user's decisions D-1, D-5 and D-7, #34; [F-001 design](../features/001-pricing-engine/design.md) section 13). The others narrow it. Until then, it is on the class path, or on the module path as the automatic module `com.soliscode.quant` (since #75), with every package exported and open to its users.
+- **`module-info.java`** in `quant-analytics`, exporting only its API (the user's decision, #23). Its exports are specified by the feature designs F-001 to F-005 (#34–#38): F-001 sets the first list of exported packages, without `calc`, `math` or `math.algebra` (the engine's internals are package-private in `pricing`, the user's decision on #71), enforced by a test until `module-info.java` can be written: Hipparchus has no module name yet, and nor had common-core and common-collection, which are explicit modules since their 1.0.0 (#89) (the user's decisions D-1, D-5 and D-7, #34; [F-001 design](../features/001-pricing-engine/design.md) section 13). The others narrow it. Until then, it is on the class path, or on the module path as the automatic module `com.soliscode.quant` (since #75), with every package exported and open to its users.
 
 Built (#75): the exported list. The jar declares the `Automatic-Module-Name` `com.soliscode.quant`, and `ExportedApiTest` holds the exported packages (every package but `calc`, `math` and `math.algebra`) and those not exported. It fails when a package is in neither list, and when a public or protected signature in an exported package names a Hipparchus type or a type of a package that is not exported ([F-001 design](../features/001-pricing-engine/design.md) section 23). `module-info.java` is still Designed.
 
@@ -191,7 +191,7 @@ The details:
   - `java-conventions.md`'s list of exceptions (`calc.CurveBootstrapException`);
   - `build-and-test.md`'s list of F-006's tests (`market.OptionConventionLookupTest` and `option.style.OptionStyleNoticeAfterTradeTest`).
 - **The check:**
-  - `noPackageCycles` reports no cycle, on parent 0.1.13 (#76), 0.1.14 (#79), 0.1.17 (#85) and 0.1.19 (#87);
+  - `noPackageCycles` reports no cycle, on parent 0.1.13 (#76), 0.1.14 (#79), 0.1.17 (#85), 0.1.19 (#87) and 1.1.0 (#89);
   - `jdeps -verbose:class` on `target/classes`, with the cycle script, finds no strongly connected set of two packages or more.
 
   A simulation of these moves on the jdeps class graph of `c645155` finds no such set, and gives the layers above.

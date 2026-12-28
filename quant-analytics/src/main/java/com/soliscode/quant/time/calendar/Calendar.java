@@ -167,7 +167,7 @@ public interface Calendar {
      * @return The date that is the requested number of days after the start date.
      */
     default LocalDate plusBusinessDays(final LocalDate date, final long days) {
-        Preconditions.notNull(date);
+        Preconditions.notNull(date, "date");
         LocalDate result = date;
         long remaining = days;
         while (remaining > 0) {
@@ -187,7 +187,7 @@ public interface Calendar {
      * @return The date that is the requested number of days before the start date.
      */
     default LocalDate minusBusinessDays(final LocalDate date, final long days) {
-        Preconditions.notNull(date);
+        Preconditions.notNull(date, "date");
         LocalDate result = date;
         long remaining = days;
         while (remaining > 0) {

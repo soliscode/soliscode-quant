@@ -47,9 +47,10 @@ public abstract class AbstractLattice<F, N extends LatticeNode<F, N>> implements
      * @throws IllegalArgumentException if the levelDates list is empty, or its dates are not strictly increasing.
      */
     protected AbstractLattice(final List<LocalDate> levelDatesArg, final DayCount dayCountArg) {
-        Preconditions.notNull(levelDatesArg, dayCountArg);
+        Preconditions.notNull(levelDatesArg, "levelDates");
+        Preconditions.notNull(dayCountArg, "dayCount");
         final List<LocalDate> dates = List.copyOf(levelDatesArg);
-        Preconditions.notEmpty(dates);
+        Preconditions.notEmpty(dates, "levelDates");
         for (int i = 1; i < dates.size(); i++) {
             if (!dates.get(i).isAfter(dates.get(i - 1))) {
                 throw new IllegalArgumentException("levelDates: the dates must be strictly increasing, but "

@@ -4,29 +4,29 @@
 
 1. Check which version you use: the `<version>` of `com.soliscode:quant-analytics` in your POM, or `mvn -B dependency:tree -Dincludes=com.soliscode`.
 2. Check that the version is installed: `ls ~/.m2/repository/com/soliscode/quant-analytics/`.
-3. Search the [existing issues](https://gitlab.com/soliscode/soliscode-quant/-/issues?state=all).
+3. Search the [existing issues](https://github.com/soliscode/soliscode-quant/issues?q=is%3Aissue).
 
 ## Installation
 
 ### Maven cannot find `com.soliscode:quant-analytics:0.1.2`
 
-**Cause:** before 1.0.0, no SolisCode release is in a remote repository, so Maven finds it only in your local repository, where you install it yourself.
+**Cause:** no release of SolisCode Quant is in a remote repository before 1.0.0, so Maven finds it only in your local repository, where you install it yourself.
 **Fix:** install it as [Installation](getting-started/installation.md) says, and use the version you installed.
 
 ### Maven cannot find `com.soliscode:soliscode-parent`
 
-**Cause:** the build of SolisCode Quant needs the SolisCode parent it names, installed first, and the SolisCode libraries it uses need the parent they name, 0.1.8.
+**Cause:** the build of SolisCode Quant 0.1.2 needs the SolisCode parent it names, installed first, and the SolisCode libraries it uses need the parent they name, 0.1.8. Neither is on Maven Central. (`main` names the parent 1.1.0, which is: if Maven cannot find that one, it is offline, or your Maven settings send downloads to a mirror without Central's artifacts.)
 **Fix:** install the parent at 0.1.8 and at 0.1.14 as step 1 of [Installation](getting-started/installation.md#1-the-soliscode-parent) says, then build again.
 
 ### Maven cannot find `com.soliscode:common-core`, `common-collection` or `soliscode-test`
 
-**Cause:** these are SolisCode libraries too, built from their own repositories, and the install of SolisCode Quant runs tests that use soliscode-test.
+**Cause:** SolisCode Quant 0.1.2 uses these SolisCode libraries at 0.1.3, which is not on Maven Central, and its install runs tests that use soliscode-test.
 **Fix:** install each at the version step 2 of [Installation](getting-started/installation.md#2-the-soliscode-libraries-it-depends-on) shows.
 
 ### The build fails while you install it
 
 **Cause:** the install runs every test and gate. On a JDK older than 25, or Maven older than 3.9, the build stops at once.
-**Fix:** check `java -version` and `mvn -version`. For any other failure, the [parent's troubleshooting page](https://gitlab.com/soliscode/soliscode-parent/-/blob/v0.1.14/docs/guide/06-troubleshooting.md) explains each gate's message.
+**Fix:** check `java -version` and `mvn -version`. For any other failure, the [parent's troubleshooting page](https://github.com/soliscode/soliscode-parent/blob/v0.1.14/docs/guide/06-troubleshooting.md) explains each gate's message.
 
 ## Runtime
 
@@ -67,7 +67,7 @@ A price from a yield, and a yield from a price, need no market data. A scenario 
 
 ## Still stuck?
 
-[Open an issue](https://gitlab.com/soliscode/soliscode-quant/-/issues/new). Include the version you use, your Java version and operating system, the code that fails, and the whole error output.
+[Open an issue](https://github.com/soliscode/soliscode-quant/issues/new). Include the version you use, your Java version and operating system, the code that fails, and the whole error output.
 
 ## See also
 

@@ -57,7 +57,7 @@ public abstract class EmbeddedOption {
      * @throws NullPointerException if the {@code exerciseStyleArg} argument is null.
      */
     public EmbeddedOption(final OptionStyle exerciseStyleArg, final boolean isDefeasedArg) {
-        Preconditions.notNull(exerciseStyleArg);
+        Preconditions.notNull(exerciseStyleArg, "exerciseStyle");
         this.exerciseStyle = exerciseStyleArg;
         this.isDefeased = isDefeasedArg;
     }

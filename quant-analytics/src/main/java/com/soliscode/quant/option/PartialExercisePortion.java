@@ -36,7 +36,8 @@ public enum PartialExercisePortion {
     PROPORTIONAL {
         @Override
         public double exerciseAmount(final double partialNotionalAmount, final double remainingNotionalAmount) {
-            Preconditions.lessThanOrEqual(partialNotionalAmount, remainingNotionalAmount);
+            Preconditions.lessThanOrEqual(partialNotionalAmount, "partialNotionalAmount",
+                    remainingNotionalAmount, "remainingNotionalAmount");
             return partialNotionalAmount;
         }
     },
@@ -58,6 +59,8 @@ public enum PartialExercisePortion {
      * @param partialNotionalAmount   The notional amount the option redeems.
      * @param remainingNotionalAmount The notional amount outstanding before the option is exercised.
      * @return The notional amount redeemed under this assumption.
+     * @throws IllegalArgumentException if this is {@code PROPORTIONAL} and {@code partialNotionalAmount} is more than
+     *     {@code remainingNotionalAmount}, or either is NaN.
      */
     public abstract double exerciseAmount(double partialNotionalAmount, double remainingNotionalAmount);
 }

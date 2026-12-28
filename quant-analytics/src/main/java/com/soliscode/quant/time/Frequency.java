@@ -48,7 +48,8 @@ public enum Frequency {
 
     Frequency(final String nameArg, final Period periodArg, final double timesPerYearArg,
         final double yearFractionArg) {
-        Preconditions.notNull(nameArg, periodArg);
+        Preconditions.notNull(nameArg, "name");
+        Preconditions.notNull(periodArg, "period");
         this.name = nameArg;
         this.period = periodArg;
         this.timesPerYear = timesPerYearArg;

@@ -39,7 +39,9 @@ public class DiscreteRatePath implements RatePath {
      */
     public DiscreteRatePath(final DoubleDateSeries rateSeriesArg, final LocalDate baseDateArg,
                             final InterestRateBasis basisArg) {
-        Preconditions.notNull(rateSeriesArg, baseDateArg, basisArg);
+        Preconditions.notNull(rateSeriesArg, "rateSeries");
+        Preconditions.notNull(baseDateArg, "baseDate");
+        Preconditions.notNull(basisArg, "basis");
         this.rateSeries = rateSeriesArg;
         this.basis = basisArg;
         this.baseDate = baseDateArg;

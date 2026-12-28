@@ -12,7 +12,7 @@ The user's decisions (#24, 2026-11-11):
 - **D-1.** #24 keeps the lattice: its walk, its calibration, its root on the settlement date and its tests. The generic option path of `Bond` is #52, the z-spread methods #53, and the refusals when no cash flows remain #54.
 - **D-2.** The design is this feature, F-007.
 - **D-3.** A lattice that a caller gives the OAS calculations (as an argument, or held in the scenario) is refused if it does not start on the settlement date, or ends before the last cash flow. Today such a lattice gives a wrong value without saying so.
-- **D-4.** The OAS walk does not use soliscode-common's `MappedListCursor`, whose `findIndex` always scans from index 0 (soliscode/soliscode-common#12). `CashflowCursor` stays in the library.
+- **D-4.** The OAS walk does not use soliscode-common's `MappedListCursor`, whose `findIndex` always scanned from index 0 (soliscode/soliscode-common#12; fixed in the common-collection 1.0.0 this project uses since #89). `CashflowCursor` stays in the library.
 - **D-5.** No source read for this task prints an OAS for a tree example, so the callable bond's test checks the published price, and OAS figures worked by hand on the same tree. The acceptance criterion "a callable bond's OAS and price against a published worked example" is met with a published price, and an OAS worked by hand.
 
 The user's decisions (#59, 2026-11-15):

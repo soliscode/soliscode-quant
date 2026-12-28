@@ -46,7 +46,7 @@ public class YieldTermStructure extends AbstractTermStructure<YieldTerm> {
     protected YieldTermStructure(final LocalDate baseDate, final DateSeries<YieldTerm> terms,
             final InterestRateBasis basisArg) {
         super(baseDate, terms);
-        Preconditions.notNull(basisArg);
+        Preconditions.notNull(basisArg, "basis");
         this.basis = basisArg;
     }
 

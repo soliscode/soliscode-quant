@@ -4,7 +4,7 @@ For the full list of changes in each release, see [RELEASES.md](../../RELEASES.m
 
 ## Moving to a new release
 
-1. Install the new release, and the SolisCode parent it builds on, as [Installation](getting-started/installation.md) says.
+1. Install the new release as [Installation](getting-started/installation.md) says.
 2. Change the `<version>` of `com.soliscode:quant-analytics` in your POM.
 3. Read the section below for each release between yours and the new one, and make the changes it lists.
 4. Build, and fix each use of a deprecated class or member that the compiler reports.
@@ -13,7 +13,7 @@ For the full list of changes in each release, see [RELEASES.md](../../RELEASES.m
 
 **Summary:** the next release adds the pricing engine (`PricingEngine.analyze`), makes a bond a facade over it, and gives every market a currency. Code that calls a bond's `priceFromQuote`, `yieldFromQuote`, `zSpreadFromQuote`, `oasFromQuote` or `presentValueFromQuote` builds unchanged. Code that calls the bond's other calculation methods or the analysis types, sets a bond's option convention, catches a calculation's exceptions, implements `Market`, `BondMarket`, `Instrument` or `Compounding` itself, builds a custom market, calls `calc`, `math` or `math.algebra` (`BondCalculations`' default solver configurations among them) or `ZeroRateCurve.discountFactor` with a `DerivativeStructure`, or names the jar's module on the module path, needs the changes below. These are on `main`, under `## Unreleased` in [RELEASES.md](../../RELEASES.md).
 
-The next release builds on the SolisCode parent 0.1.19, where 0.1.2 builds on 0.1.14: install the parent 0.1.19 from its tag, `v0.1.19`, as step 1 of [Installation](getting-started/installation.md#1-the-soliscode-parent) says for 0.1.14.
+The next release is `0.2.0`, an alpha like every release before 1.0. It builds on the SolisCode parent 1.1.0, and brings soliscode-common 1.0.0 where 0.1.2 brought 0.1.3. Maven downloads both from Maven Central, so you no longer install them yourself. If your own code calls soliscode-common, read [its upgrading page](https://github.com/soliscode/soliscode-common/blob/v1.0.0/docs/user-guide/upgrading.md): its 1.0.0 removes the forms of `Preconditions` that take no argument name, among other changes.
 
 ### Breaking changes
 
@@ -133,8 +133,14 @@ Each argument of a `calc` method has its place in the engine. The cash flows, th
 
 That overload discounted each payment to its paid date, `Cashflow::getDate`, so the instrument says so; left unset, it takes the market's discount date, which is the scheduled date for the US markets. That overload also used the yield basis in the final period, where the engine uses the basis's final-period basis if it has one: pass `basis.withoutFinalPeriodBasis()` to keep the old result. Where `calc` took a discount-to function, `CashflowInstrument.Builder.setDiscountTo` takes it; a zero-coupon bond's time measure is `setTimeMeasure(TimeMeasure.DiscountBond…)`. A bond already has its terms: call its facade, or `analyze` with the bond in place of the instrument.
 
+### Refused arguments
+
+- The exception for a null, negative or empty argument names it: `basis must not be null`, `maxEvals must be 0 or more: -1`. Code that matches a message needs the new one; the exceptions' types are as they were.
+- A call option's price, and the amounts given to `PartialExercisePortion.PROPORTIONAL`, are refused with `IllegalArgumentException` when they are NaN, which was let through.
+
 ### Changed results
 
+- `CashflowCursor.subList` gives no cash flow for a period that ends on the first one's date, or for an empty schedule. It could give cash flows outside the period, or throw.
 - A bond with no option whose exercise depends on rates, quoted by price, yield or benchmark spread, has its z-spread as its OAS, where it had a lattice OAS ([F-001](../design/features/001-pricing-engine/requirements.md), D-8). A lattice OAS for any bond is `analyze` under a context with `LatticeModel.bdt(LatticeModel.Scope.ALL)`.
 - Durations and convexities are normalized, as above.
 - A yield or z-spread solved from a price can move within the solver's accuracy.
@@ -143,11 +149,11 @@ RELEASES.md gives each.
 
 ## Upgrading to 0.1.2 from 0.1.1
 
-**Summary:** 0.1.2 publishes the Javadoc to GitLab Pages ([API reference](reference/api.md)). It changes no API and no result: nothing to do.
+**Summary:** 0.1.2 published its Javadoc, to GitLab Pages, which is no longer updated ([API reference](reference/api.md)). It changes no API and no result: nothing to do.
 
 ## Version support
 
-Before 1.0.0, versions are `0.1.N`, and any release may change the public API. Only the newest release gets fixes: a fault is fixed in the next release, not in an older one.
+SolisCode Quant is an alpha. Before 1.0.0, versions are `0.2.N` (`0.1.N` until 0.1.2), and any release may change the public API. Only the newest release gets fixes: a fault is fixed in the next release, not in an older one.
 
 ## See also
 

@@ -190,7 +190,7 @@ public final class DiscreteCurve implements Curve {
          * @throws NullPointerException if the {@code newInterpolation} argument is null.
          */
         public final Builder setInterpolation(final InterpolationMethod newInterpolation) {
-            Preconditions.notNull(newInterpolation);
+            Preconditions.notNull(newInterpolation, "newInterpolation");
             this.interpolation = newInterpolation;
             return this;
         }
@@ -203,7 +203,7 @@ public final class DiscreteCurve implements Curve {
          * @throws NullPointerException if the {@code extrapolation} argument is null.
          */
         public final Builder setExtrapolation(final ExtrapolationMethod extrapolation) {
-            Preconditions.notNull(extrapolation);
+            Preconditions.notNull(extrapolation, "extrapolation");
             this.lowerExtrapolation = extrapolation;
             this.higherExtrapolation = extrapolation;
             return this;
