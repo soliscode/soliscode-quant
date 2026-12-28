@@ -1,11 +1,11 @@
 # Features
 
-The code imported on 2026-11-03 is described by the system documents ([constitution](../system/constitution.md), [architecture](../system/architecture.md)), not by features. The design review of 2026-11-03 named five features (#23); each is designed in its task, which writes its folder. A sixth, F-006, came from #29, which built an earlier version of it; #43 redesigned and built it. F-001's folder is written (#34), and F-001 is Partly built: the solver contract (#69), and the compiled cash flows and the primitive path (#70); F-002 to F-005 have no folder yet; F-006's is written, and F-006 is Built (#43). A seventh, F-007, came from #24, which designed and built it. An eighth, F-008, comes from #62.
+The code imported on 2026-11-03 is described by the system documents ([constitution](../system/constitution.md), [architecture](../system/architecture.md)), not by features. The design review of 2026-11-03 named five features (#23); each is designed in its task, which writes its folder. A sixth, F-006, came from #29, which built an earlier version of it; #43 redesigned and built it. F-001's folder is written (#34), and F-001 is Partly built: the solver contract (#69), and the compiled cash flows and the primitive path (#70); F-002's folder is written (#35), and F-002 is Designed; F-003 to F-005 have no folder yet; F-006's is written, and F-006 is Built (#43). A seventh, F-007, came from #24, which designed and built it. An eighth, F-008, comes from #62.
 
 | Feature | Folder | Label | Task | Goals (constitution section 3) |
 |---------|--------|-------|------|------|
 | F-001, the pricing engine | [`001-pricing-engine/`](001-pricing-engine/) | `quant::F-001` | #34 | 1, 2, 3, 4 |
-| F-002, instruments built from parts | `002-instrument-composition/` | `quant::F-002` | #35 | 3, 4 |
+| F-002, instruments built from parts | [`002-instrument-composition/`](002-instrument-composition/) | `quant::F-002` | #35 | 3, 4 |
 | F-003, curves and the zero-OAS fit | `003-curves-and-zero-oas-fit/` | `quant::F-003` | #36 | 1, 2, 5 |
 | F-004, option models | `004-option-models/` | `quant::F-004` | #37 | 1, 2 |
 | F-005, portfolio analytics | `005-portfolio/` | `quant::F-005` | #38 | 4 |

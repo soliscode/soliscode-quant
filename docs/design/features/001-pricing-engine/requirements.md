@@ -209,7 +209,7 @@ The task's own scope (#34) moves the option convention off the instrument and in
   - under `DiscountingModel`, the z-spread analysis's (F-006 design section 6), with `MAXIMUM_LIFE` the years to the redemption date it reaches (F-007 R-23);
   - under `LatticeModel`, the lattice's (F-007 R-18).
 
-- **R-24a. Floating cash flows and the curve shifts.** A curve shift moves the discount curve, not the scenario's projection of a floating coupon (`FloatingRateBond`'s index `RatePath`). So, for terms whose cash flows depend on the scenario (R-03), `EFFECTIVE_DURATION`, `EFFECTIVE_CONVEXITY`, `EFFECTIVE_DV01` and `KEY_RATE_DV01` are `NOT_APPLICABLE` until F-002 projects floating coupons from the curve that is shifted, and says how. A value that treated the coupons as fixed would be wrong.
+- **R-24a. Floating cash flows and the curve shifts.** A curve shift moves the discount curve, not the scenario's projection of a floating coupon (`FloatingRateBond`'s index `RatePath`). So, for terms whose cash flows depend on the scenario (R-03), `EFFECTIVE_DURATION`, `EFFECTIVE_CONVEXITY`, `EFFECTIVE_DV01` and `KEY_RATE_DV01` are `NOT_APPLICABLE` until F-002 projects floating coupons from the curve that is shifted, and says how. A value that treated the coupons as fixed would be wrong. Designed (F-002, #35): F-002's R-53 and design section 8.1 say how. The factors the cash flows read are shifted with the curve where they can be, known fixings do not move, and the measures are then given; they stay `NOT_APPLICABLE` for a rate path that cannot be shifted.
 
 ### Risk policy, bumps and solvers
 
@@ -260,7 +260,7 @@ The task's own scope (#34) moves the option convention off the instrument and in
   - Under `DiscountingModel`, an instrument with an option whose exercise depends on rates gets the measures that apply its options by the convention (the price, the yield and the yield-based risk, the yield to worst, the z-spread and its durations, and the lives).
   - It gets R-31's `NOT_APPLICABLE` for the OAS and the measures that hold it: the OAS durations, the effective measures, key-rate DV01 and vega. Those it gets under a lattice model.
 - **R-30. The result.** `Analysis` is immutable. It holds:
-  - the instrument's currency (D-6; a bond's is its market's until F-002 puts a currency on its cash flows);
+  - the instrument's currency (D-6; a bond's is its market's until F-002 puts a currency on its leg and its cash flows, Designed there);
   - the trade and settlement dates;
   - the model's name;
   - the discount curve and the volatility the analysis used, each where it used one;
