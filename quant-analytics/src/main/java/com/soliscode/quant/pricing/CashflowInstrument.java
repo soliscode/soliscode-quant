@@ -22,7 +22,8 @@ import com.soliscode.quant.rate.InterestRateBasis;
 /// A raw cash-flow schedule as a [Priceable] (F-001 requirements R-04, design section 19.3), so that cash flows with
 /// no bond are priced by the engine as `calc`'s public methods price them: a schedule, a bond market, a yield basis
 /// and a price convention, with optional embedded options, a function giving the date each cash flow is discounted
-/// to, and a [TimeMeasure]. Its terms take the market's convention and its default option convention, which the
+/// to, a [TimeMeasure], and a [YieldView] and scale of the exercise prices where it is quoted otherwise than in money.
+/// Its terms take the market's convention and its default option convention, which the
 /// context's convention overrides as it does a bond's.
 ///
 /// It is immutable; build one with [#builder].
@@ -43,7 +44,11 @@ public final class CashflowInstrument implements Priceable {
         if (discountTo != null) {
             termsBuilder.setDiscountTo(discountTo);
         }
-        this.terms = termsBuilder.build();
+        final YieldView yieldView = builder.yieldView;
+        if (yieldView != null) {
+            termsBuilder.setYieldView(yieldView);
+        }
+        this.terms = termsBuilder.setExerciseScale(builder.exerciseScale).build();
     }
 
     /// Returns a builder of an instrument.
@@ -85,6 +90,8 @@ public final class CashflowInstrument implements Priceable {
         private List<EmbeddedOption> options = List.of();
         private @Nullable Function<Cashflow, LocalDate> discountTo;
         private TimeMeasure timeMeasure = TimeMeasure.couponPeriods(List.of());
+        private @Nullable YieldView yieldView;
+        private PricingTerms.DateAmount exerciseScale = (date, scenario) -> 1.0;
 
         private Builder(final CashflowSchedule cashflowsArg, final BondMarket marketArg,
                 final InterestRateBasis yieldBasisArg, final PriceConvention priceConventionArg) {
@@ -124,6 +131,30 @@ public final class CashflowInstrument implements Priceable {
         /// @throws NullPointerException if `timeMeasureArg` is `null`.
         public Builder setTimeMeasure(final TimeMeasure timeMeasureArg) {
             this.timeMeasure = Objects.requireNonNull(timeMeasureArg, "timeMeasure");
+            return this;
+        }
+
+        /// Sets how the instrument is quoted, where its price and yield are not of its money cash flows (F-002
+        /// requirements R-30); by default none, so that a price is for the cash flows themselves.
+        ///
+        /// @param yieldViewArg the view.
+        /// @return this builder.
+        /// @throws NullPointerException if `yieldViewArg` is `null`.
+        public Builder setYieldView(final YieldView yieldViewArg) {
+            this.yieldView = Objects.requireNonNull(yieldViewArg, "yieldView");
+            return this;
+        }
+
+        /// Sets what an option's exercise price is multiplied by, at an exercise date, to be money (F-002 design
+        /// section 5); by default 1. An indexed bond's is its index ratio. It is read at each exercise date in a
+        /// walk, where it must be positive and finite; the interest due at an exercise is money already, and is not
+        /// scaled. A yield view's own walk reads the view's scale instead ([YieldFlows#exerciseScale()]).
+        ///
+        /// @param exerciseScaleArg the scale.
+        /// @return this builder.
+        /// @throws NullPointerException if `exerciseScaleArg` is `null`.
+        public Builder setExerciseScale(final PricingTerms.DateAmount exerciseScaleArg) {
+            this.exerciseScale = Objects.requireNonNull(exerciseScaleArg, "exerciseScale");
             return this;
         }
 

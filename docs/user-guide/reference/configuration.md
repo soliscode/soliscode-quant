@@ -24,6 +24,8 @@ Build a market of your own with [`BondMarket.Builder`](https://soliscode.github.
 | `setDefaultCalendar` | `Calendar` | `Calendars.NONE` | The holiday calendar settlement is counted on |
 | `setDefaultPaymentCalendar` | `Calendar` | the default calendar | The calendar payments are made on |
 | `setDefaultSettlementDateOffset` | `int` | `0` | The business days from trade to settlement |
+| `setSettlementChange` | `LocalDate`, `int` | none | A new number of business days, for trades from a date. Setting `setDefaultSettlementDateOffset` drops a change copied from another market. Not in 0.1.2 |
+| `setSettlementRounding` | `SettlementRounding` | none | How the market rounds the price, the accrued interest and the settlement amount. No calculation reads it. Not in 0.1.2 |
 | `setDefaultYieldBasis` | `InterestRateBasis` | the coupon basis, else `InterestRateBases.DEFAULT` | The basis a yield is quoted on |
 | `setDefaultCouponRateBasis` | `InterestRateBasis` | the yield basis, else `InterestRateBases.DEFAULT` | The basis coupons accrue on |
 | `setBasis` | `InterestRateBasis` | | Sets the yield and the coupon basis together |
@@ -32,7 +34,7 @@ Build a market of your own with [`BondMarket.Builder`](https://soliscode.github.
 | `setDefaultRollConvention` | `RollConvention` | `RollConventions.DEFAULT` | How a schedule rolls at the end of a month |
 | `setDefaultPriceConvention` | `PriceConvention` | `CLEAN_PRICE` | Whether a price includes accrued interest (`DIRTY_PRICE`) or not |
 | `setDefaultOptionConvention` | `OptionConvention` | `OptionConventions.FIRST_CALL` | Which embedded options a calculation exercises |
-| `setMarketConvention` | `MarketConvention` | `MarketConvention.DEFAULT` | The yield calculation's rules: the date each cash flow is discounted to, the final-period basis, the zero-coupon convention, the solver settings |
+| `setMarketConvention` | `MarketConvention` | `MarketConvention.DEFAULT` | The yield calculation's rules: the date each cash flow is discounted to, when the final period starts and the basis it is on, the zero-coupon convention, the solver settings |
 
 [`MarketConvention`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/market/MarketConvention.html) has a builder of its own, and its Javadoc states each rule with its source. [F-006](../../design/features/006-market-yield-conventions/requirements.md) is the design of the conventions.
 

@@ -33,6 +33,8 @@ import com.soliscode.quant.time.daycount.DayCounts;
 ///
 /// - The yield's methods run on the compiled walk of the terms, with their discount-to function and time measure:
 ///   F-006's one calculation, which `calc`'s yield methods run too.
+/// - Where the terms have a [YieldView], a price is in its unit, and the yield is of its cash flows (F-002 design
+///   section 5); the view is asked once, when the instrument is prepared.
 /// - The z-spread's run on the walk to payment dates, discounted on the curve the context names, else the one the
 ///   instrument's market names (`Market.getDiscountCurveSymbol()`, R-09), in the context's scenario.
 /// - The options are exercised by the context's option convention, else the terms' default (R-07).
@@ -50,6 +52,9 @@ public final class PreparedInstrument {
     private final Scenario scenario;
     private final PriceConvention priceConvention;
     private final double accruedInterest;
+    // The view's accrued interest and unit: the money's, and 1, without a view.
+    private final double quotedAccrued;
+    private final double unit;
     private final @Nullable CompiledYield compiledYield;
     private final SolverConfig yieldConfig;
     private final SolverMethod yieldMethod;
@@ -75,9 +80,13 @@ public final class PreparedInstrument {
         this.priceConvention = terms.getPriceConvention();
         this.accruedInterest = terms.accruedInterest(settleDateArg, scenario);
 
-        final Optional<InterestRateBasis> basis = terms.getYieldBasis();
-        this.compiledYield = basis.map(b -> Compiling.yieldWalk(terms, b, tradeDate, settleDateArg, terms.getOptions(),
-                convention, scenario)).orElse(null);
+        final @Nullable YieldFlows view = terms.getYieldView().map(v -> v.at(settleDateArg, scenario)).orElse(null);
+        this.quotedAccrued = view == null ? accruedInterest : view.accruedInterest();
+        this.unit = view == null ? 1.0 : view.unit();
+        final Optional<InterestRateBasis> basis = view == null ? terms.getYieldBasis()
+                : view.basis().or(terms::getYieldBasis);
+        this.compiledYield = basis.map(b -> Compiling.yieldWalk(terms, view, b, tradeDate, settleDateArg,
+                terms.getOptions(), convention, scenario)).orElse(null);
         final Optional<SolverConfig> givenYield = context.getYieldSolverConfig();
         this.yieldConfig = givenYield.orElse(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
         this.yieldMethod = yieldConfig.getMethod().orElse(SolverMethod.NEWTON_BISECTION);
@@ -98,37 +107,37 @@ public final class PreparedInstrument {
         final @Nullable IdentityKey scenarioKey = terms.isScenarioDependent() || !terms.getOptions().isEmpty()
                 ? new IdentityKey(scenario) : null;
         this.yieldKey = new CompileKey(CompileKey.Form.YIELD, instrumentKey, tradeDate, settleDateArg, convention,
-                basis.map(BasisKey::of).orElse(null), scenarioKey);
+                basis.map(BasisKey::of).orElse(null), view == null ? scenarioKey : new IdentityKey(scenario));
         // The same form as `analyze`'s z-spread key, though this walk's life is on Actual/365 Fixed: harmless while
         // `prepare` uses no cache (design section 19.7), which it must not without a form of its own.
         this.spreadKey = found == null ? null : new CompileKey(CompileKey.Form.Z_SPREAD, instrumentKey, tradeDate,
                 settleDateArg, convention, new IdentityKey(found), scenarioKey);
     }
 
-    /// Returns the price from a yield on the terms' yield basis, with the context's option convention, else the terms'
-    /// default.
+    /// Returns the price from a yield on the yield basis of the terms' view if it has one, else the terms', with the
+    /// context's option convention, else the terms' default.
     ///
     /// @param yieldValue the yield.
     /// @return the price, by the terms' price convention.
     /// @throws IllegalArgumentException naming `yield` if it is not finite.
-    /// @throws IllegalStateException if the terms have no yield basis.
+    /// @throws IllegalStateException if neither the terms' view nor the terms have a yield basis.
     public double priceFromYield(final double yieldValue) {
         requireFinite(yieldValue, "yield");
         final double presentValue = requireYield().presentValue(yieldValue);
-        return priceConvention.priceFromPresentValue(presentValue, accruedInterest);
+        return priceConvention.priceFromPresentValue(presentValue, quotedAccrued);
     }
 
-    /// Returns the yield on the terms' yield basis that gives a price.
+    /// Returns the yield, on the yield basis of the terms' view if it has one, else the terms', that gives a price.
     ///
     /// @param price the price, by the terms' price convention.
     /// @return the yield.
     /// @throws IllegalArgumentException naming `price` if it is not finite, or if no cash flow remains (#54).
-    /// @throws IllegalStateException if the terms have no yield basis.
+    /// @throws IllegalStateException if neither the terms' view nor the terms have a yield basis.
     /// @throws com.soliscode.quant.math.solver.SolverException if the solve does not converge.
     public double yieldFromPrice(final double price) {
         requireFinite(price, "price");
         final CompiledYield prepared = requireYield();
-        final double presentValue = priceConvention.presentValueFromPrice(price, accruedInterest);
+        final double presentValue = priceConvention.presentValueFromPrice(price, quotedAccrued);
         return prepared.yieldFromPresentValue(presentValue, yieldConfig, yieldMethod, boundClosedForm, scratch());
     }
 
@@ -141,7 +150,7 @@ public final class PreparedInstrument {
     public double priceFromZSpread(final double spread) {
         requireFinite(spread, "spread");
         final double presentValue = spreadCompiled.presentValue(requireCurve(), spread);
-        return priceConvention.priceFromPresentValue(presentValue, accruedInterest);
+        return priceConvention.priceFromPresentValue(presentValue, accruedInterest) / unit;
     }
 
     /// Returns the z-spread over the discount curve's zero rates that gives a price.
@@ -157,7 +166,7 @@ public final class PreparedInstrument {
         if (spreadCompiled.getCashflowCount() == 0) {
             throw CashflowCalculations.noCashflowRemains(settleDate, "a z-spread");
         }
-        final double presentValue = priceConvention.presentValueFromPrice(price, accruedInterest);
+        final double presentValue = priceConvention.presentValueFromPrice(price * unit, accruedInterest);
         return spreadCompiled.solve(discounting, "z-spread", presentValue, spreadConfig, spreadMethod, scratch());
     }
 

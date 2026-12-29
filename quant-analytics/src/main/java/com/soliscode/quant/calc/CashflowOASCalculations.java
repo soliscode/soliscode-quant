@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.function.ToDoubleFunction;
 
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.hipparchus.analysis.differentiation.UnivariateDifferentiableFunction;
@@ -143,7 +144,7 @@ public final class CashflowOASCalculations {
                                       final Scenario scenario,
             final PriceConvention priceConvention) {
 
-        final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
+        final LatticeWalk walk = walk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
                 scenario);
         double presentValue = walk.value(oas).presentValue();
         double accrued = CashflowCalculations.accruedInterest(cashflows, settleDate, scenario);
@@ -281,7 +282,7 @@ public final class CashflowOASCalculations {
             final SolverConfig solverConfig) {
 
         CashflowCalculations.requireCashflowRemaining(cashflows, settleDate, scenario, "an OAS");
-        final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options,
+        final LatticeWalk walk = walk(cashflows, tradeDate, settleDate, lattice, options,
                 optionConvention, scenario);
         // The solve keeps to the OAS at which every node's rate is in the basis's domain (the user's decision,
         // #24): on a deep negative-rate lattice the solver's lower bound may not be, and under simple
@@ -371,7 +372,7 @@ public final class CashflowOASCalculations {
             final LocalDate settleDate, final double oas, final RateLattice lattice, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
 
-        final LatticeWalk walk = new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
+        final LatticeWalk walk = walk(cashflows, tradeDate, settleDate, lattice, options, optionConvention,
                 scenario);
         return walk.value(oas).presentValue();
     }
@@ -417,7 +418,30 @@ public final class CashflowOASCalculations {
     public static LatticeWalk walk(final CashflowSchedule cashflows, final LocalDate tradeDate,
             final LocalDate settleDate, final RateLattice lattice, final List<EmbeddedOption> options,
             final OptionConvention optionConvention, final Scenario scenario) {
-        return new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention, scenario);
+        return walk(cashflows, tradeDate, settleDate, lattice, options, optionConvention, scenario, date -> 1.0);
+    }
+
+    /// The OAS walk over a lattice, as the method above prepares it, with a scale of the exercise prices (F-002 design
+    /// section 5).
+    ///
+    /// @param cashflows         The cashflows of the instrument.
+    /// @param tradeDate         The trade date.
+    /// @param settleDate        The settlement date, the lattice's root.
+    /// @param lattice           The lattice the walk discounts on.
+    /// @param options           The embedded options.
+    /// @param optionConvention  The convention for considering the options.
+    /// @param scenario          The market scenario to use.
+    /// @param exerciseScale     What an exercise price is multiplied by on an exercise date.
+    /// @return the walk.
+    /// @throws IllegalArgumentException if the lattice does not start on the settlement date, or ends before the
+    ///         last cashflow or exercise date (F-007 requirements R-11), or naming `exerciseScale` if it is not
+    ///         positive and finite on a date.
+    public static LatticeWalk walk(final CashflowSchedule cashflows, final LocalDate tradeDate,
+            final LocalDate settleDate, final RateLattice lattice, final List<EmbeddedOption> options,
+            final OptionConvention optionConvention, final Scenario scenario,
+            final ToDoubleFunction<LocalDate> exerciseScale) {
+        return new LatticeWalk(cashflows, tradeDate, settleDate, lattice, options, optionConvention, scenario,
+                exerciseScale);
     }
 
     /// The dates of [#lattice]: the settlement date, the scheduled dates of the remaining cashflows, and the dates of
@@ -481,10 +505,11 @@ public final class CashflowOASCalculations {
     /// @param notionalLeft   the notional outstanding on the date.
     /// @param interest       the interest the exercise pays beyond its price, a(u).
     /// @param share          the share of the notional left that the exercise redeems, q.
-    /// @param payment        the exercise's payment, its cash amount plus q times a(u).
+    /// @param payment        the exercise's payment, its cash amount times the scale plus q times a(u).
+    /// @param scale          what the exercise price is multiplied by.
     /// @param lifeYears      the years from settlement to the date, on the curve's day count.
     private record Exercise(LocalDate date, double time, EmbeddedOption option, ExerciseStrategy strategy,
-            double notionalLeft, double interest, double share, double payment, double lifeYears) {
+            double notionalLeft, double interest, double share, double payment, double scale, double lifeYears) {
     }
 
     /// The state of the walk at one node: its value, and the sums of its average life, `l` the principal times its
@@ -559,7 +584,8 @@ public final class CashflowOASCalculations {
 
         private LatticeWalk(final CashflowSchedule cashflows, final LocalDate tradeDate, final LocalDate settleDate,
                 final RateLattice latticeArg, final List<EmbeddedOption> options,
-                final OptionConvention optionConvention, final Scenario scenarioArg) {
+                final OptionConvention optionConvention, final Scenario scenarioArg,
+                final ToDoubleFunction<LocalDate> exerciseScale) {
             this.lattice = latticeArg;
             this.curve = latticeArg.getRateCurve();
             this.basis = latticeArg.getRateBasis();
@@ -606,7 +632,7 @@ public final class CashflowOASCalculations {
             addFlows(remaining, notionalBefore, dates, settleDate);
             for (final EmbeddedOptionEval eval : evals) {
                 exercise(eval, remaining, order, notionalBefore, notionalAfterAll, optionConvention, dates,
-                        settleDate);
+                        settleDate, exerciseScale);
             }
         }
 
@@ -653,7 +679,8 @@ public final class CashflowOASCalculations {
         /// Puts an evaluation in the step that holds its date, with what does not depend on the node.
         private void exercise(final EmbeddedOptionEval eval, final CashflowSchedule remaining, final int[] order,
                 final double[] notionalBefore, final double notionalAfterAll,
-                final OptionConvention optionConvention, final List<LocalDate> dates, final LocalDate settleDate) {
+                final OptionConvention optionConvention, final List<LocalDate> dates, final LocalDate settleDate,
+                final ToDoubleFunction<LocalDate> exerciseScale) {
             final LocalDate date = eval.getDate();
             final EmbeddedOption option = eval.getOption();
             final ExerciseStrategy strategy = optionConvention.getStrategyForOption(option);
@@ -661,6 +688,7 @@ public final class CashflowOASCalculations {
             double interest = 0.0;
             double share = 0.0;
             double payment = 0.0;
+            double scale = 1.0;
             if (notionalLeft > 0.0) {
                 interest = CashflowCalculations.interestAtRedemption(remaining, date, notionalLeft, scenario);
                 final Cashflow onExercise = option.getCashflowOnExercise(date, strategy, originalNotional,
@@ -670,12 +698,13 @@ public final class CashflowOASCalculations {
                             ? Math.min(onExercise.getNotionalAmount(scenario, notionalLeft), notionalLeft)
                             : 0.0;
                 share = redeemed / notionalLeft;
-                payment = onExercise.getCashAmount(scenario, notionalLeft) + share * interest;
+                scale = CompiledCashflows.scaleAt(exerciseScale, date);
+                payment = onExercise.getCashAmount(scenario, notionalLeft) * scale + share * interest;
             }
             // The walk goes backward: the last evaluation of a step is taken first.
             exercises.get(step(dates, date)).addFirst(new Exercise(date,
                     lattice.getDayCount().yearFraction(dates.getFirst(), date), option, strategy, notionalLeft,
-                    interest, share, payment, curve.getDayCount().yearFraction(settleDate, date)));
+                    interest, share, payment, scale, curve.getDayCount().yearFraction(settleDate, date)));
         }
 
         /// The step that holds a date: the last level on or before it.
@@ -813,8 +842,10 @@ public final class CashflowOASCalculations {
             }
             final EmbeddedOption option = exercise.option();
             // A certain redemption is exercised on its date (F-006 design section 3.5).
-            if (!option.isCertain() && !option.isExercised(state.alg.asDouble(state.v) - exercise.interest(),
-                    exercise.strategy(), originalNotional, notionalLeft, scenario)) {
+            // The test is of the option's own price, so the value is put in its unit.
+            if (!option.isCertain() && !option.isExercised(
+                    (state.alg.asDouble(state.v) - exercise.interest()) / exercise.scale(), exercise.strategy(),
+                    originalNotional, notionalLeft, scenario)) {
                 return;
             }
             final double share = exercise.share();

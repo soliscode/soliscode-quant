@@ -69,6 +69,8 @@ import static org.assertj.core.api.Assertions.within;
 @DisplayName("Tests for CurveBootstrapCalculations")
 public class CurveBootstrapCalcTest {
 
+    private static final LocalDate CHANGE = LocalDate.of(2027, 10, 11);
+
     /// The bootstrap's zero rates and discount factors match the closed form to within rounding.
     private static final double RATE_TOLERANCE = 1e-12;
 
@@ -256,6 +258,42 @@ public class CurveBootstrapCalcTest {
             monday);
         assertThat(quote.getTradeDate()).isEqualTo(LocalDate.of(2019, 10, 31));
         assertThat(quote.getSettleDate()).isEqualTo(monday);
+    }
+
+    /// A market on the weekends-only calendar whose lag changes on Monday 11 October 2027, the date the United Kingdom
+    /// and the European Union move to T+1.
+    private static BondMarket.Builder changing(final int days) {
+        return new BondMarket.Builder(Markets.DEFAULT_BOND_MARKET).setDefaultCalendar(Calendars.WEEKENDS_ONLY)
+            .setDefaultSettlementDateOffset(days);
+    }
+
+    private static LocalDate settledOn(final LocalDate baseDate, final BondMarket market) {
+        final Quote quote = CurveBootstrapCalculations.settlingOn(Quote.ofYield(0.03, LocalDate.of(2027, 1, 4),
+                market), baseDate);
+        return quote.getSettleDate();
+    }
+
+    @Test
+    @DisplayName("the bootstrap's quotes settle on their base date on either side of a shorter lag")
+    void bootstrapAcrossAShorterLag() {
+        final BondMarket market = changing(2).setSettlementChange(CHANGE, 1).build();
+        for (final LocalDate base : List.of(CHANGE.minusDays(3), CHANGE, CHANGE.plusDays(1),
+                CHANGE.plusDays(2))) {
+            assertThat(settledOn(base, market)).isEqualTo(base);
+        }
+        // The Monday is T+2 from the Thursday; one business day before it is the Friday, which is still T+2.
+        assertThat(CurveBootstrapCalculations.settlingOn(Quote.ofYield(0.03, CHANGE.minusDays(3), market), CHANGE)
+                .getTradeDate())
+                .isEqualTo(CHANGE.minusDays(4));
+    }
+
+    @Test
+    @DisplayName("where the lag lengthens, the bootstrap's quotes for a date no trade settles on settle after it")
+    void bootstrapAcrossALongerLag() {
+        final BondMarket market = changing(1).setSettlementChange(CHANGE, 2).build();
+        assertThat(settledOn(CHANGE, market)).isEqualTo(CHANGE);
+        assertThat(settledOn(CHANGE.plusDays(1), market)).isEqualTo(CHANGE.plusDays(2));
+        assertThat(settledOn(CHANGE.plusDays(2), market)).isEqualTo(CHANGE.plusDays(2));
     }
 
     @Test

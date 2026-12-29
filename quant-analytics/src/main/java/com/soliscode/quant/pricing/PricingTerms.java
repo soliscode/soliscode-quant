@@ -45,6 +45,8 @@ public final class PricingTerms {
     private final DateAmount accruedInterest;
     private final DateAmount notional;
     private final boolean scenarioDependent;
+    private final @Nullable YieldView yieldView;
+    private final DateAmount exerciseScale;
 
     private PricingTerms(final Builder builder) {
         this.cashflows = builder.cashflows;
@@ -58,6 +60,8 @@ public final class PricingTerms {
         this.accruedInterest = builder.accruedInterest;
         this.notional = builder.notional;
         this.scenarioDependent = builder.scenarioDependent;
+        this.yieldView = builder.yieldView;
+        this.exerciseScale = builder.exerciseScale;
     }
 
     /// Returns a builder for terms of these cash flows and conventions, with the defaults its setters state.
@@ -154,6 +158,23 @@ public final class PricingTerms {
         return scenarioDependent;
     }
 
+    /// Returns how the instrument is quoted, where its price and yield are not of its money cash flows.
+    ///
+    /// @return the view, or empty where a price is for the cash flows themselves.
+    public Optional<YieldView> getYieldView() {
+        return Optional.ofNullable(yieldView);
+    }
+
+    /// Returns what an option's exercise price is multiplied by, at an exercise date, to be money. By default it is
+    /// 1.
+    ///
+    /// @param date     the exercise date.
+    /// @param scenario the scenario that an index is read from.
+    /// @return the scale.
+    public double exerciseScale(final LocalDate date, final Scenario scenario) {
+        return exerciseScale.at(date, scenario);
+    }
+
     /// Returns whether an option of the terms has an exercise that depends on rates under a convention: one that is
     /// not defeased, that the convention considers, and whose exercise under the convention's strategy for it
     /// depends on rates (F-001 requirements R-16, design section 19.3). A model that values no such option gives no
@@ -194,14 +215,15 @@ public final class PricingTerms {
         private DateAmount accruedInterest;
         private DateAmount notional;
         private boolean scenarioDependent;
+        private @Nullable YieldView yieldView;
+        private DateAmount exerciseScale = (date, scenario) -> 1.0;
 
         private Builder(final CashflowSchedule cashflowsArg, final MarketConvention marketConventionArg,
                 final PriceConvention priceConventionArg) {
             this.cashflows = Objects.requireNonNull(cashflowsArg, "cashflows");
             this.marketConvention = Objects.requireNonNull(marketConventionArg, "marketConvention");
             this.priceConvention = Objects.requireNonNull(priceConventionArg, "priceConvention");
-            this.discountTo = marketConventionArg.getDiscountTo() == MarketConvention.DiscountTo.SCHEDULED_DATE
-                    ? Cashflow::getScheduledDate : Cashflow::getDate;
+            this.discountTo = marketConventionArg.getDiscountTo().dateFor(cashflowsArg);
             this.accruedInterest = (date, scenario) -> CashflowCalculations.accruedInterest(cashflowsArg, date,
                     scenario);
             this.notional = (date, scenario) -> CashflowCalculations.remainingNotional(cashflowsArg, date,
@@ -239,7 +261,8 @@ public final class PricingTerms {
         }
 
         /// Sets the date each cash flow is discounted to for a yield; by default the market convention's
-        /// (`MarketConvention.getDiscountTo()`: the scheduled date or the payment date).
+        /// (`MarketConvention.getDiscountTo()`: the scheduled date, the payment date, or the scheduled date but for the
+        /// redemption).
         ///
         /// @param discountToArg the discount-to function.
         /// @return this builder.
@@ -285,6 +308,30 @@ public final class PricingTerms {
         /// @return this builder.
         public Builder setScenarioDependent(final boolean scenarioDependentArg) {
             this.scenarioDependent = scenarioDependentArg;
+            return this;
+        }
+
+        /// Sets how the instrument is quoted, where its price and yield are not of its money cash flows (F-002
+        /// requirements R-30); by default none, so that a price is for the cash flows themselves.
+        ///
+        /// @param yieldViewArg the view.
+        /// @return this builder.
+        /// @throws NullPointerException if `yieldViewArg` is `null`.
+        public Builder setYieldView(final YieldView yieldViewArg) {
+            this.yieldView = Objects.requireNonNull(yieldViewArg, "yieldView");
+            return this;
+        }
+
+        /// Sets what an option's exercise price is multiplied by, at an exercise date, to be money (F-002 design
+        /// section 5); by default 1. An indexed bond's is its index ratio. It is read at each exercise date in a
+        /// walk, where it must be positive and finite; the interest due at an exercise is money already, and is not
+        /// scaled. A yield view's own walk reads the view's scale instead ([YieldFlows#exerciseScale()]).
+        ///
+        /// @param exerciseScaleArg the scale.
+        /// @return this builder.
+        /// @throws NullPointerException if `exerciseScaleArg` is `null`.
+        public Builder setExerciseScale(final DateAmount exerciseScaleArg) {
+            this.exerciseScale = Objects.requireNonNull(exerciseScaleArg, "exerciseScale");
             return this;
         }
 

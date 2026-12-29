@@ -2,7 +2,7 @@
 
 What the library must do so that an instrument is described by its parts (legs, coupons, principal, schedule, indexation and options), turned into cash flows by one generator, and priced by the engine of F-001 without the engine knowing what kind of instrument it is. Label `quant::F-002`, task #35. The design is in [design.md](design.md); the conventions' sources are in [sources.md](sources.md).
 
-Status: Partly built (#35). Built (#91): the multiplier of R-11, and the negative accrued interest of R-16. Nothing else here is built. Where a rule rests on code that exists, it says so. The numbers R-28, R-29 and R-47 to R-49 and R-57 to R-59 are not used: each group starts on a round number.
+Status: Partly built (#35). Built (#91): the multiplier of R-11, and the negative accrued interest of R-16. Built (#92), as parameters that no catalogue type sets yet: R-30's yield view in the engine, R-31, R-32, R-34's periods of days, R-36, and R-37's rule in the market. Nothing else here is built. Where a rule rests on code that exists, it says so. The numbers R-28, R-29 and R-47 to R-49 and R-57 to R-59 are not used: each group starts on a round number.
 
 ## Goals served
 
@@ -88,7 +88,7 @@ It also carries section 6 of the constitution to the new instruments: price and 
   - accrued interest for settlement on one day count and in the formula on another (Canada);
   - Japan's simple yield;
   - the discount margin of a floater (R-33).
-- **R-31. The final period** may have its own day count as well as its own compounding (Australia, New Zealand, Canada and South Africa: simple, actual/365). Whether the rule starts with settlement in the final period or when one payment remains is a parameter (Australia's starts at the record date of the coupon before the last).
+- **R-31. The final period** may have its own day count as well as its own compounding (Australia, New Zealand, Canada and South Africa: simple, actual/365). Whether the rule starts with settlement in the final period or when one payment remains is a parameter (Australia's starts with the first settlement without the coupon before the last, the day after its record date).
 - **R-32. Dates in the formula.** Each payment is discounted to its scheduled date, its payment date, or its scheduled date except the redemption (Spain).
 - **R-33. Floating-rate notes are quoted on a discount margin**: the coupons are projected at the current index, held flat, and discounted period by period at the index plus the margin. Price and margin are each found from the other. *Source:* 31 CFR 356 Appendix B, section IV; the DMO's formula for floating-rate gilts (1st edition, 1998) has the same form. A simple margin is not offered: no source was read.
 - **R-34. Yield compounding** may be on periods of days (Mexico), annual with semi-annual coupons (Brazil, Peru), simple on a broken first period (`SimpleFractionCompounding` exists), or simple to maturity (Japan).

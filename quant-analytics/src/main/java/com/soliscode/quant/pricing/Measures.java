@@ -29,6 +29,12 @@ import com.soliscode.quant.rate.InterestRateBasis;
 /// away. The differences are not scaled by the shift: a DV01 is per δ as set, 1bp by default, and vega per Δσ as
 /// set, a point of volatility by default.
 ///
+/// Where the instrument's terms have a [YieldView] (F-002 design section 5), [#PRICE], [#PRICE_TO_WORST],
+/// [#REDEMPTION_PRICE] and [#WORST_PRICE] are in the quote's unit, and the yields are of the view's cash flows, on the
+/// view's yield basis if it has one. Every other amount is in money: with u the money one unit of the quote is worth,
+/// [#PRESENT_VALUE] is u times a clean [#PRICE] plus [#ACCRUED]. Below, "the yield basis" is then the view's, else the
+/// terms', and "the price with the accrued interest" is the price in money.
+///
 /// A measure on a basis of its own is equal to another of the same kind on a basis equal by `equals`, so an analysis
 /// holds the two as one measure. A caller's `InterestRateBasis` subclass that overrides an accessor (`getDayCount()`,
 /// say) so that it measures times differently must override `equals` too, or it is one measure with the basis it
@@ -52,7 +58,8 @@ public final class Measures {
     /// The date [#YIELD] prices to (R-14).
     public static final Measure<LocalDate> REDEMPTION_DATE = new RedemptionDateMeasure(YieldKind.CONVENTION, null);
 
-    /// What is paid at [#REDEMPTION_DATE], per 100 of original notional (R-14).
+    /// What is paid at [#REDEMPTION_DATE], for the original notional (R-14): with a [YieldView] what its cash flows
+    /// pay, an exercise's price times the view's scale.
     public static final Measure<Double> REDEMPTION_PRICE = new RedemptionPriceMeasure(YieldKind.CONVENTION, null);
 
     /// The lowest yield over the redemptions the instrument's options allow, whatever the context's convention, on
@@ -69,7 +76,7 @@ public final class Measures {
     /// The date [#YIELD_TO_WORST] prices to; on a tie, the later (R-15; F-006 D-5).
     public static final Measure<LocalDate> WORST_DATE = new RedemptionDateMeasure(YieldKind.TO_WORST, null);
 
-    /// What the redemption of [#WORST_DATE] pays, per 100 of original notional (R-15).
+    /// What the redemption of [#WORST_DATE] pays, for the original notional, as [#REDEMPTION_PRICE] is (R-15).
     public static final Measure<Double> WORST_PRICE = new RedemptionPriceMeasure(YieldKind.TO_WORST, null);
 
     /// The spread over the discount curve's zero rates that gives the present value, with the options applied by

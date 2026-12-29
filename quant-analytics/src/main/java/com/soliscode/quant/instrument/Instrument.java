@@ -46,7 +46,7 @@ public interface Instrument<M extends Market> extends Quotable, Priceable {
     /**
      * Determines the settlement date for the bond based upon the date the bond was traded. The
      * settlement date normally be delayed one or more business days from the trade date. The
-     * number of days of delay is available using {@link Market#getDefaultSettleDelay()}.
+     * number of days of delay is available using {@link Market#getSettleDelay(LocalDate)}.
      *
      * @param tradeDate The date the bond is traded
      * @return The date the bond will settle after being traded on the supplied trade date.

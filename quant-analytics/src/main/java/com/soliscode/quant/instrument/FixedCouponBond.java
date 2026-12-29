@@ -363,13 +363,17 @@ public class FixedCouponBond extends AbstractCouponBond implements FixedRateBond
                 .orElse(periods);
     }
 
-    // The yield basis on the coupon periods at the coupon frequency, with the final-period basis of the convention's
-    // final-period compounding on the same day count and frequency, if it has one (F-006 design 3.2).
+    // The yield basis on the coupon periods at the coupon frequency, with a final-period basis at the same frequency if
+    // the convention has a final-period compounding or day count, each the yield basis's own where it has none (F-006
+    // design 3.2; F-002 design section 5).
     private static InterestRateBasis couponPeriodBasis(final DayCount dayCount, final Compounding compounding,
             final Frequency frequency, final MarketConvention convention) {
-        final @Nullable InterestRateBasis finalPeriod = convention.getFinalPeriodCompounding()
-                .map(finalCompounding -> new InterestRateBasis(dayCount, finalCompounding, frequency))
-                .orElse(null);
+        final boolean ownFinalPeriod = convention.getFinalPeriodCompounding().isPresent()
+                || convention.getFinalPeriodDayCount().isPresent();
+        final @Nullable InterestRateBasis finalPeriod = ownFinalPeriod
+                ? new InterestRateBasis(convention.getFinalPeriodDayCount().orElse(dayCount),
+                        convention.getFinalPeriodCompounding().orElse(compounding), frequency)
+                : null;
         return new InterestRateBasis(dayCount, compounding, frequency, finalPeriod);
     }
 

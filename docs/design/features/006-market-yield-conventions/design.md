@@ -63,7 +63,7 @@ Section 10 amends this section: the coupon basis's compounding (10.1) and a coup
 
 ### 3.4 The date discounted to (requirements D-7)
 
-Each cash flow has a payment date (`getDate`, adjusted for business days) and a scheduled date (`getScheduledDate`). The present value takes the accessor to discount to (`Cashflow::getScheduledDate` or `Cashflow::getDate`), which the bond passes from its market's parameter (`DiscountTo.SCHEDULED_DATE` or `PAYMENT_DATE`). It is used only where a cash flow is discounted; the order of the cash flows and the dates reported stay the payment dates. SSCM, G-33 and Appendix B count to the scheduled date. `FullPrincipalPayment` and `PartialPrincipalPayment` gain the scheduled date they lack today.
+Each cash flow has a payment date (`getDate`, adjusted for business days) and a scheduled date (`getScheduledDate`). The present value takes the accessor to discount to (`Cashflow::getScheduledDate` or `Cashflow::getDate`), which the bond passes from its market's parameter (`DiscountTo.SCHEDULED_DATE` or `PAYMENT_DATE`; since #92 also `SCHEDULED_EXCEPT_REDEMPTION`, F-002 R-32). It is used only where a cash flow is discounted; the order of the cash flows and the dates reported stay the payment dates. SSCM, G-33 and Appendix B count to the scheduled date. `FullPrincipalPayment` and `PartialPrincipalPayment` gain the scheduled date they lack today.
 
 ### 3.5 Options
 

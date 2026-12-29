@@ -202,7 +202,7 @@ public final class LatticeModel implements ValuationModel {
 
         LatticeWalk on(final RateLattice lattice) {
             return CashflowOASCalculations.walk(terms.getCashflows(), tradeDate, settleDate, lattice,
-                    terms.getOptions(), convention, scenario);
+                    terms.getOptions(), convention, scenario, date -> terms.exerciseScale(date, scenario));
         }
     }
 

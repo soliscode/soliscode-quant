@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.ToDoubleFunction;
 
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.hipparchus.analysis.differentiation.DerivativeStructure;
@@ -23,6 +24,7 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.InterestPayment;
 import com.soliscode.quant.cashflows.PrincipalPayment;
+import com.soliscode.quant.market.MarketConvention.FinalPeriodStart;
 import com.soliscode.quant.math.BrentRootSolver;
 import com.soliscode.quant.math.DifferentiableFunction;
 import com.soliscode.quant.math.NewtonRaphsonWithBisectionSolver;
@@ -57,7 +59,8 @@ import com.soliscode.quant.time.daycount.DayCount;
 ///   on an exercise decision, so it is one array of indices with the index where each date's additions start;
 /// - **each exercise date**, from the last back: its option and strategy, the notional left there, its slot, whether
 ///   its stream is discounted with the final-period basis, the interest it pays at redemption, and its years on the
-///   life's day count. The cash flow an exercise pays is read in the evaluation, where the option is exercised;
+///   life's day count, and its scale, which multiplies the exercise price (F-002 design section 5), 1 by default. The
+///   cash flow an exercise pays is read in the evaluation, where the option is exercised;
 /// - the **maturity stream**: whether it is discounted with the final-period basis, and its redemption's date and
 ///   price.
 ///
@@ -102,6 +105,7 @@ public final class CompiledCashflows {
     private final boolean[] exerciseFinal;
     private final double[] interestAtExercise;
     private final double[] exerciseLifeYears;
+    private final double[] exerciseScales;
     private final boolean mainFinal;
     private final LocalDate redemptionDate;
     private final double redemptionPrice;
@@ -131,6 +135,7 @@ public final class CompiledCashflows {
         this.exerciseFinal = compiler.exerciseFinal;
         this.interestAtExercise = compiler.interestAtExercise;
         this.exerciseLifeYears = compiler.exerciseLifeYears;
+        this.exerciseScales = compiler.exerciseScales;
         this.mainFinal = compiler.mainFinal;
         this.redemptionDate = compiler.redemptionDate;
         this.redemptionPrice = compiler.redemptionPrice;
@@ -160,11 +165,40 @@ public final class CompiledCashflows {
             final OptionConvention optionConvention, final Scenario scenario,
             final Function<Cashflow, LocalDate> discountTo, final List<LocalDate> periodDates,
             final DayCount lifeDayCount) {
+        return compile(cashflows, tradeDate, settleDate, embeddedOptions, optionConvention, scenario, discountTo,
+                periodDates, lifeDayCount, FinalPeriodStart.LAST_REGULAR_DATE, date -> 1.0);
+    }
+
+    /// Compiles the walk of a cash-flow schedule as the method above does, with the rule for a stream's final period
+    /// and a scale of the exercise prices (F-002 design section 5).
+    ///
+    /// @param cashflows        the bond's cash flows.
+    /// @param tradeDate        the trade date, which decides the options remaining.
+    /// @param settleDate       the settlement date.
+    /// @param embeddedOptions  the embedded options.
+    /// @param optionConvention the option convention.
+    /// @param scenario         the scenario that floating amounts are read from.
+    /// @param discountTo       the date each cash flow is discounted to.
+    /// @param periodDates      the dates that bound the streams' final periods, or empty, as the method above says.
+    ///                         They are not read with [FinalPeriodStart#ONE_PAYMENT_DATE_REMAINS].
+    /// @param lifeDayCount     the day count of the average life.
+    /// @param finalPeriodStart when a stream is in its final period.
+    /// @param exerciseScale    what an exercise price is multiplied by on an exercise date. It is asked once for each
+    ///                         exercise date in the walk that has notional left.
+    /// @return the compiled walk.
+    /// @throws NullPointerException if an argument is `null`.
+    /// @throws IllegalArgumentException naming `exerciseScale` if it is not positive and finite on a date.
+    public static CompiledCashflows compile(final CashflowSchedule cashflows, final LocalDate tradeDate,
+            final LocalDate settleDate, final List<EmbeddedOption> embeddedOptions,
+            final OptionConvention optionConvention, final Scenario scenario,
+            final Function<Cashflow, LocalDate> discountTo, final List<LocalDate> periodDates,
+            final DayCount lifeDayCount, final FinalPeriodStart finalPeriodStart,
+            final ToDoubleFunction<LocalDate> exerciseScale) {
         Objects.requireNonNull(tradeDate, "tradeDate");
         return compile(cashflows, settleDate,
                 EmbeddedOption.remainingEvaluations(Objects.requireNonNull(embeddedOptions, "options"), tradeDate,
                         Objects.requireNonNull(optionConvention, "optionConvention")),
-                optionConvention, scenario, discountTo, periodDates, lifeDayCount);
+                optionConvention, scenario, discountTo, periodDates, lifeDayCount, finalPeriodStart, exerciseScale);
     }
 
     /// Compiles the walk of a cash-flow schedule over the exercise evaluations given.
@@ -183,9 +217,20 @@ public final class CompiledCashflows {
             final List<EmbeddedOptionEval> evaluations, final OptionConvention optionConvention,
             final Scenario scenario, final Function<Cashflow, LocalDate> discountTo,
             final List<LocalDate> periodDates, final DayCount lifeDayCount) {
+        return compile(cashflows, settleDate, evaluations, optionConvention, scenario, discountTo, periodDates,
+                lifeDayCount, FinalPeriodStart.LAST_REGULAR_DATE, date -> 1.0);
+    }
+
+    private static CompiledCashflows compile(final CashflowSchedule cashflows, final LocalDate settleDate,
+            final List<EmbeddedOptionEval> evaluations, final OptionConvention optionConvention,
+            final Scenario scenario, final Function<Cashflow, LocalDate> discountTo,
+            final List<LocalDate> periodDates, final DayCount lifeDayCount, final FinalPeriodStart finalPeriodStart,
+            final ToDoubleFunction<LocalDate> exerciseScale) {
         final Compiler compiler = new Compiler(Objects.requireNonNull(settleDate, "settleDate"),
                 Objects.requireNonNull(scenario, "scenario"), Objects.requireNonNull(lifeDayCount, "lifeDayCount"),
-                Objects.requireNonNull(periodDates, "periodDates"), false);
+                Objects.requireNonNull(periodDates, "periodDates"), false,
+                Objects.requireNonNull(finalPeriodStart, "finalPeriodStart"),
+                Objects.requireNonNull(exerciseScale, "exerciseScale"));
         compiler.schedule(Objects.requireNonNull(cashflows, "cashflows"),
                 Objects.requireNonNull(evaluations, "evaluations"),
                 Objects.requireNonNull(optionConvention, "optionConvention"),
@@ -216,10 +261,39 @@ public final class CompiledCashflows {
             final LocalDate discounted, final double notional, final double amount, final LocalDate tradeDate,
             final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> embeddedOptions,
             final OptionConvention optionConvention, final DayCount lifeDayCount, final Scenario scenario) {
+        return compileDiscountBond(scheduled, paid, discounted, notional, amount, tradeDate, settleDate, periodDates,
+                embeddedOptions, optionConvention, lifeDayCount, scenario, date -> 1.0);
+    }
+
+    /// Compiles the walk of a discount bond as the method above does, with a scale of the exercise prices (F-002
+    /// design section 5).
+    ///
+    /// @param scheduled        the redemption's scheduled date, the maturity.
+    /// @param paid             the date it is paid on.
+    /// @param discounted       the date it is discounted to.
+    /// @param notional         the notional.
+    /// @param amount           the amount the redemption pays, the notional at par.
+    /// @param tradeDate        the trade date, which decides the options remaining.
+    /// @param settleDate       the settlement date.
+    /// @param periodDates      the dates that bound the streams' final periods, in increasing order.
+    /// @param embeddedOptions  the embedded options.
+    /// @param optionConvention the option convention.
+    /// @param lifeDayCount     the day count of the average life.
+    /// @param scenario         the scenario the options read.
+    /// @param exerciseScale    what an exercise price is multiplied by on an exercise date.
+    /// @return the compiled walk.
+    /// @throws NullPointerException if an argument is `null`.
+    /// @throws IllegalArgumentException naming `exerciseScale` if it is not positive and finite on a date.
+    public static CompiledCashflows compileDiscountBond(final LocalDate scheduled, final LocalDate paid,
+            final LocalDate discounted, final double notional, final double amount, final LocalDate tradeDate,
+            final LocalDate settleDate, final List<LocalDate> periodDates, final List<EmbeddedOption> embeddedOptions,
+            final OptionConvention optionConvention, final DayCount lifeDayCount, final Scenario scenario,
+            final ToDoubleFunction<LocalDate> exerciseScale) {
         final Compiler compiler = new Compiler(Objects.requireNonNull(settleDate, "settleDate"),
                 Objects.requireNonNull(scenario, "scenario"),
                 Objects.requireNonNull(lifeDayCount, "lifeDayCount"),
-                Objects.requireNonNull(periodDates, "periodDates"), true);
+                Objects.requireNonNull(periodDates, "periodDates"), true, FinalPeriodStart.LAST_REGULAR_DATE,
+                Objects.requireNonNull(exerciseScale, "exerciseScale"));
         compiler.discountBond(Objects.requireNonNull(scheduled, "scheduled"), Objects.requireNonNull(paid, "paid"),
                 Objects.requireNonNull(discounted, "discounted"), notional, amount,
                 EmbeddedOption.remainingEvaluations(Objects.requireNonNull(embeddedOptions, "options"),
@@ -538,7 +612,9 @@ public final class CompiledCashflows {
         final double left = notionalLeft[k];
         final EmbeddedOption option = options[k];
         final ExerciseStrategy strategy = strategies[k];
-        final double valueAtExercise = state.value / factor - interestAtExercise[k];
+        // The test is of the option's own price, so the value is put in its unit; a scale of 1 changes no bit.
+        final double scale = exerciseScales[k];
+        final double valueAtExercise = (state.value / factor - interestAtExercise[k]) / scale;
         if (!option.isCertain()
                 && !option.isExercised(valueAtExercise, strategy, originalNotional, left, scenario)) {
             return;
@@ -550,7 +626,7 @@ public final class CompiledCashflows {
                 : cashflow.isPrincipal() ? Math.min(cashflow.getNotionalAmount(scenario, left), left) : 0.0;
         // No share is formed from nothing redeemed: a discount bond of no notional exercises without one (0/0).
         final double share = redeemedHere == 0.0 ? 0.0 : redeemedHere / left;
-        final double cash = cashflow.getCashAmount(scenario, left);
+        final double cash = cashflow.getCashAmount(scenario, left) * scale;
         final double payment = cash + share * interestAtExercise[k];
         final double slope = state.withSlope ? discounting.discountFactorDerivative(slot, onFinal, x) * payment
                 : 0.0;
@@ -918,6 +994,15 @@ public final class CompiledCashflows {
         }
     }
 
+    /// The scale of the exercise prices on a date, checked.
+    static double scaleAt(final ToDoubleFunction<LocalDate> exerciseScale, final LocalDate date) {
+        final double scale = exerciseScale.applyAsDouble(date);
+        if (!(scale > 0.0) || Double.isInfinite(scale)) {
+            throw new IllegalArgumentException("exerciseScale must be positive and finite: " + scale + " on " + date);
+        }
+        return scale;
+    }
+
     /// A value read from a caller's code, a curve or a day count, at compile time, or NaN where it is refused: the
     /// walk asks again where it uses it, so that the refusal is thrown only where the walk it replaces asked too.
     private static double attempt(final java.util.function.DoubleSupplier read) {
@@ -1119,6 +1204,8 @@ public final class CompiledCashflows {
         private final DayCount lifeDayCount;
         private final List<LocalDate> periodDates;
         private final boolean discountBond;
+        private final FinalPeriodStart finalPeriodStart;
+        private final ToDoubleFunction<LocalDate> exerciseScale;
         private boolean settled;
         private double originalNotional;
         private int flows;
@@ -1139,17 +1226,21 @@ public final class CompiledCashflows {
         private boolean[] exerciseFinal = new boolean[0];
         private double[] interestAtExercise = new double[0];
         private double[] exerciseLifeYears = new double[0];
+        private double[] exerciseScales = new double[0];
         private boolean mainFinal;
         private LocalDate redemptionDate;
         private double redemptionPrice;
 
         Compiler(final LocalDate settleDateArg, final Scenario scenarioArg, final DayCount lifeDayCountArg,
-                final List<LocalDate> periodDatesArg, final boolean discountBondArg) {
+                final List<LocalDate> periodDatesArg, final boolean discountBondArg,
+                final FinalPeriodStart finalPeriodStartArg, final ToDoubleFunction<LocalDate> exerciseScaleArg) {
             this.settleDate = settleDateArg;
             this.scenario = scenarioArg;
             this.lifeDayCount = lifeDayCountArg;
             this.periodDates = List.copyOf(periodDatesArg);
             this.discountBond = discountBondArg;
+            this.finalPeriodStart = finalPeriodStartArg;
+            this.exerciseScale = exerciseScaleArg;
             this.redemptionDate = settleDateArg;
         }
 
@@ -1177,7 +1268,12 @@ public final class CompiledCashflows {
             readCashflows(remaining, notionalBefore, discountTo);
 
             final LocalDate maturityKey = finalRedemption.map(Cashflow::getScheduledDate).orElse(maturityDate);
-            mainFinal = holdsSettlement(cashflows, maturityKey);
+            if (finalRedemption.isEmpty() && finalPeriodStart == FinalPeriodStart.ONE_PAYMENT_DATE_REMAINS) {
+                // With no redemption the stream ends with its last scheduled date, not with that one's payment date.
+                mainFinal = remaining.stream().map(Cashflow::getScheduledDate).distinct().count() <= 1;
+            } else {
+                mainFinal = inFinalPeriod(cashflows, remaining, maturityKey);
+            }
             redemptionDate = maturityDate;
             redemptionPrice = remaining.isEmpty() ? 0.0 : finalRedemption
                     .map(cf -> redemptionPrice(cf, scenario, originalNotional))
@@ -1197,7 +1293,7 @@ public final class CompiledCashflows {
                     skipped[k] = true;
                     continue;
                 }
-                exercise(k, eval, optionConvention, holdsSettlement(cashflows, date),
+                exercise(k, eval, optionConvention, inFinalPeriod(cashflows, remaining, date),
                         CashflowCalculations.interestAtRedemption(remaining, date, left, scenario));
             }
         }
@@ -1270,6 +1366,7 @@ public final class CompiledCashflows {
             exerciseFinal = new boolean[count];
             interestAtExercise = new double[count];
             exerciseLifeYears = new double[count];
+            exerciseScales = new double[count];
             final LocalDate[] withExercises = Arrays.copyOf(slotDates, flows + count);
             slotDates = withExercises;
         }
@@ -1282,6 +1379,7 @@ public final class CompiledCashflows {
             slotDates[flows + k] = eval.getDate();
             exerciseFinal[k] = onFinal;
             interestAtExercise[k] = interest;
+            exerciseScales[k] = scaleAt(exerciseScale, eval.getDate());
             // Asked again where the option is exercised if refused: the walk replaced asked only then.
             exerciseLifeYears[k] = attempt(() -> lifeDayCount.yearFraction(settleDate, eval.getDate()));
         }
@@ -1307,6 +1405,17 @@ public final class CompiledCashflows {
                     addOrder[position++] = i;
                 }
             }
+        }
+
+        /// Whether the stream redeemed on a date is in its final period, by the rule: either settlement lies in the
+        /// period that ends with the redemption, or no cash flow the buyer receives is scheduled before it.
+        private boolean inFinalPeriod(final CashflowSchedule cashflows, final CashflowSchedule remaining,
+                final LocalDate date) {
+            return switch (finalPeriodStart) {
+                case LAST_REGULAR_DATE -> holdsSettlement(cashflows, date);
+                case ONE_PAYMENT_DATE_REMAINS -> remaining.stream()
+                        .noneMatch(cf -> cf.getScheduledDate().isBefore(date));
+            };
         }
 
         /// Whether settlement lies in the final period of the stream redeemed on a date: from the period dates where

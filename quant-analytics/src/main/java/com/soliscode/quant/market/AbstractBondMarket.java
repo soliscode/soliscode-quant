@@ -138,7 +138,8 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
         result = prime * result + Objects.hash(defaultCalendar, defaultPaymentCalendar, defaultSettleDelay,
                 defaultYieldBasis,
                 defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
-                defaultOptionConvention, defaultPriceConvention, marketConvention);
+                defaultOptionConvention, defaultPriceConvention, marketConvention, getSettlementChange(),
+                getSettlementRounding());
         return result;
     }
 
@@ -165,7 +166,9 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
                 && Objects.equals(defaultRollConvention, other.defaultRollConvention)
                 && Objects.equals(defaultOptionConvention, other.defaultOptionConvention)
                 && defaultPriceConvention == other.defaultPriceConvention
-                && Objects.equals(marketConvention, other.marketConvention);
+                && Objects.equals(marketConvention, other.marketConvention)
+                && getSettlementChange().equals(other.getSettlementChange())
+                && getSettlementRounding().equals(other.getSettlementRounding());
     }
 
     /// Only another `AbstractBondMarket` may equal a bond market: its [#equals(Object)] and [#hashCode()] compare the
@@ -188,7 +191,9 @@ public abstract class AbstractBondMarket extends AbstractMarket implements BondM
                 + ", defaultCouponRateBasis=" + defaultCouponRateBasis + ", defaultCallNoticeDays="
                 + defaultCallNoticeDays + ", dateAdjustment=" + dateAdjustment + ", defaultRollConvention="
                 + defaultRollConvention + ", defaultOptionConvention=" + defaultOptionConvention
-                + ", defaultPriceConvention=" + defaultPriceConvention + ", marketConvention=" + marketConvention + "]";
+                + ", defaultPriceConvention=" + defaultPriceConvention + ", marketConvention=" + marketConvention
+                + getSettlementChange().map(change -> ", settlementChange=" + change).orElse("")
+                + getSettlementRounding().map(rounding -> ", settlementRounding=" + rounding).orElse("") + "]";
     }
 
     /// {@inheritDoc}

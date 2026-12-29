@@ -112,6 +112,12 @@ A curve bootstrapped from bonds that carried their own conventions takes a funct
 
 or read `e.getError().kind()` (`MISSING_DATA`, `NOT_CONVERGED`, `CALIBRATION_FAILED`, `INVALID_INPUT`, `NOT_APPLICABLE`).
 
+#### `MarketConvention.DiscountTo` has a new constant
+
+**What changed:** `DiscountTo` gains `SCHEDULED_EXCEPT_REDEMPTION`.
+
+**What you do:** a `switch` expression over `DiscountTo` with no `default` gains a case for it. Better, call `discountTo.dateFor(cashflows)`, which gives the date for every constant.
+
 #### `calc`, `math` and `math.algebra` are not public API
 
 **What changed:** the packages `calc`, `math` and `math.algebra` leave the supported API: their public classes are the engine's internals, and may change in any release. The Java module system does not enforce this yet: as an automatic module the jar still exports and opens every package, so code on the module path can still compile against them, until `module-info.java` comes (F-001 D-7). The jar declares the module name `com.soliscode.quant` (`Automatic-Module-Name`). `ZeroRateCurve.discountFactor(LocalDate, LocalDate, DerivativeStructure)` is gone from the curve; its `double` overloads stay. `Compounding`'s generic methods stay, but `Algebras`, with which the library's compoundings implement them, is no longer API.

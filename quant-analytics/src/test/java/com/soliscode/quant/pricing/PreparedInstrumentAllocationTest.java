@@ -32,12 +32,29 @@ class PreparedInstrumentAllocationTest {
     @Test
     @DisplayName("10,000 calls of priceFromYield and of yieldFromPrice allocate fewer than 1,024 bytes")
     void allocatesNothing() {
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final FixedCouponBond bond = treasury();
+        assertAllocatesNothing(bond);
+    }
+
+    @Test
+    @DisplayName("nor do they with a yield view, in a unit and with an accrued interest of its own")
+    void allocatesNothingWithAView() {
+        final FixedCouponBond bond = treasury();
+        assertAllocatesNothing(CashflowInstrument.builder(bond.getCashflows(), bond.getMarket(), bond.getYieldBasis(),
+                bond.getPriceConvention())
+                .setYieldView((settle, scenario) -> YieldFlows.of(bond.getCashflows(), 1.0).withUnit(1.25)).build());
+    }
+
+    private static FixedCouponBond treasury() {
+        return FixedCouponBond.builder()
                 .setMarket(Markets.US_TREASURY_BOND_MARKET)
                 .setFirstSettleDate(LocalDate.of(2025, 2, 15))
                 .setMaturityDate(LocalDate.of(2055, 2, 15))
                 .setAnnualRate(0.045)
                 .build();
+    }
+
+    private static void assertAllocatesNothing(final Priceable bond) {
         final LocalDate trade = LocalDate.of(2025, 6, 2);
         final LocalDate settle = Quote.ofPrice(100.0, trade, bond.getMarket()).getSettleDate();
         final PreparedInstrument prepared = PricingEngine.of(PricingContext.builder(Scenario.empty()).build())

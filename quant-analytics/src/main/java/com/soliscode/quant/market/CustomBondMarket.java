@@ -5,6 +5,7 @@
 
 package com.soliscode.quant.market;
 
+import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Objects;
 import java.util.Optional;
@@ -32,6 +33,8 @@ import com.soliscode.quant.time.calendar.catalog.Calendars;
 public class CustomBondMarket extends AbstractBondMarket {
 
     private final Currency currency;
+    private final Optional<SettlementChange> settlementChange;
+    private final Optional<SettlementRounding> settlementRounding;
 
     /**
      * Fields constructor for {@code CustomBondMarket} objects. Consider using the builder
@@ -61,6 +64,8 @@ public class CustomBondMarket extends AbstractBondMarket {
                 defaultCallNoticeDays, dateAdjustment, defaultRollConvention, defaultOptionConvention,
                 defaultPriceConvention);
         this.currency = Objects.requireNonNull(currencyArg, "currency");
+        this.settlementChange = Optional.empty();
+        this.settlementRounding = Optional.empty();
     }
 
     /**
@@ -92,6 +97,8 @@ public class CustomBondMarket extends AbstractBondMarket {
                 defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
                 defaultOptionConvention, defaultPriceConvention);
         this.currency = Objects.requireNonNull(currencyArg, "currency");
+        this.settlementChange = Optional.empty();
+        this.settlementRounding = Optional.empty();
     }
 
     /**
@@ -122,10 +129,29 @@ public class CustomBondMarket extends AbstractBondMarket {
             final DateAdjustment dateAdjustment, final RollConvention defaultRollConvention,
             final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention,
             final MarketConvention marketConvention, final Currency currencyArg) {
+        this(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay, defaultYieldBasis,
+                defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
+                defaultOptionConvention, defaultPriceConvention, marketConvention, currencyArg, Optional.empty(),
+                Optional.empty());
+    }
+
+    /**
+     * The fields constructor of the builders, with the change of the settlement lag and the rounding of settlements.
+     */
+    CustomBondMarket(final String name, final Calendar defaultCalendar, final Calendar defaultPaymentCalendar,
+            final int defaultSettleDelay, final InterestRateBasis defaultYieldBasis,
+            final InterestRateBasis defaultCouponRateBasis, final int defaultCallNoticeDays,
+            final DateAdjustment dateAdjustment, final RollConvention defaultRollConvention,
+            final OptionConvention defaultOptionConvention, final PriceConvention defaultPriceConvention,
+            final MarketConvention marketConvention, final Currency currencyArg,
+            final Optional<SettlementChange> settlementChangeArg,
+            final Optional<SettlementRounding> settlementRoundingArg) {
         super(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay, defaultYieldBasis,
                 defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment, defaultRollConvention,
                 defaultOptionConvention, defaultPriceConvention, marketConvention);
         this.currency = Objects.requireNonNull(currencyArg, "currency");
+        this.settlementChange = settlementChangeArg;
+        this.settlementRounding = settlementRoundingArg;
     }
 
     /**
@@ -161,6 +187,22 @@ public class CustomBondMarket extends AbstractBondMarket {
     @Override
     public Currency getCurrency() {
         return currency;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Optional<SettlementChange> getSettlementChange() {
+        return settlementChange;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Optional<SettlementRounding> getSettlementRounding() {
+        return settlementRounding;
     }
 
     /**
@@ -215,6 +257,10 @@ public class CustomBondMarket extends AbstractBondMarket {
         private Optional<PriceConvention> defaultPriceConventionOption;
         private Optional<MarketConvention> marketConventionOption;
         private Optional<Currency> currencyOption;
+        private Optional<SettlementChange> settlementChangeOption = Optional.empty();
+        // Whether the caller set the change, rather than the market the builder was made from.
+        private boolean settlementChangeGiven;
+        private Optional<SettlementRounding> settlementRoundingOption = Optional.empty();
 
         /**
          * Creates a builder for {@code CustomBondMarket} objects. It has no currency: one must be set before
@@ -255,6 +301,9 @@ public class CustomBondMarket extends AbstractBondMarket {
             defaultPriceConventionOption = other.defaultPriceConventionOption;
             marketConventionOption = other.marketConventionOption;
             currencyOption = other.currencyOption;
+            settlementChangeOption = other.settlementChangeOption;
+            settlementChangeGiven = other.settlementChangeGiven;
+            settlementRoundingOption = other.settlementRoundingOption;
         }
 
         /**
@@ -276,6 +325,8 @@ public class CustomBondMarket extends AbstractBondMarket {
             defaultPriceConventionOption = Optional.of(market.getDefaultPriceConvention());
             marketConventionOption = Optional.of(market.getMarketConvention());
             currencyOption = Optional.of(market.getCurrency());
+            settlementChangeOption = market.getSettlementChange();
+            settlementRoundingOption = market.getSettlementRounding();
         }
 
         /**
@@ -322,7 +373,8 @@ public class CustomBondMarket extends AbstractBondMarket {
             return new CustomBondMarket(name, defaultCalendar, defaultPaymentCalendar, defaultSettleDelay,
                     defaultYieldBasis, defaultCouponRateBasis, defaultCallNoticeDays, dateAdjustment,
                     defaultRollConvention, defaultOptionConvention, defaultPriceConvention,
-                    marketConventionOption.orElse(MarketConvention.DEFAULT), currency);
+                    marketConventionOption.orElse(MarketConvention.DEFAULT), currency, settlementChangeOption,
+                    settlementRoundingOption);
         }
 
         /**
@@ -360,11 +412,16 @@ public class CustomBondMarket extends AbstractBondMarket {
 
         /**
          * Sets the default settlement delay.
+         * A change of the lag kept from the market the builder was made from is dropped, so that every trade settles
+         * with this lag; one set with {@link #setSettlementChange(LocalDate, int)} stays.
          * @param defaultSettleDelay the default settlement delay.
          * @return An instance of the builder.
          */
         public Builder setDefaultSettleDelay(final Integer defaultSettleDelay) {
             this.defaultSettleDelayOption = Optional.of(defaultSettleDelay);
+            if (!settlementChangeGiven) {
+                this.settlementChangeOption = Optional.empty();
+            }
             return self();
         }
 
@@ -432,6 +489,49 @@ public class CustomBondMarket extends AbstractBondMarket {
          */
         public Builder setDefaultOptionConvention(final OptionConvention defaultOptionConvention) {
             this.defaultOptionConventionOption = Optional.of(defaultOptionConvention);
+            return self();
+        }
+
+        /**
+         * Sets a change of the settlement lag on a date (F-002 requirements R-36): trades on or after it settle with
+         * the new lag, and trades before it with the default one. If it is not set, a builder made from a market keeps
+         * that market's change until its default lag is set; a new builder has none.
+         *
+         * @param firstTradeDate the first trade date with the new lag.
+         * @param offset         the new lag, in business days after the trade date.
+         * @return An instance of the builder.
+         * @throws NullPointerException if {@code firstTradeDate} is {@code null}.
+         * @throws IllegalArgumentException if {@code offset} is negative.
+         */
+        public Builder setSettlementChange(final LocalDate firstTradeDate, final int offset) {
+            this.settlementChangeOption = Optional.of(new SettlementChange(firstTradeDate, offset));
+            this.settlementChangeGiven = true;
+            return self();
+        }
+
+        /**
+         * Removes the change of the settlement lag, set or kept from a market, so that every trade settles with the
+         * default lag.
+         *
+         * @return An instance of the builder.
+         */
+        public Builder clearSettlementChange() {
+            this.settlementChangeOption = Optional.empty();
+            this.settlementChangeGiven = false;
+            return self();
+        }
+
+        /**
+         * Sets how the market rounds the amounts of a settlement (F-002 requirements R-37). If it is not set, a
+         * builder made from a market keeps that market's rule; a new builder has none.
+         *
+         * @param settlementRounding the rule.
+         * @return An instance of the builder.
+         * @throws NullPointerException if {@code settlementRounding} is {@code null}.
+         */
+        public Builder setSettlementRounding(final SettlementRounding settlementRounding) {
+            this.settlementRoundingOption = Optional.of(
+                    Objects.requireNonNull(settlementRounding, "settlementRounding"));
             return self();
         }
 

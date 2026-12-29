@@ -44,7 +44,9 @@ class DiscountFactorDerivativeTest {
                 Arguments.of(CompoundingMethod.SIMPLE_FRACTION, 0.05, 0.3, Frequency.SEMIANNUAL),
                 Arguments.of(CompoundingMethod.SIMPLE_FRACTION, 0.05, 0.75, Frequency.SEMIANNUAL),
                 Arguments.of(CompoundingMethod.SIMPLE_FRACTION, 0.05, 1.3, Frequency.SEMIANNUAL),
-                Arguments.of(CompoundingMethod.SIMPLE_FRACTION, -0.02, 5.0, Frequency.QUARTERLY));
+                Arguments.of(CompoundingMethod.SIMPLE_FRACTION, -0.02, 5.0, Frequency.QUARTERLY),
+                Arguments.of(new DayPeriodCompounding(182, 360), 0.08, 2.85, Frequency.SEMIANNUAL),
+                Arguments.of(new DayPeriodCompounding(28, 360), -0.01, 0.05, Frequency.MONTHLY));
     }
 
     @ParameterizedTest(name = "{0} at {1} over {2} years, {3}")

@@ -299,7 +299,9 @@ public final class CurveBootstrapCalculations {
      * Gives a quote the trade date from which it settles on the base date of a curve: the settle delay of the quote's
      * market, in business days of that market's calendar, before the base date. The quote's market sets its settle
      * date, so a market that settles in business days on the same calendar settles the quote on the base date when
-     * that is a business day.
+     * that is a business day. Where the market's delay changes on a date, it is the new delay if the trade date it
+     * gives is on or after the change, and the old one otherwise (F-002 design section 5). A change to a longer delay
+     * leaves dates that no trade settles on; for one of them the quote settles after the base date.
      *
      * @param quote    the quote of an instrument of the term structure.
      * @param baseDate the base date of the curve.
@@ -307,8 +309,12 @@ public final class CurveBootstrapCalculations {
      */
     static Quote settlingOn(final Quote quote, final LocalDate baseDate) {
         final Market market = quote.getMarket();
-        return quote.withTradeDate(
-                market.getDefaultCalendar().minusBusinessDays(baseDate, market.getDefaultSettleDelay()));
+        // The delay of a trade on the base date is the new one wherever the new one can apply.
+        final int delay = market.getSettleDelay(baseDate);
+        final LocalDate tradeDate = market.getDefaultCalendar().minusBusinessDays(baseDate, delay);
+        final int delayThen = market.getSettleDelay(tradeDate);
+        return quote.withTradeDate(delayThen == delay ? tradeDate
+                : market.getDefaultCalendar().minusBusinessDays(baseDate, delayThen));
     }
 
     private static double solveForKnot(final Input input, final double yield, final DoubleUnaryOperator pvAtKnot) {

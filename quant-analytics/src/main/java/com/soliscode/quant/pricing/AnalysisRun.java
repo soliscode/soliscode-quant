@@ -86,11 +86,15 @@ final class AnalysisRun {
     private final PricingCache cache;
     private final IdentityKey instrumentKey;
     private final @Nullable IdentityKey scenarioKey;
+    private final @Nullable IdentityKey yieldScenarioKey;
     private final PriceConvention priceConvention;
 
     private final Step<Double> accrued;
+    // The terms' view of the quote, asked once, when a measure first needs it (F-002 design section 5).
+    private final Step<YieldFlows> yieldView;
     // The quote's present value, forced for every measure, and its price, which only PRICE and PRICE_TO_WORST read
-    // (design section 22.11): a present value from a yield, spread, z-spread or OAS quote reads no accrued interest.
+    // (design section 22.11): a present value from a yield, spread, z-spread or OAS quote reads no accrued interest,
+    // but from a yield or spread quote with a yield view, whose price is turned into money.
     private final Step<Double> quotePresentValue;
     private final Step<Double> quotePrice;
     private final Step<ResolvedCurve> resolvedCurve;
@@ -129,8 +133,11 @@ final class AnalysisRun {
         // The options read the scenario too (an exercise test, an exercise's cash flow).
         this.scenarioKey = terms.isScenarioDependent() || !terms.getOptions().isEmpty()
                 ? new IdentityKey(scenario) : null;
+        // A view reads the scenario, whatever the terms say of their own cash flows.
+        this.yieldScenarioKey = terms.getYieldView().isPresent() ? new IdentityKey(scenario) : scenarioKey;
         this.priceConvention = terms.getPriceConvention();
         this.accrued = new Step<>(() -> terms.accruedInterest(settleDate, scenario));
+        this.yieldView = new Step<>(() -> terms.getYieldView().orElseThrow().at(settleDate, scenario));
         this.quotePresentValue = new Step<>(this::convert);
         this.quotePrice = new Step<>(this::priceOfQuote);
         this.resolvedCurve = new Step<>(this::resolveCurve);
@@ -299,13 +306,32 @@ final class AnalysisRun {
         }
     }
 
-    /// The measure's basis, else the terms'.
+    /// The measure's basis, else the view's, else the terms'.
     private InterestRateBasis basis(final @Nullable InterestRateBasis given) {
         if (given != null) {
             return given;
         }
-        return terms.getYieldBasis().orElseThrow(() -> new StepFailure(MeasureErrorKind.NOT_APPLICABLE,
-                "the instrument has no yield basis", null));
+        final YieldFlows view = view();
+        return (view == null ? terms.getYieldBasis() : view.basis().or(terms::getYieldBasis))
+                .orElseThrow(() -> new StepFailure(MeasureErrorKind.NOT_APPLICABLE,
+                        "the instrument has no yield basis", null));
+    }
+
+    /// The terms' view of the quote for the settlement date, or `null` where they have none.
+    private @Nullable YieldFlows view() {
+        return terms.getYieldView().isEmpty() ? null : yieldView.get();
+    }
+
+    /// The money that one unit of the quote is worth: 1 without a view.
+    private double unit() {
+        final YieldFlows view = view();
+        return view == null ? 1.0 : view.unit();
+    }
+
+    /// The accrued interest that the quote's clean price leaves out: the money's without a view.
+    private double quotedAccrued() {
+        final YieldFlows view = view();
+        return view == null ? accrued.get() : view.accruedInterest();
     }
 
     private Object value(final Measure<?> measure, final Set<MeasureNote> notes) {
@@ -324,9 +350,10 @@ final class AnalysisRun {
             case YieldRiskMeasure risk -> {
                 final DerivativeStructure pv = yieldSolve(risk.kind(), basis(risk.basis()), notes).derivatives();
                 yield switch (risk.risk()) {
-                    case MODIFIED_DURATION -> duration(pv.getPartialDerivative(1));
-                    case MODIFIED_CONVEXITY -> convexity(pv.getPartialDerivative(2));
-                    case DV01 -> -pv.getPartialDerivative(1) * DV01_SHIFT;
+                    // In money: the view's derivatives times its unit.
+                    case MODIFIED_DURATION -> duration(unit() * pv.getPartialDerivative(1));
+                    case MODIFIED_CONVEXITY -> convexity(unit() * pv.getPartialDerivative(2));
+                    case DV01 -> -unit() * pv.getPartialDerivative(1) * DV01_SHIFT;
                 };
             }
         };
@@ -528,7 +555,8 @@ final class AnalysisRun {
             requireModelApplies();
         }
         final double value = switch (quote) {
-            case PriceQuote priceQuote -> priceConvention.presentValueFromPrice(priceQuote.getValue(), accrued.get());
+            case PriceQuote priceQuote -> priceConvention.presentValueFromPrice(priceQuote.getValue() * unit(),
+                    accrued.get());
             case YieldQuote yield -> presentValueFromYield(yield);
             case SpreadQuote spread -> presentValueFromYield(spread.asYieldQuote(scenario));
             case ZSpreadQuote zSpreadQuote -> curve().presentValue(zSpreadQuote.getValue());
@@ -548,19 +576,45 @@ final class AnalysisRun {
         return quote.getValue();
     }
 
+    /// The money present value from a yield: the walk's own without a view, else the view's price in money.
     private double presentValueFromYield(final YieldQuote yield) {
+        final double walked = walkedFromYield(yield);
+        final YieldFlows view = view();
+        return view == null ? walked : priceConvention.presentValueFromPrice(
+                priceConvention.priceFromPresentValue(walked, view.accruedInterest()) * view.unit(), accrued.get());
+    }
+
+    /// The present value of the yield's own walk at a quoted yield.
+    private double walkedFromYield(final YieldQuote yield) {
         final InterestRateBasis quoteBasis = yield.getBasis().orElseGet(() -> basis(null));
         // A spread over a benchmark rate that is not finite gives a yield that is not: refused, as a quote's is.
         return compiledYield(quoteBasis).presentValue(finite(yield.getValue(), "yield"));
     }
 
-    /// The quote's price: a price quote's own value; any other quote's from its present value and the accrued
-    /// interest.
+    /// The present value that a yield is solved for, that of the view's cash flows: the quote's money present value
+    /// without a view, else the quote's price with the view's accrued interest.
+    private double yieldTarget() {
+        final double presentValue = quotePresentValue.get();
+        final YieldFlows view = view();
+        return view == null ? presentValue
+                : finite(priceConvention.presentValueFromPrice(quotePrice.get(), view.accruedInterest()),
+                        "present value of the view");
+    }
+
+    /// The quote's price: a price quote's own value; with a view, a yield quote's from its walk; any other quote's
+    /// from its present value in money and the accrued interest, in the quote's unit.
     private double priceOfQuote() {
         if (quote instanceof PriceQuote priceQuote) {
             return priceQuote.getValue();
         }
-        return finite(priceConvention.priceFromPresentValue(quotePresentValue.get(), accrued.get()), "price");
+        final YieldFlows view = view();
+        final YieldQuote quoted = view == null ? null : quotedYield();
+        if (view != null && quoted != null) {
+            return finite(priceConvention.priceFromPresentValue(walkedFromYield(quoted), view.accruedInterest()),
+                    "price");
+        }
+        return finite(priceConvention.priceFromPresentValue(quotePresentValue.get(), accrued.get()) / unit(),
+                "price");
     }
 
     /// A value of the conversion, refused where it is not finite: a finite quote can still give none (a yield far
@@ -589,7 +643,7 @@ final class AnalysisRun {
         for (final CompiledYield walk : walks) {
             lowest = Math.min(lowest, walk.presentValue(yield));
         }
-        return finite(priceConvention.priceFromPresentValue(lowest, accrued.get()), "price to worst");
+        return finite(priceConvention.priceFromPresentValue(lowest, quotedAccrued()), "price to worst");
     }
 
     /// The yield the quote carries, and its basis, where it is a yield or a benchmark spread.
@@ -624,9 +678,10 @@ final class AnalysisRun {
             return made;
         }
         final CompileKey key = new CompileKey(CompileKey.Form.YIELD, instrumentKey, tradeDate, settleDate, convention,
-                basisKey, scenarioKey);
-        final CompiledYield compiled = cache.get(key, CompiledYield.class, () -> Compiling.yieldWalk(terms, basis,
-                tradeDate, settleDate, terms.getOptions(), convention, scenario));
+                basisKey, yieldScenarioKey);
+        final YieldFlows view = view();
+        final CompiledYield compiled = cache.get(key, CompiledYield.class, () -> Compiling.yieldWalk(terms, view,
+                basis, tradeDate, settleDate, terms.getOptions(), convention, scenario));
         compiledYields.put(basisKey, compiled);
         return compiled;
     }
@@ -641,7 +696,7 @@ final class AnalysisRun {
         final SolverConfig config = context.getYieldSolverConfig().orElse(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
         final SolverMethod method = config.getMethod().orElse(SolverMethod.NEWTON_BISECTION);
         final Scratch scratch = new Scratch();
-        final double yield = compiled.yieldFromPresentValue(quotePresentValue.get(), config, method,
+        final double yield = compiled.yieldFromPresentValue(yieldTarget(), config, method,
                 context.getYieldSolverConfig().isPresent(), scratch);
         return new YieldSolve(yield, compiled, scratch.fellBack());
     }
@@ -652,7 +707,7 @@ final class AnalysisRun {
             final List<CompiledYield> walks = new ArrayList<>();
             for (final CashflowYieldToWorstCalculations.Redemption redemption
                     : CashflowYieldToWorstCalculations.redemptionsToWorst(terms.getOptions(), tradeDate, settleDate)) {
-                walks.add(Compiling.yieldWalk(terms, basis, tradeDate, settleDate, redemption.options(),
+                walks.add(Compiling.yieldWalk(terms, view(), basis, tradeDate, settleDate, redemption.options(),
                         redemption.convention(), scenario));
             }
             return List.copyOf(walks);
@@ -666,7 +721,7 @@ final class AnalysisRun {
         final SolverConfig config = context.getYieldToWorstSolverConfig()
                 .orElse(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG);
         final SolverMethod method = config.getMethod().orElse(SolverMethod.NEWTON_BISECTION);
-        final double presentValue = quotePresentValue.get();
+        final double presentValue = yieldTarget();
         if (walks.size() == 1) {
             final Scratch scratch = new Scratch();
             final double yield = walks.get(0).yieldFromPresentValue(presentValue, config, method,

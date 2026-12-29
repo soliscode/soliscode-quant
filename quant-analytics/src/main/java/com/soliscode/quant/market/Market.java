@@ -69,6 +69,18 @@ public interface Market {
     int getDefaultSettleDelay();
 
     /**
+     * Gets the settlement date offset of a trade made on a date (F-002 requirements R-36): the default one
+     * ({@link #getDefaultSettleDelay()}), unless the market's offset changes on a date
+     * ({@link BondMarket#getSettlementChange()}). Whatever turns a trade date into a settlement date reads this.
+     *
+     * @param tradeDate the date the instrument is traded.
+     * @return the settlement date offset, in business days.
+     */
+    default int getSettleDelay(final LocalDate tradeDate) {
+        return getDefaultSettleDelay();
+    }
+
+    /**
      * Gets the symbol used to retrieve the discount curve used for calculating the present value future cashflows from
      * a market {@link Scenario}.
      *
@@ -95,14 +107,15 @@ public interface Market {
     Symbol<FactorPath<Double>> getVolatilitySymbol();
 
     /**
-     * Gets the default settlement date for a trade date for the market: the market's default settle delay, in
-     * business days of its default calendar, after the trade date. See {@link #getSettleDate(LocalDate, int)}.
+     * Gets the default settlement date for a trade date for the market: the market's settle delay for that trade
+     * date ({@link #getSettleDelay(LocalDate)}), in business days of its default calendar, after the trade
+     * date. See {@link #getSettleDate(LocalDate, int)}.
      *
      * @param tradeDate the date the instrument is traded.
      * @return the date the instrument settles.
      */
     default LocalDate getSettleDate(final LocalDate tradeDate) {
-        return getSettleDate(tradeDate, getDefaultSettleDelay());
+        return getSettleDate(tradeDate, getSettleDelay(tradeDate));
     }
 
     /**

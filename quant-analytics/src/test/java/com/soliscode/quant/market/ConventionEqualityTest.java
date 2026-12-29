@@ -41,6 +41,8 @@ class ConventionEqualityTest {
         .setShortFirstPeriod(CouponPeriodDayCount.ShortFirstPeriod.OWN_LENGTH)
         .setMonthEndDayCount(DayCounts.THIRTY_360_PSA)
         .setFinalPeriodCompounding(CompoundingMethod.SIMPLE)
+        .setFinalPeriodDayCount(DayCounts.ACTUAL_365_FIXED)
+        .setFinalPeriodStart(MarketConvention.FinalPeriodStart.ONE_PAYMENT_DATE_REMAINS)
         .setAccrualDayCount(DayCounts.THIRTY_360_ISDA)
         .setDiscountTo(MarketConvention.DiscountTo.SCHEDULED_DATE)
         .setNoticeAfterTradeDays(1)
@@ -59,6 +61,10 @@ class ConventionEqualityTest {
             FULL.toBuilder().setShortFirstPeriod(CouponPeriodDayCount.ShortFirstPeriod.QUASI_COUPON_PERIOD).build(),
             FULL.toBuilder().clearMonthEndDayCount().build(),
             FULL.toBuilder().clearFinalPeriodCompounding().build(),
+            FULL.toBuilder().clearFinalPeriodDayCount().build(),
+            FULL.toBuilder().setFinalPeriodDayCount(DayCounts.ACTUAL_360).build(),
+            FULL.toBuilder().setFinalPeriodStart(MarketConvention.FinalPeriodStart.LAST_REGULAR_DATE).build(),
+            FULL.toBuilder().setDiscountTo(MarketConvention.DiscountTo.SCHEDULED_EXCEPT_REDEMPTION).build(),
             FULL.toBuilder().setAccrualDayCount(DayCounts.THIRTY_360_PSA).build(),
             FULL.toBuilder().setDiscountTo(MarketConvention.DiscountTo.PAYMENT_DATE).build(),
             FULL.toBuilder().setNoticeAfterTradeDays(2).build(),

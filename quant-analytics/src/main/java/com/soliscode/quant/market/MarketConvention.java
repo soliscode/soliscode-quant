@@ -5,11 +5,16 @@
 
 package com.soliscode.quant.market;
 
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
@@ -35,10 +40,14 @@ import com.soliscode.quant.time.daycount.DayCount;
 /// - **Final-period compounding**: the compounding of the final coupon period, if the convention discounts it
 ///   differently; a bond's yield basis then holds a final-period basis with this compounding on its own day count and
 ///   frequency ([com.soliscode.quant.rate.InterestRateBasis#getFinalPeriodBasis()], design 3.2).
+/// - **Final-period day count**: the day count of that final-period basis in place of the yield basis's own, if any
+///   (F-002 requirements R-31): Canada, for one, discounts the last period with simple interest on actual/365. With no
+///   final-period compounding, the final-period basis compounds as the yield basis does.
+/// - **Final-period start**: when a stream of cash flows is in its final period ([FinalPeriodStart]).
 /// - **Accrual**: the day count of a coupon's accrued interest: the coupon's own day count, the fraction of its
 ///   coupon period, or a given day count (design 3.3).
 /// - **Discount to**: whether a cash flow is discounted to its payment date or its scheduled date (requirements
-///   D-7).
+///   D-7), or to its scheduled date but for the redemption (F-002 requirements R-32).
 /// - **Notice after trade**: the days after the trade date before notice of a call may be given, ahead of an
 ///   option's notice days (MSRB Rule G-15(c)(iv)(B): "a notice of call may be issued on the day after trade date or
 ///   on any subsequent date").
@@ -58,10 +67,10 @@ import com.soliscode.quant.time.daycount.DayCount;
 ///
 /// [#DEFAULT] reproduces the calculation as it was before F-006: the discount time as the yield basis's year fraction
 /// (a short first period in its quasi-coupon period, should the time in coupon periods be set), no final-period
-/// basis, accrual by the coupon's day count, discounting to the payment date, no days of notice after trade,
-/// interest-at-maturity bonds
-/// on the market's yield and coupon bases, zeros on the market's yield basis, and no yield solver configuration of
-/// its own (the default yield solver for a solved yield, no bounds on a closed-form one).
+/// basis, a final period that starts on the last regular date, accrual by the coupon's day count, discounting to the
+/// payment date, no days of notice after trade, interest-at-maturity bonds on the market's yield and coupon bases,
+/// zeros on the market's yield basis, and no yield solver configuration of its own (the default yield solver for a
+/// solved yield, no bounds on a closed-form one).
 ///
 /// Instances are immutable; build one with [#builder()].
 ///
@@ -77,6 +86,8 @@ public final class MarketConvention {
     private final CouponPeriodDayCount.ShortFirstPeriod shortFirstPeriod;
     private final @Nullable DayCount monthEndDayCount;
     private final @Nullable Compounding finalPeriodCompounding;
+    private final @Nullable DayCount finalPeriodDayCount;
+    private final FinalPeriodStart finalPeriodStart;
     private final Accrual accrual;
     private final @Nullable DayCount accrualDayCount;
     private final DiscountTo discountTo;
@@ -124,7 +135,48 @@ public final class MarketConvention {
 
         /// The scheduled date, before the business-day adjustment, as SSCM, MSRB Rule G-33 and 31 CFR Part 356,
         /// Appendix B count.
-        SCHEDULED_DATE
+        SCHEDULED_DATE,
+
+        /// The scheduled date, but the payment date for the final redemption and what is scheduled with it (F-002
+        /// requirements R-32). Spain's bonds count so: Orden ECM/2/2026, article 14, takes the theoretical dates
+        /// "excepto para el vencimiento [...] correspondiente a la fecha de amortizaci&oacute;n final de la
+        /// emisi&oacute;n, en que se tomar&aacute; como fecha de vencimiento la fecha real de pago".
+        SCHEDULED_EXCEPT_REDEMPTION;
+
+        /// Returns the date that each cash flow of a schedule is discounted to.
+        ///
+        /// @param cashflows the schedule, whose final redemption [#SCHEDULED_EXCEPT_REDEMPTION] reads. With no
+        ///                  principal payment it discounts each cash flow to its scheduled date.
+        /// @return the function giving the date.
+        /// @throws NullPointerException if `cashflows` is `null`.
+        public Function<Cashflow, LocalDate> dateFor(final CashflowSchedule cashflows) {
+            Objects.requireNonNull(cashflows, "cashflows");
+            return switch (this) {
+                case PAYMENT_DATE -> Cashflow::getDate;
+                case SCHEDULED_DATE -> Cashflow::getScheduledDate;
+                case SCHEDULED_EXCEPT_REDEMPTION -> {
+                    final Optional<LocalDate> redemption = cashflows.finalRedemption()
+                            .map(PrincipalPayment::getScheduledDate);
+                    yield redemption.isEmpty() ? Cashflow::getScheduledDate
+                            : cashflow -> cashflow.getScheduledDate().isBefore(redemption.get())
+                                    ? cashflow.getScheduledDate() : cashflow.getDate();
+                }
+            };
+        }
+    }
+
+    /// When a stream of cash flows is in its final period, and so is discounted by the yield basis's final-period
+    /// basis (F-002 requirements R-31, design section 5).
+    public enum FinalPeriodStart {
+
+        /// From the last period date before the stream's redemption: settlement lies in the period that ends with it.
+        LAST_REGULAR_DATE,
+
+        /// Once every cash flow the buyer still receives is scheduled on the date of the stream's redemption, so from
+        /// the first settlement without the coupon before the last. Australia's Treasury Bonds count so: AFMA, *Long
+        /// Term Government Debt Securities Conventions*, July 2020. Terms with no interest payment, such as a zero's,
+        /// keep [#LAST_REGULAR_DATE].
+        ONE_PAYMENT_DATE_REMAINS
     }
 
     private MarketConvention(final Builder builder) {
@@ -133,6 +185,8 @@ public final class MarketConvention {
         this.shortFirstPeriod = builder.shortFirstPeriod;
         this.monthEndDayCount = builder.monthEndDayCount;
         this.finalPeriodCompounding = builder.finalPeriodCompounding;
+        this.finalPeriodDayCount = builder.finalPeriodDayCount;
+        this.finalPeriodStart = builder.finalPeriodStart;
         this.accrual = builder.accrual;
         this.accrualDayCount = builder.accrualDayCount;
         this.discountTo = builder.discountTo;
@@ -160,6 +214,8 @@ public final class MarketConvention {
         builder.shortFirstPeriod = shortFirstPeriod;
         builder.monthEndDayCount = monthEndDayCount;
         builder.finalPeriodCompounding = finalPeriodCompounding;
+        builder.finalPeriodDayCount = finalPeriodDayCount;
+        builder.finalPeriodStart = finalPeriodStart;
         builder.accrual = accrual;
         builder.accrualDayCount = accrualDayCount;
         builder.discountTo = discountTo;
@@ -207,6 +263,20 @@ public final class MarketConvention {
     /// @return the final-period compounding, or empty for none
     public Optional<Compounding> getFinalPeriodCompounding() {
         return Optional.ofNullable(finalPeriodCompounding);
+    }
+
+    /// The day count of the final coupon period, if the convention counts it differently from the others.
+    ///
+    /// @return the final-period day count, or empty for the yield basis's own
+    public Optional<DayCount> getFinalPeriodDayCount() {
+        return Optional.ofNullable(finalPeriodDayCount);
+    }
+
+    /// When a stream of cash flows is in its final period.
+    ///
+    /// @return the final-period start
+    public FinalPeriodStart getFinalPeriodStart() {
+        return finalPeriodStart;
     }
 
     /// The day count of a coupon's accrued interest.
@@ -276,7 +346,7 @@ public final class MarketConvention {
         return obj instanceof MarketConvention other && discountTime == other.discountTime
             && periodLength == other.periodLength && shortFirstPeriod == other.shortFirstPeriod
             && Objects.equals(monthEndDayCount, other.monthEndDayCount)
-            && Objects.equals(finalPeriodCompounding, other.finalPeriodCompounding) && accrual == other.accrual
+            && sameFinalPeriod(other) && accrual == other.accrual
             && Objects.equals(accrualDayCount, other.accrualDayCount) && discountTo == other.discountTo
             && noticeAfterTradeDays == other.noticeAfterTradeDays
             && Objects.equals(interestAtMaturityBasis, other.interestAtMaturityBasis)
@@ -285,13 +355,20 @@ public final class MarketConvention {
             && sameSolverConfig(yieldSolverConfig, other.yieldSolverConfig);
     }
 
+    private boolean sameFinalPeriod(final MarketConvention other) {
+        return Objects.equals(finalPeriodCompounding, other.finalPeriodCompounding)
+            && Objects.equals(finalPeriodDayCount, other.finalPeriodDayCount)
+            && finalPeriodStart == other.finalPeriodStart;
+    }
+
     /// The hash code of the parameters.
     ///
     /// @return the hash code
     @Override
     public int hashCode() {
         return Objects.hash(discountTime, periodLength, shortFirstPeriod, monthEndDayCount, finalPeriodCompounding,
-            accrual, accrualDayCount, discountTo, noticeAfterTradeDays, interestAtMaturityBasis,
+            finalPeriodDayCount, finalPeriodStart, accrual, accrualDayCount, discountTo, noticeAfterTradeDays,
+            interestAtMaturityBasis,
             interestAtMaturityAccrualCompounding, zeroCouponConvention, solverConfigHash(yieldSolverConfig));
     }
 
@@ -303,6 +380,7 @@ public final class MarketConvention {
         return "MarketConvention[discountTime=" + discountTime + ", periodLength=" + periodLength
             + ", shortFirstPeriod=" + shortFirstPeriod + ", monthEndDayCount=" + monthEndDayCount
             + ", finalPeriodCompounding=" + finalPeriodCompounding
+            + ", finalPeriodDayCount=" + finalPeriodDayCount + ", finalPeriodStart=" + finalPeriodStart
             + ", accrual=" + accrual + (accrualDayCount == null ? "" : " " + accrualDayCount)
             + ", discountTo=" + discountTo + ", noticeAfterTradeDays=" + noticeAfterTradeDays
             + ", interestAtMaturityBasis=" + interestAtMaturityBasis
@@ -340,6 +418,8 @@ public final class MarketConvention {
             CouponPeriodDayCount.ShortFirstPeriod.QUASI_COUPON_PERIOD;
         private @Nullable DayCount monthEndDayCount;
         private @Nullable Compounding finalPeriodCompounding;
+        private @Nullable DayCount finalPeriodDayCount;
+        private FinalPeriodStart finalPeriodStart = FinalPeriodStart.LAST_REGULAR_DATE;
         private Accrual accrual = Accrual.COUPON_DAY_COUNT;
         private @Nullable DayCount accrualDayCount;
         private DiscountTo discountTo = DiscountTo.PAYMENT_DATE;
@@ -416,6 +496,34 @@ public final class MarketConvention {
         /// @return this builder
         public Builder clearFinalPeriodCompounding() {
             this.finalPeriodCompounding = null;
+            return this;
+        }
+
+        /// Sets the day count of the final coupon period.
+        ///
+        /// @param dayCount the final-period day count
+        /// @return this builder
+        /// @throws NullPointerException if `dayCount` is `null`
+        public Builder setFinalPeriodDayCount(final DayCount dayCount) {
+            this.finalPeriodDayCount = Objects.requireNonNull(dayCount, "dayCount");
+            return this;
+        }
+
+        /// Removes the final-period day count, so that the final period is counted as the others.
+        ///
+        /// @return this builder
+        public Builder clearFinalPeriodDayCount() {
+            this.finalPeriodDayCount = null;
+            return this;
+        }
+
+        /// Sets when a stream of cash flows is in its final period.
+        ///
+        /// @param finalPeriodStartArg the final-period start
+        /// @return this builder
+        /// @throws NullPointerException if `finalPeriodStartArg` is `null`
+        public Builder setFinalPeriodStart(final FinalPeriodStart finalPeriodStartArg) {
+            this.finalPeriodStart = Objects.requireNonNull(finalPeriodStartArg, "finalPeriodStart");
             return this;
         }
 

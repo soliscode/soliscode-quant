@@ -13,7 +13,6 @@ import java.util.function.Function;
 import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.market.BondMarket;
-import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -94,7 +93,7 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
      */
     @Override
     public LocalDate settleDate(final LocalDate tradeDate) {
-        return settleDate(tradeDate, firstSettleDate, getCalendar(), getMarket().getDefaultSettleDelay());
+        return settleDate(tradeDate, firstSettleDate, getCalendar(), getMarket().getSettleDelay(tradeDate));
     }
 
     /**
@@ -175,13 +174,12 @@ public abstract class AbstractBond extends AbstractInstrument<BondMarket> implem
 
     /**
      * The date each cash flow is discounted to, as the market convention says (F-006 requirements D-7): its
-     * scheduled date or its payment date.
+     * scheduled date or its payment date, or its scheduled date but for the redemption (F-002 requirements R-32).
      *
      * @return the function giving the date discounted to.
      */
     protected final Function<Cashflow, LocalDate> discountTo() {
-        return getMarket().getMarketConvention().getDiscountTo() == MarketConvention.DiscountTo.SCHEDULED_DATE
-            ? Cashflow::getScheduledDate : Cashflow::getDate;
+        return getMarket().getMarketConvention().getDiscountTo().dateFor(getCashflows());
     }
 
     /**
