@@ -7,6 +7,7 @@ package com.soliscode.quant.instrument;
 
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -29,8 +30,14 @@ import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.pricing.YieldFlows;
 import com.soliscode.quant.pricing.YieldView;
 import com.soliscode.quant.terms.BondTerms;
+import com.soliscode.quant.terms.EqualInstalments;
 import com.soliscode.quant.terms.LegCashflows;
+import com.soliscode.quant.terms.LevelPayments;
 import com.soliscode.quant.terms.Quotation;
+import com.soliscode.quant.terms.Quotations;
+import com.soliscode.quant.terms.Repayment;
+import com.soliscode.quant.terms.ScheduledPrincipal;
+import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -126,6 +133,90 @@ class SettlementAmountTest {
                 ? PriceConvention.CLEAN_PRICE : PriceConvention.DIRTY_PRICE).setQuotation(new InPairs()).build();
 
         assertThat(settle(bond, price, 1000.0)).isEqualTo(new SettlementAmount(money, 0.83, amount));
+    }
+
+    /// Quotes a price in an index ratio of twelve decimals, or in a third.
+    private record InUnits(double unit) implements Quotation {
+
+        @Override
+        public Optional<YieldView> view(final BondTerms terms, final LegCashflows cashflows) {
+            return Optional.of((settleDate, scenario) -> YieldFlows.of(cashflows.schedule(),
+                    cashflows.accruedInterest(settleDate, scenario)).withUnit(unit));
+        }
+    }
+
+    /// Three instalments of 300, one of them repaid by 15 March 2029, or one of the first two: with a third left,
+    /// 99.015 is 33.005 in money, a tie, and what is a little less is below one. Two thirds of 99.0075 is 66.005. A
+    /// repayment of 66.6666666667 leaves the decimal 0.333333333333, by which 99.015 is just below 33.005. One of 32.65
+    /// leaves 0.6735, and 90 of it is 60.615, a tie; and one of 0.0123 leaves 0.999877 of 100, by which 5,000 is
+    /// 4,999.385.
+    @ParameterizedTest(name = "{0} repaid: {1} is {2}")
+    @CsvSource({"66.66666666666667, 99.015, 33.01", "66.66666666666667, 99.0149999999988, 33.00",
+            "33.333333333333336, 99.0075, 66.01", "66.6666666667, 99.015, 33.00", "32.65, 90.0, 60.62",
+            "0.0123, 5000.0, 4999.39"})
+    @DisplayName("a price for the notional outstanding is settled by the bond's own share of it")
+    void outstandingShare(final double repaid, final double price, final double money) {
+        final LocalDate date = LocalDate.of(2026, 1, 15);
+        final Bond bond = bond(100.0).setQuotation(Quotations.OUTSTANDING).setPrincipal(new ScheduledPrincipal(
+                List.of(new Repayment(date, repaid, 100.0), new Repayment(MATURITY, 100.0 - repaid, 100.0)))).build();
+        final Analysis analysis = bond.analyze(Quote.ofPrice(price, LocalDate.of(2026, 3, 16), bond.getMarket()),
+                Set.of(Measures.PRICE, Measures.ACCRUED, Measures.PRESENT_VALUE), Scenario.empty());
+
+        assertThat(SettlementAmount.of(bond, analysis, 100.0).price()).isEqualTo(money);
+    }
+
+    /// Six instalments of which each leaves a sixth less, and level payments, whose shares are no fraction of a small
+    /// denominator.
+    @Test
+    @DisplayName("equal instalments leave their fractions, and level payments what they are")
+    void outstandingShareOfPatterns() {
+        final Bond.Builder bond = bond(100.0).setCouponFrequency(Frequency.ANNUAL).setQuotation(Quotations.OUTSTANDING)
+                .setMaturityDate(LocalDate.of(2031, 1, 15));
+        final Bond equal = bond.copy().setPrincipal(new EqualInstalments(LocalDate.of(2026, 1, 15))).build();
+        final LocalDate settle = LocalDate.of(2030, 3, 15);
+        final Analysis tie = equal.analyze(Quote.ofPrice(99.03, settle, equal.getMarket()),
+                Set.of(Measures.PRICE, Measures.ACCRUED, Measures.PRESENT_VALUE), Scenario.empty());
+        // A sixth of 99.03 is 16.505.
+        assertThat(SettlementAmount.of(equal, tie, 100.0).price()).isEqualTo(16.51);
+
+        // The payment is 100 x 0.05/(1 - 1.05^-6) = 19.7017468, and 18.7635684 is left of it after the fifth.
+        final Bond level = bond.setPrincipal(new LevelPayments()).build();
+        final Analysis par = level.analyze(Quote.ofPrice(100.0, settle, level.getMarket()),
+                Set.of(Measures.PRICE, Measures.ACCRUED, Measures.PRESENT_VALUE), Scenario.empty());
+        assertThat(SettlementAmount.of(level, par, 100.0).price()).isEqualTo(18.76);
+    }
+
+    /// With half outstanding, 0.499999999999 of 100.01 is just below 50.005, which half of it is.
+    @Test
+    @DisplayName("a unit of the caller's own that is near the share outstanding is not taken for it")
+    void unitNearTheShare() {
+        final Bond bond = bond(100.0).setQuotation(new InUnits(0.499999999999)).setPrincipal(new ScheduledPrincipal(
+                List.of(Repayment.atPar(LocalDate.of(2026, 1, 15), 50.0), Repayment.atPar(MATURITY, 50.0)))).build();
+        final LocalDate settle = LocalDate.of(2026, 3, 16);
+
+        assertThat(SettlementAmount.of(bond, pricedOn(bond, settle), 100.0).price()).isEqualTo(50.0);
+        for (final Quotation quotation : List.of(Quotations.OUTSTANDING, Quotations.toStatedMaturity())) {
+            final Bond outstanding = bond.toBuilder().setQuotation(quotation).build();
+            assertThat(SettlementAmount.of(outstanding, pricedOn(outstanding, settle), 100.0).price())
+                    .isEqualTo(50.01);
+        }
+    }
+
+    private static Analysis pricedOn(final Bond bond, final LocalDate settle) {
+        return bond.analyze(Quote.ofPrice(100.01, settle, bond.getMarket()),
+                Set.of(Measures.PRICE, Measures.ACCRUED, Measures.PRESENT_VALUE), Scenario.empty());
+    }
+
+    /// With nothing repaid a unit of 0.333333333333 is that decimal, and not a third.
+    @Test
+    @DisplayName("a unit that is no share of the bond is a decimal")
+    void decimalUnit() {
+        final Bond bond = bond(100.0).setQuotation(new InUnits(0.333333333333)).build();
+
+        assertThat(settle(bond, 99.015, 100.0).price()).isEqualTo(33.0);
+        // One of more decimals than twelve is the ratio of the measures.
+        assertThat(settle(bond.toBuilder().setQuotation(new InUnits(1.0 / 7.0)).build(), 98.0, 100.0).price())
+                .isEqualTo(14.0);
     }
 
     @Test

@@ -41,6 +41,7 @@ final class Compiling {
         final CashflowSchedule cashflows = view == null ? terms.getCashflows() : view.cashflows();
         final ToDoubleFunction<LocalDate> exerciseScale = view == null
                 ? date -> terms.exerciseScale(date, scenario) : date -> view.exerciseScale().at(date, scenario);
+        final double notionalScale = view == null ? 1.0 : view.notionalScale();
         if (terms.getTimeMeasure() instanceof TimeMeasure.DiscountBond discount) {
             // The builder of the terms checked that their schedule is one principal payment; a view's is checked here.
             if (cashflows.size() != 1 || !(cashflows.get(0) instanceof PrincipalPayment redemption)) {
@@ -54,13 +55,13 @@ final class Compiling {
             final CompiledCashflows compiled = CompiledCashflows.compileDiscountBond(redemption.getScheduledDate(),
                     redemption.getDate(), discounted, notional, amount, tradeDate, settleDate,
                     discount.getPeriodDates(), options, convention, basis.getDayCount(), scenario,
-                    exerciseScale);
+                    exerciseScale, notionalScale);
             return CompiledYield.discountBond(compiled, redemption.getScheduledDate(), discounted, amount, basis,
                     finalBasis);
         }
         final CompiledCashflows compiled = CompiledCashflows.compile(cashflows, tradeDate, settleDate, options,
                 convention, scenario, terms.getDiscountTo(), terms.getTimeMeasure().getPeriodDates(),
-                basis.getDayCount(), finalPeriodStart(terms), exerciseScale);
+                basis.getDayCount(), finalPeriodStart(terms), exerciseScale, notionalScale);
         return CompiledYield.coupon(compiled, options, tradeDate, convention, basis, finalBasis);
     }
 
@@ -77,6 +78,6 @@ final class Compiling {
             final OptionConvention convention, final Scenario scenario, final DayCount lifeDayCount) {
         return CompiledCashflows.compile(terms.getCashflows(), tradeDate, settleDate, terms.getOptions(), convention,
                 scenario, Cashflow::getDate, List.of(), lifeDayCount, FinalPeriodStart.LAST_REGULAR_DATE,
-                date -> terms.exerciseScale(date, scenario));
+                date -> terms.exerciseScale(date, scenario), 1.0);
     }
 }

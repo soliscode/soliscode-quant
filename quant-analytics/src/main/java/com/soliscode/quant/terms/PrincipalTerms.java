@@ -20,6 +20,10 @@ import com.soliscode.quant.cashflows.PrincipalPayment;
 /// after it is then on a notional of 0.
 ///
 /// @see BulletPrincipal
+/// @see ScheduledPrincipal
+/// @see EqualInstalments
+/// @see LevelPayments
+/// @see SinkingFund
 public interface PrincipalTerms {
 
     /// Makes the payments.

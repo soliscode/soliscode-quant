@@ -30,6 +30,14 @@ public final class Quotations {
     /// A price for the bond's cash flows themselves, on its original notional.
     public static final Quotation NOMINAL = new Nominal();
 
+    /// A price for the bond's original notional of what is outstanding, as amortizing and sinking-fund bonds are
+    /// quoted: a bond of 100 with 60 left is at par at 100, and is worth 60 in money. With O the notional left after
+    /// the repayments due by settlement, N the original one and u = O/N, the price is the money price over u. The yield
+    /// is the one that [#NOMINAL] gives for the same money, on the bond's scheduled cash flows.
+    ///
+    /// It refuses a settlement date with nothing outstanding, naming `settleDate`.
+    public static final Quotation OUTSTANDING = new OutstandingNotional.Scheduled();
+
     private Quotations() {
     }
 
@@ -89,6 +97,22 @@ public final class Quotations {
     ///         `coupons`.
     public static Quotation discountMargin() {
         return new DiscountMargin();
+    }
+
+    /// Returns the quotation of a sinking-fund bond by its yield to stated maturity, with the fund ignored: the coupons
+    /// on the whole notional outstanding, repaid once, at the maturity, at the price of the bond's last repayment. One
+    /// of at most 1e-9 of the notional is taken for the rounding of those before it, and not for the last. The price is
+    /// for the original notional, as [#OUTSTANDING]'s is. The Municipal Securities Rulemaking Board has a yield
+    /// computed so for a sinking fund, which is not an "in whole" call (interpretation of Rule G-15 of 15 August 1989).
+    ///
+    /// Only the scheduled payments are ignored. The bond's options stay: a call as ever, and an extra payment of the
+    /// fund ([com.soliscode.quant.option.EmbeddedSinkingOption]) under an option convention that exercises it and
+    /// redeems a part of the holder's bonds by it, which none of the library's does.
+    ///
+    /// @return the quotation. It refuses a bond with no maturity, naming `maturity`, or whose notional is not repaid,
+    ///         naming `principal`, and a settlement date with nothing outstanding, naming `settleDate`.
+    public static Quotation toStatedMaturity() {
+        return new OutstandingNotional.StatedMaturity();
     }
 
     private record Nominal() implements Quotation {

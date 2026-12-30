@@ -8,6 +8,7 @@ package com.soliscode.quant.option;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -60,5 +61,14 @@ public class PartialExercisePortionTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("partialNotionalAmount")
             .hasMessageContaining("remainingNotionalAmount");
+    }
+
+    @Test
+    @DisplayName("A proportional exercise of what remains, but for rounding, is of what remains")
+    void proportionalOfAllButForRounding() {
+        assertThat(PartialExercisePortion.PROPORTIONAL.exerciseAmount(20.0, 19.999999999999996))
+            .isEqualTo(19.999999999999996);
+        assertThat(PartialExercisePortion.PROPORTIONAL.exerciseAmount(0.1, 0.10000000000000009))
+            .isEqualTo(0.10000000000000009);
     }
 }

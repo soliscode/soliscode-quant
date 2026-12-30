@@ -71,6 +71,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     private static final String MATURITY_DAY_COUNT = "maturityInterestDayCount";
     private static final String MATURITY_FREQUENCY = "maturityInterestFrequency";
     private static final String MATURITY_COMPOUNDING = "maturityInterestCompounding";
+    private static final String PRINCIPAL = "principal";
     private static final String DATE_ADJUSTMENT = "dateAdjustment";
     private static final String REDEMPTION_ADJUSTMENT = "redemptionAdjustment";
     private static final String PAYMENT_CALENDAR = "paymentCalendar";
@@ -90,8 +91,8 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
 
     /// What a leg given whole has already.
     private static final Set<String> OF_LEG = union(PERIODIC, AT_MATURITY, Set.of(START_DATE, MATURITY_DATE,
-            ORIGINAL_NOTIONAL, COUPON_RATE, INTEREST_AT_MATURITY, DATE_ADJUSTMENT, REDEMPTION_ADJUSTMENT,
-            PAYMENT_CALENDAR));
+            ORIGINAL_NOTIONAL, COUPON_RATE, INTEREST_AT_MATURITY, PRINCIPAL, DATE_ADJUSTMENT,
+            REDEMPTION_ADJUSTMENT, PAYMENT_CALENDAR));
 
     /// What [#setMarket(BondMarket)] puts the market's own value in place of.
     private static final Set<String> RESET_BY_MARKET = Set.of(COUPON_DAY_COUNT, COUPON_COMPOUNDING, COUPON_FREQUENCY,
@@ -123,6 +124,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     private @Nullable DayCount maturityDayCount;
     private @Nullable Frequency maturityFrequency;
     private @Nullable Compounding maturityCompounding;
+    private PrincipalTerms principal = BulletPrincipal.AT_PAR;
     private InterestRateBasis yieldBasis;
     private boolean yieldBasisGiven;
     private PriceConvention priceConvention;
@@ -173,6 +175,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
         this.maturityDayCount = other.maturityDayCount;
         this.maturityFrequency = other.maturityFrequency;
         this.maturityCompounding = other.maturityCompounding;
+        this.principal = other.principal;
         this.yieldBasis = other.yieldBasis;
         this.yieldBasisGiven = other.yieldBasisGiven;
         this.priceConvention = other.priceConvention;
@@ -302,8 +305,8 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     }
 
     /// Sets what the bond pays, made by the caller, in place of the settings that a leg is made of: its dates, its
-    /// notional, its rate and how it accrues, the schedule, and the ex-coupon rule. None of those may be set beside it.
-    /// Set it before building an option, which takes its default dates and price from it.
+    /// notional and how it is repaid, its rate and how it accrues, the schedule, and the ex-coupon rule. None of those
+    /// may be set beside it. Set it before building an option, which takes its default dates and price from it.
     ///
     /// @param legArg the leg.
     /// @return this builder.
@@ -378,6 +381,22 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     @Override
     public Optional<Double> getOriginalNotional() {
         return Optional.of(leg != null ? leg.notional() : originalNotional);
+    }
+
+    /// Sets how the notional is repaid; all at par at the maturity by default ([BulletPrincipal#AT_PAR]).
+    ///
+    /// @param principalArg the pattern of the repayments.
+    /// @return this builder.
+    public B setPrincipal(final PrincipalTerms principalArg) {
+        this.principal = Objects.requireNonNull(principalArg, PRINCIPAL);
+        return given(PRINCIPAL);
+    }
+
+    /// Returns how the notional is repaid: as the leg says, where one was given.
+    ///
+    /// @return the pattern of the repayments.
+    public PrincipalTerms getPrincipal() {
+        return leg != null ? leg.principal() : principal;
     }
 
     /// Sets the rate of a coupon paid each period.
@@ -979,7 +998,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
         return Leg.builder().setSide(Side.RECEIVE).setCurrency(market.getCurrency()).setNotional(originalNotional)
                 .setStartDate(start).setMaturityDate(maturity)
                 .addCoupons(new CouponSegment(start, coupon, schedule(period)))
-                .setPrincipal(BulletPrincipal.AT_PAR).build();
+                .setPrincipal(principal).build();
     }
 
     private ScheduleTerms schedule(final Period period) {

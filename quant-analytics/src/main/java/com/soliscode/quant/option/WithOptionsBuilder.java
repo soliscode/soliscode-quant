@@ -45,6 +45,20 @@ public interface WithOptionsBuilder<B extends OptionHostBuilder> {
         return new EmbeddedPutOption.Builder<>(adder);
     }
 
+    /// Returns a builder of the issuer's right to meet scheduled repayments by delivering bonds.
+    ///
+    /// @return the option's builder.
+    default EmbeddedDeliveryOption.Builder<B> addDeliveryOption() {
+        return new EmbeddedDeliveryOption.Builder<>(new NestedAdder<>(self(), this::addOption));
+    }
+
+    /// Returns a builder of the issuer's right to redeem more than a sinking fund's scheduled payments.
+    ///
+    /// @return the option's builder.
+    default EmbeddedSinkingOption.Builder<B> addSinkingOption() {
+        return new EmbeddedSinkingOption.Builder<>(new NestedAdder<>(self(), this::addOption));
+    }
+
     /**
      * Used by the bond builder to add the constructed option to the bond builder.
      * @param newOption The option to add.

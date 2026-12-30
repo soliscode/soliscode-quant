@@ -36,6 +36,11 @@ public enum PartialExercisePortion {
     PROPORTIONAL {
         @Override
         public double exerciseAmount(final double partialNotionalAmount, final double remainingNotionalAmount) {
+            if (Math.abs(partialNotionalAmount - remainingNotionalAmount)
+                    <= NOTIONAL_TOLERANCE * remainingNotionalAmount) {
+                // All that is left, but for the rounding of the repayments before it.
+                return remainingNotionalAmount;
+            }
             Preconditions.lessThanOrEqual(partialNotionalAmount, "partialNotionalAmount",
                     remainingNotionalAmount, "remainingNotionalAmount");
             return partialNotionalAmount;
@@ -52,6 +57,9 @@ public enum PartialExercisePortion {
         }
     };
 
+    /** How far an amount may be from the notional outstanding, as a part of it, and still be all of it. */
+    private static final double NOTIONAL_TOLERANCE = 1e-9;
+
     /**
      * Returns the notional amount of the holder's position that is redeemed when a partial redemption option is
      * exercised.
@@ -60,7 +68,7 @@ public enum PartialExercisePortion {
      * @param remainingNotionalAmount The notional amount outstanding before the option is exercised.
      * @return The notional amount redeemed under this assumption.
      * @throws IllegalArgumentException if this is {@code PROPORTIONAL} and {@code partialNotionalAmount} is more than
-     *     {@code remainingNotionalAmount}, or either is NaN.
+     *     {@code remainingNotionalAmount}, by more than rounding (1e-9 of it), or either is NaN.
      */
     public abstract double exerciseAmount(double partialNotionalAmount, double remainingNotionalAmount);
 }

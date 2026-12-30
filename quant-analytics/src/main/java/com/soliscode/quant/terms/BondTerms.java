@@ -13,6 +13,7 @@ import java.util.Optional;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.option.EmbeddedSinkingOption;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.calendar.Calendar;
 
@@ -44,7 +45,8 @@ public record BondTerms(BondMarket market, Leg leg, List<EmbeddedOption> options
     /// @param offering           what it was first sold at.
     /// @throws NullPointerException if an argument is `null`.
     /// @throws IllegalArgumentException naming `leg` if the holder pays it: a short position is a negative quantity of
-    ///         the bond. Or naming `options` if there are any and the leg repays no principal.
+    ///         the bond. Or naming `options` if there are any and the leg repays no principal, or if one
+    ///         does not go with its cash flows, as an option of a sinking fund on a date without a repayment does not.
     public BondTerms {
         Objects.requireNonNull(market, "market");
         Objects.requireNonNull(leg, "leg");
@@ -61,8 +63,35 @@ public record BondTerms(BondMarket market, Leg leg, List<EmbeddedOption> options
             throw new IllegalArgumentException("options: a leg that repays no principal has none to redeem");
         }
         final int noticeAfterTradeDays = market.getMarketConvention().getNoticeAfterTradeDays();
+        checkOptions(leg, options);
         options = options.stream().map(option -> option.getExerciseStyle().isNoticeAfterTradeDaysGiven()
                 ? option : option.withMarketNoticeAfterTradeDays(noticeAfterTradeDays)).toList();
+    }
+
+    /// Refuses options that do not go with the leg's cash flows, where it has some that can be made.
+    private static void checkOptions(final Leg leg, final List<EmbeddedOption> options) {
+        if (options.isEmpty() || leg.indexation().isPresent() || !(leg.maturity() instanceof Maturity.Dated maturity)) {
+            return;
+        }
+        final LegCashflows cashflows = CashflowGenerator.generate(leg);
+        for (final EmbeddedOption option : options) {
+            option.checkSchedule(cashflows.schedule());
+            if (option instanceof EmbeddedSinkingOption sinking) {
+                // Beside no scheduled payment the option would pass for one alone.
+                for (final CouponPeriod period : cashflows.couponPeriods()) {
+                    checkMoved(sinking, period.scheduled().getEndDate(), period.accrual().getEndDate());
+                }
+                checkMoved(sinking, maturity.date(), cashflows.redemptionDate());
+            }
+        }
+    }
+
+    /// Refuses an extra payment on a date of the schedule that the leg's adjustment moves.
+    private static void checkMoved(final EmbeddedSinkingOption option, final LocalDate date, final LocalDate moved) {
+        if (!date.equals(moved) && option.getDates().contains(date)) {
+            throw new IllegalArgumentException("options: an extra payment on " + date
+                    + ", which the leg's adjustment moves; give the date that is scheduled, " + moved);
+        }
     }
 
     /// Returns the dates of the coupon periods that a bond with no coupon would have, where its market measures the

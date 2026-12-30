@@ -77,6 +77,9 @@ public final class CashflowOASCalculations {
     /// `Double.MAX_VALUE` in magnitude: 1,024 binary orders of magnitude down to 2^-1074, and 52 bits of mantissa.
     private static final int ALLOWED_OAS_BISECTIONS = 2200;
 
+    /// How much of the original notional is nothing left to deliver, for the rounding of the repayments before it.
+    private static final double NOTHING_LEFT = 1e-9;
+
     private CashflowOASCalculations() {
     }
 
@@ -500,6 +503,24 @@ public final class CashflowOASCalculations {
             double lifeYears) {
     }
 
+    /// Where the walk stops within a step.
+    private sealed interface Stop permits Delivery, Exercise {
+
+        /// The date.
+        LocalDate date();
+
+        /// The time from the lattice's root to it.
+        double time();
+    }
+
+    /// A date on which the issuer may meet the repayments by delivering bonds (F-002 design section 7).
+    ///
+    /// @param date         the date.
+    /// @param time         the time from the lattice's root to it.
+    /// @param notionalLeft the size of the notional outstanding after the repayments on it.
+    private record Delivery(LocalDate date, double time, double notionalLeft) implements Stop {
+    }
+
     /// An evaluation in the walk, with what does not depend on the node.
     ///
     /// @param date           the exercise date.
@@ -513,7 +534,8 @@ public final class CashflowOASCalculations {
     /// @param scale          what the exercise price is multiplied by.
     /// @param lifeYears      the years from settlement to the date, on the curve's day count.
     private record Exercise(LocalDate date, double time, EmbeddedOption option, ExerciseStrategy strategy,
-            double notionalLeft, double interest, double share, double payment, double scale, double lifeYears) {
+            double notionalLeft, double interest, double share, double payment, double scale, double lifeYears)
+            implements Stop {
     }
 
     /// The state of the walk at one node: its value, and the sums of its average life, `l` the principal times its
@@ -560,6 +582,24 @@ public final class CashflowOASCalculations {
         void add(final Flow flow, final N gap, final N rate, final double time, final InterestRateBasis basis) {
             v = alg.add(v, alg.multiply(alg.multiply(gap, basis.discountFactor(rate, flow.time() - time)),
                     flow.amount()));
+            redeem(flow);
+        }
+
+        /// Adds a flow whose repayment may be met by delivery, at its scheduled time: the lower of what it pays and the
+        /// value of the same notional of what remains of the bond.
+        ///
+        /// @param remains the value of what remains.
+        /// @param left    the size of its notional.
+        /// @param sign    the sign of the notional.
+        void deliver(final Flow flow, final N gap, final N remains, final double left, final double sign) {
+            final N payment = alg.multiply(gap, flow.amount());
+            final N delivered = alg.multiply(remains, flow.redeemed() / left);
+            v = alg.add(v, flow.redeemed() > 0.0
+                    && sign * alg.asDouble(delivered) < sign * alg.asDouble(payment) ? delivered : payment);
+            redeem(flow);
+        }
+
+        private void redeem(final Flow flow) {
             l += flow.redeemed() * flow.lifeYears();
             m += flow.redeemed();
             x = flow.redeemed() > 0.0 ? Math.max(x, flow.lifeYears()) : x;
@@ -585,7 +625,7 @@ public final class CashflowOASCalculations {
         private final double originalNotional;
         private final double[] times;
         private final List<List<Flow>> flows;
-        private final List<List<Exercise>> exercises;
+        private final List<List<Stop>> stops;
 
         private LatticeWalk(final CashflowSchedule cashflows, final LocalDate tradeDate, final LocalDate settleDate,
                 final RateLattice latticeArg, final List<EmbeddedOption> options,
@@ -630,15 +670,32 @@ public final class CashflowOASCalculations {
             checkReach(dates, settleDate, remaining, evals);
 
             this.flows = new ArrayList<>(levels);
-            this.exercises = new ArrayList<>(levels);
+            this.stops = new ArrayList<>(levels);
             for (int k = 0; k < levels; k++) {
                 flows.add(new ArrayList<>());
-                exercises.add(new ArrayList<>());
+                stops.add(new ArrayList<>());
             }
             addFlows(remaining, notionalBefore, dates, settleDate);
             for (final EmbeddedOptionEval eval : evals) {
                 exercise(eval, remaining, order, notionalBefore, notionalAfterAll, optionConvention, dates,
                         settleDate, exerciseScale);
+            }
+            addDeliveries(EmbeddedOption.deliveryDates(options, tradeDate, optionConvention), dates, settleDate,
+                    date -> sign * notionalAt(remaining, order, notionalBefore, date.plusDays(1), notionalAfterAll));
+        }
+
+        /// Puts each delivery date in the step that holds it, with the size of the notional left after it. The walk
+        /// goes backward, and a call on the date replaces the repayment and its delivery together, so the delivery is
+        /// taken before the options of its date.
+        private void addDeliveries(final List<LocalDate> deliveries, final List<LocalDate> dates,
+                final LocalDate settleDate, final ToDoubleFunction<LocalDate> notionalAfter) {
+            for (final LocalDate date : deliveries) {
+                final double left = notionalAfter.applyAsDouble(date);
+                if (date.isAfter(settleDate) && left > NOTHING_LEFT * originalNotional) {
+                    final List<Stop> step = stops.get(step(dates, date));
+                    step.addFirst(new Delivery(date, lattice.getDayCount().yearFraction(dates.getFirst(), date), left));
+                    step.sort(Comparator.comparing(Stop::date).reversed());
+                }
             }
         }
 
@@ -710,7 +767,7 @@ public final class CashflowOASCalculations {
                 payment = sign * onExercise.getCashAmount(scenario, notionalLeft) * scale + share * interest;
             }
             // The walk goes backward: the last evaluation of a step is taken first.
-            exercises.get(step(dates, date)).addFirst(new Exercise(date,
+            stops.get(step(dates, date)).addFirst(new Exercise(date,
                     lattice.getDayCount().yearFraction(dates.getFirst(), date), option, strategy, notionalLeft,
                     interest, share, payment, scale, curve.getDayCount().yearFraction(settleDate, date)));
         }
@@ -818,28 +875,45 @@ public final class CashflowOASCalculations {
         }
 
         /// Walks a node's step back from the next level, its state holding the expected value there: each
-        /// evaluation of the step from the last, after the flows scheduled on or after its date, then the flows
-        /// before the first, back to the node's time.
+        /// stop of the step from the last, then the flows before the first, back to the node's time. An evaluation is
+        /// after the flows scheduled on or after its date. A delivery is after those scheduled after its date, and
+        /// adds those on it.
         private <N> void walkNode(final NodeState<N> state, final N oas, final N zero, final int k,
                 final RateLatticeNode node, final List<Flow> stepFlows, final List<N> stepGaps) {
             final int last = times.length - 1;
             final N rate = state.alg.add(oas, node.getForwardRate());
             double previous = k < last ? times[k + 1] : times[last];
             int flowIndex = 0;
-            for (final Exercise exercise : exercises.get(k)) {
-                state.discount(basis.discountFactor(rate, previous - exercise.time()));
-                while (flowIndex < stepFlows.size()
-                        && !stepFlows.get(flowIndex).scheduled().isBefore(exercise.date())) {
-                    state.add(stepFlows.get(flowIndex), stepGaps.get(flowIndex), rate, exercise.time(), basis);
+            for (final Stop stop : stops.get(k)) {
+                state.discount(basis.discountFactor(rate, previous - stop.time()));
+                final LocalDate until = stop instanceof Delivery ? stop.date().plusDays(1) : stop.date();
+                while (flowIndex < stepFlows.size() && !stepFlows.get(flowIndex).scheduled().isBefore(until)) {
+                    state.add(stepFlows.get(flowIndex), stepGaps.get(flowIndex), rate, stop.time(), basis);
                     flowIndex++;
                 }
-                previous = exercise.time();
-                exercise(state, zero, exercise);
+                previous = stop.time();
+                switch (stop) {
+                    case Exercise exercise -> exercise(state, zero, exercise);
+                    case Delivery delivery -> flowIndex = deliver(state, delivery, stepFlows, stepGaps, flowIndex);
+                }
             }
             state.discount(basis.discountFactor(rate, previous - times[k]));
             for (; flowIndex < stepFlows.size(); flowIndex++) {
                 state.add(stepFlows.get(flowIndex), stepGaps.get(flowIndex), rate, times[k], basis);
             }
+        }
+
+        /// Adds the flows scheduled on a delivery date, its repayments at the lower of their price and the value of
+        /// what remains, and returns the index of the flow after them.
+        private <N> int deliver(final NodeState<N> state, final Delivery delivery, final List<Flow> stepFlows,
+                final List<N> stepGaps, final int from) {
+            final N remains = state.v;
+            int i = from;
+            while (i < stepFlows.size() && stepFlows.get(i).scheduled().isEqual(delivery.date())) {
+                state.deliver(stepFlows.get(i), stepGaps.get(i), remains, delivery.notionalLeft(), sign);
+                i++;
+            }
+            return i;
         }
 
         /// Exercises an evaluation at a node where the convention, or its certainty, says so.
@@ -852,7 +926,7 @@ public final class CashflowOASCalculations {
             // A certain redemption is exercised on its date (F-006 design section 3.5).
             // The test is of the option's own price, so the value is put in its unit, and an option sees a negative
             // notional and its value as their sizes.
-            if (!option.isCertain() && !option.isExercised(
+            if (!option.isCertain() && !option.isExercised(exercise.date(),
                     sign * (state.alg.asDouble(state.v) - exercise.interest()) / exercise.scale(),
                     exercise.strategy(), originalNotional, notionalLeft, scenario)) {
                 return;

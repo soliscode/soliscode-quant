@@ -6,6 +6,7 @@
 package com.soliscode.quant.option;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,6 +25,7 @@ import com.soliscode.quant.market.catalog.Markets;
 
 import static com.soliscode.quant.TestDataUtils.d;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DisplayName("Tests for AmericanOptionStyle")
@@ -195,5 +197,15 @@ public class BermudanOptionStyleTest {
                     .build();
             });
         }
+    }
+
+    @Test
+    @DisplayName("The exercise dates are copied, and those past are among them")
+    void exerciseDatesAreCopied() {
+        final List<LocalDate> dates = new ArrayList<>(List.of(LocalDate.of(2024, 1, 15), LocalDate.of(2030, 1, 15)));
+        final BermudanOptionStyle style = new BermudanOptionStyle(dates, 0);
+        dates.clear();
+
+        assertEquals(List.of(LocalDate.of(2024, 1, 15), LocalDate.of(2030, 1, 15)), style.getExerciseDates());
     }
 }

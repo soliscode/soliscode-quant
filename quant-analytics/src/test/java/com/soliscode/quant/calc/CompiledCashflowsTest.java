@@ -11,6 +11,8 @@ import java.util.List;
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
 import com.soliscode.quant.calc.CompiledCashflows.Discounting;
@@ -541,5 +543,16 @@ class CompiledCashflowsTest {
         assertEquals(0.0, compiled.presentValue(CompiledCashflows.constantDiscounting(0.0, 1.0), 0.0));
         assertFalse(CompiledCashflows.constantDiscounting(1.0, 1.0).hasDerivative());
         assertFalse(compiled.isMaturityOnFinalPeriod());
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY})
+    @DisplayName("a notional scale that is not positive and finite is refused, naming it")
+    void notionalScaleRefused(final double scale) {
+        final var error = assertThrows(IllegalArgumentException.class, () -> CompiledCashflows.compileDiscountBond(
+                SETTLE.plusYears(1), SETTLE.plusYears(1), SETTLE.plusYears(1), 100.0, 100.0, SETTLE, SETTLE, List.of(),
+                List.of(), OptionConventions.ALL_OPTIMAL, DayCounts.ACTUAL_365_FIXED, Scenario.empty(), date -> 1.0,
+                scale));
+        assertTrue(error.getMessage().startsWith("notionalScale"));
     }
 }

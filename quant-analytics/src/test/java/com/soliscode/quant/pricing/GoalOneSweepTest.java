@@ -16,18 +16,27 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.ForwardRatePath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.option.EmbeddedDeliveryOption;
+import com.soliscode.quant.option.EmbeddedSinkingOption;
+import com.soliscode.quant.option.ExerciseStrategy;
+import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.EqualInstalments;
 import com.soliscode.quant.terms.FixingTime;
 import com.soliscode.quant.terms.Floaters;
 import com.soliscode.quant.terms.FloatingCouponTerms;
 import com.soliscode.quant.terms.IndexedRate;
+import com.soliscode.quant.terms.Quotations;
+import com.soliscode.quant.terms.Repayment;
+import com.soliscode.quant.terms.SinkingFund;
 import com.soliscode.quant.terms.TermRateObservation;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
 
@@ -37,8 +46,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// `DiscountingModel`, `LatticeModel.bdt()` and `bdt(Scope.ALL)`, from a price and from an OAS, with every measure of
 /// [Measures], the constants and the forms on a basis of their own and to worst. Each cell is section 9's: a value, or
 /// `NOT_APPLICABLE` where the table says so. Any other error, or an exception, fails the sweep, naming the cell.
-/// F-002 adds its instruments to it.
-@DisplayName("Goal 1's sweep: every measure, every model, a bullet and a callable")
+/// F-002 adds its instruments to it: a floater, an amortizing bond and a sinking fund.
+@DisplayName("Goal 1's sweep: every measure, every model, each kind of bond")
 class GoalOneSweepTest {
 
     private static final LocalDate TRADE = LocalDate.of(2026, 1, 15);
@@ -88,6 +97,29 @@ class GoalOneSweepTest {
                 Calendars.WEEKENDS_ONLY));
     }
 
+    /// A semiannual bond repaid in equal instalments, quoted on the notional outstanding (F-002 section 7).
+    private static Bond amortizing() {
+        return bullet().toBuilder().setMaturityDate(LocalDate.of(2033, 1, 15))
+                .setPrincipal(new EqualInstalments(LocalDate.of(2027, 1, 15))).setQuotation(Quotations.OUTSTANDING)
+                .build();
+    }
+
+    /// A sinking fund with the issuer's two rights, under a convention that takes both.
+    private static Bond sinking() {
+        final LocalDate first = LocalDate.of(2028, 1, 15);
+        final LocalDate second = LocalDate.of(2030, 1, 15);
+        final Bond bond = bullet();
+        return bond.toBuilder().setMarket(new BondMarket.Builder(bond.getMarket()).setDefaultOptionConvention(
+                        OptionConvention.builder().setDefaultStrategy(ExerciseStrategy.OPTIMAL)
+                                .setStrategy(EmbeddedSinkingOption.class, ExerciseStrategy.OPTIMAL_PROPORTIONAL)
+                                .build()).build())
+                .setMaturityDate(LocalDate.of(2034, 1, 15)).setQuotation(Quotations.OUTSTANDING)
+                .setPrincipal(new SinkingFund(List.of(new Repayment(first, 20.0, 100.0),
+                        new Repayment(second, 20.0, 100.0))))
+                .addOption(new EmbeddedDeliveryOption(List.of(first, second)))
+                .addOption(new EmbeddedSinkingOption(List.of(second), List.of(0.25), List.of(100.0))).build();
+    }
+
     /// Section 9's cell: whether the measure is `NOT_APPLICABLE` for the bond, the model and the quote.
     private static boolean notApplicable(final ValuationModel model, final boolean rateDependent, final boolean floats,
             final Quote quote, final Measure<?> measure) {
@@ -108,7 +140,8 @@ class GoalOneSweepTest {
     void sweep() {
         final List<String> wrong = new ArrayList<>();
         int cells = 0;
-        for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable(), floater())) {
+        for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable(), floater(), amortizing(),
+                sinking())) {
             final Market market = bond.getMarket();
             final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04)
                     .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1))

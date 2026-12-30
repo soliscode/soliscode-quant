@@ -18,6 +18,7 @@ import com.soliscode.common.core.builder.NestedAdder;
 import com.soliscode.common.core.builder.NestedBuilder;
 import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.Symbol;
 
@@ -176,6 +177,41 @@ public abstract class EmbeddedOption {
      */
     public abstract boolean isExercised(double presentValue, ExerciseStrategy strategy, double originalNotional,
             double currentNotional, Scenario scenario);
+
+    /// Whether the option will be exercised on a date, as [#isExercised(double, ExerciseStrategy, double, double,
+    /// Scenario)] says of an option whose terms are the same on every date. The walks ask this one. An option whose
+    /// price differs by date overrides it.
+    ///
+    /// @param exerciseDate     the date of exercise.
+    /// @param presentValue     the present value of the bond on it.
+    /// @param strategy         the strategy to use.
+    /// @param originalNotional the original notional.
+    /// @param currentNotional  the notional on the date.
+    /// @param scenario         the market scenario to use.
+    /// @return `true` if the option will be exercised.
+    public boolean isExercised(final LocalDate exerciseDate, final double presentValue,
+            final ExerciseStrategy strategy, final double originalNotional, final double currentNotional,
+            final Scenario scenario) {
+        return isExercised(presentValue, strategy, originalNotional, currentNotional, scenario);
+    }
+
+    /// Whether the option is the right to meet a scheduled repayment by delivering bonds, rather than to redeem more
+    /// ([EmbeddedDeliveryOption]). It is never one of a walk's evaluations ([#remainingEvaluations]): a walk that
+    /// models rates takes its dates from [#deliveryDates].
+    ///
+    /// @return `true` for a delivery option, `false` for any other (the default).
+    public boolean isDelivery() {
+        return false;
+    }
+
+    /// Refuses a schedule of cash flows that the option cannot be exercised beside. An instrument calls it when it is
+    /// built, for each of its options. By default an option goes with any schedule.
+    ///
+    /// @param cashflows the instrument's cash flows.
+    /// @throws IllegalArgumentException if the option does not go with them.
+    public void checkSchedule(final CashflowSchedule cashflows) {
+        Objects.requireNonNull(cashflows, "cashflows");
+    }
 
     /// Whether the option's exercise under a strategy depends on the value of the bond, and so on rates (F-007
     /// requirements R-20): whether [#isExercised] can answer differently for different values or scenarios. A certain
@@ -450,8 +486,27 @@ public abstract class EmbeddedOption {
         }
     }
 
+    /// Gets the dates on which a scheduled repayment may be met by delivering bonds, where that depends on their value:
+    /// those of the delivery options ([#isDelivery()]) that are remaining, that the convention considers, and to which
+    /// it gives an optimal strategy.
+    ///
+    /// @param options    the options.
+    /// @param tradeDate  the date the bond is traded.
+    /// @param convention the option convention to use.
+    /// @return the dates, in order, each once.
+    public static List<LocalDate> deliveryDates(final List<EmbeddedOption> options, final LocalDate tradeDate,
+            final OptionConvention convention) {
+        return options.stream()
+                .filter(opt -> opt.isDelivery() && opt.isRemaining(tradeDate)
+                        && opt.isConsideredBy(convention, options)
+                        && convention.getStrategyForOption(opt).isOptimal())
+                .flatMap(opt -> opt.getExerciseDates(tradeDate).stream())
+                .distinct().sorted().toList();
+    }
+
     /**
      * Get all the remaining evaluations for the options and returns them in order of increasing dates.
+     * A delivery option ({@link #isDelivery()}) has none.
      * @param options the options.
      * @param tradeDate the date the bond is traded.
      * @return all the options evaluations in sorted order.
@@ -465,7 +520,7 @@ public abstract class EmbeddedOption {
      * Get all the remaining evaluations for the options based upon the option convention and returns them in order
      * of increasing dates. A certain redemption ({@link #isCertain()}) is included whatever the convention says. On
      * one date the issuer's options come before the holder's, the order the walk's backward pass needs for the call
-     * to be decided first (F-006 design section 3.5).
+     * to be decided first (F-006 design section 3.5). A delivery option ({@link #isDelivery()}) has none.
      *
      * @param options the options.
      * @param tradeDate the date the bond is traded.
@@ -475,7 +530,8 @@ public abstract class EmbeddedOption {
     public static List<EmbeddedOptionEval> remainingEvaluations(final List<EmbeddedOption> options,
             final LocalDate tradeDate, final OptionConvention convention) {
         return options.stream()
-                .filter(opt -> opt.isRemaining(tradeDate) && opt.isConsideredBy(convention, options))
+                .filter(opt -> !opt.isDelivery() && opt.isRemaining(tradeDate)
+                        && opt.isConsideredBy(convention, options))
                 .flatMap(opt -> opt.getExerciseDates(tradeDate).stream()
                         .map(d -> new EmbeddedOptionEval(d, opt)))
                 .sorted(WALK_ORDER)
@@ -487,7 +543,8 @@ public abstract class EmbeddedOption {
      * present value is evaluated by the model. As in {@link #remainingEvaluations}, a certain redemption
      * ({@link #isCertain()}) is included whatever the convention says, and on one date the issuer's options come
      * before the holder's (F-006 design section 3.5, F-007 requirements R-15). An American option is evaluated on
-     * each model date in its window, where {@link #remainingEvaluations} takes its earliest exercise date only.
+     * each model date in its window, where {@link #remainingEvaluations} takes its earliest exercise date only. A
+     * delivery option ({@link #isDelivery()}) has none.
      *
      * @param options the options.
      * @param tradeDate the date the bond is traded.
@@ -498,7 +555,8 @@ public abstract class EmbeddedOption {
     public static List<EmbeddedOptionEval> remainingEvaluationsForModel(final List<EmbeddedOption> options,
             final LocalDate tradeDate, final OptionConvention convention, final List<LocalDate> modelDates) {
         final List<EmbeddedOptionEval> evals = options.stream()
-                .filter(opt -> opt.isRemaining(tradeDate) && opt.isConsideredBy(convention, options))
+                .filter(opt -> !opt.isDelivery() && opt.isRemaining(tradeDate)
+                        && opt.isConsideredBy(convention, options))
                 .flatMap(opt -> opt.getEvaluationsForModel(tradeDate, modelDates).stream())
                 .sorted(WALK_ORDER)
                 .collect(Collectors.toList());

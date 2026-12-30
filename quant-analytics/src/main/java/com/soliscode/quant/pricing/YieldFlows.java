@@ -26,8 +26,11 @@ import com.soliscode.quant.rate.InterestRateBasis;
 ///                        positive and finite where the walk reads it.
 /// @param basis           the yield basis in place of the terms', or empty for the terms'.
 /// @param referenceRate   the rate that a margin is measured from, or NaN for none.
+/// @param notionalScale   the instrument's own notional for one of the notional of these cash flows, where they are of
+///                        a part of it that is outstanding. An option is asked in the instrument's own notional.
 public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, double unit,
-        PricingTerms.DateAmount exerciseScale, Optional<InterestRateBasis> basis, double referenceRate) {
+        PricingTerms.DateAmount exerciseScale, Optional<InterestRateBasis> basis, double referenceRate,
+        double notionalScale) {
 
     /// Checks the components.
     ///
@@ -37,9 +40,10 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
     /// @param exerciseScale   what an option's exercise price is multiplied by at an exercise date.
     /// @param basis           the yield basis in place of the terms', or empty.
     /// @param referenceRate   the rate that a margin is measured from, or NaN.
+    /// @param notionalScale   the instrument's own notional for one of the notional of these cash flows.
     /// @throws NullPointerException if a component is `null`.
-    /// @throws IllegalArgumentException naming `accruedInterest` if it is not finite, `unit` if it is not positive and
-    ///         finite, or `referenceRate` if it is infinite.
+    /// @throws IllegalArgumentException naming `accruedInterest` if it is not finite, `unit` or `notionalScale` if it
+    ///         is not positive and finite, or `referenceRate` if it is infinite.
     public YieldFlows {
         Objects.requireNonNull(cashflows, "cashflows");
         Objects.requireNonNull(exerciseScale, "exerciseScale");
@@ -53,9 +57,13 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
         if (Double.isInfinite(referenceRate)) {
             throw new IllegalArgumentException("referenceRate must be finite, or NaN for none: " + referenceRate);
         }
+        if (!(notionalScale > 0.0) || Double.isInfinite(notionalScale)) {
+            throw new IllegalArgumentException("notionalScale must be positive and finite: " + notionalScale);
+        }
     }
 
-    /// Returns a view with a unit of 1, an exercise scale of 1 at every date, no basis and no reference rate.
+    /// Returns a view with a unit of 1, an exercise scale of 1 at every date, no basis, no reference rate and a
+    /// notional scale of 1.
     ///
     /// @param cashflows       the cash flows that the yield discounts.
     /// @param accruedInterest the accrued interest that a clean price leaves out.
@@ -63,7 +71,8 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
     /// @throws NullPointerException if `cashflows` is `null`.
     /// @throws IllegalArgumentException if `accruedInterest` is not finite.
     public static YieldFlows of(final CashflowSchedule cashflows, final double accruedInterest) {
-        return new YieldFlows(cashflows, accruedInterest, 1.0, (date, scenario) -> 1.0, Optional.empty(), Double.NaN);
+        return new YieldFlows(cashflows, accruedInterest, 1.0, (date, scenario) -> 1.0, Optional.empty(), Double.NaN,
+                1.0);
     }
 
     /// Returns this view with another unit.
@@ -72,7 +81,8 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
     /// @return the view.
     /// @throws IllegalArgumentException if `newUnit` is not positive and finite.
     public YieldFlows withUnit(final double newUnit) {
-        return new YieldFlows(cashflows, accruedInterest, newUnit, exerciseScale, basis, referenceRate);
+        return new YieldFlows(cashflows, accruedInterest, newUnit, exerciseScale, basis, referenceRate,
+                notionalScale);
     }
 
     /// Returns this view with another exercise scale.
@@ -81,7 +91,7 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
     /// @return the view.
     /// @throws NullPointerException if `newScale` is `null`.
     public YieldFlows withExerciseScale(final PricingTerms.DateAmount newScale) {
-        return new YieldFlows(cashflows, accruedInterest, unit, newScale, basis, referenceRate);
+        return new YieldFlows(cashflows, accruedInterest, unit, newScale, basis, referenceRate, notionalScale);
     }
 
     /// Returns this view with one exercise scale for every date.
@@ -98,7 +108,8 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
     /// @return the view.
     /// @throws NullPointerException if `newBasis` is `null`.
     public YieldFlows withBasis(final InterestRateBasis newBasis) {
-        return new YieldFlows(cashflows, accruedInterest, unit, exerciseScale, Optional.of(newBasis), referenceRate);
+        return new YieldFlows(cashflows, accruedInterest, unit, exerciseScale, Optional.of(newBasis), referenceRate,
+                notionalScale);
     }
 
     /// Returns this view with a rate that a margin is measured from.
@@ -107,6 +118,17 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
     /// @return the view.
     /// @throws IllegalArgumentException if `newRate` is infinite.
     public YieldFlows withReferenceRate(final double newRate) {
-        return new YieldFlows(cashflows, accruedInterest, unit, exerciseScale, basis, newRate);
+        return new YieldFlows(cashflows, accruedInterest, unit, exerciseScale, basis, newRate, notionalScale);
+    }
+
+    /// Returns this view with another notional scale. Where the cash flows are what is outstanding of an instrument,
+    /// divided by the share s that it is of the original notional, the scale is s: an option whose amount is of the
+    /// instrument's own notional, such as a partial call, then redeems what it does of the instrument.
+    ///
+    /// @param newNotionalScale the instrument's own notional for one of the notional of these cash flows.
+    /// @return the view.
+    /// @throws IllegalArgumentException if `newNotionalScale` is not positive and finite.
+    public YieldFlows withNotionalScale(final double newNotionalScale) {
+        return new YieldFlows(cashflows, accruedInterest, unit, exerciseScale, basis, referenceRate, newNotionalScale);
     }
 }

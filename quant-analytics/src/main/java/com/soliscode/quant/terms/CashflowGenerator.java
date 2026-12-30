@@ -34,7 +34,7 @@ import com.soliscode.quant.time.calendar.YearNotCoveredException;
 public final class CashflowGenerator {
 
     /// How far the repayments may be from the notional, as a part of it.
-    private static final double NOTIONAL_TOLERANCE = 1e-9;
+    static final double NOTIONAL_TOLERANCE = 1e-9;
 
     private CashflowGenerator() {
     }
@@ -77,6 +77,7 @@ public final class CashflowGenerator {
         }
 
         final List<Cashflow> cashflows = new ArrayList<>(coupons + 1);
+        final List<InterestPayment> interest = new ArrayList<>(coupons);
         final List<CouponPeriod> periods = new ArrayList<>(coupons);
         final List<LocalDate> regularDates = new ArrayList<>(coupons + 1);
         LocalDate accruedTo = startDate;
@@ -92,7 +93,7 @@ public final class CashflowGenerator {
                 final CouponPeriod period = new CouponPeriod(scheduled, accrual, exCoupon(scheduled, accrual, schedule),
                         segment.regularDates(), periods.isEmpty(), periods.size() == coupons - 1);
                 periods.add(period);
-                cashflows.add(coupon(segment.segment(), period, notional, startDate));
+                interest.add(coupon(segment.segment(), period, notional, startDate));
             }
             for (final LocalDate date : segment.regularDates()) {
                 if (regularDates.isEmpty() || regularDates.getLast().isBefore(date)) {
@@ -101,9 +102,11 @@ public final class CashflowGenerator {
             }
         }
 
+        cashflows.addAll(interest);
+
         final ScheduleTerms last = segments.getLast().schedule();
-        final PrincipalPeriods principalPeriods = new PrincipalPeriods(notional, periods, maturityDate,
-                accruedTo, last.redemptionAdjustment().adjust(maturityDate, last.calendar()));
+        final PrincipalPeriods principalPeriods = new PrincipalPeriods(notional, periods, interest,
+                maturityDate, accruedTo, last.redemptionAdjustment().adjust(maturityDate, last.calendar()));
         cashflows.addAll(repayments(principal, principalPeriods));
         if (cashflows.isEmpty()) {
             throw new IllegalArgumentException("principal: a leg without coupons must repay its notional, or it pays "

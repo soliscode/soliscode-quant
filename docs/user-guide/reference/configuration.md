@@ -45,9 +45,9 @@ A bond's builder, `Bond.builder()`, takes its market with `setMarket`, and each 
 - the coupon rate, or `setInterestAtMaturity` for a bond that pays its interest at maturity, or neither for one with no coupon;
 - the basis of the coupon and of the yield, whole or by day count, frequency and compounding;
 - the date adjustment, the roll convention, the first and last regular dates, the ex-coupon rule, and the holiday, payment and settlement calendars;
-- the options, and the quotation.
+- how the principal is repaid (`setPrincipal`), the options, and the quotation.
 
-A bond with coupons that change, or with a principal repaid in parts, is given its leg whole, with `setLeg` ([`Leg`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/Leg.html)). The option convention is not the bond's: it is its market's by default, and the pricing context's where one sets it ([F-001](../../design/features/001-pricing-engine/requirements.md), R-07; [The pricing context](#the-pricing-context)).
+A bond with coupons that change is given its leg whole, with `setLeg` ([`Leg`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/Leg.html)). The option convention is not the bond's: it is its market's by default, and the pricing context's where one sets it ([F-001](../../design/features/001-pricing-engine/requirements.md), R-07; [The pricing context](#the-pricing-context)).
 
 ### A floating-rate note
 
@@ -61,6 +61,35 @@ A note that follows an index is given its leg with a [`FloatingCouponTerms`](htt
 | `ResetAverageObservation` | The average of a rate that resets through the period |
 
 The scenario holds the index's path under the index's symbol. [`ForwardRatePath`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/ForwardRatePath.html) gives the fixings published and projects the rest from a curve: the constructor for a term rate, `overnight` for SOFR and the like, and `stepped` for a rate that holds between auctions. A shift of the discount curve moves its projections, so the effective duration and the key-rate DV01s have values. On a path that does not move, such as `ConstantRatePath`, they are `NOT_APPLICABLE`.
+
+### An amortizing or sinking-fund bond
+
+A bond is repaid in full at its maturity unless `setPrincipal` says otherwise. Each coupon is on the notional outstanding.
+
+| Principal | What it repays |
+|---|---|
+| [`ScheduledPrincipal`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/ScheduledPrincipal.html) | An amount on each date given, at a price per 100 of it, which together are the notional |
+| `EqualInstalments` | The same amount on every coupon date from the first one given |
+| `LevelPayments` | What makes each coupon and its repayment add up to one level payment, for a fixed coupon of one rate |
+| [`SinkingFund`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/SinkingFund.html) | The mandatory payments, and at the maturity what they leave, at par |
+
+Its price is for the original notional by default: with 60 of 100 left, a bond at par is at 60. `Quotations.OUTSTANDING` quotes it for what is outstanding instead, so that it is at 100, and `Quotations.toStatedMaturity()` does so with the yield of a sinking fund whose payments are ignored. The present value, the accrued interest and the `DV01` are in money in each.
+
+The issuer's rights in a sinking fund are options of the bond, on dates given by a Bermudan style:
+
+- `addDeliveryOption()`: to meet a scheduled payment by delivering bonds, which costs the issuer the lower of the payment and the market value. Only a model of rates gives it a value.
+- `addSinkingOption()`: to redeem more, a fraction of what the scheduled payment leaves.
+
+The US markets' default option conventions give neither a value. The default bond market's, `ALL_OPTIMAL`, values delivery, and considers an extra payment but redeems none of the holder's bonds by it, as for a partial call. With either option considered, the OAS and its measures need a model of rates. A convention of your own takes both and full calls, and leaves the others out:
+
+```java
+OptionConvention convention = OptionConvention.builder()
+        .setDefaultStrategy(ExerciseStrategy.NEVER)
+        .setStrategy(EmbeddedFullCallOption.class, ExerciseStrategy.OPTIMAL)
+        .setStrategy(EmbeddedDeliveryOption.class, ExerciseStrategy.OPTIMAL)
+        .setStrategy(EmbeddedSinkingOption.class, ExerciseStrategy.OPTIMAL_PROPORTIONAL)
+        .build();
+```
 
 ### The solver
 

@@ -48,6 +48,9 @@
 **Settlement date**
 : The date a trade is paid for and the bond delivered, a number of business days after the trade date that its market sets. Prices and yields are at settlement.
 
+**Sinking fund**
+: A schedule by which an issuer retires part of a bond issue before its maturity. Its payments may come with the right to deliver bonds in place of cash, or to pay more than is due. See [Configuration](reference/configuration.md#an-amortizing-or-sinking-fund-bond).
+
 **Yield**
 : The single rate that, on the bond's yield basis, discounts its cash flows to its price: the yield to maturity, or to the call or put its option convention chooses. See [First steps](getting-started/first-steps.md).
 

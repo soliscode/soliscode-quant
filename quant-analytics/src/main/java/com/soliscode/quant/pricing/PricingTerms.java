@@ -340,7 +340,8 @@ public final class PricingTerms {
         /// @return the terms.
         /// @throws IllegalArgumentException naming `timeMeasure` if its period dates are not strictly increasing, or
         ///         if a `DiscountBond` measure's convention is not the market convention's or the schedule is not one
-        ///         principal payment.
+        ///         principal payment. Or naming `options` if one does not go with the cash flows
+        ///         ([EmbeddedOption#checkSchedule]).
         public PricingTerms build() {
             final List<LocalDate> dates = timeMeasure.getPeriodDates();
             for (int i = 1; i < dates.size(); i++) {
@@ -360,6 +361,7 @@ public final class PricingTerms {
                             + "principal payment, not " + cashflows.size() + " cash flows");
                 }
             }
+            options.forEach(option -> option.checkSchedule(cashflows));
             return new PricingTerms(this);
         }
     }

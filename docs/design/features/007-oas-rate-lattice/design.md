@@ -83,6 +83,7 @@ with ρ the node's rate plus the OAS, s its scheduled date, p its payment date, 
    - If N_u ≤ 0, go to the next evaluation.
    - The option is exercised if it is certain, or if `isExercised(asDouble(V) − a(u), strategy, original notional, N_u, scenario)`.
    - If it is exercised: payment = E's cash amount + q · a(u). A full redemption sets V = payment. Otherwise V = V · (1 − q) + payment.
+   - Before the evaluations of its date, a delivery date u of a sinking fund is a stop too (`EmbeddedOption.deliveryDates`; F-002 design section 7; Built, #96): the cash flows added first are those scheduled after u, V is then the value of what remains after u's repayments, and u's own are added, each repayment at the lower of its price and the same notional's share of V. A walk without a delivery option has none, and is as it was.
 3. V ← V · df(ρ, d_k → v_prev) + the cash flows scheduled in [d_k, v_prev), valued at d_k (for the last level, those on d_n if step 2 did not add them).
 
 The root's V is the present value at settlement. The price is then the price convention's, with the accrued interest of `CashflowCalculations.accruedInterest`, as today. A full redemption's payment is valued at u, as in the present value.

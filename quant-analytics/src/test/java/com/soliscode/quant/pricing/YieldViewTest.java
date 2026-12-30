@@ -458,8 +458,12 @@ class YieldViewTest {
         assertThat(plain.exerciseScale().at(CALL, Scenario.empty())).isEqualTo(1.0);
         assertThat(plain.basis()).isEmpty();
         assertThat(plain.referenceRate()).isNaN();
+        assertThat(plain.notionalScale()).isEqualTo(1.0);
 
-        final YieldFlows full = plain.withUnit(2.0).withExerciseScale(3.0).withBasis(BASIS).withReferenceRate(0.04);
+        final YieldFlows full = plain.withUnit(2.0).withExerciseScale(3.0).withBasis(BASIS).withReferenceRate(0.04)
+                .withNotionalScale(0.5);
+        assertThat(full.withUnit(2.0).withExerciseScale(3.0).withBasis(BASIS).withReferenceRate(0.04).notionalScale())
+                .isEqualTo(0.5);
         assertThat(full.cashflows()).isSameAs(QUOTED);
         assertThat(full.accruedInterest()).isEqualTo(1.0);
         assertThat(full.unit()).isEqualTo(2.0);
@@ -468,6 +472,8 @@ class YieldViewTest {
         assertThat(full.referenceRate()).isEqualTo(0.04);
         for (final double unit : new double[] {0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY}) {
             assertThatIllegalArgumentException().isThrownBy(() -> plain.withUnit(unit)).withMessageContaining("unit");
+            assertThatIllegalArgumentException().isThrownBy(() -> plain.withNotionalScale(unit))
+                    .withMessageContaining("notionalScale");
         }
         assertThatIllegalArgumentException().isThrownBy(() -> YieldFlows.of(QUOTED, Double.NaN))
                 .withMessageContaining("accruedInterest");

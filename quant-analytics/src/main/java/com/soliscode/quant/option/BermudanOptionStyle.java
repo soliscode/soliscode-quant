@@ -59,7 +59,30 @@ public class BermudanOptionStyle extends AbstractOptionStyle {
             final int noticeAfterTradeDays, final boolean noticeAfterTradeDaysGiven) {
         super(noticeDays, noticeAfterTradeDays, noticeAfterTradeDaysGiven);
         Preconditions.notEmpty(exerciseDatesArg, "exerciseDates");
-        this.exerciseDates = exerciseDatesArg;
+        this.exerciseDates = List.copyOf(exerciseDatesArg);
+    }
+
+    /// Returns a style as one of dates in strictly increasing order, for an option tied to the dates of a schedule.
+    static BermudanOptionStyle ordered(final OptionStyle style) {
+        if (!(Objects.requireNonNull(style, "exerciseStyle") instanceof BermudanOptionStyle bermudan)) {
+            throw new IllegalArgumentException("exerciseStyle: the option is tied to given dates, so it needs a "
+                    + "BermudanOptionStyle, not " + style);
+        }
+        final List<LocalDate> dates = bermudan.exerciseDates;
+        for (int i = 1; i < dates.size(); i++) {
+            if (!dates.get(i - 1).isBefore(dates.get(i))) {
+                throw new IllegalArgumentException("dates: they must be in strictly increasing order: "
+                        + dates.get(i - 1) + " then " + dates.get(i));
+            }
+        }
+        return bermudan;
+    }
+
+    /// Returns every date on which the option can be exercised, those past among them.
+    ///
+    /// @return the dates, unmodifiable.
+    public List<LocalDate> getExerciseDates() {
+        return exerciseDates;
     }
 
     /**
