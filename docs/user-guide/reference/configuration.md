@@ -49,6 +49,19 @@ A bond's builder, `Bond.builder()`, takes its market with `setMarket`, and each 
 
 A bond with coupons that change, or with a principal repaid in parts, is given its leg whole, with `setLeg` ([`Leg`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/Leg.html)). The option convention is not the bond's: it is its market's by default, and the pricing context's where one sets it ([F-001](../../design/features/001-pricing-engine/requirements.md), R-07; [The pricing context](#the-pricing-context)).
 
+### A floating-rate note
+
+A note that follows an index is given its leg with a [`FloatingCouponTerms`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/FloatingCouponTerms.html), and `Quotations.discountMargin()` as its quotation where it trades on one:
+
+| Part | What it sets |
+|---|---|
+| `IndexedRate` | The index's symbol, the multiplier, the spread, and a cap and a floor with their `LimitLevel`: on each day's index, on each day's rate, on the period's rate or on the coupon |
+| `TermRateObservation` | A rate set once for a period, a number of business days before its start or its end |
+| `OvernightObservation` | A rate for each day, compounded or averaged, with a lookback, an observation shift and a lockout, each a number of business days. A "five-day lookback with an observation shift" is a shift of 5 and a lookback of 0. Its Javadoc says how to convert terms that count a lockout another way |
+| `ResetAverageObservation` | The average of a rate that resets through the period |
+
+The scenario holds the index's path under the index's symbol. [`ForwardRatePath`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/ForwardRatePath.html) gives the fixings published and projects the rest from a curve: the constructor for a term rate, `overnight` for SOFR and the like, and `stepped` for a rate that holds between auctions. A shift of the discount curve moves its projections, so the effective duration and the key-rate DV01s have values. On a path that does not move, such as `ConstantRatePath`, they are `NOT_APPLICABLE`.
+
 ### The solver
 
 A price-to-yield or price-to-spread conversion solves for its variable. The pricing context sets a [`SolverConfig`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/math/solver/SolverConfig.html) for each variable (`setYieldSolverConfig`, `setYieldToWorstSolverConfig`, `setZSpreadSolverConfig`, `setModelSpreadSolverConfig`). A context that sets none uses the library's default for the variable; a bond's methods price under `PricingContext.forInstrument`, which sets the yield's and the yield to worst's to the market convention's (`MarketConvention.getYieldSolverConfig`) where it has one.

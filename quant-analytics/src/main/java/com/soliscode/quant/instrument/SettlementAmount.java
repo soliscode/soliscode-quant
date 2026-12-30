@@ -45,6 +45,8 @@ public record SettlementAmount(double price, double accrued, double amount) {
     ///         finite, or a measure that the analysis was not asked for.
     /// @throws com.soliscode.quant.pricing.MeasureException if a measure it needs failed.
     public static SettlementAmount of(final Bond bond, final Analysis analysis, final double faceAmount) {
+        Objects.requireNonNull(bond, "bond");
+        Objects.requireNonNull(analysis, "analysis");
         final SettlementRounding rounding = bond.getMarket().getSettlementRounding().orElseThrow(() ->
                 new IllegalArgumentException("market: " + bond.getMarket() + " has no settlement rounding; give one"));
         return of(bond, analysis, faceAmount, rounding);
@@ -86,15 +88,15 @@ public record SettlementAmount(double price, double accrued, double amount) {
     /// The price in money for the original notional. Where the bond is quoted in another unit, that unit is found from
     /// the present value and rounded, so that the last bits of a sum decide no tie.
     private static BigDecimal moneyPrice(final Bond bond, final Analysis analysis) {
-        final double price = analysis.getDouble(Measures.PRICE);
+        final BigDecimal price = BigDecimal.valueOf(analysis.getDouble(Measures.PRICE));
         if (bond.getPricingTerms().getYieldView().isEmpty()) {
-            return BigDecimal.valueOf(price);
+            return price;
         }
-        final double presentValue = analysis.getDouble(Measures.PRESENT_VALUE);
-        final double money = isClean(bond) ? presentValue - analysis.getDouble(Measures.ACCRUED) : presentValue;
-        return price == 0.0 ? BigDecimal.valueOf(money)
-                : BigDecimal.valueOf(money / price).setScale(UNIT_PLACES, RoundingMode.HALF_UP)
-                        .multiply(BigDecimal.valueOf(price));
+        final BigDecimal presentValue = BigDecimal.valueOf(analysis.getDouble(Measures.PRESENT_VALUE));
+        final BigDecimal money = isClean(bond)
+                ? presentValue.subtract(BigDecimal.valueOf(analysis.getDouble(Measures.ACCRUED))) : presentValue;
+        return price.signum() == 0 ? money
+                : money.divide(price, UNIT_PLACES, RoundingMode.HALF_UP).multiply(price);
     }
 
     /// A value times a number over another. It is multiplied first, since the quotient may not end.

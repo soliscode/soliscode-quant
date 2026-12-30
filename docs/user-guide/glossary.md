@@ -18,6 +18,9 @@
 **Discount curve**
 : A curve of zero rates, by time, that discounts each cash flow to settlement. A z-spread and an OAS are measured over it.
 
+**Discount margin**
+: What a floating-rate note's yield is above its index, the index held at its rate for settlement and the interest compounded from one payment to the next. See [F-002](../design/features/002-instrument-composition/requirements.md), R-33, and 31 CFR 356 Appendix B, section IV, for the US Treasury's formula.
+
 **Embedded option**
 : A call or put that is part of a bond: the issuer's right to redeem it early, or the holder's to sell it back, on dates its exercise style sets.
 

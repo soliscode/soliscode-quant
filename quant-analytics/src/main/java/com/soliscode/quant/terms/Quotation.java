@@ -24,4 +24,13 @@ public interface Quotation {
     /// @return the view, or empty where a price is for the bond's cash flows themselves.
     /// @throws IllegalArgumentException if the bond cannot be quoted so, naming the part of its terms.
     Optional<YieldView> view(BondTerms terms, LegCashflows cashflows);
+
+    /// Returns whether the view has a yield basis of its own, which takes the place of the bond's. A bond so quoted
+    /// needs none: where its market and its leg do not say which it would be, its terms are built without one. By
+    /// default it is `false`.
+    ///
+    /// @return `true` if every view has one.
+    default boolean givesYieldBasis() {
+        return false;
+    }
 }

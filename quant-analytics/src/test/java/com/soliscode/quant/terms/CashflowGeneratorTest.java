@@ -22,9 +22,12 @@ import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.schedule.SchedulePeriod;
 import com.soliscode.quant.schedule.StubConvention;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
+import com.soliscode.quant.time.calendar.DateAdjustment;
+import com.soliscode.quant.time.calendar.YearNotCoveredException;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -38,6 +41,7 @@ import static com.soliscode.quant.terms.TestLegs.paidOn;
 import static com.soliscode.quant.terms.TestLegs.principal;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /// The cash flows of fixed, zero-coupon and interest-at-maturity legs (F-002 requirements R-08, R-09, R-14 and R-17).
 ///
@@ -382,5 +386,53 @@ class CashflowGeneratorTest {
 
         assertEquals(1020.0, principal(CashflowGenerator.generate(leg)).getCashAmount(Scenario.empty(), 1000.0),
                 1e-9);
+    }
+
+    /// 17 October 2026 is a Saturday, and the coupon before the segment is paid on Monday the 19th or Friday the 16th.
+    @Test
+    @DisplayName("interest at maturity after a paid coupon has the start that coupon is paid on, adjusted")
+    void interestAtMaturityAfterACoupon() {
+        final LocalDate saturday = LocalDate.of(2026, 10, 17);
+        final LocalDate sunday = LocalDate.of(2026, 10, 18);
+
+        assertEquals(LocalDate.of(2026, 10, 19), couponThenMaturity(saturday, LocalDate.of(2027, 1, 18),
+                DateAdjustments.FOLLOWING).couponPeriods().getLast().scheduled().getAdjustedStartDate());
+        final LegCashflows weekend = couponThenMaturity(saturday, sunday, DateAdjustments.PRECEDING);
+        final SchedulePeriod last = weekend.couponPeriods().getLast().scheduled();
+        assertEquals(LocalDate.of(2026, 10, 16), last.getAdjustedStartDate());
+        assertEquals(LocalDate.of(2026, 10, 16), last.getAdjustedEndDate());
+        // The interest is still from the Saturday: one day at 3.6% simple by Actual/360.
+        assertEquals(0.01, amounts(weekend)[1], TOLERANCE);
+    }
+
+    @Test
+    @DisplayName("interest at maturity may start in a year its calendar does not cover, and may not end in one")
+    void interestAtMaturityFromAnUncoveredYear() {
+        // The Hong Kong calendar starts in 2007.
+        final LocalDate start = LocalDate.of(2006, 6, 15);
+        final LocalDate change = LocalDate.of(2006, 12, 15);
+        final ScheduleTerms hongKong = TestLegs.months(6).setCalendar(Calendars.HONG_KONG).build();
+        final Leg.Builder leg = TestLegs.leg(start, LocalDate.of(2008, 12, 15))
+                .addCoupons(new CouponSegment(start, TestLegs.fixed(0.04).build(), TestLegs.months(6)
+                        .setStub(StubConvention.SHORT_FINAL).build()))
+                .addCoupons(new CouponSegment(change, new InterestAtMaturityTerms(0.036, ACT_360), hongKong));
+        final LegCashflows cashflows = CashflowGenerator.generate(leg.build());
+
+        assertEquals(change, cashflows.couponPeriods().getLast().scheduled().getAdjustedStartDate());
+        // 731 days at 3.6% simple by Actual/360.
+        assertArrayEquals(new double[] {2.0, 7.31}, amounts(cashflows), TOLERANCE);
+        assertThrows(YearNotCoveredException.class, () -> leg.copy().setMaturityDate(LocalDate.of(2006, 12, 29))
+                .build());
+    }
+
+    private static LegCashflows couponThenMaturity(final LocalDate change, final LocalDate maturity,
+            final DateAdjustment adjustment) {
+        final LocalDate start = change.minusMonths(6);
+        final ScheduleTerms schedule = TestLegs.months(6).setStub(StubConvention.SHORT_FINAL)
+                .setCouponAdjustment(adjustment).build();
+        return CashflowGenerator.generate(TestLegs.leg(start, maturity)
+                .addCoupons(new CouponSegment(start, TestLegs.fixed(0.04).build(), schedule))
+                .addCoupons(new CouponSegment(change, new InterestAtMaturityTerms(0.036, ACT_360), schedule))
+                .build());
     }
 }

@@ -73,6 +73,12 @@ public final class DiscountingModel implements ValuationModel {
     }
 
     @Override
+    public ModelValuation prepareShifted(final ValuationRequest shifted, final ModelValuation unshifted,
+            final CurveShift shift) {
+        return prepare(shifted);
+    }
+
+    @Override
     public String toString() {
         return "DiscountingModel";
     }

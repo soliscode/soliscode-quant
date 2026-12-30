@@ -7,6 +7,7 @@ package com.soliscode.quant.terms;
 
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ import com.soliscode.quant.schedule.PeriodicSchedule;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
 import com.soliscode.quant.time.daycount.DayCount;
+import com.soliscode.quant.time.daycount.DayCounts;
 
 /// How a bond accrues and what its yield is measured by, where a caller has not said: the table of F-002 design section
 /// 2.5, whose rules are F-006's.
@@ -135,11 +137,66 @@ final class BondDefaults {
             return market.getDefaultYieldBasis();
         }
         final Optional<DayCount> own = dayCount(leg.coupons().getFirst());
-        final PeriodicSchedule schedule = terms.toBuilder()
-                .setLastRegularDate(leg.coupons().getLast().schedule().lastRegularDate()).build()
-                .schedule(leg.startDate(), maturity(leg));
-        return periodic(market, schedule, own.orElseGet(() -> market.getDefaultCouponRateBasis().getDayCount()),
+        return periodic(market, wholeSchedule(leg, maturity(leg)),
+                own.orElseGet(() -> market.getDefaultCouponRateBasis().getDayCount()),
                 own.isPresent()).yieldBasis(market, frequency(terms.period()));
+    }
+
+    /// The one schedule of a leg's coupons, from the first segment's terms and the last regular date of the last.
+    ///
+    /// @throws IncompleteBuilderException naming `yieldBasis` if the segments' coupons are not on one grid of dates,
+    ///         since their stubs or regular dates differ. Where they are, how long the last period is does not matter:
+    ///         the yield's day count reads the grid alone.
+    private static PeriodicSchedule wholeSchedule(final Leg leg, final LocalDate maturity) {
+        final List<CouponSegment> segments = leg.coupons();
+        final ScheduleTerms first = segments.getFirst().schedule();
+        if (segments.size() == 1) {
+            return first.schedule(leg.startDate(), maturity);
+        }
+        final PeriodicSchedule schedule;
+        try {
+            schedule = first.toBuilder().setLastRegularDate(segments.getLast().schedule().lastRegularDate()).build()
+                    .schedule(leg.startDate(), maturity);
+        } catch (final IllegalArgumentException e) {
+            throw new IncompleteBuilderException(notOneGrid(segments) + ": " + e.getMessage());
+        }
+        if (!schedule.getDates().equals(couponDates(segments, maturity))
+                && !segments.stream().allMatch(segment -> sameGrid(schedule,
+                        segment.schedule().schedule(segment.startDate(), maturity)))) {
+            throw new IncompleteBuilderException(notOneGrid(segments));
+        }
+        return schedule;
+    }
+
+    /// Whether two schedules of one period count their coupon dates on the same days of the same months.
+    private static boolean sameGrid(final PeriodicSchedule first, final PeriodicSchedule second) {
+        final CouponPeriodDayCount one = grid(first);
+        final CouponPeriodDayCount other = grid(second);
+        final long apart = one.getAnchor().getLong(ChronoField.PROLEPTIC_MONTH)
+                - other.getAnchor().getLong(ChronoField.PROLEPTIC_MONTH);
+        return one.getRollDay() == other.getRollDay() && apart % one.getMonths() == 0;
+    }
+
+    /// The grid of a schedule's coupon dates. The day count it is given is not read.
+    private static CouponPeriodDayCount grid(final PeriodicSchedule schedule) {
+        return schedule.couponPeriodDayCount(DayCounts.ACTUAL_365_FIXED, CouponPeriodDayCount.PeriodLength.COUNTED);
+    }
+
+    private static String notOneGrid(final List<CouponSegment> segments) {
+        return YIELD_BASIS_REQUIRED + "the coupon segments that start on "
+                + segments.stream().map(CouponSegment::startDate).toList()
+                + " are not on one grid of coupon dates, by their stub conventions and regular dates";
+    }
+
+    /// The unadjusted ends of the coupon periods, each segment's from its own schedule up to the start of the next.
+    private static List<LocalDate> couponDates(final List<CouponSegment> segments, final LocalDate maturity) {
+        final List<LocalDate> dates = new ArrayList<>();
+        for (int i = 0; i < segments.size(); i++) {
+            final LocalDate end = i + 1 < segments.size() ? segments.get(i + 1).startDate() : maturity;
+            segments.get(i).schedule().schedule(segments.get(i).startDate(), maturity).getDates().stream()
+                    .filter(date -> !date.isAfter(end)).forEach(dates::add);
+        }
+        return dates;
     }
 
     private static Frequency frequency(final Period period) {

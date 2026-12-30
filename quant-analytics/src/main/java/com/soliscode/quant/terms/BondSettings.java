@@ -77,6 +77,8 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     private static final String YIELD_BASIS = "yieldBasis";
     private static final String PRICE_CONVENTION = "priceConvention";
     private static final String QUOTATION = "quotation";
+    private static final String HOLIDAY_CALENDAR = "holidayCalendar";
+    private static final String SETTLEMENT_CALENDAR = "settlementCalendar";
 
     /// What only a coupon paid each period has.
     private static final Set<String> PERIODIC = Set.of(COUPON_DAY_COUNT, COUPON_COMPOUNDING, COUPON_FREQUENCY,
@@ -93,7 +95,8 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
 
     /// What [#setMarket(BondMarket)] puts the market's own value in place of.
     private static final Set<String> RESET_BY_MARKET = Set.of(COUPON_DAY_COUNT, COUPON_COMPOUNDING, COUPON_FREQUENCY,
-            ACCRUAL_DAY_COUNT, ROLL_CONVENTION, DATE_ADJUSTMENT, PAYMENT_CALENDAR, YIELD_BASIS, PRICE_CONVENTION);
+            ACCRUAL_DAY_COUNT, ROLL_CONVENTION, DATE_ADJUSTMENT, PAYMENT_CALENDAR, YIELD_BASIS, PRICE_CONVENTION,
+            HOLIDAY_CALENDAR, SETTLEMENT_CALENDAR);
 
     /// The names of the settings the caller made.
     private final Set<String> given = new HashSet<>();
@@ -193,8 +196,8 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     }
 
     /// Returns the names of the settings that the caller made, each its setter's name without `set`. One that
-    /// [#setMarket(BondMarket)] has reset since is not among them. A leg given whole counts as all of the settings that
-    /// it takes the place of.
+    /// [#setMarket(BondMarket)] or [#setHolidayCalendar(Calendar)] has reset since is not among them. A leg given
+    /// whole counts as all of the settings that it takes the place of.
     ///
     /// @return the names, unmodifiable.
     protected final Set<String> getGivenSettings() {
@@ -208,10 +211,11 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     /// @throws IllegalArgumentException naming the settings that a bond of that timing does not have.
     protected final void clearGivenSettings(final CouponTiming timing) {
         if (timing != CouponTiming.PERIODIC) {
-            refuse(PERIODIC, "a type of bond with no periodic coupon");
+            refuse(union(PERIODIC, Set.of(COUPON_RATE), Set.of()), "a type of bond with no periodic coupon");
         }
         if (timing != CouponTiming.AT_MATURITY) {
-            refuse(AT_MATURITY, "a type of bond with no interest at maturity");
+            refuse(union(AT_MATURITY, Set.of(INTEREST_AT_MATURITY), Set.of()),
+                    "a type of bond with no interest at maturity");
         }
         given.clear();
     }
@@ -254,9 +258,10 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     /// @param calendar the calendar.
     /// @return this builder.
     public B setHolidayCalendar(final Calendar calendar) {
-        this.holidayCalendar = Objects.requireNonNull(calendar, "holidayCalendar");
+        this.holidayCalendar = Objects.requireNonNull(calendar, HOLIDAY_CALENDAR);
         this.settlementCalendar = null;
-        return given("holidayCalendar");
+        given.remove(SETTLEMENT_CALENDAR);
+        return given(HOLIDAY_CALENDAR);
     }
 
     /// Returns the holiday calendar.
@@ -271,8 +276,8 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     /// @param settlementCalendarArg the calendar.
     /// @return this builder.
     public B setSettlementCalendar(final Calendar settlementCalendarArg) {
-        this.settlementCalendar = Objects.requireNonNull(settlementCalendarArg, "settlementCalendar");
-        return given("settlementCalendar");
+        this.settlementCalendar = Objects.requireNonNull(settlementCalendarArg, SETTLEMENT_CALENDAR);
+        return given(SETTLEMENT_CALENDAR);
     }
 
     /// Sets the calendar of the payment dates, whatever the holiday calendar is.
@@ -922,7 +927,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     protected final BondTerms buildTerms() {
         if (leg != null) {
             refuse(OF_LEG, "leg");
-            return terms(leg, yieldBasisGiven ? yieldBasis : BondDefaults.yieldBasis(market, leg),
+            return terms(leg, yieldBasisGiven ? Optional.of(yieldBasis) : defaultYieldBasis(leg),
                     offeringYield != null ? OptionalDouble.of(offeringYield) : OptionalDouble.empty());
         }
         checkCouponSettings();
@@ -935,7 +940,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
         final CouponTerms coupon = maturityRate != null
                 ? new InterestAtMaturityTerms(maturityRate, maturityBasis()) : new NoCoupon();
         final Leg terms = leg(start, maturity, coupon, Period.ZERO);
-        return terms(terms, yieldBasisGiven ? yieldBasis : BondDefaults.yieldBasis(market, terms), yield);
+        return terms(terms, yieldBasisGiven ? Optional.of(yieldBasis) : defaultYieldBasis(terms), yield);
     }
 
     private BondTerms periodic(final double rate, final LocalDate start, final LocalDate maturity,
@@ -948,11 +953,24 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
                 .setAmountRule(defaults.amountRule()).setAccrualDayCount(defaults.accrualDayCount()).build();
         final CouponTerms accrued = accrualDayCount != null ? coupon.accruingOn(accrualDayCount) : coupon;
         return terms(leg(start, maturity, accrued, period),
-                yieldBasisGiven ? yieldBasis : defaults.yieldBasis(market, couponBasis.getFrequency()), yield);
+                Optional.of(yieldBasisGiven ? yieldBasis : defaults.yieldBasis(market, couponBasis.getFrequency())),
+                yield);
     }
 
-    private BondTerms terms(final Leg terms, final InterestRateBasis basis, final OptionalDouble yield) {
-        return new BondTerms(market, terms, options, Optional.of(basis), priceConvention, quotation,
+    /// The yield basis of a leg by the market's rules. Where they give none, a quotation with its own needs none.
+    private Optional<InterestRateBasis> defaultYieldBasis(final Leg terms) {
+        try {
+            return Optional.of(BondDefaults.yieldBasis(market, terms));
+        } catch (final IncompleteBuilderException e) {
+            if (quotation.givesYieldBasis()) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    private BondTerms terms(final Leg terms, final Optional<InterestRateBasis> basis, final OptionalDouble yield) {
+        return new BondTerms(market, terms, options, basis, priceConvention, quotation,
                 settlementCalendar != null ? settlementCalendar : holidayCalendar,
                 new Offering(offeringPrice != null ? offeringPrice : terms.notional(), yield));
     }

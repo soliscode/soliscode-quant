@@ -86,4 +86,10 @@ public class FloatingCoupon extends AbstractCoupon<FloatingRate> implements Floa
     public Collection<Symbol<?>> getScenarioSymbols() {
         return Collections.singletonList(benchmarkKey);
     }
+
+    /** {@inheritDoc} A floating coupon is limited where its rate has a cap or a floor. */
+    @Override
+    public boolean isLimited() {
+        return getAccrualRate().getRateCap().isPresent() || getAccrualRate().getRateFloor().isPresent();
+    }
 }

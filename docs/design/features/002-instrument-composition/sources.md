@@ -388,6 +388,7 @@ Reopening, settling at T0 inside a period that began at T_{−1}:
 
 - P: dirty price, 6 dp. y: discount margin, %. L: latest LIBID, %, 5 dp. m: latest q-day LIBID ("set m = L"). D: quoted margin, %. q: days to next coupon. r_k: days in the kth later period. d1: next coupon (already fixed).
 - Both sources agree on the form: project flat, discount at index + margin, simple within a period, compounded across periods. The UK form allows a different index for the stub.
+- **When a rate left out by the lockout comes in — VERIFIED** (read 2026-12-30). On the day after the payment, not on it. Example C's table 2 has 31 July 2012, the dated date, at the rate of the auction of 23 July, and the auction of 30 July from 1 August. The Treasury's published accruals agree: *FRN Daily Indexes*, https://fiscaldata.treasury.gov/datasets/frn-daily-indexes/ , for the note 91282CMJ7 (dated 31 January 2025, spread 0.098%), has the auction of Monday 28 April 2025 (high rate 4.200%, index 4.245068477%) from 1 May, the day after the payment of 30 April, and that of 28 July (4.235%, 4.280826846%) from 1 August, after the payment of 31 July. Every other change from February to 5 August 2025 is on the day after its auction. Its accrued interest per 100 is 1.075713577 for 31 January to 30 April and 1.121592762 for 30 April to 31 July, each day's rounded to 9 decimals.
 
 #### 2.2 Simple margin — UNVERIFIED
 

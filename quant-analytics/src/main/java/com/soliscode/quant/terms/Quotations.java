@@ -63,6 +63,34 @@ public final class Quotations {
         return new SimpleYield(overOneYear, withinOneYear);
     }
 
+    /// Returns the quotation of a floating-rate note by its discount margin
+    /// ([com.soliscode.quant.pricing.Measures#DISCOUNT_MARGIN]). The index is held at its value for settlement, and
+    /// each cash flow is discounted period by period at that index plus the margin: with r the index, m the margin and
+    /// τ the length of each period on the note's day count, the factor is Π(1 + (r + m)·τ), the first period from
+    /// settlement (31 CFR 356 Appendix B, section IV).
+    ///
+    /// The value for settlement is that of [RateObservation#observedFor(LocalDate)], and the days up to
+    /// [RateObservation#lastObserved(LocalDate)] keep the rates of the index's own path. So the current coupon is what
+    /// has accrued on known rates and the held rate from then on, and a rate fixed by settlement stays. The coupons'
+    /// limits apply to the held rate.
+    ///
+    /// The bond's yield is then the index plus the margin, on this discounting. A caller who wants a yield on the
+    /// coupons as the index's path projects them uses [#NOMINAL].
+    ///
+    /// A margin must leave every period's factor above zero, which is a yield above -1/τ of the longest period. Solver
+    /// bounds that reach below it are refused, and the measures are `NOT_CONVERGED`: with the default bounds of -10%
+    /// to 20% that takes a period of some ten years, and a caller then sets the yield's bounds in the pricing context.
+    ///
+    /// The index is held as it is quoted. A note that compounds an overnight rate in arrears pays interest on that
+    /// interest, which the discounting does not count, so at a price of par its margin is above its spread by about
+    /// r²·τ/2: 3 basis points at 5% paid quarterly.
+    ///
+    /// @return the quotation. It refuses a bond with no [FloatingCouponTerms], or with those of two indexes, naming
+    ///         `coupons`.
+    public static Quotation discountMargin() {
+        return new DiscountMargin();
+    }
+
     private record Nominal() implements Quotation {
 
         @Override
@@ -128,6 +156,11 @@ public final class Quotations {
         SimpleYield {
             Objects.requireNonNull(overOneYear, "overOneYear");
             Objects.requireNonNull(withinOneYear, "withinOneYear");
+        }
+
+        @Override
+        public boolean givesYieldBasis() {
+            return true;
         }
 
         @Override

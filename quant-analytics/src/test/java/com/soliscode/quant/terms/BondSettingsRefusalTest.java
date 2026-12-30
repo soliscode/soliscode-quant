@@ -18,7 +18,10 @@ import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.rate.CompoundingMethod;
+import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.schedule.StubConvention;
+import com.soliscode.quant.terms.catalog.BondType;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
@@ -168,5 +171,84 @@ class BondSettingsRefusalTest {
         refused(() -> Bond.builder().setLeg(perpetual).build(), "maturity");
         incomplete(() -> Bond.builder().setMarket(Markets.US_TREASURY_BOND_MARKET).setLeg(perpetual).build(),
                 "yieldBasis", "perpetual");
+    }
+
+    @Test
+    @DisplayName("segments whose coupons are not on one grid of dates have no default yield basis")
+    void segmentsOnTwoSchedules() {
+        // The maturity is two months off the half-years from the start.
+        final LocalDate maturity = LocalDate.of(2032, 5, 15);
+        final ScheduleTerms fromStart = TestLegs.months(6).setStub(StubConvention.SHORT_FINAL).build();
+        final ScheduleTerms fromMaturity = TestLegs.months(6).setStub(StubConvention.SHORT_INITIAL).build();
+        final ScheduleTerms noStub = TestLegs.months(6).setStub(StubConvention.NONE)
+                .setLastRegularDate(Optional.of(MATURITY)).build();
+
+        incomplete(() -> stubs(maturity, fromStart, fromMaturity).build(), "yieldBasis", "stub", START.toString(),
+                CHANGE.toString());
+        incomplete(() -> stubs(maturity, noStub, fromStart).build(), "yieldBasis", "stub");
+        assertThat(stubs(maturity, noStub, fromStart).setYieldBasis(TestLegs.ACT_360).build().getYieldBasis())
+                .isEqualTo(TestLegs.ACT_360);
+        // On one grid they have the basis of one segment over the same dates, whether the last stub is short or long.
+        final ScheduleTerms longStub = TestLegs.months(6).setStub(StubConvention.LONG_FINAL).build();
+        final InterestRateBasis whole = Bond.builder().setMarket(Markets.US_TREASURY_BOND_MARKET).setLeg(TestLegs.leg(
+                START, maturity, TestLegs.fixed(0.04).build(), fromStart)).build().getYieldBasis();
+        assertThat(stubs(maturity, fromStart, fromStart).build().getYieldBasis()).isEqualTo(whole);
+        assertThat(stubs(maturity, fromStart, longStub).build().getYieldBasis()).isEqualTo(whole);
+        assertThat(stubs(maturity, longStub, fromStart).build().getYieldBasis()).isEqualTo(whole);
+        // The market that measures no time in coupon periods needs no schedule.
+        assertThat(stubs(maturity, fromStart, fromMaturity).setMarket(Markets.DEFAULT_BOND_MARKET).build()
+                .getYieldBasis()).isEqualTo(Markets.DEFAULT_BOND_MARKET.getDefaultYieldBasis());
+    }
+
+    @Test
+    @DisplayName("a floater of segments on two schedules is quoted on its margin without a yield basis")
+    void floaterOnTwoSchedules() {
+        final LocalDate maturity = LocalDate.of(2032, 5, 15);
+        final CouponTerms coupon = new FloatingCouponTerms(IndexedRate.of(Floaters.INDEX, 0.0), Floaters.ACT_360,
+                new TermRateObservation(2, Calendars.WEEKENDS_ONLY, FixingTime.IN_ADVANCE));
+        final Bond note = Floaters.note(TestLegs.leg(START, maturity)
+                .addCoupons(new CouponSegment(START, coupon, TestLegs.months(6).setStub(StubConvention.NONE)
+                        .setLastRegularDate(Optional.of(MATURITY)).build()))
+                .addCoupons(new CouponSegment(CHANGE, coupon, TestLegs.months(6)
+                        .setStub(StubConvention.SHORT_FINAL).build())).build());
+
+        assertThat(note.getTerms().yieldBasis()).isEmpty();
+    }
+
+    private static Bond.Builder stubs(final LocalDate maturity, final ScheduleTerms first,
+            final ScheduleTerms second) {
+        return Bond.builder().setMarket(Markets.US_TREASURY_BOND_MARKET).setLeg(TestLegs.leg(START, maturity)
+                .addCoupons(new CouponSegment(START, TestLegs.fixed(0.04).build(), first))
+                .addCoupons(new CouponSegment(CHANGE, TestLegs.fixed(0.05).build(), second)).build());
+    }
+
+    @Test
+    @DisplayName("a type of bond that sets a rate its bonds do not pay")
+    void typeWithAnotherRate() {
+        final BondType.Builder type = BondType.builder("TEST", Markets.US_TREASURY_BOND_MARKET);
+
+        for (final CouponTiming timing : new CouponTiming[] {CouponTiming.NONE, CouponTiming.AT_MATURITY}) {
+            refused(() -> Bond.builder(type.copy().setCouponTiming(timing)
+                    .addDefaults(settings -> settings.setCouponRate(0.05)).build()), "couponRate");
+        }
+        for (final CouponTiming timing : new CouponTiming[] {CouponTiming.NONE, CouponTiming.PERIODIC}) {
+            refused(() -> Bond.builder(type.copy().setCouponTiming(timing)
+                    .addDefaults(settings -> settings.setInterestAtMaturity(0.05)).build()), "interestAtMaturity");
+        }
+        assertThat(Bond.builder(type.copy().addDefaults(settings -> settings.setCouponRate(0.05)).build())
+                .getGivenSettings()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a calendar that has been reset does not count as given")
+    void resetCalendars() {
+        final Bond.Builder builder = Bond.builder().setHolidayCalendar(Calendars.LONDON)
+                .setSettlementCalendar(Calendars.LONDON);
+
+        assertThat(builder.getGivenSettings()).containsExactlyInAnyOrder("holidayCalendar", "settlementCalendar");
+        assertThat(builder.copy().setHolidayCalendar(Calendars.WEEKENDS_ONLY).getGivenSettings())
+                .containsExactly("holidayCalendar");
+        assertThat(builder.copy().setMarket(Markets.US_TREASURY_BOND_MARKET).getGivenSettings())
+                .containsExactly("market");
     }
 }

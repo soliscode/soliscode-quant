@@ -179,6 +179,17 @@ public interface Cashflow extends Comparable<Cashflow> {
     }
 
     /**
+     * Determines if the terms of the cashflow limit its amount: a cap or a floor on its rate, or a floor on what it
+     * repays. An analysis then notes that a value took the limit at the amount projected, and not the option in it.
+     *
+     * @return {@code true} if the amount has a limit, whether or not it is reached, {@code false} if it has none,
+     * which is what this default does.
+     */
+    default boolean isLimited() {
+        return false;
+    }
+
+    /**
      * Gets the scenario keys that the cashflow requires to be present in a {@link Scenario} object.
      * @return the scenario keys for the cashflow.
      */

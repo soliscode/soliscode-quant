@@ -126,4 +126,11 @@ public final class ValuationRequest {
     CompiledCashflows spreadCompiled() {
         return spreadCompiled.get();
     }
+
+    /// The same request on a shifted curve and scenario, with the walk of the cash flows compiled on them.
+    ValuationRequest shifted(final ZeroRateCurve shiftedCurve, final Scenario shiftedScenario,
+            final Supplier<CompiledCashflows> shiftedCompiled) {
+        return new ValuationRequest(terms, tradeDate, settleDate, optionConvention, shiftedScenario, shiftedCurve,
+                volatility, lattice, cache, shiftedCompiled);
+    }
 }

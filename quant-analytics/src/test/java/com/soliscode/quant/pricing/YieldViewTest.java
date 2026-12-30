@@ -471,5 +471,10 @@ class YieldViewTest {
         }
         assertThatIllegalArgumentException().isThrownBy(() -> YieldFlows.of(QUOTED, Double.NaN))
                 .withMessageContaining("accruedInterest");
+        for (final double rate : new double[] {Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            assertThatIllegalArgumentException().isThrownBy(() -> plain.withReferenceRate(rate))
+                    .withMessageContaining("referenceRate");
+        }
+        assertThat(full.withReferenceRate(Double.NaN).referenceRate()).isNaN();
     }
 }

@@ -8,9 +8,11 @@ package com.soliscode.quant.model;
 import java.time.LocalDate;
 import java.time.YearMonth;
 
+import com.soliscode.quant.model.curve.CurveShift;
+
 /// The level of an index by month, such as a consumer price index: the months published, and projections after them
 /// (F-002 design section 2.4). An inflation-linked instrument reads it from the scenario by its symbol.
-public interface IndexPath extends FactorPath<Double> {
+public interface IndexPath extends FactorPath<Double>, CurveShiftable {
 
     /// Returns the index's level for a month, published or projected.
     ///
@@ -41,5 +43,15 @@ public interface IndexPath extends FactorPath<Double> {
     @Override
     default boolean isConstant() {
         return false;
+    }
+
+    /// Returns this path: a shift of the nominal curve holds the inflation projected, so it is the real rate that
+    /// moves.
+    ///
+    /// @param shift the shift.
+    /// @return this path.
+    @Override
+    default FactorPath<?> shifted(final CurveShift shift) {
+        return this;
     }
 }

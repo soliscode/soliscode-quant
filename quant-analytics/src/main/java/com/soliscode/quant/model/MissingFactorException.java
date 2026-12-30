@@ -5,6 +5,7 @@
 
 package com.soliscode.quant.model;
 
+import java.time.LocalDate;
 import java.util.NoSuchElementException;
 
 /**
@@ -41,6 +42,16 @@ public class MissingFactorException extends NoSuchElementException {
         super("Missing market factor [" + factorKeyArg.getKey() + "] of type "
                 + factorKeyArg.getValueClass().getSimpleName() + ": " + message);
         this.factorKey = factorKeyArg;
+    }
+
+    /**
+     * Constructor on the key of a factor that has no value for a date, a rate that was not fixed for example.
+     *
+     * @param factorKeyArg the key of the factor.
+     * @param date the date it has no value for.
+     */
+    public MissingFactorException(final Symbol<?> factorKeyArg, final LocalDate date) {
+        this(factorKeyArg, "it has no value for " + date);
     }
 
     /**

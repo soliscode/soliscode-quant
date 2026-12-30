@@ -288,7 +288,8 @@ public final class CashflowGenerator {
                 final LocalDate maturityDate, final boolean startIsPaid) {
             final List<SchedulePeriod> periods = switch (segment.coupon().timing()) {
                 case PERIODIC -> periodic(segment, nextStart, maturityDate, startIsPaid);
-                case AT_MATURITY -> List.of(whole(segment, nextStart.orElse(maturityDate)));
+                case AT_MATURITY -> scheduled(segment, maturityDate,
+                        () -> List.of(whole(segment, nextStart.orElse(maturityDate), startIsPaid)));
                 case NONE -> List.of();
             };
             segment.schedule().exCoupon().ifPresent(rule -> checkReplacements(rule, periods));
@@ -358,13 +359,20 @@ public final class CashflowGenerator {
                     period.getRefStartDate(), period.getRefEndDate(), period.getLength());
         }
 
-        /// The one period of a segment that pays its interest at its end. Nothing is paid at its start, so that is not
-        /// adjusted, and may be in a year that the calendar does not cover.
-        private static SchedulePeriod whole(final CouponSegment segment, final LocalDate end) {
-            final ScheduleTerms terms = segment.schedule();
+        /// The one period of a segment that pays its interest at its end. Its start is adjusted where a coupon before
+        /// the segment is paid on it. No amount or payment reads that date, so in a year that the calendar does not
+        /// cover it stays as it is.
+        private static SchedulePeriod whole(final CouponSegment segment, final LocalDate end,
+                final boolean startIsPaid) {
             final LocalDate start = segment.startDate();
-            return new SchedulePeriod(start, end, start,
-                    terms.couponAdjustment().adjust(end, terms.calendar()), start, end, PeriodLength.REGULAR);
+            final SchedulePeriod period = new SchedulePeriod(start, end, start, end, start, end,
+                    PeriodLength.REGULAR);
+            try {
+                return adjusted(period, segment.schedule(), startIsPaid);
+            } catch (final YearNotCoveredException e) {
+                // The end's year must be covered: this throws again where it is not.
+                return adjusted(period, segment.schedule(), false);
+            }
         }
 
         private static void checkReplacements(final ExCouponRule rule, final List<SchedulePeriod> periods) {

@@ -6,6 +6,7 @@
 package com.soliscode.quant.pricing;
 
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,9 +20,16 @@ import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.ConstantFactorPath;
+import com.soliscode.quant.model.ForwardRatePath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.FixingTime;
+import com.soliscode.quant.terms.Floaters;
+import com.soliscode.quant.terms.FloatingCouponTerms;
+import com.soliscode.quant.terms.IndexedRate;
+import com.soliscode.quant.terms.TermRateObservation;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,7 +55,8 @@ class GoalOneSweepTest {
         return List.of(Measures.PRICE, Measures.PRICE_TO_WORST, Measures.PRESENT_VALUE, Measures.ACCRUED,
                 Measures.YIELD, Measures.REDEMPTION_DATE, Measures.REDEMPTION_PRICE, Measures.YIELD_TO_WORST,
                 Measures.WORST_DATE,
-                Measures.WORST_PRICE, Measures.Z_SPREAD, Measures.Z_SPREAD_REDEMPTION_DATE, Measures.OAS,
+                Measures.WORST_PRICE, Measures.DISCOUNT_MARGIN,
+                Measures.Z_SPREAD, Measures.Z_SPREAD_REDEMPTION_DATE, Measures.OAS,
                 Measures.MODIFIED_DURATION, Measures.MODIFIED_CONVEXITY, Measures.DV01, Measures.Z_SPREAD_DURATION,
                 Measures.Z_SPREAD_CONVEXITY, Measures.OAS_DURATION, Measures.OAS_CONVEXITY,
                 Measures.EFFECTIVE_DURATION, Measures.EFFECTIVE_CONVEXITY, Measures.EFFECTIVE_DV01,
@@ -70,10 +79,22 @@ class GoalOneSweepTest {
                 .build();
     }
 
+    /// A quarterly floater of the US Treasury market, whose maturity is a Saturday, quoted on its discount margin and
+    /// projected on a curve (F-002 section 8.1).
+    private static Bond floater() {
+        return Floaters.note(Floaters.leg(LocalDate.of(2026, 1, 15), LocalDate.of(2028, 1, 15),
+                new FloatingCouponTerms(IndexedRate.of(Floaters.INDEX, 0.01), Floaters.ACT_360,
+                        new TermRateObservation(0, Calendars.WEEKENDS_ONLY, FixingTime.IN_ADVANCE)),
+                Calendars.WEEKENDS_ONLY));
+    }
+
     /// Section 9's cell: whether the measure is `NOT_APPLICABLE` for the bond, the model and the quote.
-    private static boolean notApplicable(final ValuationModel model, final boolean rateDependent, final Quote quote,
-            final Measure<?> measure) {
+    private static boolean notApplicable(final ValuationModel model, final boolean rateDependent, final boolean floats,
+            final Quote quote, final Measure<?> measure) {
         if (measure.equals(Measures.VEGA) && !model.hasVolatility()) {
+            return true;
+        }
+        if (measure.equals(Measures.DISCOUNT_MARGIN) && !floats) {
             return true;
         }
         if (rateDependent && !model.valuesRateDependentOptions()) {
@@ -87,10 +108,12 @@ class GoalOneSweepTest {
     void sweep() {
         final List<String> wrong = new ArrayList<>();
         int cells = 0;
-        for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
+        for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable(), floater())) {
             final Market market = bond.getMarket();
             final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04)
-                    .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1));
+                    .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1))
+                    .overrideFactor(Floaters.INDEX, new ForwardRatePath(Floaters.INDEX, Floaters.curve(TRADE, 0.03,
+                            0.05), Period.ofMonths(3), Floaters.ACT_360, Floaters.percents("2026-01-15 4")));
             final boolean rateDependent = bond.hasRateDependentOptions(bond.getOptionConvention());
             for (final ValuationModel model : List.of(DiscountingModel.INSTANCE, LatticeModel.bdt(),
                     LatticeModel.bdt(LatticeModel.Scope.ALL))) {
@@ -98,7 +121,7 @@ class GoalOneSweepTest {
                         .build());
                 for (final Quote quote : List.of(Quote.ofPrice(101.0, TRADE, market),
                         Quote.ofOAS(0.01, TRADE, market))) {
-                    final String where = (rateDependent ? "callable" : "bullet") + ", " + model.getName() + ", "
+                    final String where = bond.getMaturityDate() + ", " + model.getName() + ", "
                             + quote.getClass().getSimpleName();
                     final Analysis analysis;
                     try {
@@ -110,7 +133,8 @@ class GoalOneSweepTest {
                     for (final Measure<?> measure : everyMeasure()) {
                         cells++;
                         final MeasureResult<?> result = analysis.result(measure);
-                        final boolean expectNotApplicable = notApplicable(model, rateDependent, quote, measure);
+                        final boolean expectNotApplicable = notApplicable(model, rateDependent,
+                                bond.getPricingTerms().isScenarioDependent(), quote, measure);
                         final boolean ok = expectNotApplicable
                                 ? result instanceof MeasureResult.Failure<?> f
                                         && f.kind() == MeasureErrorKind.NOT_APPLICABLE

@@ -15,5 +15,14 @@ public enum MeasureNote {
 
     /// Vega is the forward difference V(σ + Δσ) − V(σ), not the central one, since σ − Δσ would be negative at a
     /// date the model reads, which F-007 R-08a refuses (F-001 requirements R-23, D-9).
-    FORWARD_DIFFERENCE
+    FORWARD_DIFFERENCE,
+
+    /// A cash flow that the value counts has a limit in its terms, a cap or a floor on its rate or a floor on what it
+    /// repays (`Cashflow.isLimited`), and the limit was applied at the amount projected. What the limit may be worth
+    /// at other rates is not in the value (F-002 requirements R-54).
+    INTRINSIC_LIMITS,
+
+    /// The value is a lattice's, or was solved from one, and coupons in it depend on rates but were projected from the
+    /// scenario, the same at every node, rather than from the lattice's rates (F-002 requirements R-54).
+    PROJECTED_COUPONS
 }

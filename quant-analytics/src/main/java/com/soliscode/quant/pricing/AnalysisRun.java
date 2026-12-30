@@ -11,10 +11,12 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.hipparchus.analysis.differentiation.DSFactory;
@@ -29,6 +31,7 @@ import com.soliscode.quant.calc.CompiledCashflows;
 import com.soliscode.quant.calc.CompiledCashflows.Discounting;
 import com.soliscode.quant.calc.CompiledCashflows.Scratch;
 import com.soliscode.quant.calc.CompiledYield;
+import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -42,6 +45,7 @@ import com.soliscode.quant.math.NewtonRaphsonWithBisectionSolver;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.math.solver.SolverMethod;
+import com.soliscode.quant.model.CurveShiftable;
 import com.soliscode.quant.model.FactorPath;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
@@ -117,6 +121,8 @@ final class AnalysisRun {
     private @Nullable FactorPath<Double> usedVolatility;
     // The held lattice's curve, which the analysis reports where no step read the scenario's.
     private @Nullable ZeroRateCurve latticeCurve;
+    // What the model was prepared from, which a shift of cash flows that move with the curve starts from.
+    private @Nullable ValuationRequest modelRequest;
 
     AnalysisRun(final PricingContext contextArg, final Priceable instrumentArg, final Quote quoteArg) {
         this.context = contextArg;
@@ -195,6 +201,7 @@ final class AnalysisRun {
         return switch (kind) {
             case PRICE -> 0;
             case PRICE_TO_WORST -> 8;
+            case DISCOUNT_MARGIN -> 4;
             case PRESENT_VALUE -> 1;
             case ACCRUED -> 2;
             case Z_SPREAD -> 9;
@@ -263,7 +270,7 @@ final class AnalysisRun {
             case ValueMeasure value -> notApplicable(value.kind());
             case KeyRateMeasure keyRate -> {
                 requireModelApplies();
-                requireFixedCashflows();
+                requireShiftableCashflows();
             }
             case DateMeasure date -> {
                 // A z-spread's date is applicable to every instrument.
@@ -274,9 +281,13 @@ final class AnalysisRun {
     private void notApplicable(final ValueMeasure.ValueKind kind) {
         switch (kind) {
             case OAS, OAS_DURATION, OAS_CONVEXITY -> requireModelApplies();
+            case DISCOUNT_MARGIN -> {
+                basis(null);
+                referenceRate();
+            }
             case EFFECTIVE_DURATION, EFFECTIVE_CONVEXITY, EFFECTIVE_DV01 -> {
                 requireModelApplies();
-                requireFixedCashflows();
+                requireShiftableCashflows();
             }
             case VEGA -> {
                 requireModelApplies();
@@ -291,12 +302,42 @@ final class AnalysisRun {
         }
     }
 
-    /// The curve shifts move the discount curve, not the scenario's projection of a floating coupon (R-24a).
-    private void requireFixedCashflows() {
-        if (terms.isScenarioDependent()) {
-            throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the instrument's cash flows depend on the"
-                    + " scenario, which a shift of the discount curve does not move (R-24a)", null);
+    /// The curve shifts move the discount curve, and so they need every factor that the cash flows read to move with
+    /// it (R-24a; F-002 design section 8.1).
+    private void requireShiftableCashflows() {
+        if (!movesWithScenario()) {
+            return;
         }
+        final Set<Symbol<?>> factors = cashflowFactors();
+        final List<String> fixed = factors.stream().filter(factor -> {
+            // One the scenario does not hold is the value's own error, MISSING_DATA.
+            final @Nullable Object path = scenario.getFactor(factor);
+            return path != null && !(path instanceof CurveShiftable);
+        }).map(Symbol::getKey).toList();
+        if (factors.isEmpty() || !fixed.isEmpty()) {
+            throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the instrument's cash flows depend on the"
+                    + " scenario, which a shift of the discount curve does not move (R-24a)"
+                    + (fixed.isEmpty() ? "" : ": " + String.join(", ", fixed)), null);
+        }
+    }
+
+    /// The factors that the cash flows still to come name.
+    private Set<Symbol<?>> cashflowFactors() {
+        final Set<Symbol<?>> factors = new LinkedHashSet<>();
+        for (final Cashflow cashflow : terms.getCashflows()) {
+            if (remains(cashflow)) {
+                factors.addAll(cashflow.getScenarioSymbols());
+            }
+        }
+        return factors;
+    }
+
+    /// Whether what is still to come depends on the scenario. It does not where the terms do for their past cash flows
+    /// alone, such as the floating coupons of a bond that is now fixed; terms that say so with no such cash flow are
+    /// taken at their word.
+    private boolean movesWithScenario() {
+        return terms.isScenarioDependent() && (anyRemains(Cashflow::isUncertain)
+                || terms.getCashflows().stream().noneMatch(Cashflow::isUncertain));
     }
 
     private void requireModelApplies() {
@@ -367,10 +408,20 @@ final class AnalysisRun {
 
     private double valueOf(final ValueMeasure.ValueKind kind, final Set<MeasureNote> notes) {
         return switch (kind) {
-            case PRICE -> quotePrice.get();
-            case PRICE_TO_WORST -> priceToWorst();
-            case PRESENT_VALUE -> quotePresentValue.get();
+            case PRICE -> {
+                noteQuoted(notes);
+                yield quotePrice.get();
+            }
+            case PRICE_TO_WORST -> {
+                noteQuoted(notes);
+                yield priceToWorst();
+            }
+            case PRESENT_VALUE -> {
+                noteQuoted(notes);
+                yield quotePresentValue.get();
+            }
             case ACCRUED -> accrued.get();
+            case DISCOUNT_MARGIN -> yieldSolve(YieldKind.CONVENTION, basis(null), notes).value() - referenceRate();
             case Z_SPREAD -> zSpread(notes).value();
             case Z_SPREAD_DURATION -> duration(zSpread(notes).derivatives().getPartialDerivative(1));
             case Z_SPREAD_CONVEXITY -> convexity(zSpread(notes).derivatives().getPartialDerivative(2));
@@ -394,6 +445,60 @@ final class AnalysisRun {
         final double maximumLife = Math.max(0.0,
                 resolvedCurve.get().curve().getDayCount().yearFraction(settleDate, analysis.getRedemptionDate()));
         return new ModelLives(analysis.getAverageLife(), maximumLife);
+    }
+
+    /// The index that the view's margin is over.
+    private double referenceRate() {
+        final YieldFlows view = view();
+        if (view == null || Double.isNaN(view.referenceRate())) {
+            throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE,
+                    "the instrument is not quoted on a discount margin: its terms have no view with a reference rate",
+                    null);
+        }
+        return view.referenceRate();
+    }
+
+    /// The notes of a price or a present value: none where it is the quote itself.
+    private void noteQuoted(final Set<MeasureNote> notes) {
+        if (quote instanceof PriceQuote) {
+            return;
+        }
+        noteSolved(notes);
+    }
+
+    /// The notes of what is found on the cash flows from the quote: a model's value is behind it where the quote is an
+    /// OAS.
+    private void noteSolved(final Set<MeasureNote> notes) {
+        noteLimits(notes);
+        if (quote instanceof OASQuote) {
+            noteProjected(notes);
+        }
+    }
+
+    private void noteLimits(final Set<MeasureNote> notes) {
+        if (anyRemains(Cashflow::isLimited)) {
+            notes.add(MeasureNote.INTRINSIC_LIMITS);
+        }
+    }
+
+    private void noteProjected(final Set<MeasureNote> notes) {
+        if (onLattice() && anyRemains(cashflow -> cashflow.isInterest() && cashflow.isUncertain())) {
+            notes.add(MeasureNote.PROJECTED_COUPONS);
+        }
+    }
+
+    /// Whether the buyer receives a cash flow.
+    private boolean remains(final Cashflow cashflow) {
+        return cashflow.isPending(settleDate, false);
+    }
+
+    private boolean anyRemains(final Predicate<Cashflow> test) {
+        for (final Cashflow cashflow : terms.getCashflows()) {
+            if (remains(cashflow) && test.test(cashflow)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// −(1/PV)·dPV/dx, PV the present value from the quote (design section 19.6, step 9).
@@ -501,7 +606,9 @@ final class AnalysisRun {
     private double onCurve(final CurveShift shift) {
         final ModelValuation shifted;
         try {
-            shifted = valuation.get().withCurveShift(shift);
+            final ModelValuation unshifted = valuation.get();
+            shifted = movesWithScenario()
+                    ? model.prepareShifted(shiftedRequest(shift), unshifted, shift) : unshifted.withCurveShift(shift);
         } catch (final UnsupportedOperationException e) {
             throw StepFailure.of(MeasureErrorKind.NOT_APPLICABLE, e);
         }
@@ -676,6 +783,7 @@ final class AnalysisRun {
         final Step<YieldSolve> step = steps.computeIfAbsent(BasisKey.of(basis), b -> new Step<>(
                 () -> kind == YieldKind.CONVENTION ? solveYield(basis) : solveYieldToWorst(basis)));
         final YieldSolve solve = step.get();
+        noteSolved(notes);
         if (solve.fellBack()) {
             notes.add(MeasureNote.SOLVER_FALLBACK);
         }
@@ -847,6 +955,7 @@ final class AnalysisRun {
 
     private SpreadSolve zSpread(final Set<MeasureNote> notes) {
         final SpreadSolve solve = zSpread.get();
+        noteSolved(notes);
         if (solve.fellBack()) {
             notes.add(MeasureNote.SOLVER_FALLBACK);
         }
@@ -912,8 +1021,39 @@ final class AnalysisRun {
         usedVolatility = volatility;
         final @Nullable RateLattice lattice = onCurve() ? null
                 : scenario.getFactor(Symbol.of(curve.symbol().getKey(), RateLattice.class));
-        return model.prepare(new ValuationRequest(terms, tradeDate, settleDate, convention, scenario, curve.curve(),
+        return prepared(new ValuationRequest(terms, tradeDate, settleDate, convention, scenario, curve.curve(),
                 volatility, lattice, cache, () -> curve().compiled()));
+    }
+
+    private ModelValuation prepared(final ValuationRequest request) {
+        modelRequest = request;
+        return model.prepare(request);
+    }
+
+    /// The model's request after a shift: the curve and every factor of the cash flows shifted, and the cash flows
+    /// compiled on them. The options read the shifted scenario too.
+    private ValuationRequest shiftedRequest(final CurveShift shift) {
+        final ValuationRequest request = Objects.requireNonNull(modelRequest, "modelRequest");
+        Scenario shifted = scenario;
+        for (final Symbol<?> factor : cashflowFactors()) {
+            shifted = withShifted(shifted, factor, shift);
+        }
+        final Scenario on = shifted;
+        final ZeroRateCurve curve = request.getCurve().shifted(shift);
+        return request.shifted(curve, on, () -> Compiling.spreadWalk(terms, tradeDate, settleDate, convention, on,
+                curve.getDayCount()));
+    }
+
+    private static <F> Scenario withShifted(final Scenario scenario, final Symbol<F> symbol, final CurveShift shift) {
+        if (!(scenario.requireFactor(symbol) instanceof CurveShiftable shiftable)) {
+            throw new UnsupportedOperationException("the factor " + symbol.getKey() + " does not move with the curve");
+        }
+        final FactorPath<?> moved = shiftable.shifted(shift);
+        if (!symbol.getValueClass().isInstance(moved)) {
+            throw new UnsupportedOperationException("the factor " + symbol.getKey() + " is not a "
+                    + symbol.getValueClass().getSimpleName() + " once it is shifted");
+        }
+        return scenario.overrideFactor(symbol, symbol.getValueClass().cast(moved));
     }
 
     /// The lattice model on its lattice (design section 20.3): the lattice the scenario holds under the curve's
@@ -936,7 +1076,7 @@ final class AnalysisRun {
             volatility = scenario.requireFactor(volatilitySymbol());
         }
         usedVolatility = volatility;
-        return model.prepare(new ValuationRequest(terms, tradeDate, settleDate, convention, scenario, curve,
+        return prepared(new ValuationRequest(terms, tradeDate, settleDate, convention, scenario, curve,
                 volatility, lattice, cache, () -> curve().compiled()));
     }
 
@@ -948,6 +1088,8 @@ final class AnalysisRun {
 
     private SpreadSolve modelSpread(final Set<MeasureNote> notes) {
         final SpreadSolve solve = modelSpread.get();
+        noteLimits(notes);
+        noteProjected(notes);
         if (solve.fellBack()) {
             notes.add(MeasureNote.SOLVER_FALLBACK);
         }

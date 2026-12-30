@@ -27,7 +27,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.daycount.DayCounts;
 
 /// An instrument prepared for the primitive path (F-001 requirements R-37, design sections 14 and 14.1): its terms
-/// read and its cash flows compiled once, by [PricingEngine#prepare]. Its four methods each take a `double` and give
+/// read and its cash flows compiled once, by [PricingEngine#prepare]. Its methods each take a `double` and give
 /// one, with `double` arithmetic over the compiled arrays only: no automatic differentiation, no boxing, and, for a
 /// bond without options, no allocation once the thread has made its first call (R-38).
 ///
@@ -55,6 +55,8 @@ public final class PreparedInstrument {
     // The view's accrued interest and unit: the money's, and 1, without a view.
     private final double quotedAccrued;
     private final double unit;
+    // The index a view's margin is over; NaN without one.
+    private final double referenceRate;
     private final @Nullable CompiledYield compiledYield;
     private final SolverConfig yieldConfig;
     private final SolverMethod yieldMethod;
@@ -85,6 +87,7 @@ public final class PreparedInstrument {
         final @Nullable YieldFlows view = terms.getYieldView().map(v -> v.at(settleDateArg, scenario)).orElse(null);
         this.quotedAccrued = view == null ? accruedInterest : view.accruedInterest();
         this.unit = view == null ? 1.0 : view.unit();
+        this.referenceRate = view == null ? Double.NaN : view.referenceRate();
         final Optional<InterestRateBasis> basis = view == null ? terms.getYieldBasis()
                 : view.basis().or(terms::getYieldBasis);
         this.compiledYield = basis.map(b -> Compiling.yieldWalk(terms, view, b, tradeDate, settleDateArg,
@@ -143,6 +146,37 @@ public final class PreparedInstrument {
         return prepared.yieldFromPresentValue(presentValue, yieldConfig, yieldMethod, boundClosedForm, scratch());
     }
 
+    /// Returns the price from a discount margin: the price from a yield of the index that the terms' view holds, plus
+    /// the margin ([Measures#DISCOUNT_MARGIN]).
+    ///
+    /// @param margin the discount margin, as a decimal: 0.001 is 10 basis points.
+    /// @return the price, by the terms' price convention.
+    /// @throws IllegalArgumentException naming `margin` if it is not finite, or if the index plus the margin is so far
+    ///         below zero that a period's compound factor is not positive.
+    /// @throws IllegalStateException if the terms have no view with a reference rate.
+    public double priceFromDiscountMargin(final double margin) {
+        requireFinite(margin, "margin");
+        final double index = requireReferenceRate();
+        final double price = priceFromYield(index + margin);
+        if (Double.isNaN(price)) {
+            throw new IllegalArgumentException("margin: " + margin + " over an index of " + index
+                    + " takes the compound factor of a period to zero or below");
+        }
+        return price;
+    }
+
+    /// Returns the discount margin that gives a price ([Measures#DISCOUNT_MARGIN]).
+    ///
+    /// @param price the price, by the terms' price convention.
+    /// @return the discount margin.
+    /// @throws IllegalArgumentException naming `price` if it is not finite, or if no cash flow remains.
+    /// @throws IllegalStateException if the terms have no view with a reference rate.
+    /// @throws com.soliscode.quant.math.solver.SolverException if the solve does not converge.
+    public double discountMarginFromPrice(final double price) {
+        final double index = requireReferenceRate();
+        return yieldFromPrice(price) - index;
+    }
+
     /// Returns the price from a z-spread over the discount curve's zero rates.
     ///
     /// @param spread the z-spread.
@@ -180,6 +214,14 @@ public final class PreparedInstrument {
     /// The key of the z-spread's compile step, or `null` without a curve.
     @Nullable CompileKey spreadKey() {
         return spreadKey;
+    }
+
+    private double requireReferenceRate() {
+        if (Double.isNaN(referenceRate)) {
+            throw new IllegalStateException("the instrument is not quoted on a discount margin: its terms have no"
+                    + " view with a reference rate");
+        }
+        return referenceRate;
     }
 
     private CompiledYield requireYield() {

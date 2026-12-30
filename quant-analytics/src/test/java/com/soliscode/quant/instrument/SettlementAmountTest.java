@@ -36,6 +36,7 @@ import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 /// The amounts of a trade's settlement, rounded by its market. Each figure is worked by hand from the rounding given.
 @DisplayName("The amount a trade settles for")
@@ -169,5 +170,39 @@ class SettlementAmountTest {
 
         assertThatIllegalArgumentException().isThrownBy(() -> SettlementAmount.of(bond, analysis, 100.0))
                 .withMessageStartingWith("measure");
+    }
+
+    /// Quotes a price in the bond's own currency, through a view.
+    private record InOnes() implements Quotation {
+
+        @Override
+        public Optional<YieldView> view(final BondTerms terms, final LegCashflows cashflows) {
+            return Optional.of((settleDate, scenario) -> YieldFlows.of(cashflows.schedule(),
+                    cashflows.accruedInterest(settleDate, scenario)));
+        }
+    }
+
+    /// 60 days at 300% have accrued 50, beside which a price of 0.0025 keeps few digits in doubles. It is a tie.
+    @Test
+    @DisplayName("a price that is small beside the accrued interest is still a tie")
+    void tieBesideLargeAccrued() {
+        final SettlementRounding toThousandths = new SettlementRounding(Rounding.halfUp(3), Rounding.halfUp(2),
+                Rounding.halfUp(3), 100.0);
+        final Bond bond = bond(100.0).setCouponRate(3.0).setQuotation(new InOnes()).build();
+
+        assertThat(SettlementAmount.of(bond, priced(bond, 0.0025), 100.0, toThousandths))
+                .isEqualTo(new SettlementAmount(0.003, 50.0, 50.003));
+    }
+
+    @Test
+    @DisplayName("a null argument is refused as one, in a market with no rounding too")
+    void nullArguments() {
+        final Bond bond = bond(100.0).setMarket(Markets.US_MUNICIPAL_BOND_MARKET).build();
+        final Analysis analysis = priced(bond, 99.0);
+
+        assertThatNullPointerException().isThrownBy(() -> SettlementAmount.of(bond, null, 1000.0))
+                .withMessage("analysis");
+        assertThatNullPointerException().isThrownBy(() -> SettlementAmount.of(null, analysis, 1000.0))
+                .withMessage("bond");
     }
 }

@@ -241,7 +241,7 @@ public interface ModelValuation {               // one model, calibrated, for on
   - the discounting model discounts on the shifted curve;
   - the lattice model builds a new lattice on the shifted curve with the same level dates and volatility. For a held lattice, it builds on the held lattice's curve shifted, with its dates, volatility and basis (`RateLattice.getRateCurve`, `getVolatility`, `getRateBasis`).
 - **The volatility shift.** `withVolatilityShift(Δσ)` rebuilds with every volatility of the path shifted by Δσ. Where σ − Δσ would be negative at any level date, which F-007 R-08a refuses, vega takes the forward difference V(σ + Δσ) − V(σ), and `Analysis.getNotes(VEGA)` holds `FORWARD_DIFFERENCE` (D-9).
-- **Floating cash flows** (R-24a). The curve shifts move only the discount curve, so for terms whose cash flows depend on the scenario the curve-bump measures are `NOT_APPLICABLE`, decided before any step (section 15). F-002 designs the projection of floating coupons from the shifted curve ([F-002 design](../002-instrument-composition/design.md) section 8.1, Designed).
+- **Floating cash flows** (R-24a). For terms whose cash flows depend on the scenario, the curve shifts move the factors they read with the curve, where each is a `CurveShiftable` such as `ForwardRatePath`, and the cash flows are compiled again ([F-002 design](../002-instrument-composition/design.md) section 8.1; Built, #95). Where one is not, a `ConstantRatePath` say, the curve-bump measures are `NOT_APPLICABLE`, decided before any step (section 15).
 - **The spread is held** at the value step 5 solved, or at the quote's.
 - **Key-rate DV01 and effective DV01.** The DV01s of the key rates sum to `EFFECTIVE_DV01` exactly, to rounding, for any instrument whose value is linear across ±δ. For an option-free bond the second-order terms cancel in the central differences, and the third-order terms leave R-21's bound, (δ³/3)·Σ |CF|·M, with M the largest |g‴| over the bump's interval, g at the zero rate plus the held spread, with settlement on the curve's date and g‴ from the curve basis's closed form. At δ = 1bp, under continuous compounding, the bound is about 3e-7 per 100 for a 30-year 5% bond and 2.3e-8 for a 10-year one; the differences measured in review were about 3e-8 and 7e-10. Codex's reviews found two earlier forms exceeded: a t³ form, which holds only for continuous compounding (7.5e-11 against 1.35e-11 for one payment at a year, annual compounding), and a g‴(0) form, which misses the higher-order terms (a payment at 1.5 years at −99%). The Lagrange bound, with M taken over the whole interval, covers both. A callable's sum differs by more, through the cross terms and the exercise kinks; its test holds the Fabozzi callable to R-21's 1% tolerance for that fixture. With settlement after the curve's date no bound is stated (R-21).
 
@@ -261,7 +261,7 @@ Built (#71): the `DiscountingModel` columns. Built (#72): the `LatticeModel` col
 | average and maximum life | the z-spread's (F-006 section 6) | the z-spread's | the lattice's (F-007 R-18), or F-007 R-23's on the curve |
 | any measure, from an `OASQuote` | the z-spread's quote (F-007 R-22) | `NOT_APPLICABLE` | the lattice's; under `Scope.RATE_DEPENDENT_OPTIONS`, for an instrument with no rate-dependent option, the z-spread's quote (R-16, D-8) |
 
-The yield measures exercise the options by the convention at settlement, as F-006 does. That is the market's convention for a yield, and it holds under every model. For terms whose cash flows depend on the scenario, the effective measures and key-rate DV01 are `NOT_APPLICABLE` under every model (R-24a).
+The yield measures exercise the options by the convention at settlement, as F-006 does. That is the market's convention for a yield, and it holds under every model. For terms whose cash flows read a factor that does not move with the curve, the effective measures and key-rate DV01 are `NOT_APPLICABLE` under every model (R-24a).
 
 ## 10. The bond's facade (D-1, R-33)
 
@@ -535,7 +535,7 @@ The run catches exactly these, from the step where they arise, and turns each in
 - a yield measure for terms with no yield basis;
 - the OAS family under a model that cannot value the instrument's rate-dependent options (section 9);
 - vega under a model with no volatility;
-- the curve-bump measures for terms whose cash flows depend on the scenario (R-24a).
+- the curve-bump measures for terms whose cash flows read a factor that does not move with the curve (R-24a).
 
 A refusal at the entry point (section 4) is thrown, not reported. Any other exception propagates: it is a fault.
 
@@ -620,7 +620,7 @@ The breaks, which each implementing task records in `RELEASES.md` as it makes th
   Each is compared bit for bit.
 - **Exports** (R-35): section 13's test. Built (#75): `ExportedApiTest` (section 23.1).
 - **A caller's instrument and raw cash flows** (R-03, R-04). A test-only `Priceable`, and a `CashflowInstrument` built from a bond's schedule, each give the bond's measures exactly. The bonds tested are a coupon bond and a zero; the zero's `CashflowInstrument` takes a `DiscountBond` time measure with the zero's period dates. Each of R-03's refusals of a `TimeMeasure` is tested.
-- **Floating cash flows** (R-24a). A floating-rate bond's curve-bump measures are `NOT_APPLICABLE`, and its other measures have values.
+- **Floating cash flows** (R-24a). A floating-rate bond's curve-bump measures are `NOT_APPLICABLE` on a `ConstantRatePath`, and its other measures have values. On a `ForwardRatePath` they have values too (F-002 design section 8.1; Built, #95).
 - **Zero volatility** (R-08). Under `LatticeModel.bdt(Scope.ALL)` at zero volatility, an option-free bond and a European callable match `DiscountingModel` within 1e-10 per 100.
 - **Allocation** (R-38): section 14's test.
 
@@ -818,7 +818,7 @@ The run turns an `UnsupportedOperationException` from either `with` method, and 
 
 - **Not applicable**, before any step (section 15):
   - the effective measures, `KEY_RATE_DV01` and `VEGA`, under a model that does not value rate-dependent options, for terms that have one (section 9's middle column), as the OAS family is;
-  - the effective measures and `KEY_RATE_DV01` for terms whose cash flows depend on the scenario (`PricingTerms.isScenarioDependent()`, R-24a), whatever the model;
+  - the effective measures and `KEY_RATE_DV01` for terms whose cash flows depend on the scenario (`PricingTerms.isScenarioDependent()`, R-24a), whatever the model, but where every factor they read is a `CurveShiftable` (since #95; F-002 design section 8.1), for a model that has `prepareShifted`;
   - `VEGA` under a model with no volatility (`hasVolatility()`).
 - **The held spread** is the model's spread of step 8, solved or the quote's (R-02), and each bump measure carries its `SOLVER_FALLBACK` note where that solve fell back. V₀ is the valuation's `presentValue` at it (section 7), computed once.
 - **The bumps**, each a step of its own computed once, in section 5's order: the parallel ±Δ (`getParallelShift`), the parallel ±δ (`getDv01Shift`), each key rate's ±δ in tenor order, and the volatility. Each value is the shifted valuation's `presentValue` at the held spread.
@@ -843,7 +843,7 @@ The new types `Bumps`, `KeyRateDv01s`, `CurveShift` (in `model.curve`) and `Meas
 - **A shift too small to resolve**: a parallel shift of 1e-200 gives `EFFECTIVE_CONVEXITY` `INVALID_INPUT`, not a NaN, and one of 1e-9 gives it `INVALID_INPUT`, not a convexity of 0, while `EFFECTIVE_DURATION` keeps its value.
 - **The shifted curve's derived curves**: for a subclass whose lookups override its points, `constantForwardCurve` and `withBasis` of the shifted curve are made from its points plus the shift, as the unshifted curve's are from its points.
 - **Vega's dates**: a volatility path that is 0.005 between the lattice's level dates and 0.02 at them gives the central difference, with no note.
-- **Floating cash flows** (R-24a): a floating-rate bond's effective measures and `KEY_RATE_DV01` are `NOT_APPLICABLE`, and its other measures have values.
+- **Floating cash flows** (R-24a): a floating-rate bond's effective measures and `KEY_RATE_DV01` are `NOT_APPLICABLE` on a path that does not move with the curve, and its other measures have values. `FloaterBumpTest` has those of one that does (#95).
 - **Section 9's table**: the bump measures for a bullet and a callable under `DiscountingModel` (the callable's `NOT_APPLICABLE`, vega's for both), `bdt()` and `bdt(Scope.ALL)`; a held lattice is recalibrated on its own curve (the effective DV01 from a scenario holding only the lattice equals one from a scenario holding its curve and volatility, bit for bit); a held lattice of a subclass gives `NOT_APPLICABLE`; a caller's model without the `with` methods gives `NOT_APPLICABLE`, one whose `withCurveShift` throws `LatticeCalibrationException` gives `CALIBRATION_FAILED` to the curve-bump measures and values to the rest, and one whose shifted valuation's `presentValue` throws `IllegalArgumentException` (as a lattice walk refuses a spread outside its domain) gives `INVALID_INPUT` to the curve-bump measures, while `OAS`, `PRICE` and the lives keep their values.
 - **Determinism** (R-32, R-40, R-41): the bump measures join section 18's tests, bit for bit, shuffled and on 8 threads.
 

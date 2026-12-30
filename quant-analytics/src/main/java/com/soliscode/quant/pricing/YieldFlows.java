@@ -38,8 +38,8 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
     /// @param basis           the yield basis in place of the terms', or empty.
     /// @param referenceRate   the rate that a margin is measured from, or NaN.
     /// @throws NullPointerException if a component is `null`.
-    /// @throws IllegalArgumentException naming `accruedInterest` if it is not finite, or `unit` if it is not positive
-    ///         and finite.
+    /// @throws IllegalArgumentException naming `accruedInterest` if it is not finite, `unit` if it is not positive and
+    ///         finite, or `referenceRate` if it is infinite.
     public YieldFlows {
         Objects.requireNonNull(cashflows, "cashflows");
         Objects.requireNonNull(exerciseScale, "exerciseScale");
@@ -49,6 +49,9 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
         }
         if (!(unit > 0.0) || Double.isInfinite(unit)) {
             throw new IllegalArgumentException("unit must be positive and finite: " + unit);
+        }
+        if (Double.isInfinite(referenceRate)) {
+            throw new IllegalArgumentException("referenceRate must be finite, or NaN for none: " + referenceRate);
         }
     }
 
@@ -102,6 +105,7 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
     ///
     /// @param newRate the rate, or NaN for none.
     /// @return the view.
+    /// @throws IllegalArgumentException if `newRate` is infinite.
     public YieldFlows withReferenceRate(final double newRate) {
         return new YieldFlows(cashflows, accruedInterest, unit, exerciseScale, basis, newRate);
     }

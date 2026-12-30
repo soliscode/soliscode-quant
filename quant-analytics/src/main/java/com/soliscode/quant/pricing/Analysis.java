@@ -143,8 +143,7 @@ public final class Analysis {
         };
     }
 
-    /// Returns the notes on how a measure's value was reached: [MeasureNote#SOLVER_FALLBACK] where a solve it took
-    /// fell back to Brent's method.
+    /// Returns the notes on how a measure's value was reached: each [MeasureNote] says when it is given.
     ///
     /// @param measure the measure.
     /// @return the notes, empty where there are none.

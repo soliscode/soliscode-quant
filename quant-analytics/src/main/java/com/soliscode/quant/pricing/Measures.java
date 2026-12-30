@@ -80,6 +80,11 @@ public final class Measures {
     /// What the redemption of [#WORST_DATE] pays, for the original notional, as [#REDEMPTION_PRICE] is (R-15).
     public static final Measure<Double> WORST_PRICE = new RedemptionPriceMeasure(YieldKind.TO_WORST, null);
 
+    /// The discount margin of a floating-rate note: [#YIELD], which is then the index plus the margin, less the index
+    /// that the note's [YieldView] holds (`YieldFlows.referenceRate`). Not applicable where the view has no such rate,
+    /// or the terms have no view (F-002 requirements R-33).
+    public static final Measure<Double> DISCOUNT_MARGIN = new ValueMeasure(ValueMeasure.ValueKind.DISCOUNT_MARGIN);
+
     /// The spread over the discount curve's zero rates that gives the present value, with the options applied by
     /// the convention, whatever the model (R-16).
     public static final Measure<Double> Z_SPREAD = new ValueMeasure(ValueMeasure.ValueKind.Z_SPREAD);

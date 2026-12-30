@@ -5,6 +5,8 @@
 
 package com.soliscode.quant.pricing;
 
+import com.soliscode.quant.model.curve.CurveShift;
+
 /// A model that values a [Priceable] under a scenario at a spread added to the model's rates, with the instrument's
 /// options exercised by the context's convention (F-001 requirements R-05, R-08, design sections 6 and 19.5). The
 /// model is the [PricingContext]'s, so changing it changes nothing in the instrument or the call. A model holds no
@@ -40,4 +42,22 @@ public interface ValuationModel {
     /// @param request what the model needs.
     /// @return the valuation.
     ModelValuation prepare(ValuationRequest request);
+
+    /// Prepares the model after a shift of the curve, for an instrument whose cash flows move with it: the request has
+    /// the shifted curve and, in its scenario, the shifted factors ([com.soliscode.quant.model.CurveShiftable]). The
+    /// engine asks it for such an instrument in place of [ModelValuation#withCurveShift(CurveShift)].
+    ///
+    /// The default supports no such shift, and the measures that need one are then `NOT_APPLICABLE`.
+    ///
+    /// @param shifted   what the model needs, on the shifted curve and factors. A lattice in it is the scenario's own,
+    ///                  not shifted.
+    /// @param unshifted what [#prepare(ValuationRequest)] gave before the shift.
+    /// @param shift     the shift.
+    /// @return the valuation.
+    /// @throws UnsupportedOperationException if the model cannot be prepared so.
+    default ModelValuation prepareShifted(final ValuationRequest shifted, final ModelValuation unshifted,
+            final CurveShift shift) {
+        throw new UnsupportedOperationException("the model " + getName()
+                + " cannot value cash flows that move with the curve");
+    }
 }

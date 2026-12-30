@@ -121,11 +121,12 @@ NO_BRACKET solving for the yield in [-0.1, 0.2] after 2 evaluations: f(-0.1) = <
 Missing market factor [<symbol's key>] of type <type>
 ```
 
-**Cause:** the calculation needs market data that the `Scenario` does not hold under the symbol it looks in (a bond's methods and `PricingEngine.analyze` report it as `MISSING_DATA`, a `MeasureException` whose cause it is; the curve bootstrap throws it): a discount curve for a z-spread or an OAS, a rate path for a floating coupon, a volatility for an OAS on a lattice (or the lattice itself). The message names the symbol's key and type.
+**Cause:** the calculation needs market data that the `Scenario` does not hold under the symbol it looks in (a bond's methods and `PricingEngine.analyze` report it as `MISSING_DATA`, a `MeasureException` whose cause it is; the curve bootstrap throws it): a discount curve for a z-spread or an OAS, a rate path for a floating coupon, a volatility for an OAS on a lattice (or the lattice itself). The message names the symbol's key and type. Where the factor is there and lacks a date, the message goes on `: it has no value for <date>`: a `ForwardRatePath` never projects a fixing that should have been published before its first projected date.
 
 **Fix:**
 1. Add the factor to the scenario under the symbol the message names. A curve goes under the quote's market's discount curve symbol, `market.getDiscountCurveSymbol()`, unless the quote names one of its own.
 2. A price from a yield needs no factor, so `Scenario.empty()` does for it.
+3. For a date with no value, add the fixing to the path's fixings.
 
 **See also:** [Glossary](../glossary.md)
 

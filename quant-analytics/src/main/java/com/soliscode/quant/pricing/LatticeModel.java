@@ -138,6 +138,16 @@ public final class LatticeModel implements ValuationModel {
         return new Valuation(new Walking(terms, request), lattice);
     }
 
+    @Override
+    public ModelValuation prepareShifted(final ValuationRequest shifted, final ModelValuation unshifted,
+            final CurveShift shift) {
+        if (unshifted instanceof Valuation onLattice) {
+            // The lattice is the unshifted one's, held or built, on its own curve shifted.
+            return onLattice.shifted(new Walking(shifted.getTerms(), shifted), shift);
+        }
+        return prepare(shifted);
+    }
+
     /// Whether the scope values these terms on the curve: with [Scope#RATE_DEPENDENT_OPTIONS], terms with no
     /// rate-dependent option under the request's convention.
     private boolean valuesOnCurve(final PricingTerms terms, final ValuationRequest request) {
@@ -315,8 +325,13 @@ public final class LatticeModel implements ValuationModel {
         /// A lattice on the same dates and volatility, calibrated to the lattice's curve shifted.
         @Override
         public ModelValuation withCurveShift(final CurveShift shift) {
+            return shifted(walking, shift);
+        }
+
+        /// The walk of cash flows, these or shifted ones, on the lattice rebuilt on its shifted curve.
+        Valuation shifted(final Walking shiftedWalking, final CurveShift shift) {
             requireRebuildable();
-            return new Valuation(walking, new RateLattice(lattice.getLevelDates(),
+            return new Valuation(shiftedWalking, new RateLattice(lattice.getLevelDates(),
                     lattice.getRateCurve().shifted(shift), lattice.getVolatility()));
         }
 
