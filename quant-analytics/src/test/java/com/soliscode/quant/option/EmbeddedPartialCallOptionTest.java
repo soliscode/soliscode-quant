@@ -25,7 +25,7 @@ import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.TestDataUtils;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.model.Scenario;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -286,7 +286,7 @@ public class EmbeddedPartialCallOptionTest {
 
     @Test
     public void testMinimalBuilder() {
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
                 .setAnnualRate(0.05)
                 .setMaturityDate(LocalDate.of(2025, 5, 17))
                 .setFirstSettleDate(FIRST_SETTLE_DATE)
@@ -316,7 +316,7 @@ public class EmbeddedPartialCallOptionTest {
         AmericanOptionStyle style = new AmericanOptionStyle(LocalDate.of(2020, 5, 17),
                 LocalDate.of(2024, 5, 17), 10);
 
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
                 .setAnnualRate(0.05)
                 .setMaturityDate(LocalDate.of(2025, 5, 17))
                 .setFirstSettleDate(FIRST_SETTLE_DATE)
@@ -342,7 +342,7 @@ public class EmbeddedPartialCallOptionTest {
     @Test
     public void testThrowsForIncompleteBuilder() {
         assertThrows(IncompleteBuilderException.class, () -> {
-            FixedCouponBond.builder()
+            Bond.builder()
                 .setAnnualRate(0.05)
                 .setMaturityDate(LocalDate.of(2025, 5, 17))
                 .setFirstSettleDate(FIRST_SETTLE_DATE)

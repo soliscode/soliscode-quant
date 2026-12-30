@@ -26,7 +26,7 @@ public class EmbeddedFullCallOption extends EmbeddedCallOption {
      * The fields constructor for a {@code EmbeddedFullCallOption} object. This class provides a builder to use to
      * add instances to a bond that should be used in most cases instead of this constructor.
      * ```
-     *      Bond bond = new FixedCouponBond.Builder()
+     *      Bond bond = Bond.builder()
      *          ...
      *          .addFullCallOption()
      *              .setPrice(102.0)
@@ -38,6 +38,7 @@ public class EmbeddedFullCallOption extends EmbeddedCallOption {
      * @param price          The price paid by the issuer to the holder of the instrument.
      * @param exerciseStyle  The exercise style to use when determining exercise and any resulting payments.
      * @param isDefeased     {@code true} the call is still exercisable, {@code false} if it has been defeased.
+     * @throws IllegalArgumentException if {@code price} is negative or NaN.
      */
     public EmbeddedFullCallOption(final double price, final OptionStyle exerciseStyle, final boolean isDefeased) {
         super(price, exerciseStyle, isDefeased);
@@ -173,7 +174,7 @@ public class EmbeddedFullCallOption extends EmbeddedCallOption {
             OptionStyle exerciseStyle = getExerciseStyle()
                     .orElseThrow(() -> new IncompleteBuilderException("Must have an option style"));
 
-            double price = getPrice().orElseGet(() -> parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
+            double price = getPrice().orElseGet(() -> defaultNotional(parent));
 
             boolean isDefeased = getIsDefeased().orElse(false);
 

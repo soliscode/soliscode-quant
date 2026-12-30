@@ -70,7 +70,8 @@ public final class Measures {
     /// 22.11): from a yield or benchmark spread quote, the lowest price at the quoted yield, on the quote's basis
     /// (its own, else the instrument's), over the redemptions [#YIELD_TO_WORST] takes, each call forced on its date
     /// (MSRB Rule G-15(a)(i)(A)(5)); from any other quote, its price ([#PRICE]), which the yield to worst it implies
-    /// prices back to, so nothing is solved, even where [#YIELD_TO_WORST] itself has no value.
+    /// prices back to, so nothing is solved, even where [#YIELD_TO_WORST] itself has no value. The lowest price of a
+    /// negative notional is the lowest in size.
     public static final Measure<Double> PRICE_TO_WORST = new ValueMeasure(ValueMeasure.ValueKind.PRICE_TO_WORST);
 
     /// The date [#YIELD_TO_WORST] prices to; on a tie, the later (R-15; F-006 D-5).

@@ -6,151 +6,193 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.util.Currency;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
+import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
-import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.market.quote.SpreadQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.market.quote.ZSpreadQuote;
-import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.OptionConvention;
-import com.soliscode.quant.option.OptionConventions;
-import com.soliscode.quant.option.OptionHostBuilder;
 import com.soliscode.quant.pricing.Analysis;
 import com.soliscode.quant.pricing.Measure;
-import com.soliscode.quant.pricing.MeasureException;
 import com.soliscode.quant.pricing.Measures;
-import com.soliscode.quant.pricing.Priceable;
-import com.soliscode.quant.pricing.PricingContext;
-import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.pricing.PricingTerms;
-import com.soliscode.quant.rate.Compounding;
-import com.soliscode.quant.rate.CompoundingMethod;
-import com.soliscode.quant.rate.InterestRateBases;
+import com.soliscode.quant.pricing.TimeMeasure;
 import com.soliscode.quant.rate.InterestRateBasis;
-import com.soliscode.quant.time.Frequency;
-import com.soliscode.quant.time.daycount.DayCount;
-import com.soliscode.quant.time.daycount.DayCounts;
+import com.soliscode.quant.terms.BondSettings;
+import com.soliscode.quant.terms.BondTerms;
+import com.soliscode.quant.terms.CashflowGenerator;
+import com.soliscode.quant.terms.CouponTiming;
+import com.soliscode.quant.terms.LegCashflows;
+import com.soliscode.quant.terms.Maturity;
+import com.soliscode.quant.terms.catalog.BondType;
+import com.soliscode.quant.terms.catalog.TermsSetting;
 
-/**
- * This is the common interface for all bond instruments. A bond is a debt security that represents a loan made by an
- * investor to a borrower, typically a corporation or government entity. When an investor purchases a bond, they are
- * essentially lending money to the bond issuer in exchange for regular interest payments and the return of the
- * principal investment at the end of the bond's term, known as its maturity date.
- *
- * The bond calculations provided by this interface are intended to be used when performing analyses on a portfolio of
- * bonds of mixed types. If the specific type of bond is known, versions of these functions that do not require a
- * `Scenario` object can be used instead. The versions of these functions that are specific to the type of bond
- * can be found in the following interfaces:
- *
- * <dl>
- * <dt>{@link FixedRateBond}</dt>
- * <dd>Does not require any additional inputs.</dd>
- * <dt>{@link FloatingRateBond}</dt>
- * <dd>Requires a {@link RatePath} to calculate interest payments.</dd>
- * </dl>
- *
- * @author evanbergstrom
- * @since 1.0.0
- */
-public interface Bond  extends Instrument<BondMarket> {
+/// A bond: a debt security that pays its holder interest and repays its principal. What it pays, and how it is quoted
+/// and settled, are its [BondTerms], and this class adds the calculations (F-002 design section 9).
+///
+/// Build one with [#builder()], which holds the default market's conventions, with [#builder(BondType)] for a type of
+/// a market, or with [#of(BondTerms)] from terms made another way. A bond is immutable. [#toBuilder()] starts another
+/// one like it.
+///
+/// Each calculation takes a [Quote] and a [Scenario]. Beside it are two shorter forms: one with no scenario, for a
+/// bond whose cash flows are known, and one that takes a [RatePath], for a bond whose coupons follow one index.
+public final class Bond extends AbstractInstrument<BondMarket> {
+
+    private final BondTerms terms;
+    private final LegCashflows cashflows;
+    private final PricingTerms pricingTerms;
+    private final @Nullable Builder settings;
+
+    private Bond(final BondTerms termsArg, final @Nullable Builder settingsArg) {
+        super(termsArg.market(), termsArg.settlementCalendar());
+        this.terms = termsArg;
+        this.cashflows = CashflowGenerator.generate(termsArg.leg());
+        this.pricingTerms = pricingTerms(termsArg, cashflows);
+        this.settings = settingsArg;
+    }
+
+    private static PricingTerms pricingTerms(final BondTerms terms, final LegCashflows cashflows) {
+        final BondMarket market = terms.market();
+        final CashflowSchedule schedule = cashflows.schedule();
+        final PricingTerms.Builder builder = PricingTerms.builder(schedule, market.getMarketConvention(),
+                terms.priceConvention())
+                .setOptions(terms.options())
+                .setDefaultOptionConvention(market.getDefaultOptionConvention())
+                .setYieldBasis(terms.yieldBasis().orElse(null))
+                .setAccruedInterest(cashflows::accruedInterest);
+        if (cashflows.couponPeriods().isEmpty() && schedule.size() == 1
+                && schedule.get(0) instanceof PrincipalPayment) {
+            builder.setTimeMeasure(TimeMeasure.discountBond(terms.quasiCouponDates(),
+                    market.getMarketConvention().getZeroCouponConvention()));
+        }
+        terms.quotation().view(terms, cashflows).ifPresent(builder::setYieldView);
+        return builder.build();
+    }
+
+    /// Returns the bond of terms made another way than by [#builder()].
+    ///
+    /// @param terms the terms. Without a yield basis, a yield can be asked for only on a basis that the quote or the
+    ///              measure names.
+    /// @return the bond.
+    /// @throws NullPointerException if `terms` is `null`.
+    /// @throws IllegalArgumentException naming the part of the terms that cannot be priced: a perpetual or an indexed
+    ///         leg, which are not supported yet, or a quotation that the bond cannot have.
+    public static Bond of(final BondTerms terms) {
+        return new Bond(Objects.requireNonNull(terms, "terms"), null);
+    }
+
+    /// Returns a builder that holds the conventions of the default bond market
+    /// ([com.soliscode.quant.market.catalog.Markets#DEFAULT_BOND_MARKET]).
+    ///
+    /// @return a new builder.
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /// Returns a builder that holds the conventions of a type of bond. The caller gives the bond's dates, its rate, and
+    /// whatever the type has no source for ([BondType#getUnsourced()]).
+    ///
+    /// @param type the type.
+    /// @return a new builder.
+    /// @throws NullPointerException if `type` is `null`.
+    /// @throws IllegalArgumentException if the type makes a setting that its bonds do not have, naming it.
+    public static Builder builder(final BondType type) {
+        return new Builder(Objects.requireNonNull(type, "type"));
+    }
+
+    /// Returns a builder that holds this bond's settings, with those that were given still marked so. What was not
+    /// given follows a later change, as a yield basis does the coupon's frequency, but for the offering price and
+    /// yield, and the basis of interest at maturity, which stay this bond's. That of a bond made by [#of(BondTerms)]
+    /// holds what [BondTerms#toBuilder()] does.
+    ///
+    /// @return a new builder.
+    public Builder toBuilder() {
+        return settings != null ? settings.copy() : new Builder(terms);
+    }
 
     // ----------------------------------------------------------------------------------------------------------------
     // Calculations: the facade (F-001 requirements R-33, design sections 10 and 22.2)
     // ----------------------------------------------------------------------------------------------------------------
 
-    /**
-     * Analyzes the bond from a market quote: the measures asked for, each with its value or a typed error, by the
-     * pricing engine under the context its market gives ({@link PricingContext#forInstrument(Priceable, Scenario)}):
-     * the default model ({@link com.soliscode.quant.pricing.LatticeModel#bdt()}), its market's option convention
-     * ({@link #getOptionConvention()}) and its market convention's yield solver settings. To price under another
-     * model, option convention or solver, call {@link PricingEngine#analyze} with a context that sets it.
-     *
-     * @param quote    The quote for the bond in the market.
-     * @param measures The measures to compute.
-     * @param scenario The market scenario: the curves, volatility and rate paths the measures need.
-     * @return the analysis.
-     * @throws NullPointerException if an argument, or a measure in the set, is {@code null}.
-     * @throws IllegalArgumentException if the set of measures is empty.
-     */
-    default Analysis analyze(final Quote quote, final Set<? extends Measure<?>> measures, final Scenario scenario) {
-        return PricingEngine.of(PricingContext.forInstrument(this, scenario)).analyze(this, quote, measures);
-    }
-
-    /**
-     * Calculates the present value of the bond from a market scenario: its value under the default model at a zero
-     * option-adjusted spread on its market's discount curve and volatility. A bond with no option whose exercise
-     * depends on rates is valued on the curve, at a zero z-spread, and needs no volatility (F-001 requirements R-16).
-     *
-     * @param tradeDate The date the bond is traded.
-     * @param scenario  The market scenario.
-     * @return the present value.
-     * @throws MeasureException if the engine cannot value it; its cause is the original exception (a
-     *         {@link MissingFactorException} for a missing curve or volatility, say).
-     */
+    /// Calculates the present value of the bond from a market scenario: its value under the default model at a zero
+    /// option-adjusted spread on its market's discount curve and volatility. A bond with no option whose exercise
+    /// depends on rates is valued on the curve, at a zero z-spread, and needs no volatility (F-001 requirements R-16).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param scenario  The market scenario.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot value it; its cause is the original
+    ///         exception (a
+    ///         [com.soliscode.quant.model.MissingFactorException] for a missing curve or volatility, say).
     @Override
-    default double presentValue(final LocalDate tradeDate, final Scenario scenario) {
+    public double presentValue(final LocalDate tradeDate, final Scenario scenario) {
         return analyze(Quote.ofOAS(0.0, tradeDate, getMarket()), Set.of(Measures.PRESENT_VALUE), scenario)
             .getDouble(Measures.PRESENT_VALUE);
     }
 
-    /**
-     * Calculates the present value of the bond from a market quote ({@link Measures#PRESENT_VALUE}).
-     *
-     * @param quote    The quote for the bond in the market.
-     * @param scenario The market scenario.
-     * @return the present value.
-     * @throws MeasureException if the engine cannot value it; its cause is the original exception.
-     */
+    /// Calculates the present value of the bond from a market quote ([Measures#PRESENT_VALUE]).
+    ///
+    /// @param quote    The quote for the bond in the market.
+    /// @param scenario The market scenario.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot value it; its cause is the original
+    ///         exception.
     @Override
-    default double presentValueFromQuote(final Quote quote, final Scenario scenario) {
+    public double presentValueFromQuote(final Quote quote, final Scenario scenario) {
         return analyze(quote, Set.of(Measures.PRESENT_VALUE), scenario).getDouble(Measures.PRESENT_VALUE);
     }
 
-    /**
-     * Calculates the price of the bond from a market quote ({@link Measures#PRICE}): a {@link PriceQuote} gives its
-     * own value, without the engine.
-     *
-     * @param quote    The quote for the bond in the market.
-     * @param scenario The market scenario.
-     * @return the price.
-     * @throws MeasureException if the engine cannot price it; its cause is the original exception.
-     */
-    default double priceFromQuote(final Quote quote, final Scenario scenario) {
+    /// Calculates the price of the bond from a market quote ([Measures#PRICE]): a [PriceQuote] gives its
+    /// own value, without the engine.
+    ///
+    /// @param quote    The quote for the bond in the market.
+    /// @param scenario The market scenario.
+    /// @return the price.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot price it; its cause is the original
+    ///         exception.
+    public double priceFromQuote(final Quote quote, final Scenario scenario) {
         if (quote instanceof PriceQuote) {
             return ownValue(quote, scenario);
         }
         return analyze(quote, Set.of(Measures.PRICE), scenario).getDouble(Measures.PRICE);
     }
 
-    /**
-     * Calculates the yield of the bond from a market quote ({@link Measures#YIELD}), on its yield basis, with its
-     * options exercised by its market's convention: a yield to maturity, to call or to put as the convention says. A
-     * {@link YieldQuote} gives its own value, on whatever basis it names, and a {@link SpreadQuote} its benchmark's
-     * rate plus its spread, without the engine: the scenario needs only the benchmark.
-     *
-     * @param quote    The quote for the bond in the market.
-     * @param scenario The market scenario.
-     * @return the yield.
-     * @throws MeasureException if the engine cannot solve it; its cause is the original exception (a
-     *         {@code SolverException}, or an {@link IllegalArgumentException} where no cash flow remains after
-     *         settlement, #54).
-     * @throws MissingFactorException if the scenario lacks a {@link SpreadQuote}'s benchmark, which is read without
-     *         the engine.
-     */
-    default double yieldFromQuote(final Quote quote, final Scenario scenario) {
+    /// Calculates the yield of the bond from a market quote ([Measures#YIELD]), on its yield basis, with its
+    /// options exercised by its market's convention: a yield to maturity, to call or to put as the convention says. A
+    /// [YieldQuote] gives its own value, on whatever basis it names, and a [SpreadQuote] its benchmark's
+    /// rate plus its spread, without the engine: the scenario needs only the benchmark.
+    ///
+    /// @param quote    The quote for the bond in the market.
+    /// @param scenario The market scenario.
+    /// @return the yield.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot solve it; its cause is the original
+    ///         exception (a
+    ///         `SolverException`, or an [IllegalArgumentException] where no cash flow remains after
+    ///         settlement, #54).
+    /// @throws com.soliscode.quant.model.MissingFactorException if the scenario lacks a [SpreadQuote]'s benchmark,
+    ///         which is read without
+    ///         the engine.
+    public double yieldFromQuote(final Quote quote, final Scenario scenario) {
         if (quote instanceof YieldQuote) {
             return ownValue(quote, scenario);
         }
@@ -160,439 +202,862 @@ public interface Bond  extends Instrument<BondMarket> {
         return analyze(quote, Set.of(Measures.YIELD), scenario).getDouble(Measures.YIELD);
     }
 
-    /**
-     * Calculates the yield to worst of the bond from a market quote ({@link Measures#YIELD_TO_WORST}): the lowest
-     * yield over the redemptions its options allow (MSRB Rule G-15(a)(i)(A)(5); FINRA Regulatory Notice 08-52), on
-     * the basis a {@link YieldQuote} names, or else its yield basis. It is solved from the quote's present value with
-     * the yield to worst's solver settings, even from a yield quote.
-     *
-     * @param quote    The quote for the bond in the market.
-     * @param scenario The market scenario.
-     * @return the yield to worst.
-     * @throws MeasureException if the engine cannot solve it; its cause is the original exception.
-     */
-    default double yieldToWorstFromQuote(final Quote quote, final Scenario scenario) {
+    /// Calculates the yield to worst of the bond from a market quote ([Measures#YIELD_TO_WORST]): the lowest
+    /// yield over the redemptions its options allow (MSRB Rule G-15(a)(i)(A)(5); FINRA Regulatory Notice 08-52), on
+    /// the basis a [YieldQuote] names, or else its yield basis. It is solved from the quote's present value with
+    /// the yield to worst's solver settings, even from a yield quote.
+    ///
+    /// @param quote    The quote for the bond in the market.
+    /// @param scenario The market scenario.
+    /// @return the yield to worst.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot solve it; its cause is the original
+    ///         exception.
+    public double yieldToWorstFromQuote(final Quote quote, final Scenario scenario) {
         final Measure<Double> measure = quote instanceof YieldQuote yieldQuote && yieldQuote.getBasis().isPresent()
             ? Measures.yieldToWorst(yieldQuote.getBasis().get()) : Measures.YIELD_TO_WORST;
         return analyze(quote, Set.of(measure), scenario).getDouble(measure);
     }
 
-    /**
-     * Calculates the z-spread of the bond from a market quote ({@link Measures#Z_SPREAD}), on the curve the quote
-     * names, or else its market's discount curve, with its options applied by its market's convention. A
-     * {@link ZSpreadQuote} gives its own value, without the engine.
-     *
-     * @param quote    The quote for the bond in the market.
-     * @param scenario The market scenario.
-     * @return the z-spread.
-     * @throws MeasureException if the engine cannot solve it; its cause is the original exception.
-     */
-    default double zSpreadFromQuote(final Quote quote, final Scenario scenario) {
+    /// Calculates the z-spread of the bond from a market quote ([Measures#Z_SPREAD]), on the curve the quote
+    /// names, or else its market's discount curve, with its options applied by its market's convention. A
+    /// [ZSpreadQuote] gives its own value, without the engine.
+    ///
+    /// @param quote    The quote for the bond in the market.
+    /// @param scenario The market scenario.
+    /// @return the z-spread.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot solve it; its cause is the original
+    ///         exception.
+    public double zSpreadFromQuote(final Quote quote, final Scenario scenario) {
         if (quote instanceof ZSpreadQuote) {
             return ownValue(quote, scenario);
         }
         return analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD);
     }
 
-    /**
-     * Calculates the option-adjusted spread of the bond from a market quote ({@link Measures#OAS}) under the default
-     * model. A bond with no option whose exercise depends on rates is valued on the curve, so its OAS is its z-spread
-     * (F-007 requirements R-22, F-001 decision D-8). An {@link OASQuote} gives its own value, and so does a
-     * {@link ZSpreadQuote} for such a bond, without the engine.
-     *
-     * @param quote    The quote for the bond in the market.
-     * @param scenario The market scenario.
-     * @return the option-adjusted spread.
-     * @throws MeasureException if the engine cannot solve it; its cause is the original exception.
-     */
-    default double oasFromQuote(final Quote quote, final Scenario scenario) {
+    /// Calculates the option-adjusted spread of the bond from a market quote ([Measures#OAS]) under the default
+    /// model. A bond with no option whose exercise depends on rates is valued on the curve, so its OAS is its z-spread
+    /// (F-007 requirements R-22, F-001 decision D-8). An [OASQuote] gives its own value, and so does a
+    /// [ZSpreadQuote] for such a bond, without the engine.
+    ///
+    /// @param quote    The quote for the bond in the market.
+    /// @param scenario The market scenario.
+    /// @return the option-adjusted spread.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot solve it; its cause is the original
+    ///         exception.
+    public double oasFromQuote(final Quote quote, final Scenario scenario) {
         if (quote instanceof OASQuote) {
             return ownValue(quote, scenario);
         }
         if (quote instanceof ZSpreadQuote) {
-            final PricingTerms terms = getPricingTerms();
-            if (!terms.hasRateDependentOptions(terms.getDefaultOptionConvention())) {
+            if (!hasRateDependentOptions(getOptionConvention())) {
                 return ownValue(quote, scenario);
             }
         }
         return analyze(quote, Set.of(Measures.OAS), scenario).getDouble(Measures.OAS);
     }
 
-    /**
-     * A quote's own value, for the facade method of the variable it quotes, after refusing a {@code null} argument.
-     *
-     * @param quote    the quote.
-     * @param scenario the scenario.
-     * @return the quoted value.
-     */
+    /// Returns a quote's own value, for the facade method of the variable it quotes, after refusing a `null` argument.
     private static double ownValue(final Quote quote, final Scenario scenario) {
         Objects.requireNonNull(scenario, "scenario");
         return quote.getValue();
     }
 
     // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Accrued Interest
+    // Calculations: for a bond that needs no market factor but a curve
     // ----------------------------------------------------------------------------------------------------------------
 
-    /**
-     * Calculate the accrued interest for the bond. For discount bonds that do not pay coupons, this will always return
-     * zero. From a coupon's ex-coupon date it is the interest accrued less the coupon, a negative amount.
-     *
-     * @param settleDate The settlement date.
-     * @param scenario   The market scenario to use.
-     * @return The accrued interest paid by the purchaser to the seller on the settlement date; where it is negative,
-     *         the seller pays the purchaser.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double accruedInterest(LocalDate settleDate, Scenario scenario);
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Other
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * Returns the notional amount of the bond on a given settlement date: the original notional less the principal
-     * payments scheduled before the date, each judged by its scheduled date, not its payment date
-     * ({@code CashflowCalculations.remainingNotional}). For bonds that amortize, this value will decrease over time
-     * between the original settlement date and the maturity date. On the date of a principal payment it is the
-     * notional before that payment, so on the maturity date it is the notional redeemed at maturity, and after the
-     * maturity date it is zero. Before the first principal payment, the original settlement date included, it is the
-     * original notional.
-     *
-     * @param settleDate The settlement date to get the notional for.
-     * @param scenario  The market scenario to use.
-     * @return The notional value of the bond on the settlement date.
-     * @throws MissingFactorException if a required market factor is missing from the scenario.
-     */
-    double notional(LocalDate settleDate, Scenario scenario);
-
-    /**
-     * Calculates the time between the settlement date and the maturity date as a decimal number of years. The number of
-     * years will be computed based upon the year fraction methodology of the day count convention from the yield basis.
-     *
-     * @param settleDate The settlement date to calculate the number of years from.
-     * @return The number of years between the settlement date and the maturity date.
-     */
-    double maturityInYears(LocalDate settleDate);
-
-    // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Accessors
-    // ----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * Returns the cashflows for the bond from issuance to final maturity. This will be the full set of cashflows not
-     * including the impact of any embedded options that might lead to early redemption or the cashflows that would
-     * result from the exercise of those options.
-     *
-     * @return The cashflow schedule for the bond.
-     * @see CashflowSchedule
-     */
-    CashflowSchedule getCashflows();
-
-    /**
-     * Returns the first date that the bond can settle after issuance.
-     *
-     * @return The first date the bond can settle after issuance.
-     */
-    LocalDate getFirstSettleDate();
-
-    /**
-     * Returns the price of the bond at issuance.
-     *
-     * @return The price of the bond at issuance.
-     */
-    double getOfferingPrice();
-
-    /**
-     * Returns the yield of the bond at issuance as a decimal value (i.e. 5% = 0.05)
-     *
-     * @return The yield of the bond at issuance.
-     */
-    double getOfferingYield();
-
-    /**
-     * Returns the original notional amount of the bond at issuance. The original notional can be set to any value when
-     * the bond is constructed, but by convention it will normally be set to 100.
-     *
-     * @return The original notional amount of the bond.
-     */
-    double getOriginalNotional();
-
-    /**
-     * Returns the basis (convention) used to compute the yield.
-     *
-     * @return The basis used to compute the yield.
-     * @see InterestRateBasis
-     */
-    InterestRateBasis getYieldBasis();
-
-    /**
-     * Returns the price quoting convention for the bond that determines if the market price is quoted as clean price
-     * (i.e. no accrued interest) or dirty price (i.e. with accrued interest).
-     *
-     * @return The price quoting convention
-     * @see PriceConvention
-     */
-    PriceConvention getPriceConvention();
-
-    /**
-     * The date of the maturity of the bond. For bonds with multiple principal payments, this will be the date of the
-     * final principal payment.
-     *
-     * @return The date of the maturity of the bond.
-     */
-    LocalDate getMaturityDate();
-
-    /**
-     * Indicates if the bond has embedded options that if exercised result in either partial or full payments of the
-     * principal prior to the maturity date or result in a fundamental change in the cashflow schedule: whether
-     * {@link #getOptions()} holds any. The models that choose between the lattice and the curve do not read it: they
-     * read whether an option's exercise depends on rates ({@link #hasRateDependentOptions(OptionConvention)}).
-     *
-     * @return {@code true} if the bond has embedded options and {@code false} if it does not.
-     */
-    boolean hasOptions();
-
-    /**
-     * Indicates if the bond has an embedded option whose exercise depends on rates under an option convention (F-007
-     * requirements R-21): an option the walks consider under the convention ({@link EmbeddedOption#isConsideredBy}),
-     * not defeased, whose exercise under the strategy the convention gives it depends on the bond's value
-     * ({@link EmbeddedOption#isExerciseRateDependent}). Under the default model such a bond is valued on the OAS rate
-     * lattice; any other bond is valued on the discount curve, as a z-spread, with its options applied by the
-     * convention, and needs no volatility (F-001 requirements R-16). The option counted takes no trade date, so an
-     * option that has expired by a trade date is counted.
-     *
-     * @param convention The option convention.
-     * @return {@code true} if the bond has an embedded option whose exercise depends on rates.
-     * @throws NullPointerException if {@code convention} is {@code null}.
-     */
-    default boolean hasRateDependentOptions(final OptionConvention convention) {
-        Objects.requireNonNull(convention, "convention");
-        final List<EmbeddedOption> options = getOptions();
-        return options.stream().anyMatch(option -> !option.isDefeased() && option.isConsideredBy(convention, options)
-                && option.isExerciseRateDependent(convention.getStrategyForOption(option)));
+    /// Calculates the present value of the bond from a market quote, with an empty scenario.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param quote The quote for the bond in the market.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double presentValueFromQuote(final Quote quote) {
+        return presentValueFromQuote(quote, Scenario.empty());
     }
 
-    /**
-     * Returns a list of the embedded options that are part of the bond.
-     *
-     * @return A list of the embedded options.
-     * @see EmbeddedOption
-     */
-    List<EmbeddedOption> getOptions();
+    /// Calculates the present value of the bond from a price: the price with the accrued interest its price
+    /// convention adds.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double presentValueFromPrice(final LocalDate tradeDate, final double price) {
+        return presentValueFromQuote(Quote.ofPrice(price, tradeDate, getMarket()), Scenario.empty());
+    }
 
-    /**
-     * Returns the convention that decides which of the bond's options are exercised by default: its market's
-     * ({@link BondMarket#getDefaultOptionConvention()}). It decides what kind of yield the facade gives (to maturity,
-     * to call, to worst). The convention is not the bond's own (F-001 requirements R-07): to price under another, set
-     * it in the pricing context ({@code PricingContext.Builder.setOptionConvention}) and call {@link PricingEngine}.
-     *
-     * @return the option convention.
-     * @see OptionConventions
-     */
-    default OptionConvention getOptionConvention() {
+    /// Calculates the present value of the bond from a yield on its yield basis.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param yield The yield.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double presentValueFromYield(final LocalDate tradeDate, final double yield) {
+        return presentValueFromQuote(Quote.ofYield(yield, tradeDate, getMarket()), Scenario.empty());
+    }
+
+    /// Calculates the present value of the bond from a z-spread to a zero-rate curve.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param zSpread The z-spread.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double presentValueFromZSpread(final LocalDate tradeDate, final double zSpread,
+            final ZeroRateCurve zeroCurve) {
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        return presentValueFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
+    }
+
+    /// Calculates the price of the bond from a market quote, with an empty scenario.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param quote The quote for the bond in the market.
+    /// @return the price.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double priceFromQuote(final Quote quote) {
+        return priceFromQuote(quote, Scenario.empty());
+    }
+
+    /// Calculates the price of the bond from a yield on its yield basis.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param yield The yield.
+    /// @param tradeDate The date the bond is traded.
+    /// @return the price.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double priceFromYield(final double yield, final LocalDate tradeDate) {
+        return priceFromQuote(Quote.ofYield(yield, tradeDate, getMarket()), Scenario.empty());
+    }
+
+    /// Analyzes the bond from a yield on its yield basis: the measures asked for.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param yield The yield.
+    /// @param measures The measures to compute.
+    /// @return the analysis.
+    /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
+    public Analysis analyzeFromYield(final LocalDate tradeDate, final double yield,
+            final Set<? extends Measure<?>> measures) {
+        return analyze(Quote.ofYield(yield, tradeDate, getMarket()), measures, Scenario.empty());
+    }
+
+    /// Calculates the price of the bond from a z-spread to a zero-rate curve.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param zSpread The z-spread.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @return the price.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double priceFromZSpread(final LocalDate tradeDate, final double zSpread,
+            final ZeroRateCurve zeroCurve) {
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        return priceFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
+    }
+
+    /// Analyzes the bond from a z-spread to a zero-rate curve: the measures asked for.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param zSpread The z-spread.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @param measures The measures to compute.
+    /// @return the analysis.
+    /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
+    public Analysis analyzeFromZSpread(final LocalDate tradeDate, final double zSpread,
+            final ZeroRateCurve zeroCurve, final Set<? extends Measure<?>> measures) {
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        return analyze(quote, measures, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
+    }
+
+    /// Calculates the yield of the bond from a market quote, with an empty scenario.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param quote The quote for the bond in the market.
+    /// @return the yield.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double yieldFromQuote(final Quote quote) {
+        return yieldFromQuote(quote, Scenario.empty());
+    }
+
+    /// Calculates the yield of the bond, on its yield basis, from a price.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @return the yield.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double yieldFromPrice(final LocalDate tradeDate, final double price) {
+        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
+        return yieldFromQuote(quote, Scenario.empty());
+    }
+
+    /// Analyzes the bond from a price, with an empty scenario: the measures asked for.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @param measures The measures to compute.
+    /// @return the analysis.
+    /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
+    public Analysis analyzeFromPrice(final LocalDate tradeDate, final double price,
+            final Set<? extends Measure<?>> measures) {
+        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
+        return analyze(quote, measures, Scenario.empty());
+    }
+
+    /// Calculates the z-spread of the bond to a zero-rate curve from a price.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @return the z-spread.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double zSpreadFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve) {
+        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
+        return zSpreadFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
+    }
+
+    /// Analyzes the bond from a price, with a scenario holding a zero-rate curve: the measures asked for.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @param measures The measures to compute.
+    /// @return the analysis.
+    /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
+    public Analysis analyzeFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve,
+            final Set<? extends Measure<?>> measures) {
+        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
+        return analyze(quote, measures, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
+    }
+
+    /// Calculates the accrued interest of the bond at a settlement date, with an empty scenario.
+    ///
+    /// @param settleDate The settlement date.
+    /// @return the accrued interest.
+    /// @throws com.soliscode.quant.model.MissingFactorException if the bond needs a market factor.
+    public double accruedInterest(final LocalDate settleDate) {
+        return accruedInterest(settleDate, Scenario.empty());
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // Calculations: for a bond whose coupons follow one index
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// Returns the symbol of the index that the bond's coupons follow, under which a scenario holds its rates. A coupon
+    /// of a caller's own may take one kind of rate path alone, its symbol's value class, and the methods below refuse
+    /// another.
+    ///
+    /// @return the symbol.
+    /// @throws IllegalStateException if the bond has no index, or more than one.
+    public Symbol<RatePath> getIndexRateSymbol() {
+        final List<Symbol<?>> symbols = indexSymbols();
+        if (symbols.size() != 1) {
+            throw new IllegalStateException("the bond has " + symbols.size() + " index rates, not one: " + symbols);
+        }
+        return ratePath(symbols.getFirst());
+    }
+
+    /// Calculates the present value of the bond from a market quote.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param quote The quote for the bond in the market.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double presentValueFromQuote(final Quote quote, final RatePath indexRatePath) {
+        return presentValueFromQuote(quote, index(indexRatePath));
+    }
+
+    /// Calculates the present value of the bond from a price.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double presentValueFromPrice(final LocalDate tradeDate, final double price, final RatePath indexRatePath) {
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        return presentValueFromQuote(quote, index(indexRatePath));
+    }
+
+    /// Calculates the present value of the bond from a yield on its yield basis.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param yield The yield.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double presentValueFromYield(final LocalDate tradeDate, final double yield, final RatePath indexRatePath) {
+        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate).build();
+        return presentValueFromQuote(quote, index(indexRatePath));
+    }
+
+    /// Calculates the present value of the bond from a z-spread to a zero-rate curve.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param zSpread The z-spread.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the present value.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double presentValueFromZSpread(final LocalDate tradeDate, final double zSpread,
+            final ZeroRateCurve zeroCurve, final RatePath indexRatePath) {
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        return presentValueFromQuote(quote, indexAndCurve(indexRatePath, zeroCurve));
+    }
+
+    /// Calculates the price of the bond from a market quote.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param quote The quote for the bond in the market.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the price.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double priceFromQuote(final Quote quote, final RatePath indexRatePath) {
+        return priceFromQuote(quote, index(indexRatePath));
+    }
+
+    /// Calculates the price of the bond from a yield on its yield basis.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param yield The yield.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the price.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double priceFromYield(final LocalDate tradeDate, final double yield, final RatePath indexRatePath) {
+        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate).build();
+        return priceFromQuote(quote, index(indexRatePath));
+    }
+
+    /// Analyzes the bond from a yield on its yield basis: the measures asked for.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param yield The yield.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @param measures The measures to compute.
+    /// @return the analysis.
+    /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
+    public Analysis analyzeFromYield(final LocalDate tradeDate, final double yield, final RatePath indexRatePath,
+            final Set<? extends Measure<?>> measures) {
+        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate).build();
+        return analyze(quote, measures, index(indexRatePath));
+    }
+
+    /// Calculates the price of the bond from a z-spread to a zero-rate curve.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param zSpread The z-spread.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the price.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double priceFromZSpread(final LocalDate tradeDate, final double zSpread, final ZeroRateCurve zeroCurve,
+            final RatePath indexRatePath) {
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        return priceFromQuote(quote, indexAndCurve(indexRatePath, zeroCurve));
+    }
+
+    /// Analyzes the bond from a z-spread to a zero-rate curve: the measures asked for.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param zSpread The z-spread.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @param measures The measures to compute.
+    /// @return the analysis.
+    /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
+    public Analysis analyzeFromZSpread(final LocalDate tradeDate, final double zSpread,
+            final ZeroRateCurve zeroCurve, final RatePath indexRatePath, final Set<? extends Measure<?>> measures) {
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        return analyze(quote, measures, indexAndCurve(indexRatePath, zeroCurve));
+    }
+
+    /// Calculates the yield of the bond from a market quote.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param quote The quote for the bond in the market.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the yield.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double yieldFromQuote(final Quote quote, final RatePath indexRatePath) {
+        return yieldFromQuote(quote, index(indexRatePath));
+    }
+
+    /// Calculates the yield of the bond, on its yield basis, from a price.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the yield.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double yieldFromPrice(final LocalDate tradeDate, final double price, final RatePath indexRatePath) {
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        return yieldFromQuote(quote, index(indexRatePath));
+    }
+
+    /// Analyzes the bond from a price: the measures asked for.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @param measures The measures to compute.
+    /// @return the analysis.
+    /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
+    public Analysis analyzeFromPrice(final LocalDate tradeDate, final double price, final RatePath indexRatePath,
+            final Set<? extends Measure<?>> measures) {
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        return analyze(quote, measures, index(indexRatePath));
+    }
+
+    /// Calculates the z-spread of the bond to a zero-rate curve from a price.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @return the z-spread.
+    /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
+    ///         exception.
+    public double zSpreadFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve,
+            final RatePath indexRatePath) {
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        return zSpreadFromQuote(quote, indexAndCurve(indexRatePath, zeroCurve));
+    }
+
+    /// Analyzes the bond from a price, with a scenario holding a zero-rate curve: the measures asked for.
+    ///
+    /// The scenario holds only what the method is given. The options are exercised by the market's convention; for
+    /// another, use [com.soliscode.quant.pricing.PricingEngine] with a context that sets it (F-001 design 22.2).
+    ///
+    /// @param tradeDate The date the bond is traded.
+    /// @param price The price.
+    /// @param zeroCurve The zero-rate curve the cash flows are discounted on.
+    /// @param indexRatePath The rates used to calculate coupon payments.
+    /// @param measures The measures to compute.
+    /// @return the analysis.
+    /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
+    public Analysis analyzeFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve,
+            final RatePath indexRatePath, final Set<? extends Measure<?>> measures) {
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        return analyze(quote, measures, indexAndCurve(indexRatePath, zeroCurve));
+    }
+
+    private List<Symbol<?>> indexSymbols() {
+        return cashflows.schedule().stream().flatMap(cashflow -> cashflow.getScenarioSymbols().stream())
+                .filter(symbol -> RatePath.class.isAssignableFrom(symbol.getValueClass())).distinct().toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Symbol<RatePath> ratePath(final Symbol<?> symbol) {
+        return (Symbol<RatePath>) symbol;
+    }
+
+    /// The scenario holding the index's rate path.
+    private Scenario index(final RatePath indexRatePath) {
+        return Scenario.of(indexSymbol(indexRatePath), indexRatePath);
+    }
+
+    /// The scenario holding the index's rate path and the market's discount curve.
+    private Scenario indexAndCurve(final RatePath indexRatePath, final ZeroRateCurve zeroCurve) {
+        return Scenario.builder()
+            .addFactor(indexSymbol(indexRatePath), indexRatePath)
+            .addFactor(getMarket().getDiscountCurveSymbol(), zeroCurve)
+            .build();
+    }
+
+    private Symbol<RatePath> indexSymbol(final RatePath indexRatePath) {
+        Objects.requireNonNull(indexRatePath, "indexRatePath");
+        final List<Symbol<?>> symbols = indexSymbols();
+        if (symbols.size() != 1) {
+            throw new IllegalArgumentException("indexRatePath: the bond has " + symbols.size()
+                    + " index rates, not one: " + symbols);
+        }
+        final Symbol<?> symbol = symbols.getFirst();
+        if (!symbol.getValueClass().isInstance(indexRatePath)) {
+            throw new IllegalArgumentException("indexRatePath: the bond's index rate " + symbol + " takes a "
+                    + symbol.getValueClass().getSimpleName() + ", not a " + indexRatePath.getClass().getSimpleName());
+        }
+        return ratePath(symbol);
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // Calculations: on a date
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// Returns the settlement date of a trade: the market's number of business days after it, on the bond's settlement
+    /// calendar. A trade before the first settle date settles on that date.
+    ///
+    /// @param tradeDate the trade date.
+    /// @return the settlement date.
+    @Override
+    public LocalDate settleDate(final LocalDate tradeDate) {
+        return tradeDate.isBefore(getFirstSettleDate()) ? getFirstSettleDate()
+                : getCalendar().plusBusinessDays(tradeDate, getMarket().getSettleDelay(tradeDate));
+    }
+
+    /// Calculates the accrued interest on a settlement date; 0 for a bond with no coupon. From a coupon's ex-coupon
+    /// date it is the interest accrued less the coupon, a negative amount, unless the coupon's
+    /// [com.soliscode.quant.terms.ExCouponRule] makes it 0.
+    ///
+    /// @param settleDate the settlement date.
+    /// @param scenario   the market scenario.
+    /// @return the accrued interest the buyer pays the seller; where it is negative, the seller pays the buyer.
+    /// @throws com.soliscode.quant.model.MissingFactorException if the scenario lacks a market factor the coupons need.
+    public double accruedInterest(final LocalDate settleDate, final Scenario scenario) {
+        return cashflows.accruedInterest(settleDate, scenario);
+    }
+
+    /// Returns the notional outstanding on a settlement date: the original notional less the principal payments
+    /// scheduled before the date, each judged by its scheduled date and not its payment date. On the date of a
+    /// principal payment it is the notional before that payment, and after the maturity it is zero.
+    ///
+    /// @param settleDate the settlement date.
+    /// @param scenario   the market scenario.
+    /// @return the notional.
+    /// @throws com.soliscode.quant.model.MissingFactorException if the scenario lacks a market factor the payments
+    ///         need.
+    public double notional(final LocalDate settleDate, final Scenario scenario) {
+        return pricingTerms.notional(settleDate, scenario);
+    }
+
+    /// Calculates the years from a settlement date to the maturity, on the day count of the yield basis.
+    ///
+    /// @param settleDate the settlement date.
+    /// @return the number of years.
+    /// @throws IllegalStateException if the bond has no yield basis.
+    public double maturityInYears(final LocalDate settleDate) {
+        return getYieldBasis().getDayCount().yearFraction(settleDate, getMaturityDate());
+    }
+
+    /// Calculates the compound accreted value of a bond with no coupon: the original notional discounted from the
+    /// maturity to a date at the offering yield, compounded twice a year.
+    ///
+    /// @param accretionDate the date.
+    /// @return the compound accreted value.
+    /// @throws IllegalStateException if the bond has a coupon, an offering yield that is not known, or no yield basis.
+    public double compoundAccretedValue(final LocalDate accretionDate) {
+        if (!cashflows.couponPeriods().isEmpty()) {
+            throw new IllegalStateException("only a bond with no coupon has a compound accreted value");
+        }
+        return getOriginalNotional() / Math.pow(1 + (getOfferingYield() / 2), maturityInYears(accretionDate) * 2);
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // Accessors
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// Returns the currency of the bond's leg, which is its market's unless the leg was given whole with another.
+    ///
+    /// @return the currency.
+    @Override
+    public Currency getCurrency() {
+        return terms.leg().currency();
+    }
+
+    /// Returns the bond's terms.
+    ///
+    /// @return the terms.
+    public BondTerms getTerms() {
+        return terms;
+    }
+
+    /// Returns the terms the engine prices the bond by.
+    ///
+    /// @return the pricing terms.
+    @Override
+    public PricingTerms getPricingTerms() {
+        return pricingTerms;
+    }
+
+    /// Returns the cash flows from the start to the maturity. They leave out what an option's exercise would change.
+    ///
+    /// @return the cash flows.
+    public CashflowSchedule getCashflows() {
+        return cashflows.schedule();
+    }
+
+    /// Returns the dates of the coupon periods that a bond with no coupon would have, where its market measures the
+    /// yield of a zero in them ([BondTerms#quasiCouponDates()]).
+    ///
+    /// @return the dates, in order; empty for a bond with a coupon or in another market.
+    public List<LocalDate> getPeriodDates() {
+        return terms.quasiCouponDates();
+    }
+
+    /// Returns the first date the bond can settle on, which its interest accrues from.
+    ///
+    /// @return the date.
+    public LocalDate getFirstSettleDate() {
+        return terms.leg().startDate();
+    }
+
+    /// Returns the maturity: the date of the last principal payment, before any adjustment to a business day.
+    ///
+    /// @return the date.
+    /// @throws IllegalStateException if the bond is perpetual.
+    public LocalDate getMaturityDate() {
+        if (terms.leg().maturity() instanceof Maturity.Dated maturity) {
+            return maturity.date();
+        }
+        throw new IllegalStateException("a perpetual bond has no maturity");
+    }
+
+    /// Returns the price the bond was first sold at.
+    ///
+    /// @return the price, for the original notional.
+    public double getOfferingPrice() {
+        return terms.offering().price();
+    }
+
+    /// Returns the yield the bond was first sold at.
+    ///
+    /// @return the yield, as a decimal: 0.05 is 5%.
+    /// @throws IllegalStateException if it is not known: the bond was given a leg or terms, and no offering yield.
+    public double getOfferingYield() {
+        return terms.offering().yield().orElseThrow(() -> new IllegalStateException("the bond's offering yield is not "
+                + "known"));
+    }
+
+    /// Returns the notional at the start, which prices are for.
+    ///
+    /// @return the original notional.
+    public double getOriginalNotional() {
+        return terms.leg().notional();
+    }
+
+    /// Returns the basis of the bond's yield.
+    ///
+    /// @return the basis.
+    /// @throws IllegalStateException if the bond was made of terms without one.
+    public InterestRateBasis getYieldBasis() {
+        return terms.yieldBasis().orElseThrow(() -> new IllegalStateException("the bond's terms have no yield basis"));
+    }
+
+    /// Returns whether the bond's price leaves out the accrued interest.
+    ///
+    /// @return the price convention.
+    public PriceConvention getPriceConvention() {
+        return terms.priceConvention();
+    }
+
+    /// Returns the options embedded in the bond.
+    ///
+    /// @return the options, unmodifiable.
+    public List<EmbeddedOption> getOptions() {
+        return terms.options();
+    }
+
+    /// Returns whether the bond has embedded options. The models that choose between the lattice and the curve do not
+    /// read it: they read whether an option's exercise depends on rates
+    /// ([#hasRateDependentOptions(OptionConvention)]).
+    ///
+    /// @return `true` if it has.
+    public boolean hasOptions() {
+        return !terms.options().isEmpty();
+    }
+
+    /// Returns whether the bond has an embedded option whose exercise depends on rates under an option convention
+    /// (F-007 requirements R-21): one that the walks consider under it, that is not defeased, and whose exercise under
+    /// the strategy it gives depends on the bond's value. Under the default model such a bond is valued on the OAS rate
+    /// lattice. Any other is valued on the discount curve and needs no volatility (F-001 requirements R-16). There is
+    /// no trade date here, so an option that has expired by one is counted.
+    ///
+    /// @param convention the option convention.
+    /// @return `true` if it has one.
+    /// @throws NullPointerException if `convention` is `null`.
+    public boolean hasRateDependentOptions(final OptionConvention convention) {
+        return pricingTerms.hasRateDependentOptions(convention);
+    }
+
+    /// Returns the convention that decides which of the bond's options are exercised by default: its market's. It
+    /// decides what kind of yield the facade gives: to maturity, to call or to worst. To price under another, set it in
+    /// the pricing context and call [com.soliscode.quant.pricing.PricingEngine] (F-001 requirements R-07).
+    ///
+    /// @return the option convention.
+    /// @see com.soliscode.quant.option.OptionConventions
+    public OptionConvention getOptionConvention() {
         return getMarket().getDefaultOptionConvention();
     }
 
     // ----------------------------------------------------------------------------------------------------------------
-    // Calculations: Builder
+    // Builder
     // ----------------------------------------------------------------------------------------------------------------
 
-    /**
-     * Common builder interface for all bond builder classes.
-     *
-     * @param <B>  The builder class.
-     * @param <I>  The bond class.
-    */
-    interface Builder<B extends Bond.Builder<B, I>, I extends Bond>
-            extends Instrument.Builder<B, BondMarket, I>, OptionHostBuilder {
+    /// A builder of [Bond]. Its settings are those of [BondSettings]. It needs a start date, a maturity, and a coupon
+    /// rate, a rate of interest at maturity or an offering yield, or else a leg given whole.
+    public static final class Builder extends BondSettings<Builder>
+            implements Instrument.Builder<Builder, BondMarket, Bond> {
 
-        /**
-         * Set the first date the bond can settle after issuance into the builder.
-         *
-         * @param firstSettlementDate The first date the bond can settle after issuance.
-         * @return The builder instance.
-         * @throws NullPointerException if {@code firstSettlementDate} argument is null.
-         */
-        B setFirstSettleDate(LocalDate firstSettlementDate);
+        private final @Nullable BondType type;
 
-        /**
-         * Returns the first date after issuance the bond can settle if it has been set. If it has not been set it will
-         * return {@code Optional.empty()}.
-         *
-         * @return an {@code Optional} containing the first settlement date if it has been set into the builder
-         *         and {@code Optional.empty()} if it has not.
-         */
-        Optional<LocalDate> getFirstSettleDate();
-
-        /**
-         * Sets the maturity date for the bond into the builder.
-         * @param maturityDate The maturity date for the bond.
-         * @return An instance of the builder.
-         * @throws NullPointerException if {@code maturityDate} argument is null.
-         */
-        B setMaturityDate(LocalDate maturityDate);
-
-        /**
-         * Returns the maturity date for the bond if it has been set into the builder. If it has not been set it will
-         * return {@code Optional.empty()}.
-         *
-         * @return an {@code Optional} containing the maturity date if it has been set into the builder
-         *         and {@code Optional.empty()} if it has not.
-         */
-        @Override
-        Optional<LocalDate> getMaturityDate();
-
-        /**
-         * Sets the interest rate basis used for computing the yield. Setting the basis will set the individual builder
-         * fields:
-         * <ul>
-         *  <li> Day Count Convention </li>
-         *  <li> Compounding Convention </li>
-         *  <li> Compounding Frequency </li>
-         * </ul>
-         * <p>Each of these values can be subsequently overridden using the individual setter methods. For example, the
-         * code below sets the yield basis for the U.S. Treasury market, but overrides the compounding method to be
-         * simple compounding instead of the default for the Treasury market (i.e. periodic compounding)</p>
-         * ```java
-         *     Bond bond = new FixedCouponBond.Builder()
-         *              .setYieldBasis(InterestRateBases.US_TREASURY_BOND)
-         *              .setCompounding(CompoundingMethod.SIMPLE)
-         *              .build();
-         * ```
-         * @param yieldBasis The yield basis to set into the builder.
-         * @return An instance of the builder.
-         * @throws NullPointerException if {@code yieldBasis} argument is null.
-         * @see InterestRateBases
-         */
-        B setYieldBasis(InterestRateBasis yieldBasis);
-
-        /**
-         * Sets the day count convention used to calculate the yield. The possible day count conventions
-         * can be found it {@link DayCounts}.
-         * @param dayCount The day count convention to use.
-         * @return An instance of the builder.
-         * @throws NullPointerException if {@code dayCount} argument is null.
-         * @see DayCounts
-         */
-        B setYieldDayCount(DayCount dayCount);
-
-        /**
-         * Returns the yield day count if it has been set. If it has not been set it will
-         * return {@code Optional.empty()}.
-         *
-         * @return an {@code Optional} containing the day count used to compute the yield  if it has been set into the
-         *         builder and {@code Optional.empty()} if it has not.
-         * @see DayCount
-         */
-        Optional<DayCount> getYieldDayCount();
-
-
-        /**
-         * Sets the compounding frequency used to calculate the yield.
-         * @param frequency compounding frequency to use.
-         * @return An instance of the builder.
-         * @throws NullPointerException if {@code frequency} argument is null.
-         * @see Frequency
-         */
-        B setYieldFrequency(Frequency frequency);
-
-        /**
-         * Gets the compounding frequency used to calculate the yield. If it has not been set it will
-         * return {@code Optional.empty()}.
-         * @return the compounding frequency.
-         * @see Frequency
-         */
-        Optional<Frequency> getYieldFrequency();
-
-        /**
-         * Sets the compounding method used to calculate the yield. The possible values for compounding method can
-         * be found in the {@link CompoundingMethod} class.
-         * @param compounding compounding method to use.
-         * @return An instance of the builder.
-         * @throws NullPointerException if {@code compounding} argument is null.
-         * @see CompoundingMethod
-         */
-        B setYieldCompounding(Compounding compounding);
-
-        /**
-         * Gets the compounding method used to calculate the yield if it has been set. If it has not been set it will
-         * return {@code Optional.empty()}.
-         * @return the compounding method.
-         * @see CompoundingMethod
-         */
-        Optional<Compounding> getYieldCompounding();
-
-        /**
-         * Sets the original notional amount for the bond at the time of issuance.
-         * @param notional The original notional amount.
-         * @return An instance of the builder.
-         */
-        B setOriginalNotional(double notional);
-
-        /**
-         * Gets the original notional amount for the bond at the time of issuance if it has been set into the
-         * builder. If it has not been set it will return {@code Optional.empty()}.
-         *
-         * @return the originalNotionalOption
-         */
-        @Override
-        Optional<Double> getOriginalNotional();
-
-        /**
-         * Gets the default number of days of notice for a call of an option built into this bond: those of the
-         * market set into the builder, or of {@link Markets#DEFAULT_BOND_MARKET} when none has been set.
-         *
-         * @return the default call notice days.
-         */
-        @Override
-        default int getDefaultCallNoticeDays() {
-            return getMarket().orElse(Markets.DEFAULT_BOND_MARKET).getDefaultCallNoticeDays();
+        private Builder() {
+            this.type = null;
         }
 
-        /**
-         * Sets the yield at the time of the original offering.
-         * @param offeringYield The yield at the original offering.
-         * @return An instance of the builder.
-         */
-        B setOfferingYield(double offeringYield);
+        private Builder(final BondType typeArg) {
+            this.type = typeArg;
+            typeArg.applyTo(this);
+            clearGivenSettings(typeArg.getCouponTiming());
+        }
 
-        /**
-         * Gets the yield at the time of the original offering if it has been set into the builder. If it has not
-         * been set it will return {@code Optional.empty()}.
-         * @return The yield at the original offering.
-         */
-        Optional<Double> getOfferingYield();
+        private Builder(final BondTerms terms) {
+            this.type = null;
+            setTerms(terms);
+        }
 
-        /**
-         * Sets the price at the time of the original offering.
-         * @param offeringPrice The price at the original offering.
-         * @return An instance of the builder.
-         */
-        B setOfferingPrice(double offeringPrice);
+        private Builder(final Builder other) {
+            super(other);
+            this.type = other.type;
+        }
 
-        /**
-         * Gets the price at the time of the original offering if it has been set into the builder. If it has not
-         * been set it will return {@code Optional.empty()}.
-         * @return The price at the original offering.
-         */
-        Optional<Double> getOfferingPrice();
+        @Override
+        public Builder self() {
+            return this;
+        }
 
-        /**
-         * Sets the price convention to be used for the bond. The possible values of price convention can be found
-         * in the {@link PriceConvention}.
-         * @param priceConvention the price convention to set
-         * @return An instance of the builder.
-         * @throws NullPointerException if {@code priceConvention} argument is null.
-         * @see PriceConvention
-         */
-        B setPriceConvention(PriceConvention priceConvention);
+        @Override
+        public Builder copy() {
+            return new Builder(this);
+        }
 
-        /**
-         * Gets the price convention to be used for the bond if it has been set into the builder. If it has not
-         * been set it will return {@code Optional.empty()}.
-         * @return the price convention.
-         */
-        Optional<PriceConvention> getPriceConvention();
+        /// Builds the bond.
+        ///
+        /// @return the bond.
+        /// @throws IncompleteBuilderException naming a setting that is needed and was not made.
+        /// @throws IllegalArgumentException naming settings that do not go together, a convention that the bond's type
+        ///         has no source for and the caller did not set, or a part that [Bond#of(BondTerms)] refuses.
+        @Override
+        public Bond build() {
+            if (type != null) {
+                checkType(type);
+            }
+            final BondTerms terms = buildTerms();
+            final Builder kept = copy();
+            kept.keepResolved(terms);
+            return new Bond(terms, kept);
+        }
+
+        private void checkType(final BondType bondType) {
+            final Set<String> given = new HashSet<>(getGivenSettings());
+            if (getLeg().isEmpty() && !getPaymentCalendar().equals(getHolidayCalendar())) {
+                // The market's default as the holiday calendar leaves the payments on the market's payment calendar.
+                given.remove("holidayCalendar");
+            }
+            final List<TermsSetting> missing = bondType.getUnsourced().stream()
+                    .filter(setting -> !setting.isAnsweredBy(given, bondType.getCouponTiming())).sorted().toList();
+            if (!missing.isEmpty()) {
+                throw new IllegalArgumentException(bondType + " has no source for " + missing + ": set them");
+            }
+            if (getLeg().isEmpty()) {
+                final CouponTiming timing = bondType.getCouponTiming();
+                checkRate(bondType, "couponRate", getAnnualRate(), timing == CouponTiming.PERIODIC);
+                checkRate(bondType, "interestAtMaturity", getInterestAtMaturity(),
+                        timing == CouponTiming.AT_MATURITY);
+            }
+        }
+
+        private static void checkRate(final BondType bondType, final String name, final Optional<Double> rate,
+                final boolean needed) {
+            if (needed && rate.isEmpty()) {
+                throw new IncompleteBuilderException(name + " is required for a bond of " + bondType);
+            }
+            if (!needed && rate.isPresent()) {
+                throw new IllegalArgumentException(name + " cannot be set for a bond of " + bondType
+                        + ", which pays its interest another way");
+            }
+        }
     }
 }

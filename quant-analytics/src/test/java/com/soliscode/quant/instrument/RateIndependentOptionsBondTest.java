@@ -129,8 +129,8 @@ class RateIndependentOptionsBondTest {
         return new EmbeddedFullCallOption(100.0, callDates(), false);
     }
 
-    private static FixedCouponBond.Builder builder() {
-        return FixedCouponBond.builder()
+    private static Bond.Builder builder() {
+        return Bond.builder()
                 .setMarket(MARKET)
                 .setBasis(ANNUAL)
                 .setYieldBasis(YIELD_BASIS)
@@ -139,15 +139,15 @@ class RateIndependentOptionsBondTest {
                 .setAnnualRate(0.065);
     }
 
-    private static FixedCouponBond bond(final EmbeddedOption... options) {
-        final FixedCouponBond.Builder builder = builder();
+    private static Bond bond(final EmbeddedOption... options) {
+        final Bond.Builder builder = builder();
         for (final EmbeddedOption option : options) {
             builder.addOption(option);
         }
         return builder.build();
     }
 
-    private static FixedCouponBond callable() {
+    private static Bond callable() {
         return bond(callAtPar());
     }
 
@@ -313,13 +313,13 @@ class RateIndependentOptionsBondTest {
         assertFalse(callable().hasRateDependentOptions(OptionConventions.ALL_ALWAYS));
         assertFalse(callable().hasRateDependentOptions(OptionConventions.FIRST_CALL));
 
-        final FixedCouponBond put = bond(new EmbeddedPutOption(100.0, callDates(), false));
+        final Bond put = bond(new EmbeddedPutOption(100.0, callDates(), false));
         assertFalse(put.hasRateDependentOptions(OptionConventions.ONLY_OPTIMAL_CALLS));
-        final FixedCouponBond prerefunded = bond(new EmbeddedPrerefunding(year(2), 100.0));
+        final Bond prerefunded = bond(new EmbeddedPrerefunding(year(2), 100.0));
         assertFalse(prerefunded.hasRateDependentOptions(OptionConventions.ALL_OPTIMAL));
         assertTrue(bond(new EmbeddedPrerefunding(year(2), 100.0), callAtPar())
                 .hasRateDependentOptions(OptionConventions.ALL_OPTIMAL));
-        final FixedCouponBond defeased = bond(new EmbeddedFullCallOption(100.0, callDates(), true));
+        final Bond defeased = bond(new EmbeddedFullCallOption(100.0, callDates(), true));
         assertFalse(defeased.hasRateDependentOptions(OptionConventions.ALL_OPTIMAL));
         assertTrue(callable().hasRateDependentOptions(new ListsNone()));
         assertFalse(builder().build().hasRateDependentOptions(MARKET.getDefaultOptionConvention()));
@@ -345,7 +345,7 @@ class RateIndependentOptionsBondTest {
     @DisplayName("each generic analytic values the bond on the curve, with no volatility in the scenario")
     void genericAnalyticsOnTheCurve(final String name, final OptionConvention convention, final double atZero,
             final double atSpread, final double maxLife) {
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = curveOnly();
         final PricingContext context = under(bond, scenario, convention);
         final PriceQuote price = new PriceQuote(atSpread, TRADE, SETTLE, MARKET);
@@ -378,7 +378,7 @@ class RateIndependentOptionsBondTest {
     @ValueSource(strings = {"2030-01-15", "2030-03-15"})
     @DisplayName("settled on or after the maturity date, the OAS analysis on the curve is zero where the solve refused")
     void noCashflowLeft(final LocalDate settle) {
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = curveOnly();
         final PricingContext context = under(bond, scenario, OptionConventions.ALL_NEVER);
         final List<Quote> quotes = List.of(
@@ -399,7 +399,7 @@ class RateIndependentOptionsBondTest {
     void rateDependentKeepsTheLattice() {
         // ALL_OPTIMAL is the market's own convention, so the facade prices by it.
         assertEquals(OptionConventions.ALL_OPTIMAL, MARKET.getDefaultOptionConvention());
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = curveOnly();
         final List<Executable> analytics = List.of(
                 () -> bond.presentValue(TRADE, scenario),
@@ -425,7 +425,7 @@ class RateIndependentOptionsBondTest {
     @DisplayName("the methods named for OAS value a bond never called on the lattice, as before")
     void methodsNamedForOASKeepTheLattice() {
         // The methods named for OAS are LatticeModel.bdt(Scope.ALL) since #74 (F-001 design section 11).
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = withVolatility();
         final PricingContext lattice = TestEngines.onLattice(bond, scenario).toBuilder()
                 .setOptionConvention(OptionConventions.ALL_NEVER).build();

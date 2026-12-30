@@ -6,10 +6,7 @@
 package com.soliscode.quant.pricing;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.DoubleUnaryOperator;
 import java.util.stream.Stream;
@@ -26,13 +23,8 @@ import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.calc.CashflowYieldToWorstCalculations;
 import com.soliscode.quant.calc.CashflowZSpreadCalculations;
 import com.soliscode.quant.calc.DiscountBondYieldCalculations;
-import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.cashflows.FloatingCoupon;
 import com.soliscode.quant.cashflows.PrincipalPayment;
-import com.soliscode.quant.instrument.AbstractBond;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -47,12 +39,9 @@ import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.option.AmericanOptionStyle;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
-import com.soliscode.quant.rate.FloatingRate;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
-import com.soliscode.quant.schedule.PeriodLength;
-import com.soliscode.quant.schedule.SchedulePeriod;
-import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.terms.FloatingLastCoupon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -79,8 +68,8 @@ class AnalyzeAgainstBondTest {
             Measures.WORST_DATE, Measures.WORST_PRICE, Measures.Z_SPREAD, Measures.Z_SPREAD_REDEMPTION_DATE,
             Measures.Z_SPREAD_DURATION, Measures.Z_SPREAD_CONVEXITY);
 
-    static FixedCouponBond treasury() {
-        return FixedCouponBond.builder()
+    static Bond treasury() {
+        return Bond.builder()
                 .setMarket(Markets.US_TREASURY_BOND_MARKET)
                 .setFirstSettleDate(LocalDate.of(2025, 2, 15))
                 .setMaturityDate(LocalDate.of(2055, 2, 15))
@@ -88,8 +77,8 @@ class AnalyzeAgainstBondTest {
                 .build();
     }
 
-    static FixedCouponBond callable() {
-        return FixedCouponBond.builder()
+    static Bond callable() {
+        return Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2035, 3, 1))
                 .setAnnualRate(0.06)
@@ -102,8 +91,8 @@ class AnalyzeAgainstBondTest {
                 .build();
     }
 
-    static ZeroCouponBond zero() {
-        return new ZeroCouponBond.BuilderBase()
+    static Bond zero() {
+        return Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
                 .setMaturityDate(LocalDate.of(2032, 1, 15))
                 .setOfferingYield(0.04)
@@ -112,35 +101,13 @@ class AnalyzeAgainstBondTest {
                 .build();
     }
 
-    /// A 5% bond whose last coupon floats on [#INDEX], as #70's `PreparedInstrumentTest` builds one.
-    static class FloatingLastCouponBond extends FixedCouponBond {
-
-        private final CashflowSchedule floatingCashflows;
-
-        FloatingLastCouponBond(final FixedCouponBond bond) {
-            super(bond);
-            final List<Cashflow> cashflows = new ArrayList<>(bond.getCashflows());
-            final FloatingRate rate = new FloatingRate(INDEX_KEY, 1.0, 0.01, InterestRateBases.DEFAULT,
-                    Frequency.SEMIANNUAL, Optional.empty(), Optional.empty());
-            final LocalDate maturity = bond.getMaturityDate();
-            cashflows.add(new FloatingCoupon(rate, new SchedulePeriod(maturity.minusMonths(6), maturity,
-                    maturity.minusMonths(6), maturity, PeriodLength.REGULAR)));
-            Collections.sort(cashflows);
-            this.floatingCashflows = CashflowSchedule.of(cashflows, bond.getCashflows().getOriginalNotional());
-        }
-
-        @Override
-        public CashflowSchedule getCashflows() {
-            return floatingCashflows;
-        }
-    }
-
-    static FixedCouponBond floating() {
-        return new FloatingLastCouponBond(FixedCouponBond.builder()
+    /// A 5% bond whose last coupon floats on [#INDEX].
+    static Bond floating() {
+        return FloatingLastCoupon.of(Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 7, 15))
                 .setMaturityDate(LocalDate.of(2030, 7, 15))
                 .setAnnualRate(0.05)
-                .build());
+                .build(), INDEX_KEY);
     }
 
     static Scenario withIndex(final Scenario scenario, final double rate) {
@@ -164,27 +131,32 @@ class AnalyzeAgainstBondTest {
     /// The context the bond's methods price under: its market's yield settings for the yield and the yield to worst,
     /// under `DiscountingModel`, whose lives and OAS these tests compare with the z-spread's (#71; since #72 the
     /// default is the lattice model).
-    static PricingContext marketContext(final AbstractBond bond, final Scenario scenario) {
+    static PricingContext marketContext(final Bond bond, final Scenario scenario) {
         final var config = bond.getMarket().getMarketConvention().getYieldSolverConfig().orElse(null);
         return PricingContext.builder(scenario).setYieldSolverConfig(config).setYieldToWorstSolverConfig(config)
                 .setModel(DiscountingModel.INSTANCE).build();
     }
 
+    /// Whether the bond is one payment, which `calc` prices by its discount-bond methods.
+    static boolean isZero(final Bond bond) {
+        return bond.getPricingTerms().getTimeMeasure() instanceof TimeMeasure.DiscountBond;
+    }
+
     /// `calc`'s yield from a price on the bond's basis, under its market's convention and yield solver settings, as
     /// the bond's `yieldFromPrice` gave it until #74.
-    static double calcYield(final AbstractBond bond, final double price, final LocalDate trade,
+    static double calcYield(final Bond bond, final double price, final LocalDate trade,
             final LocalDate settle, final Scenario scenario) {
         final var config = bond.getMarket().getMarketConvention().getYieldSolverConfig();
         final var discountTo = bond.getPricingTerms().getDiscountTo();
-        if (bond instanceof ZeroCouponBond zero) {
-            final PrincipalPayment principal = (PrincipalPayment) zero.getCashflows().get(0);
+        if (isZero(bond)) {
+            final PrincipalPayment principal = (PrincipalPayment) bond.getCashflows().get(0);
             return config.isPresent()
-                    ? DiscountBondYieldCalculations.yieldFromPrice(principal, discountTo, zero.getOriginalNotional(),
-                            price, zero.getYieldBasis(), trade, settle, zero.getPeriodDates(), zero.getOptions(),
-                            zero.getOptionConvention(), config.get())
-                    : DiscountBondYieldCalculations.yieldFromPrice(principal, discountTo, zero.getOriginalNotional(),
-                            price, zero.getYieldBasis(), trade, settle, zero.getPeriodDates(), zero.getOptions(),
-                            zero.getOptionConvention());
+                    ? DiscountBondYieldCalculations.yieldFromPrice(principal, discountTo, bond.getOriginalNotional(),
+                            price, bond.getYieldBasis(), trade, settle, bond.getPeriodDates(), bond.getOptions(),
+                            bond.getOptionConvention(), config.get())
+                    : DiscountBondYieldCalculations.yieldFromPrice(principal, discountTo, bond.getOriginalNotional(),
+                            price, bond.getYieldBasis(), trade, settle, bond.getPeriodDates(), bond.getOptions(),
+                            bond.getOptionConvention());
         }
         return config.isPresent()
                 ? CashflowYieldCalculations.yieldFromPrice(bond.getCashflows(), trade, settle, price,
@@ -196,33 +168,33 @@ class AnalyzeAgainstBondTest {
     }
 
     /// `calc`'s present value from a yield on a basis, under the bond's market's convention.
-    static double calcPresentValue(final AbstractBond bond, final double yield, final InterestRateBasis basis,
+    static double calcPresentValue(final Bond bond, final double yield, final InterestRateBasis basis,
             final LocalDate trade, final LocalDate settle, final Scenario scenario) {
         final var discountTo = bond.getPricingTerms().getDiscountTo();
-        if (bond instanceof ZeroCouponBond zero) {
-            return DiscountBondYieldCalculations.presentValueFromYield((PrincipalPayment) zero.getCashflows().get(0),
-                    discountTo, zero.getOriginalNotional(), yield, basis, trade, settle, zero.getPeriodDates(),
-                    zero.getOptions(), zero.getOptionConvention());
+        if (isZero(bond)) {
+            return DiscountBondYieldCalculations.presentValueFromYield((PrincipalPayment) bond.getCashflows().get(0),
+                    discountTo, bond.getOriginalNotional(), yield, basis, trade, settle, bond.getPeriodDates(),
+                    bond.getOptions(), bond.getOptionConvention());
         }
         return CashflowYieldCalculations.presentValueFromYield(bond.getCashflows(), trade, settle, yield, basis,
                 bond.getOptions(), bond.getOptionConvention(), scenario, discountTo);
     }
 
     /// `calc`'s price from a yield on a basis, as the bond's `priceFromYield` gave it until #74.
-    static double calcPrice(final AbstractBond bond, final double yield, final InterestRateBasis basis,
+    static double calcPrice(final Bond bond, final double yield, final InterestRateBasis basis,
             final LocalDate trade, final LocalDate settle, final Scenario scenario) {
         final var discountTo = bond.getPricingTerms().getDiscountTo();
-        if (bond instanceof ZeroCouponBond zero) {
-            return DiscountBondYieldCalculations.priceFromYield((PrincipalPayment) zero.getCashflows().get(0),
-                    discountTo, zero.getOriginalNotional(), yield, basis, trade, settle, zero.getPeriodDates(),
-                    zero.getOptions(), zero.getOptionConvention());
+        if (isZero(bond)) {
+            return DiscountBondYieldCalculations.priceFromYield((PrincipalPayment) bond.getCashflows().get(0),
+                    discountTo, bond.getOriginalNotional(), yield, basis, trade, settle, bond.getPeriodDates(),
+                    bond.getOptions(), bond.getOptionConvention());
         }
         return CashflowYieldCalculations.priceFromYield(bond.getCashflows(), trade, settle, yield, basis,
                 bond.getOptions(), bond.getOptionConvention(), bond.getPriceConvention(), scenario, discountTo);
     }
 
     /// `calc`'s price at a z-spread on a curve, as the bond's `priceFromZSpread` gave it until #74.
-    static double calcPriceAtZSpread(final AbstractBond bond, final double spread, final LocalDate trade,
+    static double calcPriceAtZSpread(final Bond bond, final double spread, final LocalDate trade,
             final LocalDate settle, final ZeroRateCurve curve, final Scenario scenario) {
         return CashflowZSpreadCalculations.priceFromZSpread(bond.getCashflows(), trade, settle, spread, curve,
                 bond.getOptions(), bond.getOptionConvention(), scenario, bond.getPriceConvention());
@@ -230,19 +202,19 @@ class AnalyzeAgainstBondTest {
 
     /// `calc`'s yield to worst from a price, with the market's yield solver settings, as the bond's
     /// `yieldToWorstFromPrice` gave it until #74.
-    static double calcYieldToWorst(final AbstractBond bond, final double price, final LocalDate trade,
+    static double calcYieldToWorst(final Bond bond, final double price, final LocalDate trade,
             final LocalDate settle, final Scenario scenario) {
         final var config = bond.getMarket().getMarketConvention().getYieldSolverConfig();
         final var discountTo = bond.getPricingTerms().getDiscountTo();
-        if (bond instanceof ZeroCouponBond zero) {
-            final PrincipalPayment principal = (PrincipalPayment) zero.getCashflows().get(0);
+        if (isZero(bond)) {
+            final PrincipalPayment principal = (PrincipalPayment) bond.getCashflows().get(0);
             return config.isPresent()
                     ? CashflowYieldToWorstCalculations.yieldToWorstFromPrice(principal, discountTo,
-                            zero.getOriginalNotional(), price, zero.getYieldBasis(), trade, settle,
-                            zero.getPeriodDates(), zero.getOptions(), config.get())
+                            bond.getOriginalNotional(), price, bond.getYieldBasis(), trade, settle,
+                            bond.getPeriodDates(), bond.getOptions(), config.get())
                     : CashflowYieldToWorstCalculations.yieldToWorstFromPrice(principal, discountTo,
-                            zero.getOriginalNotional(), price, zero.getYieldBasis(), trade, settle,
-                            zero.getPeriodDates(), zero.getOptions());
+                            bond.getOriginalNotional(), price, bond.getYieldBasis(), trade, settle,
+                            bond.getPeriodDates(), bond.getOptions());
         }
         return config.isPresent()
                 ? CashflowYieldToWorstCalculations.yieldToWorstFromPrice(bond.getCashflows(), price,
@@ -255,7 +227,7 @@ class AnalyzeAgainstBondTest {
 
     /// `calc`'s z-spread from a price on a curve, with the default spread solver, as the bond's `zSpreadFromPrice`
     /// gave it until #74.
-    static double calcZSpread(final AbstractBond bond, final double price, final LocalDate trade,
+    static double calcZSpread(final Bond bond, final double price, final LocalDate trade,
             final LocalDate settle, final ZeroRateCurve curve, final Scenario scenario) {
         return CashflowZSpreadCalculations.zSpreadFromPrice(bond.getCashflows(), trade, settle, price, curve,
                 bond.getOptions(), bond.getOptionConvention(), scenario, bond.getPriceConvention(),
@@ -263,7 +235,7 @@ class AnalyzeAgainstBondTest {
     }
 
     /// `calc`'s present value at a z-spread on a curve.
-    static double calcPresentValueAtZSpread(final AbstractBond bond, final double spread, final LocalDate trade,
+    static double calcPresentValueAtZSpread(final Bond bond, final double spread, final LocalDate trade,
             final LocalDate settle, final ZeroRateCurve curve, final Scenario scenario) {
         return CashflowZSpreadCalculations.presentValueFromZSpread(bond.getCashflows(), trade, settle, spread, curve,
                 bond.getOptions(), bond.getOptionConvention(), scenario);
@@ -289,7 +261,7 @@ class AnalyzeAgainstBondTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bonds")
     @DisplayName("from a price, every measure is the bond's")
-    void fromPrice(final String name, final AbstractBond bond, final double price) {
+    void fromPrice(final String name, final Bond bond, final double price) {
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04);
         final PriceQuote quote = Quote.ofPrice(price, TRADE, market);
@@ -342,7 +314,7 @@ class AnalyzeAgainstBondTest {
     @MethodSource("bonds")
     @DisplayName("from a yield and from a z-spread, the price and present value are the bond's and the quote's "
             + "variable is taken from it")
-    void fromYieldAndZSpread(final String name, final AbstractBond bond, final double price) {
+    void fromYieldAndZSpread(final String name, final Bond bond, final double price) {
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04);
         final PricingEngine engine = PricingEngine.of(marketContext(bond, scenario));
@@ -370,7 +342,7 @@ class AnalyzeAgainstBondTest {
     @MethodSource("bonds")
     @DisplayName("YIELD and Z_SPREAD from a price, and the price from a yield and a z-spread, are the primitive "
             + "path's, bit for bit (R-37)")
-    void againstThePrimitivePath(final String name, final AbstractBond bond, final double price) {
+    void againstThePrimitivePath(final String name, final Bond bond, final double price) {
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04);
         final PricingEngine engine = PricingEngine.of(marketContext(bond, scenario));
@@ -381,7 +353,7 @@ class AnalyzeAgainstBondTest {
         assertEquals(prepared.zSpreadFromPrice(price), analysis.getDouble(Measures.Z_SPREAD));
         // The other two of R-37's comparisons: the price from a yield and from a z-spread. Settled mid-period, a
         // coupon bond's accrued interest is not zero; a zero accrues none.
-        if (!(bond instanceof ZeroCouponBond)) {
+        if (!isZero(bond)) {
             assertThat(bond.accruedInterest(quote.getSettleDate(), scenario)).isNotZero();
         }
         for (final double yield : new double[] {0.03, 0.055}) {
@@ -398,7 +370,7 @@ class AnalyzeAgainstBondTest {
     @DisplayName("a bond whose last coupon floats: its measures read the index from the scenario, and a missing index "
             + "is MISSING_DATA")
     void floatingCoupon() {
-        final FixedCouponBond bond = floating();
+        final Bond bond = floating();
         final Market market = bond.getMarket();
         final Scenario scenario = withIndex(scenario(market, 0.04), 0.03);
         final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
@@ -409,8 +381,7 @@ class AnalyzeAgainstBondTest {
         assertEquals(bond.getPriceConvention().presentValueFromPrice(101.0, accrued),
                 analysis.getDouble(Measures.PRESENT_VALUE));
         assertEquals(accrued, analysis.getDouble(Measures.ACCRUED));
-        // The yield is calc's on the whole schedule, the floating coupon included, as the terms give it (until #74
-        // FixedCouponBond's own yield methods read the schedule it was built with, not getCashflows()).
+        // The yield is calc's on the whole schedule, the floating coupon included, as the terms give it.
         assertEquals(CashflowYieldCalculations.yieldFromPrice(bond.getCashflows(), TRADE, quote.getSettleDate(),
                 101.0, bond.getYieldBasis(), bond.getOptions(), bond.getOptionConvention(), bond.getPriceConvention(),
                 scenario, bond.getPricingTerms().getDiscountTo()), analysis.getDouble(Measures.YIELD));
@@ -433,7 +404,7 @@ class AnalyzeAgainstBondTest {
     @DisplayName("settled inside its floating coupon's period, a bond whose last coupon floats accrues on that coupon, "
             + "and its price from a z-spread is calc's on its cash flows")
     void accruedInsideTheFloatingCoupon() {
-        final FixedCouponBond bond = floating();
+        final Bond bond = floating();
         final Market market = bond.getMarket();
         // The floating coupon accrues from 15 January 2030; traded on 4 March 2030, it settles in that period.
         final LocalDate trade = LocalDate.of(2030, 3, 4);
@@ -460,7 +431,7 @@ class AnalyzeAgainstBondTest {
     @DisplayName("a benchmark spread quote is priced and yields as the bond's; a yield quote on a basis of its own is "
             + "priced on it, gives that yield on it and solves the terms'")
     void spreadAndBasisQuotes() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         final Market market = bond.getMarket();
         final Scenario scenario = withIndex(scenario(market, 0.04), 0.035);
         final PricingEngine engine = PricingEngine.of(marketContext(bond, scenario));
@@ -487,7 +458,7 @@ class AnalyzeAgainstBondTest {
     @Test
     @DisplayName("a bullet's OAS under DiscountingModel is its z-spread, bit for bit, from every quote (R-16, D-8)")
     void oasIsTheZSpread() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04);
         final PricingEngine engine = PricingEngine.of(marketContext(bond, scenario));
@@ -510,7 +481,7 @@ class AnalyzeAgainstBondTest {
     @Test
     @DisplayName("the lives are the z-spread walk's, for a bullet and for a callable under DiscountingModel")
     void lives() {
-        for (final AbstractBond bond : new AbstractBond[] {treasury(), callable()}) {
+        for (final Bond bond : new Bond[] {treasury(), callable()}) {
             final Market market = bond.getMarket();
             final Scenario scenario = scenario(market, 0.04);
             final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
@@ -530,7 +501,7 @@ class AnalyzeAgainstBondTest {
         // s over a flat 4% curve: wherever 4% + s is below the coupon, the bond's value at each exercise date is
         // above the call price, so the issuer calls at the first, 1 March 2030 (worked by hand from the coupon and
         // the discount rate). The maximum life is the years to it on the curve's day count.
-        final FixedCouponBond callable = callable();
+        final Bond callable = callable();
         final Market market = callable.getMarket();
         final Scenario scenario = scenario(market, 0.04);
         final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
@@ -547,7 +518,7 @@ class AnalyzeAgainstBondTest {
     @DisplayName("a premium callable priced to maturity whose worst redemption is a call at 102: WORST_PRICE is 102 "
             + "and REDEMPTION_PRICE 100")
     void worstPriceOfAPremiumCall() {
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2035, 3, 1))
                 .setAnnualRate(0.08)

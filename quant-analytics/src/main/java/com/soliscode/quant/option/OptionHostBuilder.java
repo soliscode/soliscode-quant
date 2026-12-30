@@ -21,8 +21,8 @@ public interface OptionHostBuilder {
     /// @return the maturity date, or `Optional.empty()` if it has not been set.
     Optional<LocalDate> getMaturityDate();
 
-    /// Gets the instrument's original notional, if it has been set: the default price of a call or a put, and the
-    /// default amount of a partial call.
+    /// Gets the instrument's original notional, if it has been set: its size is the default price of a call or a put,
+    /// and the default amount of a partial call.
     ///
     /// @return the original notional, or `Optional.empty()` if it has not been set.
     Optional<Double> getOriginalNotional();

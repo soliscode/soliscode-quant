@@ -40,7 +40,7 @@ Built (#4): Checkstyle `TypeName`, `MethodName`, `ParameterName`, `LocalVariable
 Built (#4): Checkstyle `HiddenField`, constructors and setters included. A constructor parameter that would have a field's name ends in `Arg`, and the check message uses the plain name:
 
 ```java
-public FixedRateBond(final LocalDate maturityArg, final double couponArg) {
+public Loan(final LocalDate maturityArg, final double couponArg) {
     this.maturity = Objects.requireNonNull(maturityArg, "maturity");
     this.coupon = coupon(couponArg);
 }

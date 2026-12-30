@@ -15,6 +15,7 @@ import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.termstructure.YieldTermStructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,14 +35,14 @@ class FirstSettleDateRequiredTest {
     @DisplayName("A zero-coupon bond without a first settle date is refused")
     void zeroCouponBondRequiresIt() {
         assertMissingFirstSettleDate(assertThrows(IncompleteBuilderException.class,
-            () -> new ZeroCouponBond.BuilderBase().setMaturityDate(MATURITY).setOfferingYield(0.04).build()));
+            () -> Bond.builder().setMaturityDate(MATURITY).setOfferingYield(0.04).build()));
     }
 
     @Test
     @DisplayName("An interest-at-maturity bond without a first settle date is refused")
     void interestAtMaturityBondRequiresIt() {
         assertMissingFirstSettleDate(assertThrows(IncompleteBuilderException.class,
-            () -> InterestAtMaturityBond.newBuilder().setMaturityDate(MATURITY).setAnnualRate(0.04)
+            () -> Bond.builder().setMaturityDate(MATURITY).setInterestAtMaturity(0.04)
                 .setOfferingYield(0.04).build()));
     }
 
@@ -54,6 +55,7 @@ class FirstSettleDateRequiredTest {
 
         YieldTermStructure structure = new YieldTermStructure.Builder().setBaseDate(SETTLE)
             .addFixedCouponTerm(MATURITY, 0.04, Quote.ofYield(0.04, SETTLE)).build();
-        assertEquals(SETTLE, structure.getTerms().get(MATURITY).getInstrument().getFirstSettleDate());
+        final Bond bond = assertInstanceOf(Bond.class, structure.getTerms().get(MATURITY).getInstrument());
+        assertEquals(SETTLE, bond.getFirstSettleDate());
     }
 }

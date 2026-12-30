@@ -89,15 +89,15 @@ class BondTermsTest {
         assertEquals(Markets.DEFAULT_BOND_MARKET.getDefaultCalendar(), terms.settlementCalendar());
         assertEquals(Quotations.NOMINAL, terms.quotation());
         assertEquals(new Offering(100.0, OptionalDouble.empty()), terms.offering());
-        assertEquals(Optional.empty(), terms.yieldBasis());
+        assertEquals(Optional.of(Markets.DEFAULT_BOND_MARKET.getDefaultYieldBasis()), terms.yieldBasis());
         assertEquals(List.of(), terms.options());
     }
 
     @Test
-    @DisplayName("the market is read when the terms are built, and the caller's own settings win over it")
+    @DisplayName("a caller's own settings win over the market's when they are made after it")
     void marketAndOwnSettings() {
         final BondTerms.Builder builder = BondTerms.builder().setLeg(LEG)
-                .setPriceConvention(PriceConvention.DIRTY_PRICE).setMarket(Markets.US_TREASURY_BOND_MARKET);
+                .setMarket(Markets.US_TREASURY_BOND_MARKET).setPriceConvention(PriceConvention.DIRTY_PRICE);
 
         assertEquals(Markets.US_TREASURY_BOND_MARKET.getDefaultCalendar(), builder.build().settlementCalendar());
         assertEquals(PriceConvention.DIRTY_PRICE, builder.build().priceConvention());
@@ -120,7 +120,7 @@ class BondTermsTest {
         assertEquals(Optional.of(100.0), builder.getOriginalNotional());
         assertEquals(Markets.DEFAULT_BOND_MARKET.getDefaultCallNoticeDays(), builder.getDefaultCallNoticeDays());
         assertEquals(Optional.empty(), BondTerms.builder().getMaturityDate());
-        assertEquals(Optional.empty(), BondTerms.builder().getOriginalNotional());
+        assertEquals(Optional.of(100.0), BondTerms.builder().getOriginalNotional());
     }
 
     @Test
@@ -148,7 +148,8 @@ class BondTermsTest {
     @Test
     @DisplayName("a builder refuses to build without a setting that has no default, naming it")
     void missingSettings() {
-        assertMissing("leg", () -> BondTerms.builder().build());
+        assertMissing("startDate", () -> BondTerms.builder().build());
+        assertMissing("maturityDate", () -> BondTerms.builder().setStartDate(START).build());
         assertMissing("side", () -> Leg.builder().build());
         assertMissing("currency", () -> Leg.builder().setSide(Side.PAY).build());
         assertMissing("principal", () -> Leg.builder().setSide(Side.PAY).setCurrency(TestLegs.USD).setNotional(1.0)

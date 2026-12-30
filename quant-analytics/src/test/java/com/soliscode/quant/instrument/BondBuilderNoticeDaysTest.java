@@ -18,29 +18,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Tests for a bond builder's default call notice days")
 class BondBuilderNoticeDaysTest {
 
-    /// A specification that sets no defaults, so that the builder has no market.
-    private static final class NoDefaultsSpec extends FixedCouponBondSpec {
-        @Override
-        public void setDefaults(final FixedCouponBond.Builder builder) {
-            // Nothing: the builder starts with no market.
-        }
-    }
-
     @Test
     @DisplayName("A bond builder with a market gives that market's call notice days")
     void builderGivesItsMarketsNoticeDays() {
-        FixedCouponBond.Builder builder = FixedCouponBond.builder()
+        Bond.Builder builder = Bond.builder()
             .setMarket(Markets.defaultBondMarket().withCallNoticeDays(7));
 
         assertThat(builder.getDefaultCallNoticeDays()).isEqualTo(7);
     }
 
     @Test
-    @DisplayName("A bond builder with no market gives the default bond market's call notice days")
-    void builderWithNoMarketGivesTheDefaultBondMarketsNoticeDays() {
-        FixedCouponBond.Builder builder = new FixedCouponBond.Builder(new NoDefaultsSpec());
+    @DisplayName("A bond builder whose market is not set gives the default bond market's call notice days")
+    void unsetMarketGivesTheDefaultBondMarketsNoticeDays() {
+        Bond.Builder builder = Bond.builder();
 
-        assertThat(builder.getMarket()).isEmpty();
+        assertThat(builder.getMarket()).contains(Markets.DEFAULT_BOND_MARKET);
         assertThat(builder.getDefaultCallNoticeDays()).isZero();
     }
 }

@@ -19,7 +19,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 
 import static com.soliscode.quant.TestDataUtils.d;
@@ -117,7 +117,7 @@ public class EuropeanOptionStyleTest {
         @DisplayName("Test builder with only required fields set")
         public void testMinimalBuilder() {
 
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                 .setMarket(Markets.defaultBondMarket().withCallNoticeDays(10))
                 .setMaturityDate(d(2030, 5, 1))
                 .setFirstSettleDate(d(2015, 5, 1))
@@ -141,7 +141,7 @@ public class EuropeanOptionStyleTest {
         @DisplayName("Test builder with all fields set")
         public void testMaximalBuilder() {
 
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                 .setMarket(Markets.defaultBondMarket().withCallNoticeDays(10))
                 .setMaturityDate(d(2030, 5, 1))
                 .setFirstSettleDate(d(2015, 5, 1))
@@ -165,7 +165,7 @@ public class EuropeanOptionStyleTest {
         @Test
         public void testFailOnMissingExpirationAndMaturityDate() {
             assertThrows(IncompleteBuilderException.class, () -> {
-                FixedCouponBond.builder()
+                Bond.builder()
                     .setAnnualRate(0.03)
                     .addFullCallOption()
                         .setEuropeanOptionStyle()

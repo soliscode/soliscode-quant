@@ -11,7 +11,7 @@ import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.Scenario;
@@ -31,7 +31,7 @@ class FirstStepsTest {
     @DisplayName("prices the Appendix B bond from its yield, and solves the yield back from that price")
     void priceAndYield() {
         // Step 1: the bond.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(1990, 5, 15))
             .setMaturityDate(LocalDate.of(2020, 5, 15))

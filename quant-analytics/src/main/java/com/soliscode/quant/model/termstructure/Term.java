@@ -5,7 +5,8 @@
 
 package com.soliscode.quant.model.termstructure;
 
-import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.instrument.Instrument;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.quote.Quote;
 
 /**
@@ -24,7 +25,7 @@ public interface Term {
      *
      * @return the instrument for the term.
      */
-    Bond getInstrument();
+    Instrument<BondMarket> getInstrument();
 
     /**
      * Gets the quote for the instrument.

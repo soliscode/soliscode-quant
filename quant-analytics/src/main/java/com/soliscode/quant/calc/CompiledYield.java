@@ -104,7 +104,7 @@ public final class CompiledYield {
             return solvedOnly(compiled, discounting);
         }
         final double years = basis.getDayCount().yearFraction(settleDate, payDate);
-        if (!(amount > 0.0) || !(years > 0.0)) {
+        if (!(compiled.getSign() * amount > 0.0) || !(years > 0.0)) {
             return solvedOnly(compiled, discounting);
         }
         return new CompiledYield(compiled, discounting, null, basis, amount, years, true);
@@ -224,9 +224,9 @@ public final class CompiledYield {
     }
 
     /// Whether the closed form applies to a present value: where one payment is left, and the present value is
-    /// positive where the coupon walk's closed form asks it to be.
+    /// positive, or negative as the notional is, where the coupon walk's closed form asks it to be.
     private boolean closedFormApplies(final double presentValue) {
-        return closedFormBasis != null && (!closedFormNeedsPositive || presentValue > 0.0);
+        return closedFormBasis != null && (!closedFormNeedsPositive || compiled.getSign() * presentValue > 0.0);
     }
 
     /// The closed-form yield, checked against the bounds where asked.

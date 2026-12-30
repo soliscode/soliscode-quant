@@ -83,6 +83,7 @@ public final class CompiledCashflows {
     private final LocalDate settleDate;
     private final Scenario scenario;
     private final DayCount lifeDayCount;
+    private final double sign;
     private final double originalNotional;
     private final boolean discountBond;
     // Nothing left to walk: the walk's result is a value of zero at the settlement date.
@@ -114,6 +115,7 @@ public final class CompiledCashflows {
         this.settleDate = compiler.settleDate;
         this.scenario = compiler.scenario;
         this.lifeDayCount = compiler.lifeDayCount;
+        this.sign = compiler.sign;
         this.originalNotional = compiler.originalNotional;
         this.discountBond = compiler.discountBond;
         this.settled = compiler.settled;
@@ -342,6 +344,13 @@ public final class CompiledCashflows {
     /// @return the number of exercise dates.
     public int getExerciseCount() {
         return exercises;
+    }
+
+    /// Returns the sign of the notional, which every amount has.
+    ///
+    /// @return -1 for a negative notional, else 1.
+    double getSign() {
+        return sign;
     }
 
     /// Whether the maturity stream is discounted with the final-period basis: whether settlement lies in its final
@@ -612,9 +621,10 @@ public final class CompiledCashflows {
         final double left = notionalLeft[k];
         final EmbeddedOption option = options[k];
         final ExerciseStrategy strategy = strategies[k];
-        // The test is of the option's own price, so the value is put in its unit; a scale of 1 changes no bit.
+        // The test is of the option's own price, so the value is put in its unit, and an option sees a negative
+        // notional and its value as their sizes; a scale or a sign of 1 changes no bit.
         final double scale = exerciseScales[k];
-        final double valueAtExercise = (state.value / factor - interestAtExercise[k]) / scale;
+        final double valueAtExercise = sign * (state.value / factor - interestAtExercise[k]) / scale;
         if (!option.isCertain()
                 && !option.isExercised(valueAtExercise, strategy, originalNotional, left, scenario)) {
             return;
@@ -626,7 +636,7 @@ public final class CompiledCashflows {
                 : cashflow.isPrincipal() ? Math.min(cashflow.getNotionalAmount(scenario, left), left) : 0.0;
         // No share is formed from nothing redeemed: a discount bond of no notional exercises without one (0/0).
         final double share = redeemedHere == 0.0 ? 0.0 : redeemedHere / left;
-        final double cash = cashflow.getCashAmount(scenario, left) * scale;
+        final double cash = sign * cashflow.getCashAmount(scenario, left) * scale;
         final double payment = cash + share * interestAtExercise[k];
         final double slope = state.withSlope ? discounting.discountFactorDerivative(slot, onFinal, x) * payment
                 : 0.0;
@@ -1207,6 +1217,8 @@ public final class CompiledCashflows {
         private final FinalPeriodStart finalPeriodStart;
         private final ToDoubleFunction<LocalDate> exerciseScale;
         private boolean settled;
+        /// -1 for a negative notional, else 1. The notionals kept are sizes, and every amount has its sign.
+        private double sign = 1.0;
         private double originalNotional;
         private int flows;
         private int exercises;
@@ -1261,7 +1273,7 @@ public final class CompiledCashflows {
                 return;
             }
 
-            originalNotional = cashflows.getOriginalNotional();
+            size(cashflows.getOriginalNotional());
             final int[] order = CashflowCalculations.scheduledOrder(remaining);
             final double[] notionalBefore = notionalsBefore(remaining, order);
             final double notionalAfterAll = afterAll(remaining, order, notionalBefore);
@@ -1276,7 +1288,7 @@ public final class CompiledCashflows {
             }
             redemptionDate = maturityDate;
             redemptionPrice = remaining.isEmpty() ? 0.0 : finalRedemption
-                    .map(cf -> redemptionPrice(cf, scenario, originalNotional))
+                    .map(cf -> redemptionPrice(cf, scenario, cashflows.getOriginalNotional()))
                     .orElse(0.0);
 
             final List<EmbeddedOptionEval> walkOrder = Views.reverseList(evals);
@@ -1288,8 +1300,8 @@ public final class CompiledCashflows {
                 exerciseDates[k] = date;
                 slotDates[flows + k] = date;
                 final double left = notionalAt(remaining, order, notionalBefore, date, notionalAfterAll);
-                notionalLeft[k] = left;
-                if (left <= 0.0) {
+                notionalLeft[k] = sign * left;
+                if (notionalLeft[k] <= 0.0) {
                     skipped[k] = true;
                     continue;
                 }
@@ -1306,12 +1318,12 @@ public final class CompiledCashflows {
                 settled = true;
                 return;
             }
-            originalNotional = notional;
+            size(notional);
             flows = 1;
             slotDates = new LocalDate[] {discounted};
             amounts = new double[] {amount};
             principal = new boolean[] {true};
-            redeemed = new double[] {notional};
+            redeemed = new double[] {originalNotional};
             lifeYears = new double[] {attempt(() -> lifeDayCount.yearFraction(settleDate, paid))};
             paymentDates = new LocalDate[] {paid};
             mainFinal = holdsSettlement(periodDates, scheduled, settleDate);
@@ -1328,9 +1340,14 @@ public final class CompiledCashflows {
             for (int k = 0; k < exercises; k++) {
                 final EmbeddedOptionEval eval = walkOrder.get(k);
                 exerciseDates[k] = eval.getDate();
-                notionalLeft[k] = notional;
+                notionalLeft[k] = originalNotional;
                 exercise(k, eval, optionConvention, holdsSettlement(periodDates, eval.getDate(), settleDate), 0.0);
             }
+        }
+
+        private void size(final double notional) {
+            sign = notional < 0.0 ? -1.0 : 1.0;
+            originalNotional = sign * notional;
         }
 
         private void readCashflows(final CashflowSchedule remaining, final double[] notionalBefore,
@@ -1348,7 +1365,7 @@ public final class CompiledCashflows {
                 amounts[i] = cf.getCashAmount(scenario, notionalBefore[i]);
                 if (cf.isPrincipal()) {
                     principal[i] = true;
-                    redeemed[i] = cf.getNotionalAmount(scenario, notionalBefore[i]);
+                    redeemed[i] = sign * cf.getNotionalAmount(scenario, notionalBefore[i]);
                     paymentDates[i] = cf.getDate();
                     lifeYears[i] = attempt(() -> lifeDayCount.yearFraction(settleDate, cf.getDate()));
                 }
@@ -1463,8 +1480,8 @@ public final class CompiledCashflows {
         private static double redemptionPrice(final Cashflow redemption, final Scenario scenario,
                 final double originalNotional) {
             final double redeemed = redemption.getNotionalAmount(scenario, originalNotional);
-            return redeemed > 0.0 ? redemption.getCashAmount(scenario, originalNotional) / redeemed * originalNotional
-                    : 0.0;
+            return Math.signum(originalNotional) * redeemed > 0.0
+                    ? redemption.getCashAmount(scenario, originalNotional) / redeemed * originalNotional : 0.0;
         }
 
         /// The notional outstanding on a date: before the principal payments scheduled on it, after those scheduled

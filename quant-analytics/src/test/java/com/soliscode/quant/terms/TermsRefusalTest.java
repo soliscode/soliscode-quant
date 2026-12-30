@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 
 import org.junit.jupiter.api.DisplayName;
@@ -92,10 +93,10 @@ class TermsRefusalTest {
     }
 
     @Test
-    @DisplayName("a notional that is not positive and finite, and a maturity not after the start")
+    @DisplayName("a notional that is 0 or not finite, and a maturity not after the start")
     void notionalAndMaturity() {
         final Leg leg = semiannual(fixed(0.04).build());
-        for (final double notional : new double[] {0.0, -100.0, Double.NaN, Double.POSITIVE_INFINITY}) {
+        for (final double notional : new double[] {0.0, Double.NaN, Double.POSITIVE_INFINITY}) {
             assertRefused("notional", () -> leg.toBuilder().setNotional(notional).build());
         }
         assertRefused("maturity", () -> leg.toBuilder().setMaturityDate(JAN_2025).build());
@@ -129,6 +130,18 @@ class TermsRefusalTest {
         assertRefused("amountRule", () -> new CouponSegment(JAN_2025, coupon,
                 months(6).setInterestFollowsAdjustment(true).build()));
         assertDoesNotThrow(() -> new CouponSegment(JAN_2025, coupon, months(6).build()));
+    }
+
+    @Test
+    @DisplayName("a day count for the amount of an odd period that the coupon would not read")
+    void unreadOddPeriodDayCount() {
+        final Optional<DayCount> odd = Optional.of(DayCounts.ACTUAL_360);
+        final FixedCouponTerms.Builder coupon = fixed(0.04).setOddPeriodDayCount(odd);
+        assertRefused("oddPeriodDayCount", () -> coupon.copy().setAccrualDayCount(DayCounts.ACTUAL_360).build());
+        coupon.setAmountRule(FixedCoupon.AmountRule.COUPON_PERIODS);
+        assertRefused("oddPeriodDayCount", coupon::build);
+        final FixedCouponTerms read = coupon.setAccrualDayCount(DayCounts.ACTUAL_360).build();
+        assertDoesNotThrow(() -> read.toBuilder().build());
     }
 
     /// 15 November 2025 is a Saturday, so the first segment accrues to Monday the 17th and the next period is short.

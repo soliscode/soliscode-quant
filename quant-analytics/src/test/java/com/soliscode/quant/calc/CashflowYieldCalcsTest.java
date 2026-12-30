@@ -21,7 +21,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -141,7 +141,7 @@ class CashflowYieldCalcsTest {
 
             final LocalDate tradeDate = settleDate;
 
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                     .setFirstSettleDate(firstSettleDate)
                     .setMaturityDate(maturity)
                     .setAnnualRate(coupon)
@@ -166,7 +166,7 @@ class CashflowYieldCalcsTest {
 
             final LocalDate tradeDate = settleDate;
 
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                     .setFirstSettleDate(firstSettleDate)
                     .setMaturityDate(maturity)
                     .setAnnualRate(coupon)
@@ -193,7 +193,7 @@ class CashflowYieldCalcsTest {
                 final double accrued) {
 
             final LocalDate tradeDate = settleDate;
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                     .setFirstSettleDate(firstSettleDate)
                     .setMaturityDate(maturity)
                     .setAnnualRate(coupon)
@@ -217,7 +217,7 @@ class CashflowYieldCalcsTest {
                 final double yield, final double duration, final double convexity, final double accrued) {
 
             final LocalDate tradeDate = settleDate;
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                     .setFirstSettleDate(firstSettleDate)
                     .setMaturityDate(maturity)
                     .setAnnualRate(coupon)
@@ -240,7 +240,7 @@ class CashflowYieldCalcsTest {
                 final double accrued) {
 
             final LocalDate tradeDate = settleDate;
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                     .setFirstSettleDate(firstSettleDate)
                     .setMaturityDate(maturity)
                     .setAnnualRate(coupon)
@@ -262,7 +262,7 @@ class CashflowYieldCalcsTest {
                 final double yield, final double duration, final double convexity, final double accrued) {
 
             final LocalDate tradeDate = settleDate;
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                     .setFirstSettleDate(firstSettleDate)
                     .setMaturityDate(maturity)
                     .setAnnualRate(coupon)
@@ -286,7 +286,7 @@ class CashflowYieldCalcsTest {
                 final double accrued) {
 
             final LocalDate tradeDate = settleDate;
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                     .setFirstSettleDate(firstSettleDate)
                     .setMaturityDate(maturity)
                     .setAnnualRate(coupon)
@@ -309,7 +309,7 @@ class CashflowYieldCalcsTest {
                 final double accrued) {
 
             final LocalDate tradeDate = settleDate;
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                 .setFirstSettleDate(firstSettleDate)
                 .setMaturityDate(maturity)
                 .setAnnualRate(coupon)
@@ -351,7 +351,7 @@ class CashflowYieldCalcsTest {
         private static final double CLEAN = 99.0;
         private static final LocalDate SETTLE = date(2020, 2, 1);
 
-        private final FixedCouponBond bond = FixedCouponBond.builder()
+        private final Bond bond = Bond.builder()
                 .setFirstSettleDate(date(2019, 11, 1))
                 .setMaturityDate(date(2022, 11, 1))
                 .setAnnualRate(0.05)

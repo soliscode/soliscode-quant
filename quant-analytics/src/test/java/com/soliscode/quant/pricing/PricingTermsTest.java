@@ -15,7 +15,7 @@ import com.soliscode.quant.calc.CashflowCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.ZeroCouponConvention;
@@ -40,8 +40,8 @@ class PricingTermsTest {
     private static final LocalDate SETTLE = LocalDate.of(2026, 3, 1);
     private static final MarketConvention CONVENTION = Markets.US_TREASURY_BOND_MARKET.getMarketConvention();
 
-    private static FixedCouponBond bond() {
-        return FixedCouponBond.builder()
+    private static Bond bond() {
+        return Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
                 .setMaturityDate(LocalDate.of(2030, 1, 15))
                 .setAnnualRate(0.05)
@@ -81,7 +81,7 @@ class PricingTermsTest {
     @Test
     @DisplayName("each setter sets its item")
     void setters() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final PricingTerms terms = PricingTerms.builder(bond.getCashflows(), CONVENTION, PriceConvention.DIRTY_PRICE)
                 .setOptions(bond.getOptions())
                 .setDefaultOptionConvention(OptionConventions.ALL_OPTIMAL)

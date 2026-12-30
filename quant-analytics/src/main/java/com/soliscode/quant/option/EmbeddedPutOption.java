@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.builder.NestedAdder;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.model.Scenario;
@@ -28,7 +29,7 @@ public class EmbeddedPutOption extends EmbeddedOption {
      * The fields constructor for {@code EmbeddedPutOption} objects. This class provides a builder to use to
      * add instances to a bond that should be used in most cases instead of this constructor.
      * ```java
-     *      Bond bond = new FixedCouponBond.Builder()
+     *      Bond bond = Bond.builder()
      *          ...
      *          .addPutOption()
      *              .setPrice(102.0)
@@ -43,10 +44,11 @@ public class EmbeddedPutOption extends EmbeddedOption {
      * @param exerciseStyle  The exercise style to use when determining exercise and any resulting payments.
      *                       exercised.
      * @param isDefeased     {@code true} the call is still exercisable, {@code false} if it has been defeased.
+     * @throws IllegalArgumentException if {@code price} is negative or NaN.
      */
     public EmbeddedPutOption(final double priceArg, final OptionStyle exerciseStyle, final boolean isDefeased) {
         super(exerciseStyle, isDefeased);
-        this.price = priceArg;
+        this.price = Preconditions.notNegative(priceArg, "price");
     }
 
     /**
@@ -195,11 +197,11 @@ public class EmbeddedPutOption extends EmbeddedOption {
 
         /**
          * Sets the price for the option. This is the cost to the holder for when the option is exercised. If this not
-         * set, it will be equal to the original notional value of the bond. In order for the original notional to be
+         * set, it will be equal to the size of the bond's original notional. In order for the original notional to be
          * used as the default, it must be set into the parent builder before the options is added, as in the example
          * below:
          * ```java
-         *      FixedCouponBond bond = new FixedCouponBond.Builder()
+         *      Bond bond = Bond.builder()
          *          .setMaturityDate(LocalDate.of(2033,3,1))
          *          .setOriginalNotional(100.0)
          *          .addPutOption()
@@ -212,8 +214,10 @@ public class EmbeddedPutOption extends EmbeddedOption {
          *
          * @param price The exercise price of the call option.
          * @return The builder instance.
+         * @throws IllegalArgumentException if {@code price} is negative or NaN.
          */
         public final Builder<P> setPrice(final double price) {
+            Preconditions.notNegative(price, "price");
             priceOption = Optional.of(price);
             return self();
         }
@@ -226,7 +230,7 @@ public class EmbeddedPutOption extends EmbeddedOption {
         @Override
         public final EmbeddedPutOption build() {
             P parent = getAdder().getParent();
-            double price = priceOption.orElseGet(() -> parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
+            double price = priceOption.orElseGet(() -> defaultNotional(parent));
             boolean isDefeased = getIsDefeased().orElse(false);
 
             OptionStyle exerciseStyle = getExerciseStyle()

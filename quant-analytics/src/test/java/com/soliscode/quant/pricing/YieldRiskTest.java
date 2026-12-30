@@ -12,7 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.YieldQuote;
@@ -36,8 +36,8 @@ class YieldRiskTest {
     private static final LocalDate MATURITY = LocalDate.of(2035, 2, 15);
     private static final double COUPON = 0.05;
 
-    private static FixedCouponBond bond() {
-        return FixedCouponBond.builder()
+    private static Bond bond() {
+        return Bond.builder()
                 .setMarket(Markets.US_TREASURY_BOND_MARKET)
                 .setFirstSettleDate(FIRST_SETTLE)
                 .setMaturityDate(MATURITY)
@@ -54,7 +54,7 @@ class YieldRiskTest {
         "2026-05-15, 0.03"})
     @DisplayName("MODIFIED_DURATION, MODIFIED_CONVEXITY and DV01 are the hand-summed formulas, to 1e-12 relative")
     void byHand(final LocalDate settle, final double yield) {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final Market market = bond.getMarket();
         // The first coupon after settlement, from the regular semiannual dates: one paid on settlement is the
         // seller's (#54).
@@ -95,7 +95,7 @@ class YieldRiskTest {
     @CsvSource({"2026-02-15, 0.06", "2026-05-15, 0.03"})
     @DisplayName("each agrees with a central difference of the engine's own present value from yield (section 17)")
     void againstCentralDifferences(final LocalDate settle, final double yield) {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final PricingEngine engine = PricingEngine.of(PricingContext.builder(Scenario.empty()).build());
         final double pv = presentValue(engine, bond, settle, yield);
         final double h1 = 1e-6;
@@ -112,7 +112,7 @@ class YieldRiskTest {
         assertThat(analysis.getDouble(Measures.MODIFIED_CONVEXITY)).isCloseTo(convexity, within(convexity * 1e-5));
     }
 
-    private static double presentValue(final PricingEngine engine, final FixedCouponBond bond, final LocalDate settle,
+    private static double presentValue(final PricingEngine engine, final Bond bond, final LocalDate settle,
             final double yield) {
         return engine.analyze(bond, new YieldQuote(yield, settle, settle, bond.getMarket()), Measures.PRESENT_VALUE)
                 .getDouble(Measures.PRESENT_VALUE);

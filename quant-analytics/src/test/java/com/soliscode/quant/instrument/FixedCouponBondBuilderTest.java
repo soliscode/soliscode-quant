@@ -18,6 +18,7 @@ import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.OptionStyle;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.terms.BondParts;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
@@ -28,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@DisplayName("Test for FixedCouponBond.Builder")
+@DisplayName("Test for Bond.Builder")
 class FixedCouponBondBuilderTest {
 
     private static final LocalDate SETTLE = LocalDate.of(2026, 1, 15);
@@ -39,7 +40,7 @@ class FixedCouponBondBuilderTest {
 
         LocalDate maturityDate = SETTLE.plusYears(5);
 
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
             .setFirstSettleDate(SETTLE)
             .setMaturityDate(maturityDate)
             .setAnnualRate(0.05)
@@ -60,43 +61,43 @@ class FixedCouponBondBuilderTest {
         assertEquals(100.0, bond.getOfferingPrice());
 
         // Coupon Bond Fields
-        assertEquals(DateAdjustments.NONE, bond.getDateAdjustment());
-        assertEquals(RollConventions.DEFAULT, bond.getRollConvention());
+        assertEquals(DateAdjustments.NONE, BondParts.schedule(bond).couponAdjustment());
+        assertEquals(RollConventions.DEFAULT, BondParts.schedule(bond).roll());
 
         // Fixed Coupon Bond Fields
-        assertEquals(0.05, bond.getCouponRate().getAnnualRate());
-        assertEquals(Frequency.SEMIANNUAL, bond.getCouponRate().getBasis().getFrequency());
-        assertEquals(CompoundingMethod.PERIODIC, bond.getCouponRate().getBasis().getCompounding());
-        assertEquals(DayCounts.ACTUAL_ACTUAL_ISDA, bond.getCouponRate().getBasis().getDayCount());
+        assertEquals(0.05, BondParts.fixedCoupon(bond).rates().getFirst().rate());
+        assertEquals(Frequency.SEMIANNUAL, BondParts.fixedCoupon(bond).basis().getFrequency());
+        assertEquals(CompoundingMethod.PERIODIC, BondParts.fixedCoupon(bond).basis().getCompounding());
+        assertEquals(DayCounts.ACTUAL_ACTUAL_ISDA, BondParts.fixedCoupon(bond).basis().getDayCount());
     }
 
     @Test
     @DisplayName(" it fails with the correct exception when not complete")
     public void testFailOnIncompleteBuild() {
         assertThrows(IncompleteBuilderException.class, () -> {
-            FixedCouponBond.builder().build();
+            Bond.builder().build();
         });
 
         assertThrows(IncompleteBuilderException.class, () -> {
-            FixedCouponBond.builder()
+            Bond.builder()
                 .setMaturityDate(SETTLE.plusYears(5))
                 .build();
         });
 
         assertThrows(IncompleteBuilderException.class, () -> {
-            FixedCouponBond.builder()
+            Bond.builder()
                 .setAnnualRate(0.05)
                 .build();
         });
 
         // Without a first settle date: until T-0028 the builder took today's.
         IncompleteBuilderException e = assertThrows(IncompleteBuilderException.class, () -> {
-            FixedCouponBond.builder()
+            Bond.builder()
                 .setMaturityDate(SETTLE.plusYears(5))
                 .setAnnualRate(0.05)
                 .build();
         });
-        assertTrue(e.getMessage().contains("FirstSettleDate"), e.getMessage());
+        assertTrue(e.getMessage().contains("first settle date"), e.getMessage());
     }
 
     @Test
@@ -106,7 +107,7 @@ class FixedCouponBondBuilderTest {
         LocalDate firstSettleDate = LocalDate.of(2023, 3, 1);
         LocalDate maturityDate = firstSettleDate.plusYears(5);
 
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
                 .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
                 .setHolidayCalendar(Calendars.SIFMA_US)
                 .setFirstSettleDate(firstSettleDate)
@@ -140,14 +141,14 @@ class FixedCouponBondBuilderTest {
         assertEquals(95.0, bond.getOfferingPrice());
 
         // Coupon Bond Fields
-        assertEquals(DateAdjustments.FOLLOWING, bond.getDateAdjustment());
-        assertEquals(RollConventions.END_OF_MONTH, bond.getRollConvention());
+        assertEquals(DateAdjustments.FOLLOWING, BondParts.schedule(bond).couponAdjustment());
+        assertEquals(RollConventions.END_OF_MONTH, BondParts.schedule(bond).roll());
 
         // Fixed Coupon Bond Fields
-        assertEquals(0.05, bond.getCouponRate().getAnnualRate());
-        assertEquals(Frequency.QUARTERLY, bond.getCouponRate().getBasis().getFrequency());
-        assertEquals(CompoundingMethod.SIMPLE, bond.getCouponRate().getBasis().getCompounding());
-        assertEquals(DayCounts.THIRTY_360_ISDA, bond.getCouponRate().getBasis().getDayCount());
+        assertEquals(0.05, BondParts.fixedCoupon(bond).rates().getFirst().rate());
+        assertEquals(Frequency.QUARTERLY, BondParts.fixedCoupon(bond).basis().getFrequency());
+        assertEquals(CompoundingMethod.SIMPLE, BondParts.fixedCoupon(bond).basis().getCompounding());
+        assertEquals(DayCounts.THIRTY_360_ISDA, BondParts.fixedCoupon(bond).basis().getDayCount());
     }
 
     @Test
@@ -157,7 +158,7 @@ class FixedCouponBondBuilderTest {
         LocalDate firstSettleDate = LocalDate.of(2023, 3, 1);
         LocalDate maturityDate = firstSettleDate.plusYears(5);
 
-        FixedCouponBond.Builder original = FixedCouponBond.builder()
+        Bond.Builder original = Bond.builder()
                 .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
                 .setHolidayCalendar(Calendars.SIFMA_US)
                 .setFirstSettleDate(firstSettleDate)
@@ -175,7 +176,7 @@ class FixedCouponBondBuilderTest {
                 .setCouponCompounding(CompoundingMethod.SIMPLE)
                 .setCouponDayCount(DayCounts.THIRTY_360_ISDA);
 
-        FixedCouponBond bond = original.copy().build();
+        Bond bond = original.copy().build();
 
         // Instrument Fields
         assertEquals(Markets.US_MUNICIPAL_BOND_MARKET, bond.getMarket());
@@ -192,21 +193,21 @@ class FixedCouponBondBuilderTest {
         assertEquals(95.0, bond.getOfferingPrice());
 
         // Coupon Bond Fields
-        assertEquals(DateAdjustments.FOLLOWING, bond.getDateAdjustment());
-        assertEquals(RollConventions.END_OF_MONTH, bond.getRollConvention());
+        assertEquals(DateAdjustments.FOLLOWING, BondParts.schedule(bond).couponAdjustment());
+        assertEquals(RollConventions.END_OF_MONTH, BondParts.schedule(bond).roll());
 
         // Fixed Coupon Bond Fields
-        assertEquals(0.05, bond.getCouponRate().getAnnualRate());
-        assertEquals(Frequency.ANNUAL, bond.getCouponRate().getBasis().getFrequency());
-        assertEquals(CompoundingMethod.SIMPLE, bond.getCouponRate().getBasis().getCompounding());
-        assertEquals(DayCounts.THIRTY_360_ISDA, bond.getCouponRate().getBasis().getDayCount());
+        assertEquals(0.05, BondParts.fixedCoupon(bond).rates().getFirst().rate());
+        assertEquals(Frequency.ANNUAL, BondParts.fixedCoupon(bond).basis().getFrequency());
+        assertEquals(CompoundingMethod.SIMPLE, BondParts.fixedCoupon(bond).basis().getCompounding());
+        assertEquals(DayCounts.THIRTY_360_ISDA, BondParts.fixedCoupon(bond).basis().getDayCount());
     }
 
     @Test
     @DisplayName(" can add full call options using minimal fields")
     void testAddMinimalFullCallOption() {
 
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
                 .setFirstSettleDate(SETTLE)
                 .setMaturityDate(LocalDate.of(2055, 3, 1))
                 .setAnnualRate(0.05)
@@ -234,7 +235,7 @@ class FixedCouponBondBuilderTest {
     @DisplayName(" can add full call options using minimal fields")
     void testAddMaximalFullCallOption() {
 
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
                 .setFirstSettleDate(SETTLE)
                 .setMaturityDate(LocalDate.of(2055, 3, 1))
                 .setAnnualRate(0.05)

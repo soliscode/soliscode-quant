@@ -51,24 +51,24 @@ class NoCashflowRemainingBondTest {
 
     private static List<Bond> bonds() {
         return List.of(
-                FixedCouponBond.builder()
+                Bond.builder()
                     .setMarket(MARKET.withBasis(BASIS))
                     .setBasis(BASIS)
                     .setFirstSettleDate(ISSUE)
                     .setMaturityDate(MATURITY)
                     .setAnnualRate(0.05)
                     .build(),
-                InterestAtMaturityBond.newBuilder()
+                Bond.builder()
                     .setMarket(MARKET)
                     .setFirstSettleDate(ISSUE)
                     .setMaturityDate(MATURITY)
-                    .setAnnualRate(0.04)
-                    .setAccrualRateBasis(new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.SIMPLE,
+                    .setInterestAtMaturity(0.04)
+                    .setMaturityInterestBasis(new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.SIMPLE,
                         Frequency.ANNUAL))
                     .setYieldBasis(BASIS)
                     .setOfferingYield(0.04)
                     .build(),
-                ZeroCouponBond.newBuilder()
+                Bond.builder()
                     .setMarket(MARKET)
                     .setFirstSettleDate(ISSUE)
                     .setMaturityDate(MATURITY)

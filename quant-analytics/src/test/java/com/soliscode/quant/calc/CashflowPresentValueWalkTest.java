@@ -17,7 +17,7 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
-import com.soliscode.quant.instrument.InterestAtMaturityBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
@@ -297,13 +297,13 @@ class CashflowPresentValueWalkTest {
         // (1 + (360 - 145)/360 * 0.05) - 145/360 * 0.04 * 100 = 99.3734, the accrued interest 1.6111.
         final LocalDate issue = LocalDate.of(2025, 1, 15);
         final LocalDate settle = LocalDate.of(2025, 6, 10);
-        final InterestAtMaturityBond bond = InterestAtMaturityBond.newBuilder()
+        final Bond bond = Bond.builder()
                 .setFirstSettleDate(issue)
                 .setMaturityDate(LocalDate.of(2026, 1, 15))
-                .setAnnualRate(0.04)
-                .setDayCount(DayCounts.THIRTY_360_ISDA)
-                .setCompounding(CompoundingMethod.SIMPLE)
-                .setAccrualFrequency(Frequency.ANNUAL)
+                .setInterestAtMaturity(0.04)
+                .setMaturityInterestDayCount(DayCounts.THIRTY_360_ISDA)
+                .setMaturityInterestCompounding(CompoundingMethod.SIMPLE)
+                .setMaturityInterestFrequency(Frequency.ANNUAL)
                 .setYieldDayCount(new IssueDateDayCount(issue, DayCounts.THIRTY_360_ISDA))
                 .setYieldCompounding(CompoundingMethod.SIMPLE)
                 .setYieldFrequency(Frequency.ANNUAL)

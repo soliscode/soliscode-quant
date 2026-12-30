@@ -33,9 +33,9 @@ class BuiltBondOptionsTest {
     @Test
     @DisplayName("An option added to a fixed-coupon bond's builder after build() does not change the bond")
     void fixedCouponBondCopiesItsOptions() {
-        FixedCouponBond.Builder builder = FixedCouponBond.builder().setFirstSettleDate(SETTLE)
+        Bond.Builder builder = Bond.builder().setFirstSettleDate(SETTLE)
             .setMaturityDate(MATURITY).setAnnualRate(0.05).addOption(callAt(1));
-        FixedCouponBond bond = builder.build();
+        Bond bond = builder.build();
 
         builder.addOption(callAt(2));
 
@@ -46,9 +46,9 @@ class BuiltBondOptionsTest {
     @Test
     @DisplayName("An option added to a zero-coupon bond's builder after build() does not change the bond")
     void zeroCouponBondCopiesItsOptions() {
-        ZeroCouponBond.BuilderBase builder = new ZeroCouponBond.BuilderBase().setFirstSettleDate(SETTLE)
+        Bond.Builder builder = Bond.builder().setFirstSettleDate(SETTLE)
             .setMaturityDate(MATURITY).setOfferingYield(0.04).addOption(callAt(1));
-        ZeroCouponBond bond = builder.build();
+        Bond bond = builder.build();
 
         builder.addOption(callAt(2));
 

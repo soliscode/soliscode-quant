@@ -11,7 +11,7 @@ For the full list of changes in each release, see [RELEASES.md](../../RELEASES.m
 
 ## Upgrading to the next release from 0.1.2
 
-**Summary:** the next release adds the pricing engine (`PricingEngine.analyze`), makes a bond a facade over it, and gives every market a currency. Code that calls a bond's `priceFromQuote`, `yieldFromQuote`, `zSpreadFromQuote`, `oasFromQuote` or `presentValueFromQuote` builds unchanged. Code that calls the bond's other calculation methods or the analysis types, sets a bond's option convention, catches a calculation's exceptions, implements `Market`, `BondMarket`, `Instrument` or `Compounding` itself, builds a custom market, calls `calc`, `math` or `math.algebra` (`BondCalculations`' default solver configurations among them) or `ZeroRateCurve.discountFactor` with a `DerivativeStructure`, or names the jar's module on the module path, needs the changes below. These are on `main`, under `## Unreleased` in [RELEASES.md](../../RELEASES.md).
+**Summary:** the next release adds the pricing engine (`PricingEngine.analyze`), makes a bond a facade over it, replaces the bond classes with one, `Bond`, and gives every market a currency. Code that builds or names a bond class needs its new name; the calls to a bond's `priceFromQuote`, `yieldFromQuote`, `zSpreadFromQuote`, `oasFromQuote` and `presentValueFromQuote` stay as they are. Code that calls the bond's other calculation methods or the analysis types, sets a bond's option convention, catches a calculation's exceptions, implements `Market`, `BondMarket`, `Instrument` or `Compounding` itself, builds a custom market, calls `calc`, `math` or `math.algebra` (`BondCalculations`' default solver configurations among them) or `ZeroRateCurve.discountFactor` with a `DerivativeStructure`, or names the jar's module on the module path, needs the changes below. These are on `main`, under `## Unreleased` in [RELEASES.md](../../RELEASES.md).
 
 The next release is `0.2.0`, an alpha like every release before 1.0. It builds on the SolisCode parent 1.1.0, and brings soliscode-common 1.0.0 where 0.1.2 brought 0.1.3. Maven downloads both from Maven Central, so you no longer install them yourself. If your own code calls soliscode-common, read [its upgrading page](https://github.com/soliscode/soliscode-common/blob/v1.0.0/docs/user-guide/upgrading.md): its 1.0.0 removes the forms of `Preconditions` that take no argument name, among other changes.
 
@@ -36,9 +36,40 @@ A class of your own that implements `Market` or `BondMarket` adds `getCurrency()
 **Why:** so that the pricing engine prices every instrument, a caller's own among them (F-001, R-03; the user's decision on #71).
 **What you do:** a class of your own that implements `Instrument` without extending one of the library's bonds implements `getPricingTerms()`, built with `PricingTerms.builder(cashflows, marketConvention, priceConvention)`.
 
+#### One bond class, `Bond`, replaces the bond classes
+
+**What changed:** `Bond` was an interface, and is now a final class. `FixedCouponBond`, `ZeroCouponBond`, `InterestAtMaturityBond`, `MunicipalNote`, `MunicipalZeroCouponBond`, their base classes and interfaces, and the specifications (`BondSpecs`, `BondSpec`, `FixedCouponBondSpec` and the rest) are gone, with the packages `instrument.spec` and `instrument.us` and those below them. A bond built the new way has the same figures.
+**Why:** a bond is described by its parts, so a new kind of bond needs no new class ([F-002](../design/features/002-instrument-composition/requirements.md); the user's decision, D-1).
+**What you do:** build each bond with `Bond.builder()`, or from a type:
+
+| Before | Now |
+|---|---|
+| `FixedCouponBond.builder()…setAnnualRate(0.05)` | `Bond.builder()…setAnnualRate(0.05)`, or `setCouponRate(0.05)` |
+| `ZeroCouponBond.newBuilder()…setOfferingYield(0.04)` | `Bond.builder()…setOfferingYield(0.04)`, with no coupon rate |
+| `InterestAtMaturityBond.newBuilder()…setAnnualRate(0.03)` | `Bond.builder()…setInterestAtMaturity(0.03)` |
+| its `setAccrualRateBasis`, `setDayCount`, `setAccrualFrequency`, `setCompounding` | `setMaturityInterestBasis`, `setMaturityInterestDayCount`, `setMaturityInterestFrequency`, `setMaturityInterestCompounding`, and the getters' names likewise |
+| `MunicipalNote.builder()…setAnnualRate(0.03)` | `Bond.builder(BondTypes.US_MUNICIPAL_NOTE)…setInterestAtMaturity(0.03)` |
+| `MunicipalZeroCouponBond.builder()` | `Bond.builder(BondTypes.US_MUNICIPAL_ZERO)` |
+| `BondSpecs`' specs, and `setSpec` | `BondTypes`, and `Bond.builder(type)`. A specification of your own is a `BondType` of your own, from `BondType.builder(id, market)` |
+| `FixedCouponBond.builder(bond)`, `InterestAtMaturityBond.newBuilder(bond)` | `bond.toBuilder()` |
+| `bond.getCouponRate()`, `getDateAdjustment()`, `getRollConvention()` and the like | `bond.getTerms()`, and the coupon and schedule of its leg |
+| `builder.getOptions().clear()` | `builder.setOptions(List.of())`: `getOptions()` is a copy |
+
+```diff
+- FixedCouponBond bond = FixedCouponBond.builder()
++ Bond bond = Bond.builder()
+          .setMarket(Markets.US_TREASURY_BOND_MARKET)
+```
+
+- A builder refuses settings that would do nothing: a coupon rate beside interest at maturity, or a coupon frequency with no coupon rate.
+- `setMarket` replaces the conventions set before it, on a municipal note's builder too, where it did nothing. Set the market first.
+- `Bond` cannot be extended. A coupon or a principal of your own goes in its leg (`CouponTerms`, `PrincipalTerms`). An instrument of your own implements `Instrument<BondMarket>`, which needs no `analyze` or `cashflows` of its own.
+- The types of `model.termstructure` take and give `Instrument<BondMarket>` where they did `Bond`.
+- A call that passes `null` for a scenario no longer compiles where a rate path fits too. Pass `Scenario.empty()`, or call the form without a scenario.
+
 #### The bond's calculation methods other than the facade are gone
 
-**What changed:** `Bond` keeps `presentValue`, `presentValueFromQuote`, `priceFromQuote`, `yieldFromQuote`, `yieldToWorstFromQuote` (new), `zSpreadFromQuote`, `oasFromQuote`, `analyze` (new), `accruedInterest` and `notional`. The others, named for a quote type (`priceFromYield`, `yieldFromPrice`, `zSpreadFromPrice`, `oasFromPrice`, `presentValueFromZSpread` and the rest), are gone.
+**What changed:** `Bond` keeps `presentValue`, `presentValueFromQuote`, `priceFromQuote`, `yieldFromQuote`, `yieldToWorstFromQuote` (new), `zSpreadFromQuote`, `oasFromQuote`, `analyze` (new), `accruedInterest` and `notional`. The others, which took a quote and were named for its type (`priceFromYield`, `yieldFromPrice`, `zSpreadFromPrice`, `oasFromPrice`, `presentValueFromZSpread` and the rest), are gone.
 **Why:** one entry point, the pricing engine, prices every instrument ([F-001](../design/features/001-pricing-engine/requirements.md), R-33).
 **What you do:** call the method for the variable you want, with the quote you have:
 
@@ -55,7 +86,7 @@ The price from a yield to worst (`priceFromYieldToWorst`) is the measure `Measur
 
 #### The analysis types are gone
 
-**What changed:** `BondAnalysis`, `YieldAnalysis`, `ZSpreadAnalysis` and `OASAnalysis`, the bond's `…AnalysisFrom…` methods and `calc`'s methods that return one are gone; `FixedRateBond`'s and `FloatingRateBond`'s analysis methods are `analyzeFromYield`, `analyzeFromZSpread` and `analyzeFromPrice`.
+**What changed:** `BondAnalysis`, `YieldAnalysis`, `ZSpreadAnalysis` and `OASAnalysis`, the bond's `…AnalysisFrom…` methods and `calc`'s methods that return one are gone; the analysis methods of `FixedRateBond` and `FloatingRateBond`, now `Bond`'s, are `analyzeFromYield`, `analyzeFromZSpread` and `analyzeFromPrice`.
 **Why:** each value has one meaning, as a measure ([F-001](../design/features/001-pricing-engine/design.md), section 11).
 **What you do:** ask for the measures. A duration and a convexity are normalized, −(1/PV)·dPV/dx and (1/PV)·d²PV/dx², where `getDuration()` and `getConvexity()` gave the raw derivatives: the raw ones are −PV × duration and PV × convexity.
 
@@ -142,7 +173,8 @@ That overload discounted each payment to its paid date, `Cashflow::getDate`, so 
 ### Refused arguments
 
 - The exception for a null, negative or empty argument names it: `basis must not be null`, `maxEvals must be 0 or more: -1`. Code that matches a message needs the new one; the exceptions' types are as they were.
-- A call option's price, and the amounts given to `PartialExercisePortion.PROPORTIONAL`, are refused with `IllegalArgumentException` when they are NaN, which was let through.
+- The price of a call or a put option, and the amount of a partial call, are refused with `IllegalArgumentException` when they are negative or NaN, by the constructors and the builders. They are sizes, for a bond of negative notional too: give 101, not -101.
+- The amounts given to `PartialExercisePortion.PROPORTIONAL` are refused with `IllegalArgumentException` when they are NaN, which was let through.
 
 ### Changed results
 

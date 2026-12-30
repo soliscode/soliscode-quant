@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -19,6 +19,7 @@ import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.terms.BondParts;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -48,12 +49,12 @@ class CallerCouponSettingsBondTest {
     /// The settlement of the 10.2 tests, 20 August 2027.
     private static final LocalDate SETTLE = LocalDate.of(2027, 8, 20);
 
-    private static double cleanPrice(final FixedCouponBond bond, final double yield, final LocalDate settle) {
+    private static double cleanPrice(final Bond bond, final double yield, final LocalDate settle) {
         return bond.priceFromQuote(new YieldQuote(yield, settle.minusDays(1), settle, bond.getMarket()),
             Scenario.empty());
     }
 
-    private static double coupon(final FixedCouponBond bond, final int index) {
+    private static double coupon(final Bond bond, final int index) {
         return bond.getCashflows().get(index).getCashAmount(Scenario.empty(), 100.0);
     }
 
@@ -74,7 +75,7 @@ class CallerCouponSettingsBondTest {
         // 42 of the 181 days of the quasi-coupon period are left to 15 May, so at 4.5%
         // P = c0 v^(42/181) + sum_{k=1..4} 2.5 v^(42/181 + k) + 100 v^(4 + 42/181) - 0.4525078289212808
         //   = 100.99695334357727736.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2023, 3, 1))
             .setFirstRegularDate(LocalDate.of(2023, 5, 15))
@@ -83,7 +84,7 @@ class CallerCouponSettingsBondTest {
             .setCouponRateBasis(InterestRateBases.US_TREASURY_BOND)
             .build();
         final LocalDate settle = LocalDate.of(2023, 4, 3);
-        assertEquals(CompoundingMethod.PERIODIC, bond.getCouponBasis().getCompounding());
+        assertEquals(CompoundingMethod.PERIODIC, BondParts.fixedCoupon(bond).basis().getCompounding());
         assertEquals(1.028426883912001792, coupon(bond, 0), AMOUNT_TOLERANCE);
         assertEquals(2.5, coupon(bond, 1), AMOUNT_TOLERANCE);
         assertEquals(0.4525078289212807884, bond.accruedInterest(settle, Scenario.empty()), AMOUNT_TOLERANCE);
@@ -96,14 +97,14 @@ class CallerCouponSettingsBondTest {
         // With nothing set the bond takes the market's coupon basis, US_TREASURY_COUPON (SIMPLE), and the
         // convention's coupons (design 3.3): the stub pays "100 (C/f) (days in odd period / E)", 2.5 x 75/181 =
         // 1.0359116022099448, and accrues (A/E)(R/M), 2.5 x 33/181 = 0.4558011049723757.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2023, 3, 1))
             .setFirstRegularDate(LocalDate.of(2023, 5, 15))
             .setMaturityDate(LocalDate.of(2025, 5, 15))
             .setAnnualRate(0.05)
             .build();
-        assertEquals(InterestRateBases.US_TREASURY_COUPON, bond.getCouponBasis());
+        assertEquals(InterestRateBases.US_TREASURY_COUPON, BondParts.fixedCoupon(bond).basis());
         assertEquals(1.0359116022099448, coupon(bond, 0), AMOUNT_TOLERANCE);
         assertEquals(0.4558011049723757, bond.accruedInterest(LocalDate.of(2023, 4, 3), Scenario.empty()),
             AMOUNT_TOLERANCE);
@@ -115,7 +116,7 @@ class CallerCouponSettingsBondTest {
         // The default market's coupon basis is InterestRateBases.DEFAULT, PERIODIC semiannual on Actual/Actual
         // (ISDA). A 5% bond dated 1 March 2025, first coupon 15 July 2025: 136 days of 2025, f = 136/365, so the
         // stub pays 100 x (1.025^(2 x 136/365) - 1) = 1.8571413123204385, not the simple 5 x 136/365 = 1.8630137.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(DEFAULT)
             .setFirstSettleDate(LocalDate.of(2025, 3, 1))
             .setFirstRegularDate(LocalDate.of(2025, 7, 15))
@@ -139,7 +140,7 @@ class CallerCouponSettingsBondTest {
         // 4 x (182, 184, 181, 184)/365; accrued is 4 x 5/365 = 0.0547945205479452. The discount time is unchanged,
         // coupon periods on the caller's day count, 179/184 of a period to the next coupon. At 4.25%,
         // P = sum_{k=0..4} c_k v^(179/184 + k) + 100 v^(4 + 179/184) - 4 x 5/365 = 99.44095120348409173.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2025, 2, 15))
             .setMaturityDate(LocalDate.of(2030, 2, 15))
@@ -156,7 +157,7 @@ class CallerCouponSettingsBondTest {
     void treasuryMarketDayCount() {
         // SSCM: each coupon pays 4/2 = 2, accrued (A/E)(R/M) = 2 x 5/184 = 0.05434782608695652; at 4.25%
         // P = sum_{k=0..4} 2 v^(179/184 + k) + 100 v^(4 + 179/184) - 2 x 5/184 = 99.41542157706780289.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2025, 2, 15))
             .setMaturityDate(LocalDate.of(2030, 2, 15))
@@ -177,7 +178,7 @@ class CallerCouponSettingsBondTest {
         // G-33(a)'s 30/360 over 360. The discount time is coupon periods on the caller's day count, E counted:
         // 148/184 of a period to the next coupon. At 4.5%,
         // P = sum_{k=0..4} c_k v^(148/184 + k) + 100 v^(4 + 148/184) - 5 x 36/365 = 101.15059658220159861.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 1, 15))
             .setMaturityDate(LocalDate.of(2030, 1, 15))
@@ -195,7 +196,7 @@ class CallerCouponSettingsBondTest {
         // G-33(b)(i)(B): each coupon pays 100 R/M = 2.5; G-33(a): accrued is 5 x 35/360 = 0.4861111111111111
         // (30/360 ISDA, 15 July to 20 August is 35 days), E = 180. At 4.5%,
         // P = sum_{k=0..4} 2.5 v^(145/180 + k) + 100 v^(4 + 145/180) - 5 x 35/360 = 101.12241242128010850.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 1, 15))
             .setMaturityDate(LocalDate.of(2030, 1, 15))
@@ -215,14 +216,14 @@ class CallerCouponSettingsBondTest {
         // 28 February 2026 as 178 (D1 = 31 becomes 30), so the coupons pay 5 x 183/360 = 2.5416666666666667 and
         // 5 x 178/360 = 2.4722222222222222. Accrued at 10 April 2025, 42 days of 30/360: 5 x 42/360 =
         // 0.5833333333333333, which G-33(a) gives too. With nothing set each regular coupon pays 2.5 (G-33(b)).
-        final FixedCouponBond.Builder builder = FixedCouponBond.builder()
+        final Bond.Builder builder = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 2, 28))
             .setMaturityDate(LocalDate.of(2030, 2, 28))
             .setAnnualRate(0.05)
             .setRollConvention(RollConventions.END_OF_MONTH);
-        final FixedCouponBond market = builder.copy().build();
-        final FixedCouponBond given = builder.setCouponDayCount(DayCounts.THIRTY_360_ISDA).build();
+        final Bond market = builder.copy().build();
+        final Bond given = builder.setCouponDayCount(DayCounts.THIRTY_360_ISDA).build();
         assertEquals(LocalDate.of(2025, 8, 31), given.getCashflows().get(0).getScheduledDate());
         assertEquals(LocalDate.of(2026, 2, 28), given.getCashflows().get(1).getScheduledDate());
         assertEquals(2.541666666666666667, coupon(given, 0), AMOUNT_TOLERANCE);
@@ -247,7 +248,7 @@ class CallerCouponSettingsBondTest {
         // 2026 is days/365. Seven coupons and the principal are left: at 4.5%,
         // P = sum_j c (1.0225)^(-2 d_j/365) + 100 (1.0225)^(-2 x 47/365) - 4 x 2/365 = 99.94197904948701331, d_j the
         // days to 15 July, 22 July, ..., 26 August.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2026, 7, 1))
             .setMaturityDate(LocalDate.of(2026, 8, 26))
@@ -271,7 +272,7 @@ class CallerCouponSettingsBondTest {
         // so nothing has accrued in the period that starts on it. Each coupon pays 4 x 1/365 =
         // 0.010958904109589041; the five due 7 to 11 July and the principal, discounted to their scheduled dates by
         // (1.0225)^(-2 d/365): at 4.5%, P = 99.99383248795264014.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2026, 7, 1))
             .setMaturityDate(LocalDate.of(2026, 7, 11))
@@ -294,7 +295,7 @@ class CallerCouponSettingsBondTest {
         // count, 5 x 2/360 = 0.02777777777777778. The yield basis is the market's, 30/360 semiannual: at 4.5%,
         // P = sum_j c_j (1.0225)^(-2 d_j/360) + 100 (1.0225)^(-2 x 46/360) - 5 x 2/360 = 100.06978378919772237, d_j
         // the 30/360 days from 10 July.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2026, 7, 1))
             .setMaturityDate(LocalDate.of(2026, 8, 26))
@@ -315,7 +316,7 @@ class CallerCouponSettingsBondTest {
         // A 5% municipal bond paying daily, 1 to 11 July 2026, settled 6 July 2026, a coupon date. Each coupon pays
         // 5 x 1/360 = 0.013888888888888889 (30/360 ISDA); the five due 7 to 11 July and the principal, discounted by
         // (1.0225)^(-2 d/360): at 4.5%, P = 100.00763054696335361.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2026, 7, 1))
             .setMaturityDate(LocalDate.of(2026, 7, 11))
@@ -332,7 +333,7 @@ class CallerCouponSettingsBondTest {
     @DisplayName("a weekly Treasury bond on the market's Actual/Actual (ICMA) is refused when built, naming the remedy")
     void weeklyTreasuryRefused() {
         // Actual/Actual (ICMA) needs a coupon frequency, which a week does not give (the user's decision, #44).
-        final FixedCouponBond.Builder builder = FixedCouponBond.builder()
+        final Bond.Builder builder = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2026, 7, 1))
             .setMaturityDate(LocalDate.of(2026, 8, 26))

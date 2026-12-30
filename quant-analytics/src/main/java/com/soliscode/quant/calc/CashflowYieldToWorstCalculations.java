@@ -96,7 +96,7 @@ public final class CashflowYieldToWorstCalculations {
      * @param settleDate      The settlement date to discount the cashflows to.
      * @param priceConvention The price convention (i.e. clean price, dirty price).
      * @param options         The embedded options.
-     * @return The lowest price over the redemptions at the yield.
+     * @return The lowest price over the redemptions at the yield, in size where the notional is negative.
      * @see CashflowSchedule
      * @see PriceConvention
      * @see OptionConvention
@@ -149,7 +149,7 @@ public final class CashflowYieldToWorstCalculations {
      * @param options         The embedded options.
      * @param scenario        The market scenario to use.
      * @param discountTo      The date each cashflow is discounted to.
-     * @return The lowest price over the redemptions at the yield.
+     * @return The lowest price over the redemptions at the yield, in size where the notional is negative.
      * @throws NullPointerException if an argument is {@code null}.
      */
     public static double priceFromYieldToWorst(final CashflowSchedule cashflows, final double yield,
@@ -236,7 +236,7 @@ public final class CashflowYieldToWorstCalculations {
      * @param settleDate  The settlement date to discount the redemptions to.
      * @param periodDates The bond's (quasi-)coupon dates in increasing order, which bound its final periods.
      * @param options     The embedded options.
-     * @return The lowest price over the redemptions at the yield.
+     * @return The lowest price over the redemptions at the yield, in size where the notional is negative.
      * @throws NullPointerException if an argument is {@code null}.
      */
     public static double priceFromYieldToWorst(final PrincipalPayment redemption,
@@ -339,6 +339,9 @@ public final class CashflowYieldToWorstCalculations {
         /// The present value a price stands for.
         double presentValueFromPrice(double price);
 
+        /// The original notional, whose sign every price has.
+        double notional();
+
         /// Refuses a settlement after which nothing remains to solve a yield for (#54).
         void requireRemaining();
 
@@ -396,6 +399,11 @@ public final class CashflowYieldToWorstCalculations {
         public double presentValueFromPrice(final double price) {
             return priceConvention.presentValueFromPrice(price,
                     CashflowCalculations.accruedInterest(cashflows, settleDate, scenario));
+        }
+
+        @Override
+        public double notional() {
+            return cashflows.getOriginalNotional();
         }
 
         @Override
@@ -521,22 +529,24 @@ public final class CashflowYieldToWorstCalculations {
         return redemptions;
     }
 
-    /// The lowest price over the redemptions at the yield.
+    /// The lowest price over the redemptions at the yield, in size where the notional is negative.
     private static double priceToWorst(final Walk walk, final double yield, final List<Redemption> redemptions) {
+        final double sign = walk.notional() < 0.0 ? -1.0 : 1.0;
         double worst = Double.POSITIVE_INFINITY;
         for (final Redemption redemption : redemptions) {
-            worst = Math.min(worst, walk.price(yield, redemption));
+            worst = Math.min(worst, sign * walk.price(yield, redemption));
         }
-        return worst;
+        return sign * worst;
     }
 
     /// The redemption whose price is the lowest at the yield, the later on a tie (requirements D-5).
     private static Redemption worstRedemption(final Walk walk, final double yield,
             final List<Redemption> redemptions) {
+        final double sign = walk.notional() < 0.0 ? -1.0 : 1.0;
         Redemption worst = redemptions.get(0);
-        double lowest = walk.price(yield, worst);
+        double lowest = sign * walk.price(yield, worst);
         for (final Redemption redemption : redemptions.subList(1, redemptions.size())) {
-            final double price = walk.price(yield, redemption);
+            final double price = sign * walk.price(yield, redemption);
             if (price <= lowest) {
                 worst = redemption;
                 lowest = price;

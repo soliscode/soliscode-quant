@@ -18,9 +18,7 @@ import com.soliscode.quant.calc.CashflowYieldToWorstCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.AbstractBond;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.PriceConvention;
@@ -77,7 +75,7 @@ class CallerInstrumentsTest {
         };
     }
 
-    private static void assertSameMeasures(final AbstractBond bond, final Priceable other, final double price) {
+    private static void assertSameMeasures(final Bond bond, final Priceable other, final double price) {
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario)
                 .setModel(DiscountingModel.INSTANCE).build());
@@ -94,7 +92,7 @@ class CallerInstrumentsTest {
     void ownPriceable() {
         assertSameMeasures(AnalyzeAgainstBondTest.callable(), ownInstrument(AnalyzeAgainstBondTest.callable()),
                 103.0);
-        final ZeroCouponBond zero = AnalyzeAgainstBondTest.zero();
+        final Bond zero = AnalyzeAgainstBondTest.zero();
         assertSameMeasures(zero, ownInstrument(zero), 80.0);
     }
 
@@ -102,13 +100,13 @@ class CallerInstrumentsTest {
     @DisplayName("a CashflowInstrument from a bond's schedule gives its measures exactly, a zero's with a DiscountBond "
             + "time measure (R-04)")
     void cashflowInstrument() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final CashflowInstrument coupon = CashflowInstrument.builder(bond.getCashflows(),
                 (BondMarket) bond.getMarket(), bond.getYieldBasis(), bond.getPriceConvention())
                 .setOptions(bond.getOptions()).build();
         assertSameMeasures(bond, coupon, 103.0);
 
-        final ZeroCouponBond zero = AnalyzeAgainstBondTest.zero();
+        final Bond zero = AnalyzeAgainstBondTest.zero();
         final BondMarket market = zero.getMarket();
         final CashflowInstrument discount = CashflowInstrument.builder(zero.getCashflows(), market,
                 zero.getYieldBasis(), zero.getPriceConvention())
@@ -124,7 +122,7 @@ class CallerInstrumentsTest {
     @Test
     @DisplayName("a CashflowInstrument's own discount-to function gives calc's price with that function")
     void ownDiscountTo() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         // Each coupon discounted a month later than it is paid.
         final java.util.function.Function<Cashflow, LocalDate> later = cashflow -> cashflow.getDate().plusMonths(1);
         final CashflowInstrument moved = CashflowInstrument.builder(bond.getCashflows(), bond.getMarket(),
@@ -168,7 +166,7 @@ class CallerInstrumentsTest {
     @DisplayName("a Compounding without discountFactorDerivative notes SOLVER_FALLBACK on the yield and the yield to "
             + "worst, not on the price")
     void solverFallback() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final InterestRateBasis basis = new InterestRateBasis(DayCounts.THIRTY_360_ISDA, new NoDerivative(),
                 Frequency.SEMIANNUAL);
         final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty()).build()).analyze(bond,
@@ -249,7 +247,7 @@ class CallerInstrumentsTest {
     @DisplayName("the quote becomes a price once: one prepare and one solve per call, and from an OAS quote no solve "
             + "(R-02)")
     void oneConversion() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final CountingModel model = new CountingModel(0.0);
         final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario).setModel(model)
@@ -280,7 +278,7 @@ class CallerInstrumentsTest {
     @DisplayName("a caller's z-spread model that values off the plain curve: the OAS from a z-spread quote is solved "
             + "and reprices it")
     void callersZSpreadModel() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final CountingModel model = new CountingModel(0.5);
         final Quote quote = Quote.ofZSpread(0.0123, TRADE, bond.getMarket());
@@ -335,7 +333,7 @@ class CallerInstrumentsTest {
     @DisplayName("a model whose spread is an OAS solves it by BRENT by default, and by Newton where its settings say, "
             + "neither noted, and is not the z-spread's shortcut")
     void oasKindModel() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final Quote quote = Quote.ofZSpread(0.0123, TRADE, bond.getMarket());
         final Analysis byDefault = PricingEngine.of(PricingContext.builder(scenario).setModel(new OasKindModel())
@@ -353,7 +351,7 @@ class CallerInstrumentsTest {
     @Test
     @DisplayName("a caller's valuation whose lives refuse fails AVERAGE_LIFE alone, INVALID_INPUT, and not the call")
     void lazyPartFails() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final ValuationModel refusing = new OasKindModel() {
             @Override
@@ -392,7 +390,7 @@ class CallerInstrumentsTest {
     @Test
     @DisplayName("a caller's model that projects floating coupons itself values an OAS quote without the index")
     void modelWithoutTheCompiledWalk() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.floating();
+        final Bond bond = AnalyzeAgainstBondTest.floating();
         // The curve, but not the index the last coupon floats on.
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final ValuationModel own = new OasKindModel() {
@@ -448,7 +446,7 @@ class CallerInstrumentsTest {
     @DisplayName("the yield-to-worst risk measures: at the worst redemption, with its own solver settings (R-17)")
     void toWorstRisk() {
         // A premium callable whose worst redemption is the 2030 call, not maturity.
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Scenario scenario = Scenario.empty();
         final PriceQuote quote = Quote.ofPrice(110.0, TRADE, bond.getMarket());
         final SolverConfig worstConfig = new SolverConfig(SolverMethod.NEWTON_BISECTION, 1e-12, 1e-10, 200, -0.1,

@@ -8,6 +8,7 @@ package com.soliscode.quant.cashflows;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.DoubleSupplier;
 
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.schedule.SchedulePeriod;
@@ -36,7 +37,8 @@ import com.soliscode.quant.time.daycount.DayCount;
  *   <li>{@link AmountRule#COUPON_PERIODS}, the markets that measure time in coupon periods: 1/M for a regular period
  *   of the schedule, M = 12 / the period's months, so a simple coupon pays exactly R/M (*Standard Securities
  *   Calculation Methods* and MSRB Rule G-33(b)(i)(B), whose coupon is "100 &middot; R/M"; FINRA Rule 11620(b)); for
- *   an odd period, a short or long stub, its fraction by the coupon's accrual day count: prorated by the
+ *   an odd period, a short or long stub, its fraction by the coupon's accrual day count, or by a day count of its own
+ *   where one is given: prorated by the
  *   coupon-period measure under SSCM ("100&middot;(C/f)&middot;(days in odd period / E)", and across each
  *   quasi-coupon period of a long one), days / 360 under 30/360 (the MSRB's 1982 letter on securities dated on the
  *   15th of a month). A coupon of a date range, which is not a period of a schedule, takes f by its day count as
@@ -84,7 +86,7 @@ public class FixedCoupon extends AbstractCoupon<FixedRate> implements FixedInter
         /** The rate times the period's fraction by the rate's day count. */
         DAY_COUNT,
 
-        /** A regular period pays the rate over M; an odd one the rate times its accrual fraction. */
+        /** A regular period pays the rate over M; an odd one the rate times its fraction by a day count. */
         COUPON_PERIODS,
 
         /** The rate's basis's accrual factor over the period, compounding included. */
@@ -126,9 +128,30 @@ public class FixedCoupon extends AbstractCoupon<FixedRate> implements FixedInter
      */
     public FixedCoupon(final FixedRate accrualRate, final SchedulePeriod period,
             final Optional<LocalDate> exCouponDate, final DayCount accrualDayCount, final AmountRule amountRuleArg) {
+        this(accrualRate, period, exCouponDate, accrualDayCount, amountRuleArg, accrualDayCount);
+    }
+
+    /**
+     * Construct a fixed coupon payment for a schedule period with an optional ex-coupon date, the day count its
+     * accrued interest is counted by, the rule for its amount, and the day count of the amount of an odd period.
+     * @param accrualRate     The rate that the coupon interest accrues (i.e. coupon rate).
+     * @param period          The period over which the coupon interest accrues.
+     * @param exCouponDate    The ex-coupon date if there is one.
+     * @param accrualDayCount The day count of the coupon's accrual.
+     * @param amountRuleArg   The rule for the coupon's amount.
+     * @param oddDayCount     The day count of the amount of an odd period under {@link AmountRule#COUPON_PERIODS};
+     *                        no other rule reads it.
+     * @throws NullPointerException if {@code accrualDayCount}, {@code amountRuleArg} or {@code oddDayCount} is
+     *                              {@code null}.
+     */
+    public FixedCoupon(final FixedRate accrualRate, final SchedulePeriod period,
+            final Optional<LocalDate> exCouponDate, final DayCount accrualDayCount, final AmountRule amountRuleArg,
+            final DayCount oddDayCount) {
         super(accrualRate, period, exCouponDate, accrualDayCount);
         this.amountRule = Objects.requireNonNull(amountRuleArg, "amountRule");
-        this.fraction = amountFraction();
+        Objects.requireNonNull(oddDayCount, "oddDayCount");
+        this.fraction = amountFraction(() -> oddDayCount.yearFraction(period.getStartDate(), period.getEndDate(),
+                period.getRefStartDate(), period.getRefEndDate(), period.getEndDate()));
         this.compoundingScale = compoundingScale(getAccrualRate().getAnnualRate() * fraction);
     }
 
@@ -265,11 +288,15 @@ public class FixedCoupon extends AbstractCoupon<FixedRate> implements FixedInter
 
     // The coupon's fraction f by its amount rule.
     private double amountFraction() {
+        return amountFraction(() -> accrualFraction(getAccrualEndDate()));
+    }
+
+    private double amountFraction(final DoubleSupplier oddFraction) {
         if (amountRule == AmountRule.COUPON_PERIODS) {
             if (isRegular() && getPeriodMonths() >= 1) {
                 return getPeriodMonths() / (double) MONTHS_IN_YEAR;
             }
-            return accrualFraction(getAccrualEndDate());
+            return oddFraction.getAsDouble();
         }
         return getPeriodFraction();
     }

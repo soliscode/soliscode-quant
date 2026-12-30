@@ -24,7 +24,7 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
@@ -591,7 +591,7 @@ class BumpAndRevalueTest {
     @Test
     @DisplayName("a floating-rate bond's curve bumps are NOT_APPLICABLE, and its other measures have values (R-24a)")
     void floating() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.floating();
+        final Bond bond = AnalyzeAgainstBondTest.floating();
         final Scenario scenario = AnalyzeAgainstBondTest.withIndex(AnalyzeAgainstBondTest.scenario(bond.getMarket(),
                 0.04), 0.04).overrideFactor(bond.getMarket().getVolatilitySymbol(), new ConstantFactorPath<>(SIGMA));
         final Analysis analysis = analyze(engine(scenario, LatticeModel.bdt()), bond,

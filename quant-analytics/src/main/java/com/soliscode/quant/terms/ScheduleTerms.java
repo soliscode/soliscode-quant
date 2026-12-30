@@ -12,10 +12,13 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import com.soliscode.quant.schedule.PeriodicSchedule;
 import com.soliscode.quant.schedule.RollConvention;
 import com.soliscode.quant.schedule.StubConvention;
+import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.DateAdjustment;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 /// The dates of a segment of coupons (F-002 requirements R-14 and R-15): its periods, how their dates move to
 /// business days, and when they are paid.
@@ -94,6 +97,21 @@ public record ScheduleTerms(Period period, RollConvention roll, StubConvention s
     /// @return a new builder.
     public static Builder builder() {
         return new Builder();
+    }
+
+    /// Returns the schedule of a segment run to the maturity, with no date adjusted.
+    PeriodicSchedule schedule(final LocalDate startDate, final LocalDate maturityDate) {
+        return PeriodicSchedule.builder()
+                .setEffectiveDate(startDate)
+                .setTerminationDate(maturityDate)
+                .setPeriod(period)
+                .setCalendar(Calendars.NONE)
+                .setDateAdjustment(DateAdjustments.NONE)
+                .setRollConvention(roll)
+                .setStubConvention(stub)
+                .setFirstRegularDate(firstRegularDate)
+                .setLastRegularDate(lastRegularDate)
+                .build();
     }
 
     /// Returns a builder that holds these settings, the redemption's adjustment among them.

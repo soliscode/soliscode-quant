@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.BondCalculations;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.FactorPath;
@@ -114,7 +114,7 @@ class PricingContextTest {
     @Test
     @DisplayName("the context's curve symbol and option convention reach analyze and prepare alike (R-07, R-09)")
     void curveAndConvention() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final LocalDate trade = LocalDate.of(2026, 1, 15);
         final Quote quote = Quote.ofPrice(103.0, trade, bond.getMarket());
         // The curve only under the context's symbol: the quote's market names another.
@@ -139,7 +139,7 @@ class PricingContextTest {
     @DisplayName("forInstrument takes the market convention's yield solver, or none, and every other default (22.1)")
     void forInstrument() {
         final Scenario scenario = Scenario.empty();
-        final FixedCouponBond treasury = AnalyzeAgainstBondTest.treasury();
+        final Bond treasury = AnalyzeAgainstBondTest.treasury();
         final PricingContext context = PricingContext.forInstrument(treasury, scenario);
         final var config = Markets.US_TREASURY_BOND_MARKET.getMarketConvention().getYieldSolverConfig();
         assertThat(config).isPresent();

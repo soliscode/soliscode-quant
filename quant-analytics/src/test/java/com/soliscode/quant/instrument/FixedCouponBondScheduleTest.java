@@ -17,6 +17,7 @@ import com.soliscode.quant.cashflows.InterestPayment;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.terms.BondParts;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /// The coupon dates of fixed-coupon bonds: the roll and business-day conventions applied to the dates, explicit
 /// regular dates, and the payment of coupons and principal on business days.
-@DisplayName("FixedCouponBond's schedule")
+@DisplayName("Bond's schedule")
 class FixedCouponBondScheduleTest {
 
     private static List<InterestPayment> coupons(final Bond bond) {
@@ -35,8 +36,8 @@ class FixedCouponBondScheduleTest {
     /// A bond on the terms of the 5-year Treasury note V-2030, CUSIP 91282CMQ1 (Treasury offering announcement,
     /// February 20, 2025): dated February 28, 2025, maturing February 28, 2030, "Interest Payment Dates: Last calendar
     /// day of August and February". The rate here is 4%.
-    private static FixedCouponBond v2030() {
-        return FixedCouponBond.builder()
+    private static Bond v2030() {
+        return Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(2025, 2, 28))
             .setMaturityDate(LocalDate.of(2030, 2, 28))
@@ -73,7 +74,7 @@ class FixedCouponBondScheduleTest {
     @Test
     @DisplayName("settling on the day a late coupon is paid, the coupon is not owed and the next one accrues")
     void testSettlingOnTheLatePaymentDate() {
-        FixedCouponBond bond = v2030();
+        Bond bond = v2030();
         LocalDate settle = LocalDate.of(2025, 9, 2);
 
         assertEquals(100.0 * 0.02 * 2 / 181, bond.accruedInterest(settle, Scenario.empty()), 1e-12);
@@ -88,7 +89,7 @@ class FixedCouponBondScheduleTest {
     @Test
     @DisplayName("a Treasury coupon due on Good Friday is paid that day, by the Federal Reserve's calendar")
     void testTreasuryGoodFriday() {
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(2021, 10, 15))
             .setMaturityDate(LocalDate.of(2023, 4, 15))
@@ -107,7 +108,7 @@ class FixedCouponBondScheduleTest {
     @Test
     @DisplayName("a Treasury coupon due on Good Friday is paid that day on a market made from the Treasury market")
     void testTreasuryGoodFridayOnACopiedMarket() {
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET.withCallNoticeDays(30))
             .setFirstSettleDate(LocalDate.of(2021, 10, 15))
             .setMaturityDate(LocalDate.of(2023, 4, 15))
@@ -122,7 +123,7 @@ class FixedCouponBondScheduleTest {
     @Test
     @DisplayName("a bond with its own calendar is paid on that calendar's business days")
     void testOwnCalendar() {
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setHolidayCalendar(Calendars.WEEKENDS_ONLY)
             .setFirstSettleDate(LocalDate.of(2025, 2, 28))
@@ -138,7 +139,7 @@ class FixedCouponBondScheduleTest {
     @Test
     @DisplayName("principal due on a non-business day is paid on the next business day")
     void testPrincipalOnBusinessDay() {
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(2026, 6, 1))
             .setMaturityDate(LocalDate.of(2031, 5, 31))
@@ -157,15 +158,15 @@ class FixedCouponBondScheduleTest {
     @Test
     @DisplayName("the builder's last regular date sets the last regular date")
     void testLastRegularDate() {
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
             .setFirstSettleDate(LocalDate.of(2025, 1, 15))
             .setMaturityDate(LocalDate.of(2027, 3, 15))
             .setLastRegularDate(LocalDate.of(2026, 7, 15))
             .setAnnualRate(0.05)
             .build();
 
-        assertEquals(Optional.of(LocalDate.of(2026, 7, 15)), bond.getLastRegularDate());
-        assertEquals(Optional.empty(), bond.getFirstRegularDate());
+        assertEquals(Optional.of(LocalDate.of(2026, 7, 15)), BondParts.schedule(bond).lastRegularDate());
+        assertEquals(Optional.empty(), BondParts.schedule(bond).firstRegularDate());
         assertThat(coupons(bond)).extracting(InterestPayment::getAccrualStartDate).containsExactly(
             LocalDate.of(2025, 1, 15), LocalDate.of(2025, 7, 15), LocalDate.of(2026, 1, 15), LocalDate.of(2026, 7, 15));
         assertEquals(LocalDate.of(2027, 3, 15), coupons(bond).getLast().getAccrualEndDate());
@@ -176,14 +177,14 @@ class FixedCouponBondScheduleTest {
     @Test
     @DisplayName("the builder's first regular date sets the first regular date")
     void testFirstRegularDate() {
-        FixedCouponBond bond = FixedCouponBond.builder()
+        Bond bond = Bond.builder()
             .setFirstSettleDate(LocalDate.of(2025, 3, 1))
             .setMaturityDate(LocalDate.of(2026, 11, 15))
             .setFirstRegularDate(LocalDate.of(2025, 5, 15))
             .setAnnualRate(0.05)
             .build();
 
-        assertEquals(Optional.of(LocalDate.of(2025, 5, 15)), bond.getFirstRegularDate());
+        assertEquals(Optional.of(LocalDate.of(2025, 5, 15)), BondParts.schedule(bond).firstRegularDate());
         assertThat(coupons(bond)).extracting(InterestPayment::getAccrualEndDate).containsExactly(
             LocalDate.of(2025, 5, 15), LocalDate.of(2025, 11, 15), LocalDate.of(2026, 5, 15),
             LocalDate.of(2026, 11, 15));

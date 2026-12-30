@@ -50,8 +50,8 @@ class OASLatticeBondTest {
     private static final LocalDate TRADE = LocalDate.of(2026, 3, 13);
     private static final LocalDate SETTLE = LocalDate.of(2026, 3, 16);
 
-    private static FixedCouponBond bond() {
-        return FixedCouponBond.builder()
+    private static Bond bond() {
+        return Bond.builder()
                 .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(BASIS))
                 .setBasis(BASIS)
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
@@ -65,7 +65,7 @@ class OASLatticeBondTest {
                 .addPoint(30.0, 0.06).build();
     }
 
-    private static Scenario scenario(final FixedCouponBond bond) {
+    private static Scenario scenario(final Bond bond) {
         return Scenario.empty()
                 .overrideFactor(bond.getMarket().getDiscountCurveSymbol(), flat(SETTLE))
                 .overrideFactor(bond.getMarket().getVolatilitySymbol(), new ConstantFactorPath<>(0.0));
@@ -74,7 +74,7 @@ class OASLatticeBondTest {
     @Test
     @DisplayName("settled after its first coupons, the bond's OAS present value is the buyer's cash flows'")
     void presentValueFromSettlement() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final OASQuote quote = Quote.ofOAS(0.0, TRADE, bond.getMarket());
         assertEquals(SETTLE, quote.getSettleDate());
         // The bond has no option, so it is valued on the lattice under Scope.ALL, as its OAS methods did until #74
@@ -86,7 +86,7 @@ class OASLatticeBondTest {
     @Test
     @DisplayName("a lattice held in the scenario that starts before the settlement date is refused")
     void scenarioLatticeRefused() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final RateLattice early = new RateLattice(bond.getCashflows().getCashflowDates(),
                 flat(LocalDate.of(2025, 7, 15)), new ConstantFactorPath<>(0.0));
         final Scenario scenario = scenario(bond).overrideFactor(bond.getMarket().getDiscountLatticeSymbol(), early);

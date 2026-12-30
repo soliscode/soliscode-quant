@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 ///
 /// @param side       whether the holder receives the payments or makes them.
 /// @param currency   the currency they are in.
-/// @param notional   the notional at the start.
+/// @param notional   the notional at the start; every amount has its sign.
 /// @param startDate  the date interest accrues from.
 /// @param maturity   when the leg ends.
 /// @param coupons    the coupons, in segments in order of date, the first from the start date. Each later one starts on
@@ -38,14 +38,14 @@ public record Leg(Side side, Currency currency, double notional, LocalDate start
     ///
     /// @param side       whether the holder receives the payments or makes them.
     /// @param currency   the currency they are in.
-    /// @param notional   the notional at the start.
+    /// @param notional   the notional at the start; every amount has its sign.
     /// @param startDate  the date interest accrues from.
     /// @param maturity   when the leg ends.
     /// @param coupons    the coupons, in segments in order of date.
     /// @param principal  how the notional is repaid.
     /// @param indexation how the payments follow an index, if they do.
     /// @throws NullPointerException if an argument is `null`.
-    /// @throws IllegalArgumentException naming the part that does not fit: a notional that is not positive and finite;
+    /// @throws IllegalArgumentException naming the part that does not fit: a notional that is 0 or not finite;
     ///         a maturity not after the start; no segment, or one that does not start where it must; and whatever the
     ///         coupons, the schedules and the principal refuse of the dates.
     /// @throws com.soliscode.quant.time.calendar.YearNotCoveredException if a payment date is in a year that the
@@ -58,8 +58,8 @@ public record Leg(Side side, Currency currency, double notional, LocalDate start
         coupons = List.copyOf(Objects.requireNonNull(coupons, "coupons"));
         Objects.requireNonNull(principal, "principal");
         Objects.requireNonNull(indexation, "indexation");
-        if (!(notional > 0.0) || Double.isInfinite(notional)) {
-            throw new IllegalArgumentException("notional must be positive and finite: " + notional);
+        if (notional == 0.0 || !Double.isFinite(notional)) {
+            throw new IllegalArgumentException("notional must be finite and not 0: " + notional);
         }
         checkSegments(startDate, coupons);
         if (maturity instanceof Maturity.Dated dated) {

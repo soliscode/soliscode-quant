@@ -70,19 +70,19 @@ or, from a method that checks its arguments by position:
 **Message**
 
 ```text
-Missing maturity date
+maturityDate is required
 ```
 
-or, from a bond built on a specification, such as `FixedCouponBond`:
+or, from a bond given a setting that does nothing without another:
 
 ```text
-Missing field MaturityDate
+couponRate is required: couponFrequency was set, and does nothing without it
 ```
 
 **Cause:** a builder was asked to build before a required setting was made. It is `com.soliscode.common.core.builder.IncompleteBuilderException`, from `common-core`. On `main`, a custom market's builder throws it without a currency: `currency is required: every market has a currency`.
 
 **Fix:**
-1. Set what the message names before `build()`. A `FixedCouponBond` needs its market, first settle date, maturity date and annual rate; a zero-coupon bond its first settle date, maturity date and offering yield.
+1. Set what the message names before `build()`. A bond needs its first settle date, its maturity date, and either its coupon rate or, for a bond with no coupon or with its interest at maturity, its offering yield.
 2. For a market, set its currency with `setCurrency`, or start the builder from a named market, whose currency it copies.
 
 **See also:** [Configuration](configuration.md#the-market)

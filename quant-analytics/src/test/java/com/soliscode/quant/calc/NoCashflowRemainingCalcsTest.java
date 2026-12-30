@@ -21,7 +21,7 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
@@ -82,7 +82,7 @@ class NoCashflowRemainingCalcsTest {
     private static final FixedRate COUPON = new FixedRate(0.05, BASIS.withCompounding(CompoundingMethod.SIMPLE));
 
     private static CashflowSchedule cashflows() {
-        return FixedCouponBond.builder()
+        return Bond.builder()
                 .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(BASIS))
                 .setBasis(BASIS)
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))

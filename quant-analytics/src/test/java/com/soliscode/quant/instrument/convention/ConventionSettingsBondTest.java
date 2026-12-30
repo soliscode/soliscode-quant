@@ -15,10 +15,6 @@ import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.InterestAtMaturityBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
-import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.CustomBondMarket;
 import com.soliscode.quant.market.MarketConvention;
@@ -43,6 +39,7 @@ import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.schedule.RollConventions;
+import com.soliscode.quant.terms.catalog.BondTypes;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
@@ -125,8 +122,8 @@ class ConventionSettingsBondTest {
 
     /// A 5% municipal bond, 1 June 2025 to 1 June 2035, callable in whole at 101 on 1 June 2030 and at 100 on 1 June
     /// 2031 (declining premium calls, G-15(c)(iv)(A)), with the market's 30 days' notice.
-    private static FixedCouponBond callableMunicipalBond() {
-        return MunicipalFixedCouponBondSpec.builder()
+    private static Bond callableMunicipalBond() {
+        return Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
             .setAnnualRate(0.05)
@@ -154,7 +151,7 @@ class ConventionSettingsBondTest {
         //   at 4%:   to 1 June 2030 at 101 (n = 6) 103.49656634792924; to 1 June 2031 at 100 (n = 8)
         //            103.47039375627501; to maturity (n = 16) 106.6237956380624;
         //   at 5.5%: 99.57855633833622, 98.30571938505532 and 96.861055850519.
-        final FixedCouponBond bond = callableMunicipalBond();
+        final Bond bond = callableMunicipalBond();
 
         // The municipal market's default, ONLY_OPTIMAL_CALLS: the least of the three (G-15(c)(i) and (iv)(A)).
         assertRedemption(priceAnalysis(bond, 0.04, SETTLE), 103.47039375627501, LocalDate.of(2031, 6, 1), 100.0);
@@ -189,7 +186,7 @@ class ConventionSettingsBondTest {
         // 2 * 97/184:
         //   at 3%: to the call (n = 6) 102.60466916055778, to maturity (n = 16) 106.85493689928234;
         //   at 5%: 97.46574418554575 and 93.64286445230536.
-        final FixedCouponBond note = FixedCouponBond.builder()
+        final Bond note = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2025, 5, 15))
             .setMaturityDate(LocalDate.of(2035, 5, 15))
@@ -230,19 +227,19 @@ class ConventionSettingsBondTest {
         // the market's and no bond's own (F-001 requirements R-07; another is set in the pricing context): ALL_NEVER
         // for the Treasury market (SEC Rule 10b-10(a)(5)(ii), yield to maturity) and ONLY_OPTIMAL_CALLS for the
         // municipal market (G-15(c)(i), the lower of call and maturity; requirements R-19).
-        final FixedCouponBond treasury = FixedCouponBond.builder()
+        final Bond treasury = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2025, 5, 15))
             .setMaturityDate(LocalDate.of(2035, 5, 15))
             .setAnnualRate(0.04)
             .build();
-        final FixedCouponBond municipal = FixedCouponBond.builder()
+        final Bond municipal = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
             .setAnnualRate(0.05)
             .build();
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2020, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
@@ -260,13 +257,13 @@ class ConventionSettingsBondTest {
         // The note of the callable Treasury test with the call priced to the lower, at 6%: to the call (n = 6) the
         // price would be 91.9, above the price to maturity, sum_{k=0..15} 2 v^(87/184 + k) + 100 v^(15 + 87/184) -
         // 2 * 97/184 = 87.75774933456599, which the bond without the call gives too.
-        final FixedCouponBond.Builder builder = FixedCouponBond.builder()
+        final Bond.Builder builder = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2025, 5, 15))
             .setMaturityDate(LocalDate.of(2035, 5, 15))
             .setAnnualRate(0.04);
-        final FixedCouponBond plain = builder.copy().build();
-        final FixedCouponBond callable = builder
+        final Bond plain = builder.copy().build();
+        final Bond callable = builder
             .addFullCallOption()
                 .setPrice(100.0)
                 .setEuropeanOptionStyle()
@@ -289,7 +286,7 @@ class ConventionSettingsBondTest {
         // (1 + i/2)) = 92.26500001103189; to the call (r = 182, not more than half a year, VI.D.1)
         // 94/(1 + 182 i/365) = 90.29139109128216, the lower.
         final LocalDate issue = LocalDate.of(1990, 6, 7);
-        final ZeroCouponBond bill = ZeroCouponBond.newBuilder()
+        final Bond bill = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(issue)
             .setMaturityDate(LocalDate.of(1991, 6, 6))
@@ -317,7 +314,7 @@ class ConventionSettingsBondTest {
         // 103.27327624919347 (design section 2: a partial redemption is a stream of its own for the portion).
         // A custom convention exercises the partial call when optimal, redeeming its portion
         // (ExerciseStrategy.OPTIMAL_PROPORTIONAL; plain OPTIMAL redeems no portion of a partial call).
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(CORPORATE)
             .setFirstSettleDate(LocalDate.of(2025, 3, 15))
             .setMaturityDate(LocalDate.of(2030, 3, 15))
@@ -352,7 +349,7 @@ class ConventionSettingsBondTest {
         // the call is on 19 September 2027, in the settlement's period, so by simple interest (R-14(1)): it pays 100
         // and 5 * 108/360 accrued (30/360 from 1 June), so P = (100 + 1.5)/(1 + (29/180)(0.02)) - 5 * 79/360 =
         // 100.0767726830829 at 4%, far below the 106.62 to maturity.
-        final FixedCouponBond bond = MunicipalFixedCouponBondSpec.builder()
+        final Bond bond = Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
             .setAnnualRate(0.05)
@@ -375,7 +372,7 @@ class ConventionSettingsBondTest {
         // days' notice. Copied and moved to the corporate market, which has no days of notice after trade, the call is
         // on 18 September 2027, the trade date plus the 30 days alone; the caller gave the option no days of notice
         // after trade of its own.
-        final FixedCouponBond bond = MunicipalFixedCouponBondSpec.builder()
+        final Bond bond = Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
             .setAnnualRate(0.05)
@@ -388,12 +385,12 @@ class ConventionSettingsBondTest {
                 .done()
             .build();
         assertEquals(LocalDate.of(2027, 9, 19), priceAnalysis(bond, 0.04, SETTLE).get(Measures.REDEMPTION_DATE));
-        final FixedCouponBond moved = FixedCouponBond.builder(bond).setMarket(CORPORATE).build();
+        final Bond moved = bond.toBuilder().setMarket(CORPORATE).build();
         assertEquals(0, moved.getOptions().getFirst().getExerciseStyle().getNoticeAfterTradeDays());
         assertEquals(LocalDate.of(2027, 9, 18), priceAnalysis(moved, 0.04, SETTLE).get(Measures.REDEMPTION_DATE));
 
         // A municipal zero's option, copied the same way, loses the municipal day of notice after trade too.
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2020, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
@@ -406,7 +403,7 @@ class ConventionSettingsBondTest {
                 .done()
             .build();
         assertEquals(1, zero.getOptions().getFirst().getExerciseStyle().getNoticeAfterTradeDays());
-        final ZeroCouponBond movedZero = new ZeroCouponBond.BuilderBase(zero).setMarket(CORPORATE).build();
+        final Bond movedZero = zero.toBuilder().setMarket(CORPORATE).build();
         assertEquals(0, movedZero.getOptions().getFirst().getExerciseStyle().getNoticeAfterTradeDays());
     }
 
@@ -417,7 +414,7 @@ class ConventionSettingsBondTest {
         // pre-refunding has not defeased (requirements D-5). Settled 20 August 2027, as the callable municipal:
         //   at 4%: to the call (n = 6) 103.49656634792924, to the pre-refunding (n = 10) 104.30617799319453;
         //   at 6%: 98.31298866096511 and 95.88773907700731; the maturity (93.85 at 6%) is not a redemption left.
-        final FixedCouponBond bond = MunicipalFixedCouponBondSpec.builder()
+        final Bond bond = Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
             .setAnnualRate(0.05)
@@ -443,7 +440,7 @@ class ConventionSettingsBondTest {
         // lieu of nominal maturity date and maturity value." Tendered at 100 on 1 December 2029, settled 20 August
         // 2027: n = 5, so P = sum_{k=0..4} 2.5 v^(101/180 + k) + 100 v^(4 + 101/180) - 5 * 79/360 = 102.1529825803113
         // at 4%.
-        final FixedCouponBond bond = MunicipalFixedCouponBondSpec.builder()
+        final Bond bond = Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
             .setAnnualRate(0.05)
@@ -472,7 +469,7 @@ class ConventionSettingsBondTest {
         // accrued is 6 x 98/365 = 1.6109589041... The discount time is unchanged: at 5.5%, v = 1/1.0275,
         // P = sum_{k=0..5} c_k v^(86/184 + k) + 100 v^(5 + 86/184) - 6 x 98/365 = 101.2475431764741175 (Python
         // decimal, 40 digits).
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(CORPORATE)
             .setFirstSettleDate(LocalDate.of(2025, 3, 15))
             .setMaturityDate(LocalDate.of(2030, 3, 15))
@@ -496,13 +493,13 @@ class ConventionSettingsBondTest {
         // 31 October and 30 April; with no roll they fall on the 30th, 30 October. Settled 20 August 2027, A = 112:
         // with no roll E = 183 (30 April to 30 October 2027), P = sum_{k=0..5} 2 v^(71/183 + k) + 100 v^(5 +
         // 71/183) - 2 * 112/183 = 99.36492799983152 at 4.25%; with the roll E = 184 and P = 99.36454532891314.
-        final FixedCouponBond.Builder builder = FixedCouponBond.builder()
+        final Bond.Builder builder = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2025, 4, 30))
             .setMaturityDate(LocalDate.of(2030, 4, 30))
             .setAnnualRate(0.04);
-        final FixedCouponBond endOfMonth = builder.copy().build();
-        final FixedCouponBond noRoll = builder.setRollConvention(RollConventions.NONE).build();
+        final Bond endOfMonth = builder.copy().build();
+        final Bond noRoll = builder.setRollConvention(RollConventions.NONE).build();
         assertEquals(LocalDate.of(2025, 10, 31), endOfMonth.getCashflows().getFirst().getScheduledDate());
         assertEquals(LocalDate.of(2025, 10, 30), noRoll.getCashflows().getFirst().getScheduledDate());
         assertEquals(99.36454532891314, endOfMonth.priceFromQuote(yieldQuote(0.0425, SETTLE, TREASURY),
@@ -517,13 +514,13 @@ class ConventionSettingsBondTest {
         // A 4% Treasury note, 15 May 2025 to 15 November 2027: its coupons due Sunday 15 November 2026 and Saturday
         // 15 May 2027 are paid on the Mondays after on the market's calendar, and on their days on a calendar with no
         // holidays the caller gives.
-        final FixedCouponBond.Builder builder = FixedCouponBond.builder()
+        final Bond.Builder builder = Bond.builder()
             .setMarket(TREASURY)
             .setFirstSettleDate(LocalDate.of(2025, 5, 15))
             .setMaturityDate(LocalDate.of(2027, 11, 15))
             .setAnnualRate(0.04);
-        final FixedCouponBond onMarket = builder.copy().build();
-        final FixedCouponBond onNone = builder.copy().setHolidayCalendar(Calendars.NONE).build();
+        final Bond onMarket = builder.copy().build();
+        final Bond onNone = builder.copy().setHolidayCalendar(Calendars.NONE).build();
         assertEquals(List.of(LocalDate.of(2026, 11, 16), LocalDate.of(2027, 5, 17)),
             paymentDates(onMarket, LocalDate.of(2026, 11, 1), LocalDate.of(2027, 6, 1)));
         assertEquals(List.of(LocalDate.of(2026, 11, 15), LocalDate.of(2027, 5, 15)),
@@ -546,12 +543,12 @@ class ConventionSettingsBondTest {
                 .setDiscountTo(MarketConvention.DiscountTo.PAYMENT_DATE)
                 .build())
             .build();
-        final FixedCouponBond onPaymentDates = builder.copy().setMarket(paymentDated).build();
+        final Bond onPaymentDates = builder.copy().setMarket(paymentDated).build();
         assertEquals(99.69603571437245, onPaymentDates.priceFromQuote(yieldQuote(0.0425, settle, paymentDated),
             Scenario.empty()), PRICE_TOLERANCE);
     }
 
-    private static List<LocalDate> paymentDates(final FixedCouponBond bond, final LocalDate from,
+    private static List<LocalDate> paymentDates(final Bond bond, final LocalDate from,
             final LocalDate to) {
         return bond.getCashflows().stream()
             .map(Cashflow::getDate)
@@ -565,7 +562,7 @@ class ConventionSettingsBondTest {
     void dirtyPriceConvention() {
         // The 6% corporate bond of 15 March 2025 to 15 March 2030 settled 21 June 2027 at 5.5%: the clean price of
         // R-01, 101.24287353149026, plus the accrued 3 * 96/180 = 1.6, is 102.84287353149026.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(CORPORATE)
             .setFirstSettleDate(LocalDate.of(2025, 3, 15))
             .setMaturityDate(LocalDate.of(2030, 3, 15))
@@ -589,7 +586,7 @@ class ConventionSettingsBondTest {
         // and the price is the R-18 figure, but the yield is solved.
         final SolverConfig narrow = new SolverConfig(1e-12, 200, 0.0, 0.01);
         final SolverConfig wide = new SolverConfig(1e-12, 200, -0.5, 1.0);
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2020, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
@@ -609,11 +606,11 @@ class ConventionSettingsBondTest {
         assertEquals(0.04, TestEngines.value(TestEngines.withYieldSolver(zero, Scenario.empty(), wide), zero, zeroPrice,
             Measures.YIELD), YIELD_TOLERANCE);
 
-        final InterestAtMaturityBond note = InterestAtMaturityBond.newBuilder()
+        final Bond note = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2026, 1, 15))
             .setMaturityDate(LocalDate.of(2027, 1, 15))
-            .setAnnualRate(0.04)
+            .setInterestAtMaturity(0.04)
             .setOfferingYield(0.04)
             .build();
         final PriceQuote notePrice = priceQuote(99.5, LocalDate.of(2026, 3, 20), MUNICIPAL);
@@ -655,7 +652,7 @@ class ConventionSettingsBondTest {
                 .setYieldSolverConfig(new SolverConfig(1e-12, 200, -0.5, 1.0))
                 .build())
             .build();
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(market)
             .setFirstSettleDate(LocalDate.of(2025, 3, 15))
             .setMaturityDate(LocalDate.of(2030, 3, 15))
@@ -700,7 +697,7 @@ class ConventionSettingsBondTest {
                 .setYieldSolverConfig(new SolverConfig(1e-12, 200, -0.5, 1.0))
                 .build())
             .build();
-        final ZeroCouponBond bill = ZeroCouponBond.newBuilder()
+        final Bond bill = Bond.builder()
             .setMarket(market)
             .setFirstSettleDate(LocalDate.of(2026, 2, 1))
             .setMaturityDate(LocalDate.of(2026, 11, 1))
@@ -712,7 +709,7 @@ class ConventionSettingsBondTest {
         assertEquals(0.030403998334027522, bill.yieldFromQuote(priceQuote(98.0, billSettle, market),
             Scenario.empty()), YIELD_TOLERANCE);
 
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(market)
             .setFirstSettleDate(LocalDate.of(2025, 3, 15))
             .setMaturityDate(LocalDate.of(2030, 3, 15))
@@ -727,12 +724,12 @@ class ConventionSettingsBondTest {
     void interestAtMaturityCompounding() {
         // A 5% note on 30/360 compounded annually, 15 January 2026 to 15 January 2029: it pays 100(1.05^3 - 1) =
         // 15.7625 at maturity, and has accrued 100(1.05^1.5 - 1) = 7.592983042575783 on 15 July 2027.
-        final InterestAtMaturityBond compounded = InterestAtMaturityBond.newBuilder()
+        final Bond compounded = Bond.builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(2026, 1, 15))
             .setMaturityDate(LocalDate.of(2029, 1, 15))
-            .setAnnualRate(0.05)
-            .setAccrualRateBasis(new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC,
+            .setInterestAtMaturity(0.05)
+            .setMaturityInterestBasis(new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC,
                 Frequency.ANNUAL))
             .setOfferingYield(0.05)
             .build();
@@ -743,11 +740,11 @@ class ConventionSettingsBondTest {
 
         // A municipal note, whose accrual the municipal convention makes simple (G-33(b)(i)(A)'s (DIR/B) R 100):
         // 4% for a year of 30/360 pays 4, and has accrued 4 * 65/360 = 0.7222222222222222 on 20 March 2026.
-        final InterestAtMaturityBond simple = InterestAtMaturityBond.newBuilder()
+        final Bond simple = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2026, 1, 15))
             .setMaturityDate(LocalDate.of(2027, 1, 15))
-            .setAnnualRate(0.04)
+            .setInterestAtMaturity(0.04)
             .setOfferingYield(0.04)
             .build();
         assertEquals(4.0, simple.getCashflows().getFirst().getCashAmount(Scenario.empty(), 100.0), PRICE_TOLERANCE);

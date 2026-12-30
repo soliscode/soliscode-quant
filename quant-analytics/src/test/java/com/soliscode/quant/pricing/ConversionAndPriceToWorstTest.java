@@ -15,9 +15,7 @@ import org.junit.jupiter.api.Test;
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowYieldToWorstCalculations;
 import com.soliscode.quant.cashflows.PrincipalPayment;
-import com.soliscode.quant.instrument.AbstractBond;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.Quote;
@@ -54,7 +52,7 @@ class ConversionAndPriceToWorstTest {
 
     /// A caller's instrument: the Treasury's terms, but an accrued interest that needs a factor no cash flow reads.
     private static Priceable accruesOnAMissingFactor() {
-        final FixedCouponBond treasury = AnalyzeAgainstBondTest.treasury();
+        final Bond treasury = AnalyzeAgainstBondTest.treasury();
         final PricingTerms terms = treasury.getPricingTerms();
         final PricingTerms own = PricingTerms.builder(terms.getCashflows(), terms.getMarketConvention(),
                 terms.getPriceConvention())
@@ -124,18 +122,18 @@ class ConversionAndPriceToWorstTest {
     }
 
     /// `calc`'s price from a yield to worst on a basis, as the bond's removed `priceFromYieldToWorst` gave it.
-    private static double calcPriceToWorst(final AbstractBond bond, final double yield, final InterestRateBasis basis,
+    private static double calcPriceToWorst(final Bond bond, final double yield, final InterestRateBasis basis,
             final LocalDate settle, final Scenario scenario) {
         return calcPriceToWorst(bond, yield, basis, settle, scenario, TRADE);
     }
 
-    private static double calcPriceToWorst(final AbstractBond bond, final double yield, final InterestRateBasis basis,
+    private static double calcPriceToWorst(final Bond bond, final double yield, final InterestRateBasis basis,
             final LocalDate settle, final Scenario scenario, final LocalDate trade) {
         final var discountTo = bond.getPricingTerms().getDiscountTo();
-        if (bond instanceof ZeroCouponBond zero) {
+        if (AnalyzeAgainstBondTest.isZero(bond)) {
             return CashflowYieldToWorstCalculations.priceFromYieldToWorst(
-                    (PrincipalPayment) zero.getCashflows().get(0), discountTo, zero.getOriginalNotional(), yield,
-                    basis, trade, settle, zero.getPeriodDates(), zero.getOptions());
+                    (PrincipalPayment) bond.getCashflows().get(0), discountTo, bond.getOriginalNotional(), yield,
+                    basis, trade, settle, bond.getPeriodDates(), bond.getOptions());
         }
         return CashflowYieldToWorstCalculations.priceFromYieldToWorst(bond.getCashflows(), yield, basis, trade,
                 settle, bond.getPriceConvention(), bond.getOptions(), scenario, discountTo);
@@ -145,14 +143,14 @@ class ConversionAndPriceToWorstTest {
     @DisplayName("PRICE_TO_WORST from a yield quote is calc's price from a yield to worst, and inverts the yield to "
             + "worst on the quote's basis")
     void priceToWorstIsCalcs() {
-        final FixedCouponBond premium = FixedCouponBond.builder()
+        final Bond premium = Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2035, 3, 1))
                 .setAnnualRate(0.08)
                 .addOption(new EmbeddedFullCallOption(102.0, new AmericanOptionStyle(LocalDate.of(2028, 3, 1),
                         LocalDate.of(2035, 3, 1), 30), false))
                 .build();
-        for (final AbstractBond bond : List.of(AnalyzeAgainstBondTest.callable(), premium,
+        for (final Bond bond : List.of(AnalyzeAgainstBondTest.callable(), premium,
                 AnalyzeAgainstBondTest.zero(), AnalyzeAgainstBondTest.treasury())) {
             final Market market = bond.getMarket();
             final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04);
@@ -192,7 +190,7 @@ class ConversionAndPriceToWorstTest {
     @DisplayName("a call whose own rule declines it: PRICE_TO_WORST still forces it, as calc's price to worst does, "
             + "where PRICE under ONLY_OPTIMAL_CALLS prices to maturity")
     void priceToWorstForcesADecliningCall() {
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2035, 3, 1))
                 .setAnnualRate(0.08)
@@ -233,7 +231,7 @@ class ConversionAndPriceToWorstTest {
     @DisplayName("PRICE_TO_WORST from a yield prices the forced redemptions alone: a call whose exercise test needs a "
             + "missing factor fails PRICE, not PRICE_TO_WORST")
     void priceToWorstReadsNoConversion() {
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2035, 3, 1))
                 .setAnnualRate(0.08)
@@ -259,7 +257,7 @@ class ConversionAndPriceToWorstTest {
     @DisplayName("settled at maturity, PRICE_TO_WORST is calc's 0, not a refusal; a spread over a benchmark that is "
             + "not finite is INVALID_INPUT")
     void priceToWorstAtMaturityAndAnInfiniteBenchmark() {
-        for (final AbstractBond bond : List.of(AnalyzeAgainstBondTest.zero(), AnalyzeAgainstBondTest.callable())) {
+        for (final Bond bond : List.of(AnalyzeAgainstBondTest.zero(), AnalyzeAgainstBondTest.callable())) {
             final Market market = bond.getMarket();
             final LocalDate trade = bond.getMaturityDate();
             final YieldQuote quote = Quote.ofYield(0.05, trade, market);
@@ -270,7 +268,7 @@ class ConversionAndPriceToWorstTest {
             assertEquals(expected, TestEngines.value(PricingContext.forInstrument(bond, scenario), bond, quote,
                     Measures.PRICE_TO_WORST), bond.toString());
         }
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         // A benchmark whose rate is +infinity at every date, which a ConstantRatePath refuses to hold: a proxy.
         final RatePath infiniteRate = (RatePath) Proxy.newProxyInstance(RatePath.class.getClassLoader(),
@@ -295,7 +293,7 @@ class ConversionAndPriceToWorstTest {
     void factoryAndAPriceQuote() {
         assertSame(Measures.PRICE, Measures.price(YieldKind.CONVENTION));
         assertSame(Measures.PRICE_TO_WORST, Measures.price(YieldKind.TO_WORST));
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04);
         assertEquals(103.25, TestEngines.value(PricingContext.forInstrument(bond, scenario), bond,

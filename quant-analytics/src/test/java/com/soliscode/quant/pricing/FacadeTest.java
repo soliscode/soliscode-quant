@@ -33,15 +33,7 @@ import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
 import com.soliscode.quant.cashflows.PrincipalPayment;
-import com.soliscode.quant.instrument.AbstractBond;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.FixedRateBond;
-import com.soliscode.quant.instrument.FloatingRateBond;
-import com.soliscode.quant.instrument.InterestAtMaturityBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
-import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
-import com.soliscode.quant.instrument.us.municipal.MunicipalNote;
-import com.soliscode.quant.instrument.us.municipal.MunicipalZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.PriceConvention;
@@ -76,6 +68,7 @@ import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.catalog.BondTypes;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -92,7 +85,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// each kind of bond the tests build, the facade against `calc`'s methods that return a `double`, which F-006's and
 /// F-007's tests check against published figures, and against `analyze` under an explicit context. A quote of the
 /// variable asked for gives its own value; D-8's OAS; a quote of another market (R-09); the facade's exceptions; the
-/// conveniences of `FixedRateBond` and `FloatingRateBond` (D-10); the option convention, the market's (R-07); and a
+/// conveniences of `Bond` (D-10); the option convention, the market's (R-07); and a
 /// raw amortizing schedule through `CashflowInstrument` (R-04).
 ///
 /// Tolerances (section 17): 1e-12 relative for a value computed the same way, and the solver's accuracy for a solved
@@ -106,28 +99,8 @@ class FacadeTest {
     private static final double SPREAD = BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG.getAccuracy();
     private static final double OAS = BondCalculations.DEFAULT_OAS_SOLVER_CONFIG.getAccuracy();
 
-    /// A bond with a floating last coupon on [AnalyzeAgainstBondTest#INDEX], as a [FloatingRateBond]: the library
-    /// has no class of one yet (design section 22.2).
-    static final class FloatingLastCoupon extends AnalyzeAgainstBondTest.FloatingLastCouponBond
-            implements FloatingRateBond {
-
-        FloatingLastCoupon(final FixedCouponBond bond) {
-            super(bond);
-        }
-
-        @Override
-        public Symbol<RatePath> getIndexRateSymbol() {
-            return AnalyzeAgainstBondTest.INDEX;
-        }
-    }
-
-    private static FixedCouponBond.Builder fixed(final LocalDate issue, final LocalDate maturity, final double rate) {
-        return FixedCouponBond.builder().setFirstSettleDate(issue).setMaturityDate(maturity).setAnnualRate(rate);
-    }
-
-    static FloatingLastCoupon floating() {
-        return new FloatingLastCoupon(FixedCouponBond.builder().setFirstSettleDate(LocalDate.of(2025, 7, 15))
-                .setMaturityDate(LocalDate.of(2030, 7, 15)).setAnnualRate(0.05).build());
+    private static Bond.Builder fixed(final LocalDate issue, final LocalDate maturity, final double rate) {
+        return Bond.builder().setFirstSettleDate(issue).setMaturityDate(maturity).setAnnualRate(rate);
     }
 
     /// A fixture of each kind of bond the tests of `instrument` and `calc` build (design section 22.5).
@@ -158,36 +131,38 @@ class FacadeTest {
                 .addOption(new EmbeddedPartialCallOption(100.0, 50.0, new EuropeanOptionStyle(
                         LocalDate.of(2028, 3, 1), 0), false))
                 .build()));
-        bonds.add(Arguments.of("municipal, callable", MunicipalFixedCouponBondSpec.builder()
+        bonds.add(Arguments.of("municipal, callable", Bond.builder(BondTypes.US_MUNICIPAL)
                 .setFirstSettleDate(LocalDate.of(2020, 11, 15)).setMaturityDate(LocalDate.of(2040, 11, 15))
                 .setAnnualRate(0.05)
                 .addOption(new EmbeddedFullCallOption(100.0, new AmericanOptionStyle(LocalDate.of(2030, 11, 15),
                         LocalDate.of(2040, 11, 15), 30), false))
                 .build()));
-        bonds.add(Arguments.of("municipal, one payment left", MunicipalFixedCouponBondSpec.builder()
+        bonds.add(Arguments.of("municipal, one payment left", Bond.builder(BondTypes.US_MUNICIPAL)
                 .setFirstSettleDate(LocalDate.of(2020, 11, 15)).setMaturityDate(LocalDate.of(2026, 5, 15))
                 .setAnnualRate(0.05).build()));
-        bonds.add(Arguments.of("zero, option-free", new ZeroCouponBond.BuilderBase()
+        bonds.add(Arguments.of("zero, option-free", Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15)).setMaturityDate(LocalDate.of(2032, 1, 15))
                 .setOfferingYield(0.04).build()));
         bonds.add(Arguments.of("zero, callable", AnalyzeAgainstBondTest.zero()));
-        bonds.add(Arguments.of("US Treasury bill", ZeroCouponBond.newBuilder()
+        bonds.add(Arguments.of("US Treasury bill", Bond.builder()
                 .setMarket(Markets.US_TREASURY_BOND_MARKET).setFirstSettleDate(LocalDate.of(2026, 1, 8))
                 .setMaturityDate(LocalDate.of(2026, 7, 9)).setOfferingYield(0.04).build()));
-        bonds.add(Arguments.of("municipal zero, callable", MunicipalZeroCouponBond.builder()
+        bonds.add(Arguments.of("municipal zero, callable", Bond.builder(BondTypes.US_MUNICIPAL_ZERO)
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15)).setMaturityDate(LocalDate.of(2035, 1, 15))
                 .setOfferingYield(0.035)
                 .addOption(new EmbeddedFullCallOption(100.0, new BermudanOptionStyle(List.of(
                         LocalDate.of(2030, 1, 15)), 0), false))
                 .build()));
-        bonds.add(Arguments.of("municipal note", MunicipalNote.builder().setFirstSettleDate(LocalDate.of(2025, 7, 15))
-                .setMaturityDate(LocalDate.of(2026, 7, 15)).setAnnualRate(0.03).build()));
-        bonds.add(Arguments.of("interest at maturity, one payment, default market", InterestAtMaturityBond.newBuilder()
+        bonds.add(Arguments.of("municipal note", Bond.builder(BondTypes.US_MUNICIPAL_NOTE)
+                .setFirstSettleDate(LocalDate.of(2025, 7, 15)).setMaturityDate(LocalDate.of(2026, 7, 15))
+               .setInterestAtMaturity(0.03).build()));
+        bonds.add(Arguments.of("interest at maturity, one payment, default market", Bond.builder()
                 .setMarket(Markets.DEFAULT_BOND_MARKET).setFirstSettleDate(LocalDate.of(2025, 7, 15))
-                .setMaturityDate(LocalDate.of(2026, 7, 15)).setAnnualRate(0.04).setOfferingYield(0.04).build()));
+                .setMaturityDate(LocalDate.of(2026, 7, 15)).setInterestAtMaturity(0.04)
+                .setOfferingYield(0.04).build()));
         bonds.add(Arguments.of("pre-refunded", fixed(issue, maturity, 0.05)
                 .addOption(new EmbeddedPrerefunding(LocalDate.of(2029, 3, 1), 101.0)).build()));
-        bonds.add(Arguments.of("floating last coupon", floating()));
+        bonds.add(Arguments.of("floating last coupon", AnalyzeAgainstBondTest.floating()));
         return bonds.stream();
     }
 
@@ -199,9 +174,9 @@ class FacadeTest {
 
     /// `calc`'s price↔yield for a bond, as its terms measure its times: a discount bond's for a zero (its
     /// redemption, notional and period dates), the coupon walk's for any other, with the terms' discount-to dates.
-    private record Calc(AbstractBond bond, Scenario scenario, @Nullable SolverConfig config) {
+    private record Calc(Bond bond, Scenario scenario, @Nullable SolverConfig config) {
 
-        static Calc of(final AbstractBond bond, final Scenario scenario) {
+        static Calc of(final Bond bond, final Scenario scenario) {
             return new Calc(bond, scenario, bond.getMarket().getMarketConvention().getYieldSolverConfig()
                     .orElse(null));
         }
@@ -216,10 +191,10 @@ class FacadeTest {
         }
 
         double priceFromYield(final double yield, final InterestRateBasis basis, final LocalDate settle) {
-            if (bond instanceof ZeroCouponBond zero) {
-                return DiscountBondYieldCalculations.priceFromYield(principal(zero), discountTo(),
-                        zero.getOriginalNotional(), yield, basis, TRADE, settle, zero.getPeriodDates(),
-                        zero.getOptions(), zero.getOptionConvention());
+            if (AnalyzeAgainstBondTest.isZero(bond)) {
+                return DiscountBondYieldCalculations.priceFromYield(principal(bond), discountTo(),
+                        bond.getOriginalNotional(), yield, basis, TRADE, settle, bond.getPeriodDates(),
+                        bond.getOptions(), bond.getOptionConvention());
             }
             return CashflowYieldCalculations.priceFromYield(bond.getCashflows(), TRADE, settle, yield, basis,
                     bond.getOptions(), bond.getOptionConvention(), bond.getPriceConvention(), scenario, discountTo());
@@ -227,14 +202,14 @@ class FacadeTest {
 
         double yieldFromPrice(final double price, final LocalDate settle) {
             final SolverConfig given = config;
-            if (bond instanceof ZeroCouponBond zero) {
+            if (AnalyzeAgainstBondTest.isZero(bond)) {
                 return given == null
-                        ? DiscountBondYieldCalculations.yieldFromPrice(principal(zero), discountTo(),
-                                zero.getOriginalNotional(), price, zero.getYieldBasis(), TRADE, settle,
-                                zero.getPeriodDates(), zero.getOptions(), zero.getOptionConvention())
-                        : DiscountBondYieldCalculations.yieldFromPrice(principal(zero), discountTo(),
-                                zero.getOriginalNotional(), price, zero.getYieldBasis(), TRADE, settle,
-                                zero.getPeriodDates(), zero.getOptions(), zero.getOptionConvention(), given);
+                        ? DiscountBondYieldCalculations.yieldFromPrice(principal(bond), discountTo(),
+                                bond.getOriginalNotional(), price, bond.getYieldBasis(), TRADE, settle,
+                                bond.getPeriodDates(), bond.getOptions(), bond.getOptionConvention())
+                        : DiscountBondYieldCalculations.yieldFromPrice(principal(bond), discountTo(),
+                                bond.getOriginalNotional(), price, bond.getYieldBasis(), TRADE, settle,
+                                bond.getPeriodDates(), bond.getOptions(), bond.getOptionConvention(), given);
             }
             return given == null
                     ? CashflowYieldCalculations.yieldFromPrice(bond.getCashflows(), TRADE, settle, price,
@@ -247,14 +222,14 @@ class FacadeTest {
 
         double yieldToWorstFromPrice(final double price, final InterestRateBasis basis, final LocalDate settle) {
             final SolverConfig given = config;
-            if (bond instanceof ZeroCouponBond zero) {
+            if (AnalyzeAgainstBondTest.isZero(bond)) {
                 return given == null
-                        ? CashflowYieldToWorstCalculations.yieldToWorstFromPrice(principal(zero), discountTo(),
-                                zero.getOriginalNotional(), price, basis, TRADE, settle, zero.getPeriodDates(),
-                                zero.getOptions())
-                        : CashflowYieldToWorstCalculations.yieldToWorstFromPrice(principal(zero), discountTo(),
-                                zero.getOriginalNotional(), price, basis, TRADE, settle, zero.getPeriodDates(),
-                                zero.getOptions(), given);
+                        ? CashflowYieldToWorstCalculations.yieldToWorstFromPrice(principal(bond), discountTo(),
+                                bond.getOriginalNotional(), price, basis, TRADE, settle, bond.getPeriodDates(),
+                                bond.getOptions())
+                        : CashflowYieldToWorstCalculations.yieldToWorstFromPrice(principal(bond), discountTo(),
+                                bond.getOriginalNotional(), price, basis, TRADE, settle, bond.getPeriodDates(),
+                                bond.getOptions(), given);
             }
             return given == null
                     ? CashflowYieldToWorstCalculations.yieldToWorstFromPrice(bond.getCashflows(), price, basis,
@@ -264,8 +239,8 @@ class FacadeTest {
                             discountTo());
         }
 
-        private static PrincipalPayment principal(final ZeroCouponBond zero) {
-            return (PrincipalPayment) zero.getCashflows().get(0);
+        private static PrincipalPayment principal(final Bond bond) {
+            return (PrincipalPayment) bond.getCashflows().get(0);
         }
     }
 
@@ -326,7 +301,7 @@ class FacadeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bonds")
     @DisplayName("each facade method is calc's, for each kind of bond and quote")
-    void againstCalc(final String name, final AbstractBond bond) {
+    void againstCalc(final String name, final Bond bond) {
         final Report report = new Report(name);
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market);
@@ -436,8 +411,8 @@ class FacadeTest {
     @Test
     @DisplayName("a quote of the variable asked for gives its own value, with no scenario, for any bond (22.2)")
     void quoteOfTheVariable() {
-        for (final AbstractBond bond : List.of(AnalyzeAgainstBondTest.treasury(), AnalyzeAgainstBondTest.callable(),
-                floating())) {
+        for (final Bond bond : List.of(AnalyzeAgainstBondTest.treasury(), AnalyzeAgainstBondTest.callable(),
+                AnalyzeAgainstBondTest.floating())) {
             final Market market = bond.getMarket();
             final Scenario empty = Scenario.empty();
             final LocalDate settle = Quote.ofPrice(100.0, TRADE, market).getSettleDate();
@@ -458,7 +433,7 @@ class FacadeTest {
                 assertEquals(0.0123, bond.oasFromQuote(zSpread, empty), name);
             }
             assertThatNullPointerException().isThrownBy(() -> bond.priceFromQuote(Quote.ofPrice(101.25, TRADE,
-                    market), null)).withMessage("scenario");
+                    market), (Scenario) null)).withMessage("scenario");
             // A benchmark spread quote's yield is the benchmark's rate plus the spread: the scenario needs only the
             // benchmark, whatever the bond's cash flows need (the floating bond's index is not in it).
             final Scenario benchmark = Scenario.empty().overrideFactor(BENCHMARK,
@@ -471,7 +446,7 @@ class FacadeTest {
     @Test
     @DisplayName("yieldToWorstFromQuote of a yield quote on a basis of its own is on that basis")
     void yieldToWorstOnTheQuotesBasis() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market);
         final InterestRateBasis annual = InterestRateBases.DEFAULT;
@@ -488,7 +463,7 @@ class FacadeTest {
     @Test
     @DisplayName("a quote of another market, with only that market's curve, gives calc's z-spread on it (R-09)")
     void quoteOfAnotherMarket() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final BondMarket other = Markets.US_CORPORATE_BOND_MARKET;
         assertNotEquals(bond.getMarket().getDiscountCurveSymbol(), other.getDiscountCurveSymbol());
         final PriceQuote quote = Quote.ofPrice(97.0, TRADE, other);
@@ -502,7 +477,7 @@ class FacadeTest {
     @Test
     @DisplayName("a scalar method's failure is MeasureException, with the original exception as its cause")
     void failures() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Market market = bond.getMarket();
         final MeasureException missing = assertThrows(MeasureException.class,
                 () -> bond.zSpreadFromQuote(Quote.ofPrice(97.0, TRADE, market), Scenario.empty()));
@@ -517,9 +492,9 @@ class FacadeTest {
     }
 
     @Test
-    @DisplayName("FixedRateBond's conveniences are the facade's with the scenario they build (D-10)")
+    @DisplayName("Bond's conveniences are the facade's with the scenario they build (D-10)")
     void fixedRateConveniences() {
-        for (final FixedRateBond bond : List.<FixedRateBond>of(AnalyzeAgainstBondTest.treasury(),
+        for (final Bond bond : List.<Bond>of(AnalyzeAgainstBondTest.treasury(),
                 AnalyzeAgainstBondTest.zero())) {
             final Market market = bond.getMarket();
             final Scenario empty = Scenario.empty();
@@ -556,9 +531,9 @@ class FacadeTest {
     }
 
     @Test
-    @DisplayName("FloatingRateBond's conveniences are the facade's with the index, and the curve, in the scenario")
+    @DisplayName("Bond's conveniences are the facade's with the index, and the curve, in the scenario")
     void floatingRateConveniences() {
-        final FloatingLastCoupon bond = floating();
+        final Bond bond = AnalyzeAgainstBondTest.floating();
         final Market market = bond.getMarket();
         final RatePath path = AnalyzeAgainstBondTest.withIndex(Scenario.empty(), 0.03)
                 .requireFactor(AnalyzeAgainstBondTest.INDEX);
@@ -606,18 +581,19 @@ class FacadeTest {
     @Test
     @DisplayName("the option convention is the market's default, and hasRateDependentOptions takes one (R-07)")
     void optionConvention() {
-        final FixedCouponBond treasury = AnalyzeAgainstBondTest.treasury();
+        final Bond treasury = AnalyzeAgainstBondTest.treasury();
         assertSame(Markets.US_TREASURY_BOND_MARKET.getDefaultOptionConvention(), treasury.getOptionConvention());
-        final InterestAtMaturityBond note = InterestAtMaturityBond.newBuilder()
+        final Bond note = Bond.builder()
                 .setMarket(Markets.DEFAULT_BOND_MARKET).setFirstSettleDate(LocalDate.of(2025, 7, 15))
-                .setMaturityDate(LocalDate.of(2026, 7, 15)).setAnnualRate(0.04).setOfferingYield(0.04).build();
+                .setMaturityDate(LocalDate.of(2026, 7, 15)).setInterestAtMaturity(0.04).setOfferingYield(0.04).build();
         assertSame(Markets.DEFAULT_BOND_MARKET.getDefaultOptionConvention(), note.getOptionConvention());
-        final MunicipalNote municipal = MunicipalNote.builder().setFirstSettleDate(LocalDate.of(2025, 7, 15))
-                .setMaturityDate(LocalDate.of(2026, 7, 15)).setAnnualRate(0.03).build();
+        final Bond municipal = Bond.builder(BondTypes.US_MUNICIPAL_NOTE)
+                .setFirstSettleDate(LocalDate.of(2025, 7, 15)).setMaturityDate(LocalDate.of(2026, 7, 15))
+               .setInterestAtMaturity(0.03).build();
         assertSame(OptionConventions.US_MUNICIPAL, municipal.getOptionConvention());
         assertSame(Markets.US_MUNICIPAL_BOND_MARKET.getDefaultOptionConvention(), municipal.getOptionConvention());
 
-        final FixedCouponBond callable = AnalyzeAgainstBondTest.callable();
+        final Bond callable = AnalyzeAgainstBondTest.callable();
         assertTrue(callable.hasRateDependentOptions(OptionConventions.ALL_OPTIMAL));
         assertFalse(callable.hasRateDependentOptions(OptionConventions.ALL_NEVER));
         assertThatNullPointerException().isThrownBy(() -> callable.hasRateDependentOptions(null))

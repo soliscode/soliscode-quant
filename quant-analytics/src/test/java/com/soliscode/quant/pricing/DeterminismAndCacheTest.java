@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.ConstantFactorPath;
@@ -64,24 +64,24 @@ class DeterminismAndCacheTest {
                 new ConstantFactorPath<>(0.1));
     }
 
-    private static Analysis analyze(final FixedCouponBond bond, final Scenario scenario, final PricingCache cache,
+    private static Analysis analyze(final Bond bond, final Scenario scenario, final PricingCache cache,
             final OptionConvention convention, final LocalDate trade, final List<Measure<?>> measures) {
         return analyze(DiscountingModel.INSTANCE, bond, scenario, cache, convention, trade, measures);
     }
 
-    private static Analysis analyze(final ValuationModel model, final FixedCouponBond bond, final Scenario scenario,
+    private static Analysis analyze(final ValuationModel model, final Bond bond, final Scenario scenario,
             final PricingCache cache, final OptionConvention convention, final LocalDate trade,
             final List<Measure<?>> measures) {
         return analyze(model, bond, scenario, cache, convention, Quote.ofPrice(101.0, trade, bond.getMarket()),
                 measures);
     }
 
-    private static Analysis analyze(final FixedCouponBond bond, final Scenario scenario, final PricingCache cache,
+    private static Analysis analyze(final Bond bond, final Scenario scenario, final PricingCache cache,
             final OptionConvention convention, final Quote quote, final List<Measure<?>> measures) {
         return analyze(DiscountingModel.INSTANCE, bond, scenario, cache, convention, quote, measures);
     }
 
-    private static Analysis analyze(final ValuationModel model, final FixedCouponBond bond, final Scenario scenario,
+    private static Analysis analyze(final ValuationModel model, final Bond bond, final Scenario scenario,
             final PricingCache cache, final OptionConvention convention, final Quote quote,
             final List<Measure<?>> measures) {
         final PricingContext context = PricingContext.builder(scenario).setCache(cache).setModel(model)
@@ -113,7 +113,7 @@ class DeterminismAndCacheTest {
     @MethodSource("models")
     @DisplayName("with no cache, a cold cache and a warm one, the results are the same, bit for bit")
     void cacheStates(final ValuationModel model) {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Scenario scenario = withVolatility(bond.getMarket(), 0.04);
         final OptionConvention convention = OptionConventions.ALL_OPTIMAL;
         final Analysis none = analyze(model, bond, scenario, PricingCache.none(), convention, TRADE, MEASURES);
@@ -129,7 +129,7 @@ class DeterminismAndCacheTest {
     @MethodSource("models")
     @DisplayName("a warm cache keeps the option convention and the trade date apart, across a call's notice")
     void keysTellTheInputsApart(final ValuationModel model) {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Scenario scenario = withVolatility(bond.getMarket(), 0.04);
         final PricingCache cache = PricingCache.bounded(64);
         // The call's first exercise is 2030-03-01; the two trade dates lie either side of it.
@@ -156,7 +156,7 @@ class DeterminismAndCacheTest {
     @DisplayName("a warm cache keeps two trade dates apart that settle on one date, either side of a call's notice")
     void tradeDateKey() {
         // A European call on 2030-03-01 with 30 days' notice: noticed by 2030-01-30.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2035, 3, 1))
                 .setAnnualRate(0.06)
@@ -185,7 +185,7 @@ class DeterminismAndCacheTest {
     @Test
     @DisplayName("a warm cache keeps two scenarios apart for a floating coupon, whose cash flows read them")
     void scenarioKey() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.floating();
+        final Bond bond = AnalyzeAgainstBondTest.floating();
         final Scenario base = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final Scenario low = AnalyzeAgainstBondTest.withIndex(base, 0.02);
         final Scenario high = AnalyzeAgainstBondTest.withIndex(base, 0.06);
@@ -204,7 +204,7 @@ class DeterminismAndCacheTest {
     @Test
     @DisplayName("a warm cache keeps a caller's basis apart from an equal one whose day count it overrides")
     void basisClassKey() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final com.soliscode.quant.rate.Compounding periodic = new com.soliscode.quant.rate.PeriodicCompounding();
         final com.soliscode.quant.rate.InterestRateBasis plain = new com.soliscode.quant.rate.InterestRateBasis(
                 com.soliscode.quant.time.daycount.DayCounts.THIRTY_360_ISDA, periodic,
@@ -259,7 +259,7 @@ class DeterminismAndCacheTest {
     @MethodSource("models")
     @DisplayName("the order the measures are asked in changes no value")
     void shuffledOrders(final ValuationModel model) {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Scenario scenario = withVolatility(bond.getMarket(), 0.04);
         final Analysis expected = analyze(model, bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL,
                 TRADE, MEASURES);
@@ -278,7 +278,7 @@ class DeterminismAndCacheTest {
     @MethodSource("models")
     @DisplayName("on 8 threads at once, sharing an engine and its cache, the results are those of one thread")
     void threads(final ValuationModel model) throws Exception {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Scenario scenario = withVolatility(bond.getMarket(), 0.04);
         final Analysis expected = analyze(model, bond, scenario, PricingCache.none(), OptionConventions.ALL_OPTIMAL,
                 TRADE, MEASURES);
@@ -377,7 +377,7 @@ class DeterminismAndCacheTest {
     @Test
     @DisplayName("the measures asked for keep their order in the analysis, and a set is not changed by it")
     void measuresAreCopied() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Set<Measure<?>> asked = new LinkedHashSet<>(List.of(Measures.YIELD, Measures.PRICE));
         final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty()).build())
                 .analyze(bond, Quote.ofPrice(99.0, TRADE, bond.getMarket()), asked);

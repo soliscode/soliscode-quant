@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
 import com.soliscode.common.core.builder.NestedAdder;
+import com.soliscode.common.core.util.Preconditions;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
 import com.soliscode.quant.model.Scenario;
@@ -28,7 +29,7 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
      * The fields constructor for a {@code EmbeddedPartialCallOption} object. This class provides a builder to use to
      * add instances to a bond that should be used in most cases instead of this constructor.
      * ```java
-     *      Bond bond = new FixedCouponBond.Builder()
+     *      Bond bond = Bond.builder()
      *          ...
      *          .addPartialCallOption()
      *              .setPrice(102.0)
@@ -38,16 +39,18 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
      *          .done()
      * ```
      * @param price          The price paid by the issuer to the holder of the instrument.
-     * @param notionalAmountArg The notional amount of the bond that will be redeemed.
+     * @param notionalAmountArg The notional amount of the bond that will be redeemed, as a size where the bond's
+     *                          notional is negative.
      * @param exerciseStyle  The exercise style to use when determining exercise and any resulting payments.
      * @param isDefeased     {@code true} the call is still exercisable, {@code false} if it has been defeased.
+     * @throws IllegalArgumentException if {@code price} or {@code notionalAmountArg} is negative or NaN.
      */
     public EmbeddedPartialCallOption(final double price, final double notionalAmountArg,
             final OptionStyle exerciseStyle,
             final boolean isDefeased) {
 
         super(price, exerciseStyle, isDefeased);
-        this.notionalAmount = notionalAmountArg;
+        this.notionalAmount = Preconditions.notNegative(notionalAmountArg, "notionalAmount");
     }
 
     /**
@@ -181,20 +184,22 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
         /**
          * Sets the notional amount that will be redeemed when this option is exercised into the builder.
          * ```java
-         *      Bond bond = new FixedCouponBond.Builder()
+         *      Bond bond = Bond.builder()
          *          // ...
          *          .addOption()
          *              .setNotionalAmount(20.0)
          *              // ...
          *          .build();
          * ```
-         * The default value of the notional amount is
-         * {@value EmbeddedOption.Builder#DEFAULT_ORIGINAL_NOTIONAL}.
+         * The default value of the notional amount is the size of the bond's original notional, or where that
+         * is not set {@value EmbeddedOption.Builder#DEFAULT_ORIGINAL_NOTIONAL}.
          *
          * @param notionalAmount The notional amount to be redeemed.
          * @return An instance if the builder.
+         * @throws IllegalArgumentException if {@code notionalAmount} is negative or NaN.
          */
         public final Builder<P> setNotionalAmount(final double notionalAmount) {
+            Preconditions.notNegative(notionalAmount, "notionalAmount");
             amountOption = Optional.of(notionalAmount);
             return self();
         }
@@ -207,8 +212,8 @@ public class EmbeddedPartialCallOption extends EmbeddedCallOption {
         @Override
         public final EmbeddedPartialCallOption build() {
             P parent = getAdder().getParent();
-            double price = getPrice().orElseGet(() -> parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
-            double amount = amountOption.orElse(parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
+            double price = getPrice().orElseGet(() -> defaultNotional(parent));
+            double amount = amountOption.orElseGet(() -> defaultNotional(parent));
 
             OptionStyle exerciseStyle = getExerciseStyle()
                     .orElseThrow(() -> new IncompleteBuilderException("Must have an option style"));

@@ -25,6 +25,7 @@ public final class EmbeddedPrerefunding extends EmbeddedFullCallOption {
     /// @param redemptionDate the date the bond will be redeemed
     /// @param price          the redemption price, for the bond's original notional (as a call's price is)
     /// @throws NullPointerException if `redemptionDate` is null
+    /// @throws IllegalArgumentException if `price` is negative or NaN
     public EmbeddedPrerefunding(final LocalDate redemptionDate, final double price) {
         super(price, new EuropeanOptionStyle(Objects.requireNonNull(redemptionDate, "redemptionDate"), 0), false);
     }

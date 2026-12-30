@@ -20,8 +20,7 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PartialPrincipalPayment;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.MarketConvention;
 import com.soliscode.quant.market.MarketConvention.DiscountTo;
@@ -166,7 +165,7 @@ class FinalPeriodRuleTest {
                 .setFinalPeriodCompounding(CompoundingMethod.SIMPLE).build();
         final BondMarket market = market(MarketConvention.builder().setFinalPeriodStart(start)
                 .setZeroCouponConvention(zeros).build());
-        final ZeroCouponBond zero = new ZeroCouponBond.BuilderBase().setMarket(market)
+        final Bond zero = Bond.builder().setMarket(market)
                 .setFirstSettleDate(JANUARY_2026).setMaturityDate(LocalDate.of(2036, 1, 15))
                 .setOfferingYield(0.04).build();
         // Twenty whole periods, compounded, however few payments there are.
@@ -205,7 +204,7 @@ class FinalPeriodRuleTest {
     }
 
     private static InterestRateBasis yieldBasis(final MarketConvention convention) {
-        return FixedCouponBond.builder().setMarket(market(convention)).setFirstSettleDate(JANUARY_2026)
+        return Bond.builder().setMarket(market(convention)).setFirstSettleDate(JANUARY_2026)
                 .setMaturityDate(LocalDate.of(2031, 1, 15)).setAnnualRate(0.05).build().getYieldBasis();
     }
 
@@ -246,7 +245,7 @@ class FinalPeriodRuleTest {
     void scheduledExceptRedemptionOfABond() {
         final BondMarket spain = market(MarketConvention.builder()
                 .setDiscountTo(DiscountTo.SCHEDULED_EXCEPT_REDEMPTION).build());
-        final FixedCouponBond bond = FixedCouponBond.builder().setMarket(spain)
+        final Bond bond = Bond.builder().setMarket(spain)
                 .setFirstSettleDate(LocalDate.of(2025, 10, 31)).setMaturityDate(LocalDate.of(2027, 10, 31))
                 .setAnnualRate(0.03).build();
         final CashflowInstrument flows = CashflowInstrument.builder(bond.getCashflows(), spain, bond.getYieldBasis(),

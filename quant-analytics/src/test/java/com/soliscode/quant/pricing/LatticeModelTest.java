@@ -18,13 +18,14 @@ import org.hipparchus.analysis.differentiation.DerivativeStructure;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowOASCalculations;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.AbstractBond;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.CustomBondMarket;
 import com.soliscode.quant.market.Market;
@@ -88,8 +89,8 @@ class LatticeModelTest {
             Measures.OAS_CONVEXITY, Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE);
 
     /// A 5% semiannual bullet of seven years in the default market.
-    private static FixedCouponBond bullet() {
-        return FixedCouponBond.builder()
+    private static Bond bullet() {
+        return Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
                 .setMaturityDate(LocalDate.of(2032, 1, 15))
                 .setAnnualRate(0.05)
@@ -97,8 +98,8 @@ class LatticeModelTest {
     }
 
     /// A 6% bond to 2031, callable at 100 on 2029-03-01 only, with 30 days' notice: a European call.
-    private static FixedCouponBond european() {
-        return FixedCouponBond.builder()
+    private static Bond european() {
+        return Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2031, 3, 1))
                 .setAnnualRate(0.06)
@@ -150,7 +151,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("at zero volatility, under Scope.ALL, a bullet and a European callable match DiscountingModel")
     void zeroVolatility() {
-        for (final FixedCouponBond bond : List.of(bullet(), european())) {
+        for (final Bond bond : List.of(bullet(), european())) {
             final Market market = bond.getMarket();
             final Scenario scenario = scenario(market, 0.04, 0.0);
             final double lattice = engine(scenario, LatticeModel.bdt(LatticeModel.Scope.ALL))
@@ -171,14 +172,14 @@ class LatticeModelTest {
     @DisplayName("under Scope.ALL, the OAS, its durations, its lives and the price from an OAS are calc's on the "
             + "lattice")
     void againstTheBondOnTheLattice() {
-        for (final FixedCouponBond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
+        for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
             assertAgainstTheBond(bond, LatticeModel.bdt(LatticeModel.Scope.ALL));
         }
         // Under the default scope the callable, which has a rate-dependent option, is valued on the lattice too.
         assertAgainstTheBond(AnalyzeAgainstBondTest.callable(), LatticeModel.bdt());
     }
 
-    private static void assertAgainstTheBond(final FixedCouponBond bond, final LatticeModel model) {
+    private static void assertAgainstTheBond(final Bond bond, final LatticeModel model) {
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04, VOLATILITY);
         final PricingEngine engine = engine(scenario, model);
@@ -224,7 +225,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("under bdt(), a bullet's OAS is its z-spread, bit for bit, from a price and from either spread")
     void bulletOnTheCurve() {
-        final FixedCouponBond bond = bullet();
+        final Bond bond = bullet();
         final Market market = bond.getMarket();
         final PricingEngine engine = engine(scenario(market, 0.04, VOLATILITY), LatticeModel.bdt());
         final Analysis fromPrice = analyze(engine, bond, Quote.ofPrice(101.0, TRADE, market), List.of(Measures.OAS,
@@ -248,7 +249,7 @@ class LatticeModelTest {
     @DisplayName("section 9's lattice column: every measure has a value for a bullet and a callable, either scope")
     void sectionNine() {
         for (final LatticeModel model : List.of(LatticeModel.bdt(), LatticeModel.bdt(LatticeModel.Scope.ALL))) {
-            for (final FixedCouponBond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
+            for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
                 final Market market = bond.getMarket();
                 final PricingEngine engine = engine(scenario(market, 0.04, VOLATILITY), model);
                 for (final Quote quote : List.of(Quote.ofPrice(101.0, TRADE, market),
@@ -267,7 +268,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("under bdt(), a bullet with no volatility in the scenario has its OAS family's values")
     void bulletNeedsNoVolatility() {
-        final FixedCouponBond bond = bullet();
+        final Bond bond = bullet();
         final Market market = bond.getMarket();
         final PricingEngine engine = engine(AnalyzeAgainstBondTest.scenario(market, 0.04), LatticeModel.bdt());
         for (final Quote quote : List.of(Quote.ofPrice(101.0, TRADE, market), Quote.ofOAS(0.01, TRADE, market))) {
@@ -288,10 +289,10 @@ class LatticeModelTest {
     @Test
     @DisplayName("a held lattice is used with no curve and no volatility in the scenario")
     void heldLattice() {
-        final List<FixedCouponBond> bonds = List.of(AnalyzeAgainstBondTest.callable(), bullet());
+        final List<Bond> bonds = List.of(AnalyzeAgainstBondTest.callable(), bullet());
         final List<LatticeModel> models = List.of(LatticeModel.bdt(), LatticeModel.bdt(LatticeModel.Scope.ALL));
         for (int i = 0; i < bonds.size(); i++) {
-            final FixedCouponBond bond = bonds.get(i);
+            final Bond bond = bonds.get(i);
             final Market market = bond.getMarket();
             final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
             final RateLattice lattice = latticeFor(bond, quote, scenario(market, 0.04, VOLATILITY));
@@ -305,7 +306,7 @@ class LatticeModelTest {
         }
     }
 
-    private static RateLattice latticeFor(final AbstractBond bond, final Quote quote, final Scenario scenario) {
+    private static RateLattice latticeFor(final Bond bond, final Quote quote, final Scenario scenario) {
         final Market market = bond.getMarket();
         return CashflowOASCalculations.lattice(bond.getCashflows(), TRADE, quote.getSettleDate(), bond.getOptions(),
                 bond.getOptionConvention(), scenario, scenario.requireFactor(market.getDiscountCurveSymbol()),
@@ -315,7 +316,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("a held lattice that does not start at settlement gives INVALID_INPUT")
     void heldLatticeRefused() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04, VOLATILITY);
         final RateLattice early = new RateLattice(bond.getCashflows().getCashflowDates(),
@@ -344,8 +345,8 @@ class LatticeModelTest {
         }
     }
 
-    private static FixedCouponBond onOwnLatticeMarket(final BondMarket market) {
-        return FixedCouponBond.builder()
+    private static Bond onOwnLatticeMarket(final BondMarket market) {
+        return Bond.builder()
                 .setMarket(market)
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2035, 3, 1))
@@ -359,7 +360,7 @@ class LatticeModelTest {
     @DisplayName("the lattice model reads the lattice under the market's own lattice symbol")
     void marketsLatticeSymbol() {
         final OwnLatticeMarket market = new OwnLatticeMarket();
-        final FixedCouponBond bond = onOwnLatticeMarket(market);
+        final Bond bond = onOwnLatticeMarket(market);
         final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
         final RateLattice lattice = latticeFor(bond, quote, scenario(market, 0.04, VOLATILITY));
         final Scenario held = Scenario.empty().overrideFactor(OwnLatticeMarket.LATTICE, lattice);
@@ -437,7 +438,7 @@ class LatticeModelTest {
     @DisplayName("a caller's model gets the lattice under the curve's key, needs its volatility, and starts at 0.03")
     void callersModel() {
         final OwnLatticeMarket market = new OwnLatticeMarket();
-        final FixedCouponBond bond = onOwnLatticeMarket(market);
+        final Bond bond = onOwnLatticeMarket(market);
         final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
         final Scenario scenario = scenario(market, 0.04, VOLATILITY);
         final RateLattice byKey = latticeFor(bond, quote, scenario);
@@ -466,7 +467,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("on the curve, a model-spread config whose bracket misses the root fails the OAS, not the z-spread")
     void modelSpreadConfigOnTheCurve() {
-        final FixedCouponBond bond = bullet();
+        final Bond bond = bullet();
         final Market market = bond.getMarket();
         final SolverConfig high = new SolverConfig(SolverMethod.NEWTON_BISECTION, 1e-5, 1e-6, 20, 0.15, 0.20);
         final Analysis analysis = PricingEngine.of(PricingContext.builder(scenario(market, 0.04, VOLATILITY))
@@ -482,7 +483,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("an uncalibratable level gives CALIBRATION_FAILED to the OAS family and the lives only")
     void calibrationFailed() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         final LocalDate settle = Quote.ofPrice(101.0, TRADE, market).getSettleDate();
         final InterestRateBasis basis = new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC,
@@ -507,7 +508,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("on the lattice, settled after the last cash flow, the OAS is INVALID_INPUT, as calc refuses it")
     void noCashflowRemains() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         final PriceQuote quote = Quote.ofPrice(100.0, LocalDate.of(2036, 1, 15), market);
         final Scenario scenario = scenario(market, 0.04, VOLATILITY);
@@ -531,9 +532,9 @@ class LatticeModelTest {
     @Test
     @DisplayName("under bdt(), with no rate-dependent option, every result is DiscountingModel's, bit for bit")
     void defaultUnchangedOnTheCurve() {
-        final List<FixedCouponBond> bonds = List.of(AnalyzeAgainstBondTest.treasury(),
+        final List<Bond> bonds = List.of(AnalyzeAgainstBondTest.treasury(),
                 AnalyzeAgainstBondTest.floating(), AnalyzeAgainstBondTest.callable());
-        for (final FixedCouponBond bond : bonds) {
+        for (final Bond bond : bonds) {
             final Market market = bond.getMarket();
             final Scenario curve = AnalyzeAgainstBondTest.withIndex(AnalyzeAgainstBondTest.scenario(market, 0.04),
                     0.03);
@@ -583,7 +584,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("a missing volatility: MISSING_DATA for the lattice's measures from a price, for all from an OAS")
     void missingVolatility() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         final PricingEngine engine = engine(AnalyzeAgainstBondTest.scenario(market, 0.04), LatticeModel.bdt());
         final List<Measure<?>> measures = new ArrayList<>(OAS_FAMILY);
@@ -604,7 +605,7 @@ class LatticeModelTest {
     @DisplayName("an OAS quote that puts a node's rate outside the basis's domain gives INVALID_INPUT")
     void oasQuoteOutsideTheDomain() {
         // Semiannual compounding needs 1 + (r + OAS)/2 > 0: an OAS of −2.5 on rates near 4% leaves it.
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         final Analysis analysis = engine(scenario(market, 0.04, VOLATILITY), LatticeModel.bdt())
                 .analyze(bond, Quote.ofOAS(-2.5, TRADE, market), Measures.PRICE);
@@ -617,10 +618,14 @@ class LatticeModelTest {
     /// lattice of two levels, settlement and maturity, at zero volatility. The domain needs 1 − (0.05 + OAS) × 10 >
     /// 0, so the OAS stays below 0.05, and the solver's upper bound of 0.20 is lowered to just under it, where the
     /// value is nearly 0. A present value of −1 is below the value there, so it needs an OAS above the lowered
-    /// bound: the solve's `NO_BRACKET` becomes today's refusal, naming that bound.
-    @Test
+    /// bound: the solve's `NO_BRACKET` becomes today's refusal, naming that bound. A price of 250 needs an OAS below
+    /// the solver's own bound of -0.10, where the value is 150, so the solver's exception stands. A notional of -100
+    /// has each with the other sign.
+    @ParameterizedTest(name = "notional {0}")
+    @ValueSource(doubles = {100.0, -100.0})
     @DisplayName("a price that needs an OAS beyond a narrowed bound gives INVALID_INPUT, naming it")
-    void priceBeyondTheDomain() {
+    void priceBeyondTheDomain(final double notional) {
+        final double sign = Math.signum(notional);
         final BondMarket market = Markets.DEFAULT_BOND_MARKET;
         final LocalDate settle = Quote.ofPrice(100.0, TRADE, market).getSettleDate();
         final InterestRateBasis discounting = new InterestRateBasis(DayCounts.THIRTY_360_ISDA,
@@ -628,17 +633,19 @@ class LatticeModelTest {
         final ZeroRateCurve curve = new ZeroRateCurve.Builder().setBaseDate(settle).setBasis(discounting)
                 .addPoint(0.25, 0.05).addPoint(30.0, 0.05).build();
         final CashflowInstrument zero = CashflowInstrument.builder(
-                CashflowSchedule.of(List.of(new FullPrincipalPayment(settle.plusYears(10))), 100.0), market,
+                CashflowSchedule.of(List.of(new FullPrincipalPayment(settle.plusYears(10))), notional), market,
                 discounting, PriceConvention.DIRTY_PRICE).build();
         final Scenario scenario = Scenario.empty().overrideFactor(market.getDiscountCurveSymbol(), curve)
                 .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.0));
         final PricingEngine engine = engine(scenario, LatticeModel.bdt(LatticeModel.Scope.ALL));
         // Inside the domain the OAS is solved: a price of 40 is an OAS of 1% (1 − 0.06 × 10 = 0.4).
-        assertEquals(0.01, engine.analyze(zero, Quote.ofPrice(40.0, TRADE, market), Measures.OAS)
+        assertEquals(0.01, engine.analyze(zero, Quote.ofPrice(sign * 40.0, TRADE, market), Measures.OAS)
                 .getDouble(Measures.OAS), OAS_ACCURACY);
-        final MeasureResult.Failure<?> failure = failure(engine.analyze(zero, Quote.ofPrice(-1.0, TRADE, market),
-                Measures.OAS), Measures.OAS);
+        final MeasureResult.Failure<?> failure = failure(engine.analyze(zero, Quote.ofPrice(sign * -1.0, TRADE,
+                market), Measures.OAS), Measures.OAS);
         assertEquals(MeasureErrorKind.INVALID_INPUT, failure.kind());
+        assertEquals(MeasureErrorKind.NOT_CONVERGED, failure(engine.analyze(zero,
+                Quote.ofPrice(sign * 250.0, TRADE, market), Measures.OAS), Measures.OAS).kind());
         final IllegalArgumentException refusal = assertInstanceOf(IllegalArgumentException.class, failure.cause());
         // The lowered bound is the largest OAS below 0.05 that the domain allows.
         final String bound = refusal.getMessage().replaceFirst(".* needs a spread above (\\S+),.*", "$1");
@@ -652,7 +659,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("the cache holds a lattice once for two calls, and keeps two volatilities and two curves apart")
     void latticeCache() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
         final PricingCache cache = PricingCache.bounded(16);
@@ -677,7 +684,7 @@ class LatticeModelTest {
     @Test
     @DisplayName("a held lattice's measures and a built lattice's agree, and the held one is not cached")
     void heldLatticeNotCached() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Market market = bond.getMarket();
         final PriceQuote quote = Quote.ofPrice(101.0, TRADE, market);
         final Scenario scenario = scenario(market, 0.04, VOLATILITY);

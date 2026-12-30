@@ -56,8 +56,8 @@ class OASScenarioLatticeBondTest {
     private static final LocalDate TRADE = LocalDate.of(2026, 3, 13);
     private static final LocalDate SETTLE = LocalDate.of(2026, 3, 16);
 
-    private static FixedCouponBond bond() {
-        return FixedCouponBond.builder()
+    private static Bond bond() {
+        return Bond.builder()
                 .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(BASIS))
                 .setBasis(BASIS)
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
@@ -72,13 +72,13 @@ class OASScenarioLatticeBondTest {
     }
 
     /// The lattice the scenario holds: rooted at settlement, on the curve flat at 4%.
-    private static RateLattice lattice(final FixedCouponBond bond) {
+    private static RateLattice lattice(final Bond bond) {
         return CashflowOASCalculations.lattice(bond.getCashflows(), TRADE, SETTLE, bond.getOptions(),
                 bond.getOptionConvention(), Scenario.empty(), flat(0.04), new ConstantFactorPath<>(0.0));
     }
 
     /// A curve flat at 6% and zero volatility, beside a lattice on another curve.
-    private static Scenario scenario(final FixedCouponBond bond, final RateLattice lattice) {
+    private static Scenario scenario(final Bond bond, final RateLattice lattice) {
         return Scenario.empty()
                 .overrideFactor(bond.getMarket().getDiscountCurveSymbol(), flat(0.06))
                 .overrideFactor(bond.getMarket().getVolatilitySymbol(), new ConstantFactorPath<>(0.0))
@@ -87,7 +87,7 @@ class OASScenarioLatticeBondTest {
 
     /// A measure on the lattice, which the bond's methods named for an OAS valued every bond on (F-001 design section
     /// 11: `LatticeModel.bdt(Scope.ALL)`); this bond has no option.
-    private static double onLattice(final FixedCouponBond bond, final Quote quote, final Scenario scenario,
+    private static double onLattice(final Bond bond, final Quote quote, final Scenario scenario,
             final Measure<Double> measure) {
         return TestEngines.value(TestEngines.onLattice(bond, scenario), bond, quote, measure);
     }
@@ -95,7 +95,7 @@ class OASScenarioLatticeBondTest {
     @Test
     @DisplayName("a price gives back the same price through its OAS")
     void priceOASPriceRoundTrip() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final Scenario scenario = scenario(bond, lattice(bond));
         final double oas = onLattice(bond, Quote.ofPrice(101.0, TRADE, bond.getMarket()), scenario, Measures.OAS);
         assertEquals(101.0, onLattice(bond, Quote.ofOAS(oas, TRADE, bond.getMarket()), scenario, Measures.PRICE),
@@ -105,7 +105,7 @@ class OASScenarioLatticeBondTest {
     @Test
     @DisplayName("an OAS gives back the same OAS through its price, solved alone or with its durations")
     void oasPriceOASRoundTrip() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final Scenario scenario = scenario(bond, lattice(bond));
         final double price = onLattice(bond, Quote.ofOAS(0.01, TRADE, bond.getMarket()), scenario, Measures.PRICE);
         assertEquals(0.01, onLattice(bond, Quote.ofPrice(price, TRADE, bond.getMarket()), scenario, Measures.OAS),
@@ -118,7 +118,7 @@ class OASScenarioLatticeBondTest {
     @Test
     @DisplayName("the analysis of the price at a zero OAS is on the scenario's lattice, at the 4% present value")
     void analysisOnTheScenarioLattice() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final RateLattice lattice = lattice(bond);
         final Scenario scenario = scenario(bond, lattice);
         final double price = onLattice(bond, Quote.ofOAS(0.0, TRADE, bond.getMarket()), scenario, Measures.PRICE);
@@ -136,7 +136,7 @@ class OASScenarioLatticeBondTest {
     @Test
     @DisplayName("a scenario that holds only the lattice is enough to solve an OAS from a price")
     void latticeAlone() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final Scenario scenario = Scenario.empty()
                 .overrideFactor(bond.getMarket().getDiscountLatticeSymbol(), lattice(bond));
         final double price = onLattice(bond, Quote.ofOAS(0.01, TRADE, bond.getMarket()), scenario, Measures.PRICE);

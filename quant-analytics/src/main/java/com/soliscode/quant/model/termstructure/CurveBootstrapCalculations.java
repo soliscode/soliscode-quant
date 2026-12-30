@@ -12,7 +12,8 @@ import java.util.Objects;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.Function;
 
-import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.instrument.Instrument;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.market.quote.YieldQuote;
@@ -170,7 +171,7 @@ public final class CurveBootstrapCalculations {
      * @throws com.soliscode.quant.model.MissingFactorException if a context's scenario lacks a factor its term needs.
      */
     public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure,
-            final Function<? super Bond, PricingContext> contextFor) {
+            final Function<? super Instrument<BondMarket>, PricingContext> contextFor) {
         final Curve.Builder builder = new DiscreteCurve.Builder()
             .setInterpolation(InterpolationMethods.LINEAR)
             .setLowerExtrapolation(ExtrapolationMethods.CONSTANT)
@@ -217,7 +218,7 @@ public final class CurveBootstrapCalculations {
      * @throws com.soliscode.quant.model.MissingFactorException if a context's scenario lacks a factor its term needs.
      */
     public static ZeroRateCurve bootstrapZeroRateCurve(final YieldTermStructure termStructure,
-            final Function<? super Bond, PricingContext> contextFor, final Curve.Builder builder) {
+            final Function<? super Instrument<BondMarket>, PricingContext> contextFor, final Curve.Builder builder) {
         Objects.requireNonNull(contextFor, "contextFor");
         final LocalDate baseDate = termStructure.getBaseDate();
         final InterestRateBasis basis = termStructure.getBasis();
@@ -226,7 +227,7 @@ public final class CurveBootstrapCalculations {
         final DateSeries<YieldTerm> terms = termStructure.getTerms();
         for (int i = 0; i < terms.size(); i++) {
             final LocalDate date = terms.dateAt(i);
-            final Bond bond = terms.valueAt(i).getInstrument();
+            final Instrument<BondMarket> bond = terms.valueAt(i).getInstrument();
             final Quote quote = settlingOn(terms.valueAt(i).getQuote(), baseDate);
             final PricingContext context = Objects.requireNonNull(contextFor.apply(bond), "contextFor");
             // The seed is the quoted yield where the quote is one on a basis of its own, with no conversion solve.
@@ -270,7 +271,7 @@ public final class CurveBootstrapCalculations {
      * @param scenario the scenario.
      * @return the function from a bond to its context.
      */
-    private static Function<Bond, PricingContext> forInstruments(final Scenario scenario) {
+    private static Function<Instrument<BondMarket>, PricingContext> forInstruments(final Scenario scenario) {
         Objects.requireNonNull(scenario, "scenario");
         return bond -> PricingContext.forInstrument(bond, scenario);
     }
@@ -358,7 +359,7 @@ public final class CurveBootstrapCalculations {
      * @param zeroSpread   a z-spread quote of zero, on the quote's trade and settle dates, to price it off a curve.
      * @param context      the context the instrument is priced under off a curve, with no cache.
      */
-    private record Input(LocalDate termDate, Bond bond, double presentValue, ZSpreadQuote zeroSpread,
+    private record Input(LocalDate termDate, Instrument<BondMarket> bond, double presentValue, ZSpreadQuote zeroSpread,
             PricingContext context) {
 
         double presentValueOff(final ZeroRateCurve curve) {

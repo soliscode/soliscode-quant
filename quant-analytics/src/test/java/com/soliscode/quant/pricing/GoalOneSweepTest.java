@@ -14,7 +14,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.Quote;
@@ -62,8 +62,8 @@ class GoalOneSweepTest {
     }
 
     /// A 5% semiannual bullet of seven years in the default market.
-    private static FixedCouponBond bullet() {
-        return FixedCouponBond.builder()
+    private static Bond bullet() {
+        return Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
                 .setMaturityDate(LocalDate.of(2032, 1, 15))
                 .setAnnualRate(0.05)
@@ -87,7 +87,7 @@ class GoalOneSweepTest {
     void sweep() {
         final List<String> wrong = new ArrayList<>();
         int cells = 0;
-        for (final FixedCouponBond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
+        for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable())) {
             final Market market = bond.getMarket();
             final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04)
                     .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1));

@@ -114,16 +114,6 @@ public abstract class AbstractInstrument<M extends Market> implements Instrument
         }
 
         /**
-         * Creates a builder and sets the default values from a specification.
-         *
-         * @param spec The specification that sets the default values.
-         */
-        protected Builder(final InstrumentSpec<B, M, I> spec) {
-            this();
-            spec.setDefaults(self());
-        }
-
-        /**
          * {@inheritDoc}
          * @throws NullPointerException if the {@code calendar} argument is null.
          */

@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.Scenario;
@@ -32,21 +32,21 @@ class PreparedInstrumentAllocationTest {
     @Test
     @DisplayName("10,000 calls of priceFromYield and of yieldFromPrice allocate fewer than 1,024 bytes")
     void allocatesNothing() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         assertAllocatesNothing(bond);
     }
 
     @Test
     @DisplayName("nor do they with a yield view, in a unit and with an accrued interest of its own")
     void allocatesNothingWithAView() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         assertAllocatesNothing(CashflowInstrument.builder(bond.getCashflows(), bond.getMarket(), bond.getYieldBasis(),
                 bond.getPriceConvention())
                 .setYieldView((settle, scenario) -> YieldFlows.of(bond.getCashflows(), 1.0).withUnit(1.25)).build());
     }
 
-    private static FixedCouponBond treasury() {
-        return FixedCouponBond.builder()
+    private static Bond treasury() {
+        return Bond.builder()
                 .setMarket(Markets.US_TREASURY_BOND_MARKET)
                 .setFirstSettleDate(LocalDate.of(2025, 2, 15))
                 .setMaturityDate(LocalDate.of(2055, 2, 15))

@@ -28,6 +28,7 @@ public final class EmbeddedMandatoryTender extends EmbeddedFullCallOption {
     /// @param redemptionDate the mandatory tender date, on which the bond is redeemed
     /// @param price          the dollar price of redemption, for the bond's original notional (as a call's price is)
     /// @throws NullPointerException if `redemptionDate` is null
+    /// @throws IllegalArgumentException if `price` is negative or NaN
     public EmbeddedMandatoryTender(final LocalDate redemptionDate, final double price) {
         super(price, new EuropeanOptionStyle(Objects.requireNonNull(redemptionDate, "redemptionDate"), 0), false);
     }

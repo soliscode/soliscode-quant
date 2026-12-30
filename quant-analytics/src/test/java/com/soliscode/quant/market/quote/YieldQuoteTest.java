@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.terms.catalog.BondTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -225,7 +225,7 @@ public class YieldQuoteTest {
 
         @Test
         public void testBuilderFromInstrument() {
-            FixedCouponBond bond = MunicipalFixedCouponBondSpec.builder()
+            Bond bond = Bond.builder(BondTypes.US_MUNICIPAL)
                 .setAnnualRate(0.04)
                 .setFirstSettleDate(LocalDate.of(2020, 5, 1))
                 .setMaturityDate(LocalDate.of(2025, 5, 1))

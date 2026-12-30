@@ -6,8 +6,6 @@
 package com.soliscode.quant.pricing;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -19,12 +17,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.quant.calc.BondCalculations;
-import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.cashflows.FloatingCoupon;
-import com.soliscode.quant.instrument.AbstractBond;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
@@ -42,10 +36,8 @@ import com.soliscode.quant.option.AmericanOptionStyle;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.option.OptionConvention;
-import com.soliscode.quant.rate.FloatingRate;
 import com.soliscode.quant.rate.InterestRateBases;
-import com.soliscode.quant.schedule.PeriodLength;
-import com.soliscode.quant.schedule.SchedulePeriod;
+import com.soliscode.quant.terms.FloatingLastCoupon;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCount;
 import com.soliscode.quant.time.daycount.DayCounts;
@@ -94,8 +86,8 @@ class PreparedInstrumentTest {
         }
     };
 
-    private static FixedCouponBond treasury() {
-        return FixedCouponBond.builder()
+    private static Bond treasury() {
+        return Bond.builder()
                 .setMarket(Markets.US_TREASURY_BOND_MARKET)
                 .setFirstSettleDate(LocalDate.of(2025, 2, 15))
                 .setMaturityDate(LocalDate.of(2055, 2, 15))
@@ -103,8 +95,8 @@ class PreparedInstrumentTest {
                 .build();
     }
 
-    private static FixedCouponBond callable() {
-        return FixedCouponBond.builder()
+    private static Bond callable() {
+        return Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 3, 1))
                 .setMaturityDate(LocalDate.of(2035, 3, 1))
                 .setAnnualRate(0.06)
@@ -117,8 +109,8 @@ class PreparedInstrumentTest {
                 .build();
     }
 
-    private static ZeroCouponBond zero() {
-        return new ZeroCouponBond.BuilderBase()
+    private static Bond zero() {
+        return Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
                 .setMaturityDate(LocalDate.of(2032, 1, 15))
                 .setOfferingYield(0.04)
@@ -128,34 +120,12 @@ class PreparedInstrumentTest {
     }
 
     /// A 5% bond whose last coupon floats on [#BENCHMARK].
-    private static final class FloatingLastCouponBond extends FixedCouponBond {
-
-        private final CashflowSchedule floatingCashflows;
-
-        FloatingLastCouponBond(final FixedCouponBond bond) {
-            super(bond);
-            final List<Cashflow> cashflows = new ArrayList<>(bond.getCashflows());
-            final FloatingRate rate = new FloatingRate(BENCHMARK_KEY, 1.0, 0.01, InterestRateBases.DEFAULT,
-                    Frequency.SEMIANNUAL, Optional.empty(), Optional.empty());
-            final LocalDate maturity = bond.getMaturityDate();
-            cashflows.add(new FloatingCoupon(rate, new SchedulePeriod(maturity.minusMonths(6), maturity,
-                    maturity.minusMonths(6), maturity, PeriodLength.REGULAR)));
-            Collections.sort(cashflows);
-            this.floatingCashflows = CashflowSchedule.of(cashflows, bond.getCashflows().getOriginalNotional());
-        }
-
-        @Override
-        public CashflowSchedule getCashflows() {
-            return floatingCashflows;
-        }
-    }
-
-    private static FixedCouponBond floating() {
-        return new FloatingLastCouponBond(FixedCouponBond.builder()
+    private static Bond floating() {
+        return FloatingLastCoupon.of(Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 7, 15))
                 .setMaturityDate(LocalDate.of(2030, 7, 15))
                 .setAnnualRate(0.05)
-                .build());
+                .build(), BENCHMARK_KEY);
     }
 
     private static ZeroRateCurve flat(final LocalDate base, final double rate) {
@@ -174,13 +144,13 @@ class PreparedInstrumentTest {
                 .overrideFactor(BENCHMARK, new ConstantRatePath(benchmarkRate, InterestRateBases.DEFAULT, 0.5));
     }
 
-    private static PricingContext marketContext(final AbstractBond bond, final Scenario scenario) {
+    private static PricingContext marketContext(final Bond bond, final Scenario scenario) {
         return PricingContext.builder(scenario)
                 .setYieldSolverConfig(bond.getMarket().getMarketConvention().getYieldSolverConfig().orElse(null))
                 .build();
     }
 
-    private static PreparedInstrument prepare(final AbstractBond bond, final PricingContext context) {
+    private static PreparedInstrument prepare(final Bond bond, final PricingContext context) {
         final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
         return PricingEngine.of(context).prepare(bond, TRADE, settle);
     }
@@ -194,7 +164,7 @@ class PreparedInstrumentTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bonds")
     @DisplayName("each method gives calc's value, bit for bit, and each pair is a round trip")
-    void againstTheBond(final String name, final AbstractBond bond) {
+    void againstTheBond(final String name, final Bond bond) {
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04, 0.03);
         final PreparedInstrument prepared = prepare(bond, marketContext(bond, scenario));
@@ -219,20 +189,20 @@ class PreparedInstrumentTest {
 
     /// `calc`'s price from a yield on the bond's basis, on the whole schedule its terms give
     /// ([FloatingLastCouponBond] adds its coupon through `getCashflows()`).
-    private static double priceFromYield(final AbstractBond bond, final double yield, final Scenario scenario) {
+    private static double priceFromYield(final Bond bond, final double yield, final Scenario scenario) {
         final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
         return AnalyzeAgainstBondTest.calcPrice(bond, yield, bond.getYieldBasis(), TRADE, settle, scenario);
     }
 
     /// `calc`'s yield from a price, with the market's yield solver settings where it sets them (the default market
     /// sets none, so `calc`'s form without one).
-    private static double yieldFromPrice(final AbstractBond bond, final double price, final Scenario scenario) {
+    private static double yieldFromPrice(final Bond bond, final double price, final Scenario scenario) {
         final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
         return AnalyzeAgainstBondTest.calcYield(bond, price, TRADE, settle, scenario);
     }
 
     static Stream<Arguments> onePaymentLeft() {
-        final ZeroCouponBond zero = new ZeroCouponBond.BuilderBase()
+        final Bond zero = Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
                 .setMaturityDate(LocalDate.of(2032, 1, 15))
                 .setOfferingYield(0.04)
@@ -245,7 +215,7 @@ class PreparedInstrumentTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("onePaymentLeft")
     @DisplayName("one payment left: calc's closed form, bounded only by settings the context gives")
-    void closedForm(final String name, final AbstractBond bond, final LocalDate trade) {
+    void closedForm(final String name, final Bond bond, final LocalDate trade) {
         final Market market = bond.getMarket();
         final Scenario scenario = scenario(market, 0.04, 0.03);
         final LocalDate settle = Quote.ofPrice(100.0, trade, market).getSettleDate();
@@ -322,7 +292,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("a discount bond's options read the context's scenario on the primitive path")
     void discountBondOptionsReadTheScenario() {
-        final ZeroCouponBond zero = new ZeroCouponBond.BuilderBase()
+        final Bond zero = Bond.builder()
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
                 .setMaturityDate(LocalDate.of(2032, 1, 15))
                 .setOfferingYield(0.04)
@@ -336,7 +306,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("a curve that does not reach maturity fails the z-spread's calls alone")
     void shortCurve() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         final LocalDate settle = Quote.ofPrice(100.0, TRADE, bond.getMarket()).getSettleDate();
         final ZeroRateCurve shortCurve = new ZeroRateCurve.Builder(new DiscreteCurve.Builder()
                 .setHigherExtrapolation(ExtrapolationMethods.NONE))
@@ -386,7 +356,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("floating cash flows are read from the context's scenario")
     void floatingUnderTwoScenarios() {
-        final FixedCouponBond bond = floating();
+        final Bond bond = floating();
         final Scenario low = scenario(bond.getMarket(), 0.04, 0.02);
         final Scenario high = scenario(bond.getMarket(), 0.04, 0.06);
         final PreparedInstrument underLow = prepare(bond, marketContext(bond, low));
@@ -403,12 +373,12 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("the compile key holds the scenario for floating cash flows or options, and tells forms apart")
     void compileKey() {
-        final FixedCouponBond bullet = treasury();
+        final Bond bullet = treasury();
         final Scenario one = scenario(bullet.getMarket(), 0.04, 0.03);
         final Scenario two = scenario(bullet.getMarket(), 0.04, 0.03);
         assertEquals(prepare(bullet, PricingContext.builder(one).build()).yieldKey(),
                 prepare(bullet, PricingContext.builder(two).build()).yieldKey());
-        final FixedCouponBond withCall = callable();
+        final Bond withCall = callable();
         assertNotEquals(prepare(withCall, PricingContext.builder(one).build()).yieldKey(),
                 prepare(withCall, PricingContext.builder(two).build()).yieldKey());
         final PreparedInstrument prepared = prepare(bullet, PricingContext.builder(one).build());
@@ -420,7 +390,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("without settings of its own, a solve takes section 12.4's defaults and bounds no closed form")
     void defaultSettings() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         final Scenario scenario = scenario(bond.getMarket(), 0.04, 0.03);
         final PreparedInstrument prepared = prepare(bond, PricingContext.builder(scenario).build());
         final double price = prepared.priceFromYield(0.045);
@@ -435,7 +405,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("the context's settings, BRENT among them, are each variable's")
     void contextSettings() {
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = scenario(bond.getMarket(), 0.04, 0.03);
         final SolverConfig brent = new SolverConfig(SolverMethod.BRENT, 1e-10, 1e-8, 200, -0.5, 1.0);
         final PreparedInstrument prepared = prepare(bond, PricingContext.builder(scenario)
@@ -447,7 +417,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("each method refuses a value that is not finite, naming it")
     void refusesNonFinite() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         final PreparedInstrument prepared = prepare(bond,
                 PricingContext.builder(scenario(bond.getMarket(), 0.04, 0.03)).build());
         assertThat(assertThrows(IllegalArgumentException.class, () -> prepared.priceFromYield(Double.NaN)))
@@ -463,7 +433,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("without the market's curve, the z-spread methods throw and the yield methods still work")
     void noCurve() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         final PreparedInstrument prepared = prepare(bond, PricingContext.builder(Scenario.empty()).build());
         assertThrows(MissingFactorException.class, () -> prepared.priceFromZSpread(0.01));
         assertThrows(MissingFactorException.class, () -> prepared.zSpreadFromPrice(100.0));
@@ -473,7 +443,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("a yield or z-spread is refused where no cash flow remains")
     void nothingRemains() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         final LocalDate late = LocalDate.of(2056, 1, 1);
         final PreparedInstrument prepared = PricingEngine.of(PricingContext.builder(
                 scenario(bond.getMarket(), 0.04, 0.03)).build()).prepare(bond, late, late);
@@ -485,7 +455,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("terms with no yield basis have no yield, but a z-spread")
     void noYieldBasis() {
-        final FixedCouponBond bond = treasury();
+        final Bond bond = treasury();
         final Priceable noBasis = new Priceable() {
             @Override
             public Market getMarket() {
@@ -549,7 +519,7 @@ class PreparedInstrumentTest {
     @Test
     @DisplayName("a bond's terms are its own, and a zero's times are a discount bond's")
     void bondTerms() {
-        final ZeroCouponBond zero = zero();
+        final Bond zero = zero();
         final PricingTerms terms = zero.getPricingTerms();
         assertThat(terms.getTimeMeasure()).isEqualTo(TimeMeasure.discountBond(zero.getPeriodDates(),
                 zero.getMarket().getMarketConvention().getZeroCouponConvention()));
@@ -558,7 +528,7 @@ class PreparedInstrumentTest {
         final OptionConvention convention = zero.getOptionConvention();
         assertEquals(convention, terms.getDefaultOptionConvention());
         assertEquals(Optional.of(zero.getYieldBasis()), terms.getYieldBasis());
-        final FixedCouponBond bullet = treasury();
+        final Bond bullet = treasury();
         assertEquals(TimeMeasure.couponPeriods(List.of()), bullet.getPricingTerms().getTimeMeasure());
         assertThat(bullet.getPricingTerms().isScenarioDependent()).isFalse();
         assertThat(floating().getPricingTerms().isScenarioDependent()).isTrue();

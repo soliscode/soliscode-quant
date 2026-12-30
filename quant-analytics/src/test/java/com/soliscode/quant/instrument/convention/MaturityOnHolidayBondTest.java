@@ -17,8 +17,6 @@ import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.instrument.InterestAtMaturityBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.CustomBondMarket;
 import com.soliscode.quant.market.catalog.Markets;
@@ -34,6 +32,7 @@ import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.BondParts;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
@@ -79,20 +78,20 @@ class MaturityOnHolidayBondTest {
         return new PriceQuote(price, settle.minusDays(1), settle, market);
     }
 
-    private static ZeroCouponBond.BuilderBase zero(final BondMarket market) {
-        return ZeroCouponBond.newBuilder()
+    private static Bond.Builder zero(final BondMarket market) {
+        return Bond.builder()
             .setMarket(market)
             .setFirstSettleDate(LocalDate.of(2019, 7, 5))
             .setMaturityDate(HOLIDAY)
             .setOfferingYield(0.04);
     }
 
-    private static InterestAtMaturityBond.BuilderBase interestAtMaturity(final BondMarket market) {
-        return InterestAtMaturityBond.newBuilder()
+    private static Bond.Builder interestAtMaturity(final BondMarket market) {
+        return Bond.builder()
             .setMarket(market)
             .setFirstSettleDate(LocalDate.of(2028, 7, 5))
             .setMaturityDate(HOLIDAY)
-            .setAnnualRate(0.04)
+            .setInterestAtMaturity(0.04)
             .setOfferingYield(0.04);
     }
 
@@ -114,8 +113,8 @@ class MaturityOnHolidayBondTest {
     @Test
     @DisplayName("a municipal zero due on a holiday is paid the next business day and priced to its maturity date")
     void municipalZero() {
-        final ZeroCouponBond bond = zero(MUNICIPAL).build();
-        assertEquals(DateAdjustments.FOLLOWING, bond.getDateAdjustment());
+        final Bond bond = zero(MUNICIPAL).build();
+        assertEquals(DateAdjustments.FOLLOWING, BondParts.schedule(bond).couponAdjustment());
         assertEquals(List.of(NEXT_BUSINESS_DAY), paymentDates(bond));
         assertEquals(List.of(HOLIDAY), scheduledDates(bond));
 
@@ -135,8 +134,8 @@ class MaturityOnHolidayBondTest {
     @Test
     @DisplayName("a municipal interest-at-maturity security due on a holiday is paid the next business day")
     void municipalInterestAtMaturity() {
-        final InterestAtMaturityBond bond = interestAtMaturity(MUNICIPAL).build();
-        assertEquals(DateAdjustments.FOLLOWING, bond.getDateAdjustment());
+        final Bond bond = interestAtMaturity(MUNICIPAL).build();
+        assertEquals(DateAdjustments.FOLLOWING, BondParts.schedule(bond).couponAdjustment());
         assertEquals(List.of(NEXT_BUSINESS_DAY), paymentDates(bond));
         assertEquals(List.of(HOLIDAY), scheduledDates(bond));
 
@@ -157,7 +156,7 @@ class MaturityOnHolidayBondTest {
     @Test
     @DisplayName("a zero due on a holiday, in a market discounting to payment dates, is priced to the day it is paid")
     void paymentDatedZero() {
-        final ZeroCouponBond bond = zero(PAYMENT_DATED).build();
+        final Bond bond = zero(PAYMENT_DATED).build();
         assertEquals(List.of(NEXT_BUSINESS_DAY), paymentDates(bond));
 
         // P = 100 v^(2t), v = 1/(1 + 0.04/2), t by Actual/Actual (ISDA) from 5 January 2026 to 5 July 2029:
@@ -172,7 +171,7 @@ class MaturityOnHolidayBondTest {
     @Test
     @DisplayName("an interest-at-maturity bond due on a holiday, in a market discounting to payment dates")
     void paymentDatedInterestAtMaturity() {
-        final InterestAtMaturityBond bond = interestAtMaturity(PAYMENT_DATED).build();
+        final Bond bond = interestAtMaturity(PAYMENT_DATED).build();
         assertEquals(List.of(NEXT_BUSINESS_DAY), paymentDates(bond));
         assertEquals(List.of(HOLIDAY), scheduledDates(bond));
 
@@ -194,28 +193,28 @@ class MaturityOnHolidayBondTest {
     @Test
     @DisplayName("a date adjustment set is the bond's, copied with it, and replaced by setting the market")
     void dateAdjustmentSettings() {
-        final ZeroCouponBond onHoliday = zero(MUNICIPAL).setDateAdjustment(DateAdjustments.NONE).build();
+        final Bond onHoliday = zero(MUNICIPAL).setDateAdjustment(DateAdjustments.NONE).build();
         assertEquals(List.of(HOLIDAY), paymentDates(onHoliday));
-        final InterestAtMaturityBond noteOnHoliday = interestAtMaturity(MUNICIPAL)
+        final Bond noteOnHoliday = interestAtMaturity(MUNICIPAL)
             .setDateAdjustment(DateAdjustments.NONE)
             .build();
         assertEquals(List.of(HOLIDAY), paymentDates(noteOnHoliday));
 
         // A builder made from a bond keeps its date adjustment.
-        assertEquals(List.of(HOLIDAY), paymentDates(new ZeroCouponBond.BuilderBase(onHoliday).build()));
-        assertEquals(List.of(HOLIDAY), paymentDates(InterestAtMaturityBond.newBuilder(noteOnHoliday).build()));
+        assertEquals(List.of(HOLIDAY), paymentDates(onHoliday.toBuilder().build()));
+        assertEquals(List.of(HOLIDAY), paymentDates(noteOnHoliday.toBuilder().build()));
 
         // A default-market bond (NONE) on SIFMA's calendar pays on the holiday; moved to the municipal market it takes
         // that market's FOLLOWING.
-        final ZeroCouponBond defaultZero = zero(Markets.DEFAULT_BOND_MARKET)
+        final Bond defaultZero = zero(Markets.DEFAULT_BOND_MARKET)
             .setHolidayCalendar(Calendars.SIFMA_US)
             .build();
         assertEquals(List.of(HOLIDAY), paymentDates(defaultZero));
-        final ZeroCouponBond moved = new ZeroCouponBond.BuilderBase(defaultZero).setMarket(MUNICIPAL).build();
-        assertEquals(DateAdjustments.FOLLOWING, moved.getDateAdjustment());
+        final Bond moved = defaultZero.toBuilder().setMarket(MUNICIPAL).build();
+        assertEquals(DateAdjustments.FOLLOWING, BondParts.schedule(moved).couponAdjustment());
         assertEquals(List.of(NEXT_BUSINESS_DAY), paymentDates(moved));
-        final InterestAtMaturityBond defaultNote = interestAtMaturity(Markets.DEFAULT_BOND_MARKET).build();
-        final InterestAtMaturityBond movedNote = InterestAtMaturityBond.newBuilder(defaultNote)
+        final Bond defaultNote = interestAtMaturity(Markets.DEFAULT_BOND_MARKET).build();
+        final Bond movedNote = defaultNote.toBuilder()
             .setMarket(MUNICIPAL)
             .build();
         assertEquals(List.of(NEXT_BUSINESS_DAY), paymentDates(movedNote));
@@ -232,7 +231,7 @@ class MaturityOnHolidayBondTest {
             .setDefaultCalendar(Calendars.US_FEDERAL_RESERVE)
             .setDateAdjustment(DateAdjustments.PRECEDING)
             .build();
-        final ZeroCouponBond bond = ZeroCouponBond.newBuilder()
+        final Bond bond = Bond.builder()
             .setMarket(preceding)
             .setFirstSettleDate(LocalDate.of(2019, 7, 1))
             .setMaturityDate(LocalDate.of(2029, 6, 30))

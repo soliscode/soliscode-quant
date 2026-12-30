@@ -17,7 +17,7 @@ import com.soliscode.quant.pricing.PricingTerms;
 
 /// The cash flows of a leg and the dates they were made from. The [CashflowGenerator] makes it.
 ///
-/// @param schedule       the cash flows, positive whichever side the leg is, on the leg's notional.
+/// @param schedule       the cash flows, on the leg's notional and with its sign, whichever side the leg is.
 /// @param couponPeriods  the periods of the coupons, in order.
 /// @param regularDates   the starts and ends of the schedule's regular periods, in order, each once.
 /// @param redemptionDate the date a repayment at the maturity is scheduled on, whether or not the notional is repaid

@@ -13,7 +13,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
@@ -45,7 +45,7 @@ class AnalyzeErrorsTest {
     @Test
     @DisplayName("a missing curve is MISSING_DATA for the measures that need it, and the others have values")
     void missingCurve() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty()).build()).analyze(bond,
                 Quote.ofPrice(98.0, TRADE, bond.getMarket()), Measures.PRICE, Measures.YIELD, Measures.Z_SPREAD,
                 Measures.OAS, Measures.AVERAGE_LIFE);
@@ -68,7 +68,7 @@ class AnalyzeErrorsTest {
     @Test
     @DisplayName("a price outside the solver's bounds is NOT_CONVERGED, carrying the SolverException and its reason")
     void notConverged() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         // A price of 5 for a 30-year 4.5% bond needs a yield far above the default bounds' 20%.
         final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty()).build()).analyze(bond,
                 Quote.ofPrice(5.0, TRADE, bond.getMarket()), Measures.YIELD, Measures.PRICE);
@@ -82,7 +82,7 @@ class AnalyzeErrorsTest {
     @Test
     @DisplayName("a quote whose value is not finite is INVALID_INPUT for every measure")
     void nonFiniteQuote() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         for (final double value : new double[] {Double.NaN, Double.POSITIVE_INFINITY}) {
             final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty()).build()).analyze(
                     bond, Quote.ofPrice(value, TRADE, bond.getMarket()), Measures.PRICE, Measures.PRESENT_VALUE,
@@ -147,7 +147,7 @@ class AnalyzeErrorsTest {
     @Test
     @DisplayName("settlement after the last cash flow is INVALID_INPUT")
     void invalidInput() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final LocalDate late = LocalDate.of(2056, 1, 15);
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final Analysis analysis = PricingEngine.of(PricingContext.builder(scenario).build()).analyze(bond,
@@ -160,7 +160,7 @@ class AnalyzeErrorsTest {
     @Test
     @DisplayName("the OAS family of a callable under DiscountingModel is NOT_APPLICABLE, its lives are not")
     void oasOfACallable() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.callable();
+        final Bond bond = AnalyzeAgainstBondTest.callable();
         final Scenario scenario = AnalyzeAgainstBondTest.scenario(bond.getMarket(), 0.04);
         final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario)
                 .setModel(DiscountingModel.INSTANCE).build());
@@ -183,7 +183,7 @@ class AnalyzeErrorsTest {
     @Test
     @DisplayName("an OAS quote the model cannot value is NOT_APPLICABLE for every measure, even with the index missing")
     void oasQuoteBeforeAccrued() {
-        final FixedCouponBond callable = AnalyzeAgainstBondTest.callable();
+        final Bond callable = AnalyzeAgainstBondTest.callable();
         // A callable whose accrued interest needs a factor the scenario lacks.
         final Priceable needsIndex = new Priceable() {
             @Override
@@ -216,7 +216,7 @@ class AnalyzeErrorsTest {
     @DisplayName("terms with no yield basis: the yield measures are NOT_APPLICABLE, and so is everything from a yield")
     void noYieldBasis() {
         final Market market = Markets.US_TREASURY_BOND_MARKET;
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Priceable noBasis = new Priceable() {
             @Override
             public Market getMarket() {
@@ -253,7 +253,7 @@ class AnalyzeErrorsTest {
     @Test
     @DisplayName("the entry refuses a null argument, a null measure and an empty set, and a measure not asked for")
     void refusals() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Quote quote = Quote.ofPrice(98.0, TRADE, bond.getMarket());
         final PricingEngine engine = PricingEngine.of(PricingContext.builder(Scenario.empty()).build());
         assertThatNullPointerException().isThrownBy(() -> engine.analyze(null, quote, Measures.PRICE))
@@ -277,7 +277,7 @@ class AnalyzeErrorsTest {
     @Test
     @DisplayName("an analysis carries the instrument's currency (R-30)")
     void currency() {
-        final FixedCouponBond bond = AnalyzeAgainstBondTest.treasury();
+        final Bond bond = AnalyzeAgainstBondTest.treasury();
         final Analysis analysis = PricingEngine.of(PricingContext.builder(Scenario.empty()).build()).analyze(bond,
                 Quote.ofPrice(98.0, TRADE, bond.getMarket()), Measures.PRICE);
         assertEquals(java.util.Currency.getInstance("USD"), analysis.getCurrency());

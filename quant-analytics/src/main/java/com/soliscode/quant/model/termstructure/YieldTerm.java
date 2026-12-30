@@ -5,7 +5,8 @@
 
 package com.soliscode.quant.model.termstructure;
 
-import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.instrument.Instrument;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.quote.Quote;
 
 /**
@@ -22,7 +23,7 @@ public class YieldTerm extends AbstractTerm {
      * @param instrument the instrument for the term.
      * @param quote the quote for the instrument.
      */
-    public YieldTerm(final Bond instrument, final Quote quote) {
+    public YieldTerm(final Instrument<BondMarket> instrument, final Quote quote) {
         super(instrument, quote);
     }
 }

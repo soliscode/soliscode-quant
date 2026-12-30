@@ -22,7 +22,7 @@ import com.soliscode.quant.market.us.USTreasuryBondMarket;
  * <p>
  * For example, to create a treasury bond:</p>
  * ```java
- *     FixedCouponBond bond = new FixedCouponBond.Builder()
+ *     Bond bond = Bond.builder()
  *             .setMarket(Markets.US_TREASURY_BOND_MARKET)
  *             //...
  *             .build();
@@ -30,7 +30,7 @@ import com.soliscode.quant.market.us.USTreasuryBondMarket;
  * <p>
  * Or, to create a U.S. municipal bond:</p>
  * ```java
- *     FixedCouponBond bond = new FixedCouponBond.Builder()
+ *     Bond bond = Bond.builder()
  *             .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
  *             //...
  *             .build();

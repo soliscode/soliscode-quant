@@ -103,8 +103,8 @@ class OptionPathBondTest {
                 false);
     }
 
-    private static FixedCouponBond.Builder builder() {
-        return FixedCouponBond.builder()
+    private static Bond.Builder builder() {
+        return Bond.builder()
                 .setMarket(MARKET)
                 .setBasis(ANNUAL)
                 .setFirstSettleDate(SETTLE)
@@ -112,7 +112,7 @@ class OptionPathBondTest {
                 .setAnnualRate(0.065);
     }
 
-    private static FixedCouponBond callable() {
+    private static Bond callable() {
         return builder().addOption(callAtPar()).build();
     }
 
@@ -145,20 +145,20 @@ class OptionPathBondTest {
     void hasOptions() {
         assertTrue(callable().hasOptions());
         assertFalse(builder().build().hasOptions());
-        assertTrue(new ZeroCouponBond.BuilderBase().setFirstSettleDate(SETTLE).setMaturityDate(year(4))
+        assertTrue(Bond.builder().setFirstSettleDate(SETTLE).setMaturityDate(year(4))
                 .setOfferingYield(0.04).addOption(callAtPar()).build().hasOptions());
-        assertFalse(new ZeroCouponBond.BuilderBase().setFirstSettleDate(SETTLE).setMaturityDate(year(4))
+        assertFalse(Bond.builder().setFirstSettleDate(SETTLE).setMaturityDate(year(4))
                 .setOfferingYield(0.04).build().hasOptions());
         // An interest-at-maturity bond takes no options.
-        assertFalse(InterestAtMaturityBond.newBuilder().setMarket(MARKET).setFirstSettleDate(SETTLE)
-                .setMaturityDate(year(4)).setAnnualRate(0.04).setOfferingYield(0.04).build().hasOptions());
+        assertFalse(Bond.builder().setMarket(MARKET).setFirstSettleDate(SETTLE)
+                .setMaturityDate(year(4)).setInterestAtMaturity(0.04).setOfferingYield(0.04).build().hasOptions());
     }
 
     @Test
     @DisplayName("a callable bond's present value is its value on the lattice at a zero OAS")
     void presentValue() {
         assertEquals(CALLABLE, callable().presentValue(TRADE, scenario()), HAND_TOLERANCE);
-        final FixedCouponBond fromYearTwo = builder()
+        final Bond fromYearTwo = builder()
                 .addOption(new EmbeddedFullCallOption(100.0, new BermudanOptionStyle(List.of(year(2), year(3)), 0),
                         false))
                 .build();
@@ -168,7 +168,7 @@ class OptionPathBondTest {
     @Test
     @DisplayName("an OAS quote's present value, price and price analysis are the callable bond's on the lattice")
     void presentValueAndPriceFromQuote() {
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = scenario();
         assertEquals(CALLABLE_AT_35, bond.presentValueFromQuote(oasQuote(), scenario), HAND_TOLERANCE);
         assertEquals(CALLABLE_AT_35, bond.priceFromQuote(oasQuote(), scenario), HAND_TOLERANCE);
@@ -183,7 +183,7 @@ class OptionPathBondTest {
     @Test
     @DisplayName("an OAS quote's yield and yield analysis are those of the callable bond's price on the lattice")
     void yieldFromQuote() {
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = scenario();
         final double yield = bond.yieldFromQuote(handPrice(), scenario);
         assertEquals(yield, bond.yieldFromQuote(oasQuote(), scenario), YIELD_TOLERANCE);
@@ -196,7 +196,7 @@ class OptionPathBondTest {
     @Test
     @DisplayName("an OAS quote's z-spread and z-spread analysis are those of the callable bond's price on the lattice")
     void zSpreadFromQuote() {
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = scenario();
         final double zSpread = bond.zSpreadFromQuote(handPrice(), scenario);
         assertEquals(zSpread, bond.zSpreadFromQuote(oasQuote(), scenario), SOLVED_TOLERANCE);
@@ -209,7 +209,7 @@ class OptionPathBondTest {
     @Test
     @DisplayName("a z-spread quote's OAS is solved on the lattice from the price the z-spread gives")
     void oasFromZSpreadQuote() {
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Scenario scenario = scenario();
         final double zSpread = bond.zSpreadFromQuote(handPrice(), scenario);
         final ZSpreadQuote quote = Quote.ofZSpread(zSpread, TRADE, MARKET);
@@ -224,7 +224,7 @@ class OptionPathBondTest {
     @Test
     @DisplayName("an OAS quote's OAS analysis is the callable bond's on the lattice, at the quoted OAS")
     void oasAnalysisFromQuote() {
-        final FixedCouponBond bond = callable();
+        final Bond bond = callable();
         final Analysis analysis = bond.analyze(oasQuote(), Set.of(Measures.PRICE, Measures.OAS), scenario());
         // The engine prices the quote at its OAS and takes the quoted OAS as the solved one (F-001 R-02); the OAS
         // analysis this replaces solved the OAS back and repriced at it, so the tolerance is still the OAS solver's

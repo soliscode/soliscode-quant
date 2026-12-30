@@ -5,7 +5,10 @@
 
 package com.soliscode.quant.terms;
 
+import java.util.Optional;
+
 import com.soliscode.quant.cashflows.InterestPayment;
+import com.soliscode.quant.rate.InterestRateBasis;
 
 /// What a leg pays as interest (F-002 requirements R-03 and R-08 to R-13): it makes the coupon of each period.
 ///
@@ -36,6 +39,14 @@ public interface CouponTerms {
     /// @return the timing.
     default CouponTiming timing() {
         return CouponTiming.PERIODIC;
+    }
+
+    /// Returns the basis of the coupon's rate, whose day count and frequency the bond's yield follows where the
+    /// market's convention says so. By default there is none, and the yield takes the market's default coupon basis.
+    ///
+    /// @return the basis, or empty for a coupon with none.
+    default Optional<InterestRateBasis> rateBasis() {
+        return Optional.empty();
     }
 
     /// Checks that the coupon can be paid on a schedule, whatever dates it has; by default it can. A

@@ -16,8 +16,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.soliscode.quant.instrument.us.municipal.MunicipalNote;
-import com.soliscode.quant.instrument.us.municipal.MunicipalZeroCouponBond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.CustomBondMarket;
 import com.soliscode.quant.market.catalog.Markets;
@@ -34,6 +32,7 @@ import com.soliscode.quant.pricing.PricingContext;
 import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.catalog.BondTypes;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
@@ -44,9 +43,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /// A bond without options has no redemption but maturity, so its yield to worst is its yield to maturity (F-006 design
 /// section 12.4, #49): every yield-to-worst measure gives what its yield-to-maturity measure gives, the same
 /// redemption included (`YIELD_TO_WORST`, `WORST_DATE` and `WORST_PRICE` against `YIELD`, `REDEMPTION_DATE` and
-/// `REDEMPTION_PRICE`; since #74 the bond's methods are the engine's measures). The bond
-/// types are `FixedCouponBond`, `InterestAtMaturityBond`, `ZeroCouponBond`, `MunicipalNote` and
-/// `MunicipalZeroCouponBond`, in three markets:
+/// `REDEMPTION_PRICE`; since #74 the bond's methods are the engine's measures). The bonds
+/// have a fixed coupon, no coupon or interest at maturity, or are a municipal note or a municipal zero, in three
+/// markets:
 /// - the default market (`PAYMENT_DATE`, no date adjustment);
 /// - the default market on SIFMA's calendar paying on the following business day, the maturity on Independence Day,
 ///   Wednesday 4 July 2029, so the date discounted to is the payment date, 5 July (5 U.S.C. 6103);
@@ -87,12 +86,12 @@ class YieldToWorstWithoutOptionsBondTest {
         final List<LocalDate> zeroSettles = List.of(LocalDate.of(2026, 1, 5), LocalDate.of(2029, 3, 5));
         final List<LocalDate> noteSettles = List.of(LocalDate.of(2028, 10, 5), LocalDate.of(2029, 5, 7));
         for (final BondMarket market : MARKETS) {
-            final Bond coupon = FixedCouponBond.builder().setMarket(market).setFirstSettleDate(LocalDate.of(2026, 7, 5))
+            final Bond coupon = Bond.builder().setMarket(market).setFirstSettleDate(LocalDate.of(2026, 7, 5))
                 .setMaturityDate(HOLIDAY).setAnnualRate(0.05).build();
-            final Bond note = InterestAtMaturityBond.newBuilder().setMarket(market)
-                .setFirstSettleDate(LocalDate.of(2028, 7, 5)).setMaturityDate(HOLIDAY).setAnnualRate(0.04)
+            final Bond note = Bond.builder().setMarket(market)
+                .setFirstSettleDate(LocalDate.of(2028, 7, 5)).setMaturityDate(HOLIDAY).setInterestAtMaturity(0.04)
                 .setOfferingYield(0.04).build();
-            final Bond zero = ZeroCouponBond.newBuilder().setMarket(market).setFirstSettleDate(LocalDate.of(2019, 7, 5))
+            final Bond zero = Bond.builder().setMarket(market).setFirstSettleDate(LocalDate.of(2019, 7, 5))
                 .setMaturityDate(HOLIDAY).setOfferingYield(0.04).build();
             for (int i = 0; i < 2; i++) {
                 bonds.add(Arguments.of(coupon, couponSettles.get(i)));
@@ -100,10 +99,10 @@ class YieldToWorstWithoutOptionsBondTest {
                 bonds.add(Arguments.of(zero, zeroSettles.get(i)));
             }
         }
-        final Bond municipalNote = MunicipalNote.builder().setFirstSettleDate(LocalDate.of(2028, 7, 5))
-            .setMaturityDate(HOLIDAY).setAnnualRate(0.04).build();
-        final Bond municipalZero = MunicipalZeroCouponBond.builder().setFirstSettleDate(LocalDate.of(2019, 7, 5))
-            .setMaturityDate(HOLIDAY).setOfferingYield(0.04).build();
+        final Bond municipalNote = Bond.builder(BondTypes.US_MUNICIPAL_NOTE)
+            .setFirstSettleDate(LocalDate.of(2028, 7, 5)).setMaturityDate(HOLIDAY).setInterestAtMaturity(0.04).build();
+        final Bond municipalZero = Bond.builder(BondTypes.US_MUNICIPAL_ZERO)
+            .setFirstSettleDate(LocalDate.of(2019, 7, 5)).setMaturityDate(HOLIDAY).setOfferingYield(0.04).build();
         for (int i = 0; i < 2; i++) {
             bonds.add(Arguments.of(municipalNote, noteSettles.get(i)));
             bonds.add(Arguments.of(municipalZero, zeroSettles.get(i)));

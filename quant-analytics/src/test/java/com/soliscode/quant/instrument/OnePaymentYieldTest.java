@@ -17,7 +17,6 @@ import com.soliscode.quant.calc.CashflowYieldCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
-import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.catalog.Markets;
@@ -35,6 +34,7 @@ import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.catalog.BondTypes;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -58,20 +58,20 @@ class OnePaymentYieldTest {
 
     /// A 4% note on 30/360, simple, 15 January 2026 to 15 January 2027: it pays 100 + 4 = 104 at maturity, and has
     /// accrued 4 * 180/360 = 2 on 15 July 2026. Its yields are on Actual/365 Fixed, compounded semiannually.
-    private static InterestAtMaturityBond note(final LocalDate maturity, final InterestRateBasis yieldBasis) {
-        return InterestAtMaturityBond.newBuilder()
+    private static Bond note(final LocalDate maturity, final InterestRateBasis yieldBasis) {
+        return Bond.builder()
             .setMarket(DEFAULT)
             .setFirstSettleDate(ISSUE)
             .setMaturityDate(maturity)
-            .setAnnualRate(0.04)
-            .setAccrualRateBasis(new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.SIMPLE,
+            .setInterestAtMaturity(0.04)
+            .setMaturityInterestBasis(new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.SIMPLE,
                 Frequency.ANNUAL))
             .setYieldBasis(yieldBasis)
             .setOfferingYield(0.04)
             .build();
     }
 
-    private static InterestAtMaturityBond note() {
+    private static Bond note() {
         return note(MATURITY, new InterestRateBasis(DayCounts.ACTUAL_365_FIXED, CompoundingMethod.PERIODIC,
             Frequency.SEMIANNUAL));
     }
@@ -85,7 +85,7 @@ class OnePaymentYieldTest {
     void minusTwentyPercent() {
         // Settled 15 July 2026, t = 184/365 (Actual/365 Fixed to 15 January 2027). At -20%, the dirty price is
         // 104 / 0.9^(2 * 184/365) = 115.6556673315016972..., and the clean price 113.6556673315016972...
-        final InterestAtMaturityBond bond = note();
+        final Bond bond = note();
         final PriceQuote quote = priceQuote(113.6556673315017, SETTLE, DEFAULT);
         assertEquals(-0.20, bond.yieldFromQuote(quote, Scenario.empty()), YIELD_TOLERANCE);
         assertEquals(-0.20, bond.analyze(quote, Set.of(Measures.YIELD), Scenario.empty()).getDouble(Measures.YIELD),
@@ -97,7 +97,7 @@ class OnePaymentYieldTest {
     void fiftyPercent() {
         // At 50%, the dirty price is 104 / 1.25^(2 * 184/365) = 83.0475463390880787..., the clean price
         // 81.0475463390880787...
-        final InterestAtMaturityBond bond = note();
+        final Bond bond = note();
         final PriceQuote quote = priceQuote(81.04754633908808, SETTLE, DEFAULT);
         assertEquals(0.50, bond.yieldFromQuote(quote, Scenario.empty()), YIELD_TOLERANCE);
         final Measure<Double> onItsBasis = Measures.yield(bond.getYieldBasis());
@@ -114,7 +114,7 @@ class OnePaymentYieldTest {
         // (15 May to 15 November 2030): by 30/360, A = 4 * 30 - 12 = 108, E = 180, DSR = 72, M = 2. At P = 99.9,
         // G-33(b)(i)(B)(1): Y = [((RV/100 + R/M) - (P/100 + (A/E)(R/M))) / (P/100 + (A/E)(R/M))] * (M E / DSR)
         // = 0.0542406311637080867850...
-        final FixedCouponBond bond = MunicipalFixedCouponBondSpec.builder()
+        final Bond bond = Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2020, 11, 15))
             .setMaturityDate(LocalDate.of(2030, 11, 15))
             .setAnnualRate(0.05)
@@ -129,7 +129,7 @@ class OnePaymentYieldTest {
     @Test
     @DisplayName("a closed-form yield outside a given solver configuration's bounds is refused")
     void outsideGivenBounds() {
-        final InterestAtMaturityBond bond = note();
+        final Bond bond = note();
         final PriceQuote quote = priceQuote(81.04754633908808, SETTLE, DEFAULT);
         final SolverConfig given = new SolverConfig(1e-12, 100, -0.10, 0.20);
         // The engine reports the solver's failure as a MeasureException with it as its cause.
@@ -146,7 +146,7 @@ class OnePaymentYieldTest {
     @DisplayName("a present value of zero is refused by the solver")
     void presentValueOfZero() {
         // A clean price of -2 is a dirty price, the present value, of -2 + 2 = 0.
-        final InterestAtMaturityBond bond = note();
+        final Bond bond = note();
         assertThatThrownBy(() -> bond.yieldFromQuote(priceQuote(-2.0, SETTLE, DEFAULT), Scenario.empty()))
             .isInstanceOf(MeasureException.class)
             .satisfies(e -> SolverFailures.notBracketing(e.getCause()));
@@ -155,7 +155,7 @@ class OnePaymentYieldTest {
     @Test
     @DisplayName("settlement on the payment's date is refused before the closed form, with no payment left (#54)")
     void settlementOnPaymentDate() {
-        final InterestAtMaturityBond bond = note();
+        final Bond bond = note();
         assertThatThrownBy(() -> bond.yieldFromQuote(priceQuote(100.0, MATURITY, DEFAULT), Scenario.empty()))
             .isInstanceOf(MeasureException.class)
             .cause()
@@ -169,7 +169,7 @@ class OnePaymentYieldTest {
         // Maturity 31 March 2027, settled 30 March 2027, yields on 30/360 ISDA: D1 = 30, so D2 = 31 counts as 30,
         // and the year fraction is 0. The present value does not move with the yield, so the solver finds no
         // bracket; the closed form would have divided by no time.
-        final InterestAtMaturityBond bond = note(LocalDate.of(2027, 3, 31),
+        final Bond bond = note(LocalDate.of(2027, 3, 31),
             new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL));
         assertThatThrownBy(() -> bond.yieldFromQuote(priceQuote(99.0, LocalDate.of(2027, 3, 30), DEFAULT),
             Scenario.empty()))
@@ -183,7 +183,7 @@ class OnePaymentYieldTest {
         // The note's cash flows with a call at par on 15 October 2026, in (settlement, maturity]: the yield is
         // solved within the default bounds, [-10%, 20%], and the price of 50% (fiftyPercent) lies outside them, so
         // it is refused; without the call the same price gives the closed form, 50%.
-        final InterestAtMaturityBond bond = note();
+        final Bond bond = note();
         final List<EmbeddedOption> call = List.of(new EmbeddedFullCallOption(100.0,
             new EuropeanOptionStyle(LocalDate.of(2026, 10, 15), 0), false));
         final double price = 81.04754633908808;
@@ -201,7 +201,7 @@ class OnePaymentYieldTest {
     void optionsOutsideTheWalk() {
         // Calls on the settlement date and after maturity are not in (settlement, maturity]: the price of 50%
         // (fiftyPercent), outside the default solver's bounds, still gives the closed form.
-        final InterestAtMaturityBond bond = note();
+        final Bond bond = note();
         final List<EmbeddedOption> calls = List.of(
             new EmbeddedFullCallOption(100.0, new EuropeanOptionStyle(SETTLE, 0), false),
             new EmbeddedFullCallOption(100.0, new EuropeanOptionStyle(MATURITY.plusMonths(1), 0), false));

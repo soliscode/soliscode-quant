@@ -6,10 +6,6 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -20,9 +16,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.soliscode.quant.calc.BondCalculations;
-import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.cashflows.FloatingCoupon;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -37,11 +31,8 @@ import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.pricing.Measures;
-import com.soliscode.quant.rate.FloatingRate;
 import com.soliscode.quant.rate.InterestRateBases;
-import com.soliscode.quant.schedule.PeriodLength;
-import com.soliscode.quant.schedule.SchedulePeriod;
-import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.terms.FloatingLastCoupon;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -93,8 +84,8 @@ class ZSpreadCurveAndScenarioTest {
     private static final Symbol<RatePath> BENCHMARK = Symbol.of(BENCHMARK_KEY, RatePath.class);
     private static final double BENCHMARK_RATE = 0.03;
 
-    private static ZeroCouponBond zeroBond() {
-        return new ZeroCouponBond.BuilderBase()
+    private static Bond zeroBond() {
+        return Bond.builder()
                 .setFirstSettleDate(TRADE)
                 .setMaturityDate(MATURITY)
                 .setOfferingYield(0.04)
@@ -131,7 +122,7 @@ class ZSpreadCurveAndScenarioTest {
     @Test
     @DisplayName("a z-spread quote on another curve is priced on it, and its analysis solves the z-spread on it")
     void zSpreadQuoteOnAnotherCurve() {
-        final ZeroCouponBond bond = zeroBond();
+        final Bond bond = zeroBond();
         final Scenario scenario = scenario(bond);
         final ZSpreadQuote quote = ZSpreadQuote.builder(bond).setSpread(SPREAD).setTradeDate(TRADE)
                 .setDiscountCurveSymbol(OTHER_CURVE).build();
@@ -148,7 +139,7 @@ class ZSpreadCurveAndScenarioTest {
     @Test
     @DisplayName("an OAS quote on another curve gives its z-spread and its OAS analysis on that curve")
     void oasQuoteOnAnotherCurve() {
-        final ZeroCouponBond bond = zeroBond();
+        final Bond bond = zeroBond();
         final Scenario scenario = scenario(bond);
         final OASQuote quote = OASQuote.builder().setOAS(SPREAD).setTradeDate(TRADE).setMarket(bond.getMarket())
                 .setDiscountCurveSymbol(OTHER_CURVE).build();
@@ -165,7 +156,7 @@ class ZSpreadCurveAndScenarioTest {
     @Test
     @DisplayName("a price quote's z-spread is solved on the discount curve of the quote's market")
     void priceQuoteOnItsMarketsCurve() {
-        final ZeroCouponBond bond = zeroBond();
+        final Bond bond = zeroBond();
         final PriceQuote quote = new PriceQuote(handPrice(OTHER_RATE, SPREAD), TRADE, QUOTE_SETTLE,
                 Markets.US_CORPORATE_BOND_MARKET);
         assertThat(quote.getMarket().getDiscountCurveSymbol()).isNotEqualTo(bond.getMarket().getDiscountCurveSymbol());
@@ -180,7 +171,7 @@ class ZSpreadCurveAndScenarioTest {
 
     /// Each quote type the z-spread methods accept, on the bond's market and its 4% curve.
     static Stream<Arguments> quotes() {
-        final ZeroCouponBond bond = zeroBond();
+        final Bond bond = zeroBond();
         return Stream.of(
                 Arguments.of("price", Quote.ofPrice(handPrice(MARKET_RATE, SPREAD), TRADE, bond.getMarket())),
                 Arguments.of("yield", Quote.ofYield(0.045, TRADE, bond.getMarket())),
@@ -197,7 +188,7 @@ class ZSpreadCurveAndScenarioTest {
     @MethodSource("quotes")
     @DisplayName("every quote type gives the z-spread of its price, and that z-spread gives the price back")
     void everyQuoteGivesAZSpread(final String name, final Quote quote) {
-        final ZeroCouponBond bond = zeroBond();
+        final Bond bond = zeroBond();
         final Scenario scenario = scenario(bond);
         final double price = bond.priceFromQuote(quote, scenario);
 
@@ -214,7 +205,7 @@ class ZSpreadCurveAndScenarioTest {
     /// the 3% benchmark, discount at that yield on the curve's basis, Actual/Actual (ISDA) compounded semiannually;
     /// a z-spread, and an OAS on a bond with no options, discount at the 4% curve plus the spread.
     static Stream<Arguments> pricedQuotes() {
-        final ZeroCouponBond bond = zeroBond();
+        final Bond bond = zeroBond();
         return Stream.of(
                 Arguments.of("price", Quote.ofPrice(handPrice(MARKET_RATE, SPREAD), TRADE, bond.getMarket()),
                         handPrice(MARKET_RATE, SPREAD)),
@@ -230,7 +221,7 @@ class ZSpreadCurveAndScenarioTest {
     @MethodSource("pricedQuotes")
     @DisplayName("every quote type's price analysis has the hand price of the quote")
     void everyQuoteGivesAPriceAnalysis(final String name, final Quote quote, final double expectedPrice) {
-        final ZeroCouponBond bond = zeroBond();
+        final Bond bond = zeroBond();
         assertThat(bond.priceFromQuote(quote, scenario(bond)))
                 .isCloseTo(expectedPrice, within(PRICE_TOLERANCE));
     }
@@ -249,7 +240,7 @@ class ZSpreadCurveAndScenarioTest {
     @MethodSource("otherMarketQuotes")
     @DisplayName("a yield or spread quote on another market gives the z-spread to that market's discount curve")
     void otherMarketQuoteGivesTheZSpreadToItsCurve(final String name, final Quote quote) {
-        final ZeroCouponBond bond = zeroBond();
+        final Bond bond = zeroBond();
         assertThat(quote.getMarket().getDiscountCurveSymbol()).isNotEqualTo(bond.getMarket().getDiscountCurveSymbol());
         final Scenario scenario = scenario(bond)
                 .overrideFactor(quote.getMarket().getDiscountCurveSymbol(), flat(OTHER_RATE));
@@ -261,37 +252,14 @@ class ZSpreadCurveAndScenarioTest {
                 .isCloseTo(handZSpread(OTHER_RATE, price), within(SPREAD_TOLERANCE));
     }
 
-    /// A 5% bond whose last coupon floats on [#BENCHMARK]: its cash flows need the scenario's benchmark rate, so a
-    /// z-spread solved from its price needs the caller's scenario.
-    private static final class FloatingLastCouponBond extends FixedCouponBond {
-
-        private final CashflowSchedule floatingCashflows;
-
-        FloatingLastCouponBond(final FixedCouponBond bond) {
-            super(bond);
-            final List<Cashflow> cashflows = new ArrayList<>(bond.getCashflows());
-            final FloatingRate rate = new FloatingRate(BENCHMARK_KEY, 1.0, 0.01, InterestRateBases.DEFAULT,
-                    Frequency.SEMIANNUAL, Optional.empty(), Optional.empty());
-            cashflows.add(new FloatingCoupon(rate, new SchedulePeriod(MATURITY.minusMonths(6), MATURITY,
-                    MATURITY.minusMonths(6), MATURITY, PeriodLength.REGULAR)));
-            Collections.sort(cashflows);
-            this.floatingCashflows = CashflowSchedule.of(cashflows, bond.getCashflows().getOriginalNotional());
-        }
-
-        @Override
-        public CashflowSchedule getCashflows() {
-            return floatingCashflows;
-        }
-    }
-
     @Test
     @DisplayName("the z-spread from a price values floating cash flows with the caller's scenario")
     void floatingCashflowsUseTheScenario() {
-        final FixedCouponBond bond = new FloatingLastCouponBond(FixedCouponBond.builder()
+        final Bond bond = FloatingLastCoupon.of(Bond.builder()
                 .setFirstSettleDate(TRADE)
                 .setMaturityDate(MATURITY)
                 .setAnnualRate(0.05)
-                .build());
+                .build(), BENCHMARK_KEY);
         final Scenario scenario = scenario(bond);
         final double price = bond.priceFromQuote(Quote.ofZSpread(SPREAD, TRADE, bond.getMarket()), scenario);
         final PriceQuote quote = Quote.ofPrice(price, TRADE, bond.getMarket());
@@ -299,5 +267,25 @@ class ZSpreadCurveAndScenarioTest {
         assertThat(bond.zSpreadFromQuote(quote, scenario)).isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
         assertThat(bond.analyze(quote, Set.of(Measures.Z_SPREAD), scenario).getDouble(Measures.Z_SPREAD))
                 .isCloseTo(SPREAD, within(SPREAD_TOLERANCE));
+    }
+
+    /// In a market that settles on the trade date, a trade on 14 July 2026 gets the coupon of the 15th, 2.5 a day away.
+    /// It would not if it settled a business day later, as the default market's do.
+    @Test
+    @DisplayName("the present value from a z-spread settles as the bond's own market does")
+    void settlesInTheBondsMarket() {
+        final LocalDate trade = LocalDate.of(2026, 7, 14);
+        final BondMarket sameDay = new BondMarket.Builder(Markets.DEFAULT_BOND_MARKET)
+                .setDefaultSettlementDateOffset(0).build();
+        final Bond bond = Bond.builder().setMarket(sameDay).setFirstSettleDate(TRADE).setMaturityDate(MATURITY)
+                .setCouponRate(0.05).build();
+        final ZeroRateCurve curve = new ZeroRateCurve.Builder().setBaseDate(trade)
+                .setBasis(InterestRateBases.DEFAULT).addPoint(0.25, MARKET_RATE).addPoint(30.0, MARKET_RATE).build();
+
+        final double value = bond.presentValueFromZSpread(trade, SPREAD, curve);
+        assertThat(value).isEqualTo(bond.analyzeFromZSpread(trade, SPREAD, curve, Set.of(Measures.PRESENT_VALUE))
+                .getDouble(Measures.PRESENT_VALUE));
+        assertThat(value).isCloseTo(bond.priceFromZSpread(trade, SPREAD, curve) + bond.accruedInterest(trade),
+                within(PRICE_TOLERANCE));
     }
 }

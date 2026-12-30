@@ -2,7 +2,7 @@
 
 What the price, yield and accrued-interest calculations must do so that each US bond market's convention is met, and the source each rule follows. Label `quant::F-006`. It serves the first quality requirement of [constitution.md](../../system/constitution.md) section 6, "Price↔yield follows market convention". The design is in [design.md](design.md).
 
-Status: Built (#43); D-12 and design section 10 Built (#44). The code on `main` before #43 was an earlier version of this feature, built by #29, that met the sources' figures with a second calculation engine; this version replaced it (see "The rule" and design.md section 8).
+Status: Built (#43); D-12 and design section 10 Built (#44). The code on `main` before #43 was an earlier version of this feature, built by #29, that met the sources' figures with a second calculation engine; this version replaced it (see "The rule" and design.md section 8). Since #94 (F-002 design section 12) one class, `Bond`, replaces the bond classes and specs named here (`FixedCouponBond`, `ZeroCouponBond`, `InterestAtMaturityBond`, `AbstractBond`, `FixedRateBond`, `FloatingRateBond`, the municipal ones and the specs). What is said of them holds for a `Bond` of those terms, and F-002's section 12 says where each choice is.
 
 ## The rule
 

@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 
@@ -23,8 +23,8 @@ public class YieldTermStructureTest {
 
     private static final LocalDate BASE = LocalDate.of(2019, 11, 1);
 
-    private static FixedCouponBond bond(final int years) {
-        return FixedCouponBond.builder().setFirstSettleDate(BASE).setMaturityDate(BASE.plusYears(years))
+    private static Bond bond(final int years) {
+        return Bond.builder().setFirstSettleDate(BASE).setMaturityDate(BASE.plusYears(years))
             .setAnnualRate(0.03).build();
     }
 

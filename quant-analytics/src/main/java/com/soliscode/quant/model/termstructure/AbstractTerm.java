@@ -6,7 +6,8 @@
 package com.soliscode.quant.model.termstructure;
 
 import com.soliscode.common.core.util.Preconditions;
-import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.instrument.Instrument;
+import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.quote.Quote;
 
 /**
@@ -20,7 +21,7 @@ import com.soliscode.quant.market.quote.Quote;
  */
 public class AbstractTerm implements Term {
 
-    private final Bond instrument;
+    private final Instrument<BondMarket> instrument;
     private final Quote quote;
 
     /**
@@ -30,7 +31,7 @@ public class AbstractTerm implements Term {
      * @param quoteArg   The quote for the instrument.
      * @throws NullPointerException if the {@code instrument} or {@code quote} arguments are null.
      */
-    public AbstractTerm(final Bond instrumentArg, final Quote quoteArg) {
+    public AbstractTerm(final Instrument<BondMarket> instrumentArg, final Quote quoteArg) {
         Preconditions.notNull(instrumentArg, "instrument");
         Preconditions.notNull(quoteArg, "quote");
         this.instrument = instrumentArg;
@@ -41,7 +42,7 @@ public class AbstractTerm implements Term {
      * {@inheritDoc}
      */
     @Override
-    public Bond getInstrument() {
+    public Instrument<BondMarket> getInstrument() {
         return instrument;
     }
 

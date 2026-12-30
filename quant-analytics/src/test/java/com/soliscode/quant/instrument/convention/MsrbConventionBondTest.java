@@ -12,10 +12,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.InterestAtMaturityBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
-import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -29,6 +26,7 @@ import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.catalog.BondTypes;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -64,14 +62,14 @@ class MsrbConventionBondTest {
         return new PriceQuote(price, settle.minusDays(1), settle, MUNICIPAL);
     }
 
-    private static FixedCouponBond.Builder municipal(final LocalDate dated, final LocalDate maturity) {
-        return MunicipalFixedCouponBondSpec.builder()
+    private static Bond.Builder municipal(final LocalDate dated, final LocalDate maturity) {
+        return Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(dated)
             .setMaturityDate(maturity)
             .setAnnualRate(0.05);
     }
 
-    private static void assertPriceAndYield(final FixedCouponBond bond, final LocalDate settle, final double yield,
+    private static void assertPriceAndYield(final Bond bond, final LocalDate settle, final double yield,
             final double expectedPrice) {
         assertEquals(expectedPrice, bond.priceFromQuote(yieldQuote(yield, settle), Scenario.empty()),
             PRICE_TOLERANCE);
@@ -81,7 +79,7 @@ class MsrbConventionBondTest {
 
     /// A 5% municipal bond paying on 28/29 February and 31 August, 31 August 2025 to 31 August 2030: a period whose
     /// 30/360 length is not 180 days, so that G-33(b)'s accrued term A/B * R differs from (A/E)(R/M).
-    private static FixedCouponBond monthEnd() {
+    private static Bond monthEnd() {
         return municipal(LocalDate.of(2025, 8, 31), LocalDate.of(2030, 8, 31)).build();
     }
 
@@ -109,7 +107,7 @@ class MsrbConventionBondTest {
         // Dated 10 June 2025, first coupon 1 December 2025, due 1 December 2030. The odd coupon is its days of 30/360
         // interest (the MSRB's 1982 letter on securities dated on the 15th): 5 * 171/360 = 2.375. G-33(a): accrued
         // "from the dated date, in the case of first coupons", at 20 August 2025 5 * 70/360 = 0.9722222222222222.
-        final FixedCouponBond bond = municipal(LocalDate.of(2025, 6, 10), LocalDate.of(2030, 12, 1)).build();
+        final Bond bond = municipal(LocalDate.of(2025, 6, 10), LocalDate.of(2030, 12, 1)).build();
         final LocalDate settle = LocalDate.of(2025, 8, 20);
         assertEquals(2.375, bond.getCashflows().getFirst().getCashAmount(Scenario.empty(), 100.0), PRICE_TOLERANCE);
         assertEquals(0.9722222222222222, bond.accruedInterest(settle, Scenario.empty()), PRICE_TOLERANCE);
@@ -130,7 +128,7 @@ class MsrbConventionBondTest {
         // April 2025, 134 days into the first, the coupon is 1 + 46/180 periods away. At 4.5%, P = 3.625 v^(1 +
         // 46/180) + sum_{k=1..10} 2.5 v^(1 + 46/180 + k) + 100 v^(11 + 46/180) - 5 * 35/360 = 102.439481712253, the
         // accrued 35 days from the dated date by G-33(a).
-        final FixedCouponBond bond = municipal(LocalDate.of(2025, 3, 10), LocalDate.of(2030, 12, 1))
+        final Bond bond = municipal(LocalDate.of(2025, 3, 10), LocalDate.of(2030, 12, 1))
             .setFirstRegularDate(LocalDate.of(2025, 12, 1))
             .build();
         final LocalDate settle = LocalDate.of(2025, 4, 15);
@@ -147,7 +145,7 @@ class MsrbConventionBondTest {
         // second short stub. The coupons are their days of 30/360 interest: 10 June to 15 August is 30*2 + 5 = 65
         // days, 5 * 65/360; 15 August to 1 December is 30*4 + (1 - 15) = 106 days, 5 * 106/360. Accrued at 20 July
         // from the dated date by G-33(a), 40 days: 5 * 40/360.
-        final FixedCouponBond bond = municipal(LocalDate.of(2025, 6, 10), LocalDate.of(2030, 12, 1))
+        final Bond bond = municipal(LocalDate.of(2025, 6, 10), LocalDate.of(2030, 12, 1))
             .setFirstRegularDate(LocalDate.of(2025, 8, 15))
             .build();
         final LocalDate settle = LocalDate.of(2025, 7, 20);
@@ -171,7 +169,7 @@ class MsrbConventionBondTest {
         // From 1 June 2025, last regular coupon 1 June 2029, due 15 October 2029: the odd coupon is 134 days of
         // 30/360 interest, 5 * 134/360, so the final cash flow is 101.86111111111111. The quasi-coupon period 1 June
         // to 1 December 2029 is 180 days.
-        final FixedCouponBond bond = municipal(LocalDate.of(2025, 6, 1), LocalDate.of(2029, 10, 15))
+        final Bond bond = municipal(LocalDate.of(2025, 6, 1), LocalDate.of(2029, 10, 15))
             .setLastRegularDate(LocalDate.of(2029, 6, 1))
             .build();
         // Settled 20 July 2029 in it, A = 49: P = 101.86111111111111/(1 + (85/180)(0.0225)) - 5 * 49/360 =
@@ -188,11 +186,11 @@ class MsrbConventionBondTest {
         // G-33(b)(ii)(A): Y = [((RV + (DIR/B) R) - (P + (A/B) R))/(P + (A/B) R)] (B/(DIR - A)), per unit. Issued 15
         // January 2026, due 15 January 2027, 4%, settled 20 March 2026 at 99.5: DIR = 360, A = 65, B = 360, so
         // Y = ((1.04 - (0.995 + 65/360 * 0.04))/(0.995 + 65/360 * 0.04)) (360/295) = 0.04599947386222707.
-        final InterestAtMaturityBond bond = InterestAtMaturityBond.newBuilder()
+        final Bond bond = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2026, 1, 15))
             .setMaturityDate(LocalDate.of(2027, 1, 15))
-            .setAnnualRate(0.04)
+            .setInterestAtMaturity(0.04)
             .setOfferingYield(0.04)
             .build();
         assertEquals(0.04599947386222707, bond.yieldFromQuote(priceQuote(99.5, LocalDate.of(2026, 3, 20)),
@@ -206,7 +204,7 @@ class MsrbConventionBondTest {
         // compounding". A zero due 1 June 2035, issued 1 June 2020, settled 20 August 2027: 79 days (30/360) into the
         // half-year 1 June to 1 December 2027, 16 half-years to go. At 4%, P = 100 v^(15 + 101/180) =
         // 73.48044396701568.
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2020, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
@@ -228,7 +226,7 @@ class MsrbConventionBondTest {
     void zeroYieldOutsideSolverBounds() {
         // The zero of municipalZero at 73.48044396701568 yields 4% (worked there), outside a caller's bounds of 0 to
         // 1%: the closed-form yield is refused as the solver refuses a price it cannot bracket (F-006 design 3.7).
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2020, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
@@ -256,7 +254,7 @@ class MsrbConventionBondTest {
             CompoundingMethod.SIMPLE_DISCOUNT, Frequency.SEMIANNUAL);
         final InterestRateBasis returnOnInvestment = new InterestRateBasis(DayCounts.THIRTY_360_ISDA,
             CompoundingMethod.SIMPLE, Frequency.SEMIANNUAL);
-        final ZeroCouponBond note = ZeroCouponBond.newBuilder()
+        final Bond note = Bond.builder()
             .setMarket(MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2026, 1, 15))
             .setMaturityDate(LocalDate.of(2026, 10, 15))
@@ -277,7 +275,7 @@ class MsrbConventionBondTest {
         // three places is 101.729 (G-33(d)(ii)(B)); the accrued 5 * 75/360 = 1.0416666 truncated to three is 1.041 and
         // rounded to two 1.04 ((ii)(A)). The yield from the truncated price 101.729, worked by bisection on R-14's
         // formula, is 4.5000371883665%, truncated to four places 4.5000 and rounded to three 4.500 ((ii)(C)).
-        final FixedCouponBond bond = monthEnd();
+        final Bond bond = monthEnd();
         final LocalDate settle = LocalDate.of(2026, 11, 15);
         final double price = bond.priceFromQuote(yieldQuote(0.045, settle), Scenario.empty());
         assertEquals(new BigDecimal("101.729"), MsrbRounding.price(BigDecimal.valueOf(price)));

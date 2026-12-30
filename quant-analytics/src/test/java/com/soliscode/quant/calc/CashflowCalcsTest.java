@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.model.Scenario;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +25,7 @@ public class CashflowCalcsTest {
         @Test
         @DisplayName(" that the remaining notional is correct for principal at maturity")
         public void testRemainingNotionalForFullPrincipalPaymentOnly() {
-            FixedCouponBond bond = FixedCouponBond.builder()
+            Bond bond = Bond.builder()
                     .setFirstSettleDate(LocalDate.of(2023, 4, 1))
                     .setMaturityDate(LocalDate.of(2025, 4, 1))
                     .setAnnualRate(0.05)

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
@@ -49,7 +49,7 @@ class SettlementSettingsTest {
     @DisplayName("trades from the first date settle with the new lag, on the market, a quote and a bond alike")
     void changesOnTheDate() {
         final BondMarket market = tPlusTwo().setSettlementChange(MONDAY, 1).build();
-        final FixedCouponBond bond = FixedCouponBond.builder().setMarket(market)
+        final Bond bond = Bond.builder().setMarket(market)
                 .setFirstSettleDate(LocalDate.of(2025, 3, 3)).setMaturityDate(LocalDate.of(2035, 3, 3))
                 .setAnnualRate(0.04).build();
 

@@ -163,6 +163,9 @@ public abstract class EmbeddedOption {
      * <p>
      * An implementation that reads the present value or the scenario under a strategy must keep
      * {@link #isExerciseRateDependent(ExerciseStrategy)} {@code true} for that strategy (F-007 requirements R-20).
+     * <p>
+     * A bond of negative notional is asked for by its size: the notionals are positive, and the present value is that
+     * of the same bond of positive notional. So a price, and the amount of a partial call, are sizes too.
      *
      * @param presentValue     The present value of the bond at the time of option exercise.
      * @param strategy         The strategy to use when evaluating the exercise of the option.
@@ -206,7 +209,8 @@ public abstract class EmbeddedOption {
     /**
      * This method generates the cashflow that will be paid to the holder of the instrument if the option is exercised.
      * This will most commonly be an instance of {@code PrincipalPayment}. In the case of a full call, it will be a
-     * principal payment for the full amount of the current notional.
+     * principal payment for the full amount of the current notional. For a bond of negative notional it is asked for by
+     * the notional's size, as {@link #isExercised} is, and the bond pays the amount with the notional's sign.
      *
      * @param exerciseDate     The date that the option is exercised on.
      * @param strategy         The strategy to use when evaluating the exercise of the option.
@@ -434,6 +438,15 @@ public abstract class EmbeddedOption {
         public final BermudanOptionStyle.Builder<B> setBermudanOptionStyle() {
             NestedAdder<B, BermudanOptionStyle> adder = new NestedAdder<>(self(), this::setExerciseStyle);
             return new BermudanOptionStyle.Builder<>(adder);
+        }
+
+        /// Returns the default price of an option: the size of the instrument's original notional, or
+        /// [#DEFAULT_ORIGINAL_NOTIONAL] if it has not been set.
+        ///
+        /// @param parent the instrument's builder.
+        /// @return the default, not negative.
+        static double defaultNotional(final OptionHostBuilder parent) {
+            return Math.abs(parent.getOriginalNotional().orElse(DEFAULT_ORIGINAL_NOTIONAL));
         }
     }
 

@@ -12,8 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.DiscountBondYieldCalculations;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -51,7 +50,7 @@ class DefaultMarketBondTest {
         // Accrued from 15 January 2026, the straight line 2.4791994303702253 * 46/181 = 0.6300727834090075. At 4%,
         // P = sum of each coupon times 1.02^(-2t), t the Actual/Actual (ISDA) years from 2 March 2026 to its date,
         // plus 100 * 1.02^(-2t) at maturity, less the accrued = 101.78360275961107.
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(DEFAULT)
             .setFirstSettleDate(LocalDate.of(2025, 1, 15))
             .setMaturityDate(LocalDate.of(2028, 1, 15))
@@ -76,7 +75,7 @@ class DefaultMarketBondTest {
         // closed-form yield is returned whatever it is, as before F-006, though the default solver's bounds are -10%
         // to 20%. A zero due 1 January 2030, settled 1 January 2027, three years of Actual/Actual (ISDA) on the
         // market's semiannual yield basis: at 25%, P = 100/1.125^6 = 49.32701842725721, and the yield back is 25%.
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(DEFAULT)
             .setFirstSettleDate(LocalDate.of(2025, 1, 1))
             .setMaturityDate(LocalDate.of(2030, 1, 1))

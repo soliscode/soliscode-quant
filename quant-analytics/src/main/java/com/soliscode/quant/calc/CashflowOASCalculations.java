@@ -309,12 +309,16 @@ public final class CashflowOASCalculations {
             // A bound moved into the domain refuses the price only on its own side: above the value at a raised
             // lower bound, or below the value at a lowered upper one. Otherwise the solver's own exception says
             // the price is out of the configured range. The value at a raised bound is finite when the rates
-            // that raise it carry no cash flow (a caller's lattice that runs past the last one, say).
-            if (lower > solverConfig.getMinValue() && walk.value(lower).presentValue() < presentValue) {
+            // that raise it carry no cash flow (a caller's lattice that runs past the last one, say). The values of a
+            // negative notional are compared in size.
+            final double sign = cashflows.getOriginalNotional() < 0.0 ? -1.0 : 1.0;
+            if (lower > solverConfig.getMinValue()
+                    && sign * walk.value(lower).presentValue() < sign * presentValue) {
                 throw new IllegalArgumentException("presentValue: " + presentValue + " needs an OAS below "
                         + lower + ", the lowest at which every node's rate is in the rate basis's domain", e);
             }
-            if (upper < solverConfig.getMaxValue() && walk.value(upper).presentValue() > presentValue) {
+            if (upper < solverConfig.getMaxValue()
+                    && sign * walk.value(upper).presentValue() > sign * presentValue) {
                 throw new IllegalArgumentException("presentValue: " + presentValue + " needs an OAS above "
                         + upper + ", the highest at which every node's rate is in the rate basis's domain", e);
             }
@@ -490,7 +494,7 @@ public final class CashflowOASCalculations {
     /// @param payment   the payment date.
     /// @param time      the time from the lattice's root to the scheduled date.
     /// @param amount    the cash amount, on the notional outstanding before it.
-    /// @param redeemed  the notional it redeems, 0 for one that is not principal.
+    /// @param redeemed  the size of the notional it redeems, 0 for one that is not principal.
     /// @param lifeYears the years from settlement to the payment date, on the curve's day count.
     private record Flow(LocalDate scheduled, LocalDate payment, double time, double amount, double redeemed,
             double lifeYears) {
@@ -502,7 +506,7 @@ public final class CashflowOASCalculations {
     /// @param time           the time from the lattice's root to it.
     /// @param option         the option.
     /// @param strategy       the option's exercise strategy under the convention.
-    /// @param notionalLeft   the notional outstanding on the date.
+    /// @param notionalLeft   the size of the notional outstanding on the date.
     /// @param interest       the interest the exercise pays beyond its price, a(u).
     /// @param share          the share of the notional left that the exercise redeems, q.
     /// @param payment        the exercise's payment, its cash amount times the scale plus q times a(u).
@@ -577,6 +581,7 @@ public final class CashflowOASCalculations {
         private final ZeroRateCurve curve;
         private final InterestRateBasis basis;
         private final Scenario scenario;
+        private final double sign;
         private final double originalNotional;
         private final double[] times;
         private final List<List<Flow>> flows;
@@ -590,7 +595,8 @@ public final class CashflowOASCalculations {
             this.curve = latticeArg.getRateCurve();
             this.basis = latticeArg.getRateBasis();
             this.scenario = scenarioArg;
-            this.originalNotional = cashflows.getOriginalNotional();
+            this.sign = cashflows.getOriginalNotional() < 0.0 ? -1.0 : 1.0;
+            this.originalNotional = sign * cashflows.getOriginalNotional();
 
             final List<LocalDate> dates = latticeArg.getLevelDates();
             final int levels = dates.size();
@@ -665,7 +671,8 @@ public final class CashflowOASCalculations {
             for (int i = 0; i < remaining.size(); i++) {
                 final Cashflow cf = remaining.get(i);
                 final LocalDate scheduled = cf.getScheduledDate();
-                final double redeemed = cf.isPrincipal() ? cf.getNotionalAmount(scenario, notionalBefore[i]) : 0.0;
+                final double redeemed = cf.isPrincipal()
+                        ? sign * cf.getNotionalAmount(scenario, notionalBefore[i]) : 0.0;
                 flows.get(step(dates, scheduled)).add(new Flow(scheduled, cf.getDate(),
                         dayCount.yearFraction(root, scheduled), cf.getCashAmount(scenario, notionalBefore[i]),
                         redeemed, lifeDayCount.yearFraction(settleDate, cf.getDate())));
@@ -684,13 +691,14 @@ public final class CashflowOASCalculations {
             final LocalDate date = eval.getDate();
             final EmbeddedOption option = eval.getOption();
             final ExerciseStrategy strategy = optionConvention.getStrategyForOption(option);
-            final double notionalLeft = notionalAt(remaining, order, notionalBefore, date, notionalAfterAll);
+            final double notionalLeft = sign * notionalAt(remaining, order, notionalBefore, date, notionalAfterAll);
             double interest = 0.0;
             double share = 0.0;
             double payment = 0.0;
             double scale = 1.0;
             if (notionalLeft > 0.0) {
-                interest = CashflowCalculations.interestAtRedemption(remaining, date, notionalLeft, scenario);
+                interest = CashflowCalculations.interestAtRedemption(remaining, date, sign * notionalLeft,
+                        scenario);
                 final Cashflow onExercise = option.getCashflowOnExercise(date, strategy, originalNotional,
                         notionalLeft, scenario);
                 final double redeemed = option.isFullRedemption() ? notionalLeft
@@ -699,7 +707,7 @@ public final class CashflowOASCalculations {
                             : 0.0;
                 share = redeemed / notionalLeft;
                 scale = CompiledCashflows.scaleAt(exerciseScale, date);
-                payment = onExercise.getCashAmount(scenario, notionalLeft) * scale + share * interest;
+                payment = sign * onExercise.getCashAmount(scenario, notionalLeft) * scale + share * interest;
             }
             // The walk goes backward: the last evaluation of a step is taken first.
             exercises.get(step(dates, date)).addFirst(new Exercise(date,
@@ -842,10 +850,11 @@ public final class CashflowOASCalculations {
             }
             final EmbeddedOption option = exercise.option();
             // A certain redemption is exercised on its date (F-006 design section 3.5).
-            // The test is of the option's own price, so the value is put in its unit.
+            // The test is of the option's own price, so the value is put in its unit, and an option sees a negative
+            // notional and its value as their sizes.
             if (!option.isCertain() && !option.isExercised(
-                    (state.alg.asDouble(state.v) - exercise.interest()) / exercise.scale(), exercise.strategy(),
-                    originalNotional, notionalLeft, scenario)) {
+                    sign * (state.alg.asDouble(state.v) - exercise.interest()) / exercise.scale(),
+                    exercise.strategy(), originalNotional, notionalLeft, scenario)) {
                 return;
             }
             final double share = exercise.share();

@@ -24,7 +24,7 @@ import com.soliscode.quant.time.calendar.Calendar;
  * Instances of the {@code Market} interface can be used to set all the default values for a market into a instrument
  * builder. The individual settings can then be overridden as needed.
  * ```java
- *      Bond bond = new FixedCouponBond.Builder()
+ *      Bond bond = Bond.builder()
  *          .setMarket(Markets.US_TREASURY_BOND_MARKET)
  *          // ...
  *          .build();

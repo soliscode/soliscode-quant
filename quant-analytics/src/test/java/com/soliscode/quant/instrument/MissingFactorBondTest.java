@@ -44,7 +44,7 @@ class MissingFactorBondTest {
     private static final LocalDate SETTLE = LocalDate.of(2026, 1, 15);
 
     private static Bond bond() {
-        return FixedCouponBond.builder()
+        return Bond.builder()
                 .setMarket(MARKET)
                 .setFirstSettleDate(SETTLE)
                 .setMaturityDate(SETTLE.plusYears(4))

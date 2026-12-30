@@ -33,11 +33,14 @@ import com.soliscode.quant.time.daycount.DayCount;
 /// @param amountRule      how the amount of a period is found.
 /// @param accrualDayCount the day count of the accrued interest, or empty for the coupon's own accrual, by the
 ///                        amount's day count.
+/// @param oddPeriodDayCount the day count of the amount of an odd period under `COUPON_PERIODS`, or empty for the
+///                        accrued interest's. Only a coupon with that rule and an accrual day count has one.
 /// @param firstCoupon     what a first period shorter than a regular one pays. It is for the leg's first coupon, at the
 ///                        start of the leg: after a segment with coupons it does nothing, and after one without, a
 ///                        full first coupon is refused.
 public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, FixedCoupon.AmountRule amountRule,
-        Optional<DayCount> accrualDayCount, FirstCoupon firstCoupon) implements CouponTerms {
+        Optional<DayCount> accrualDayCount, Optional<DayCount> oddPeriodDayCount, FirstCoupon firstCoupon)
+        implements CouponTerms {
 
     private static final int MONTHS_IN_YEAR = 12;
 
@@ -47,16 +50,24 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
     /// @param basis           the basis of the coupon's amount.
     /// @param amountRule      how the amount of a period is found.
     /// @param accrualDayCount the day count of the accrued interest, if it has one of its own.
+    /// @param oddPeriodDayCount the day count of the amount of an odd period, if it is not the accrued interest's.
     /// @param firstCoupon     what a first period shorter than a regular one pays.
     /// @throws NullPointerException if an argument is `null`.
     /// @throws IllegalArgumentException naming `rates` if there is none, or their dates are not in order; or `basis` if
-    ///         it compounds periodically and its frequency is no times a year.
+    ///         it compounds periodically and its frequency is no times a year; or `oddPeriodDayCount` if there is one
+    ///         and the coupon would not read it.
     public FixedCouponTerms {
         rates = List.copyOf(Objects.requireNonNull(rates, "rates"));
         Objects.requireNonNull(basis, "basis");
         Objects.requireNonNull(amountRule, "amountRule");
         Objects.requireNonNull(accrualDayCount, "accrualDayCount");
+        Objects.requireNonNull(oddPeriodDayCount, "oddPeriodDayCount");
         Objects.requireNonNull(firstCoupon, "firstCoupon");
+        if (oddPeriodDayCount.isPresent()
+                && (accrualDayCount.isEmpty() || amountRule != FixedCoupon.AmountRule.COUPON_PERIODS)) {
+            throw new IllegalArgumentException("oddPeriodDayCount is read only under the amount rule COUPON_PERIODS, "
+                    + "and beside an accrualDayCount");
+        }
         Measured.checkFrequency("basis", basis);
         if (rates.isEmpty()) {
             throw new IllegalArgumentException("rates must hold at least one rate");
@@ -83,7 +94,27 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
     /// @return a new builder.
     public Builder toBuilder() {
         return new Builder().setRates(rates).setBasis(basis).setAmountRule(amountRule)
-                .setAccrualDayCount(accrualDayCount).setFirstCoupon(firstCoupon);
+                .setAccrualDayCount(accrualDayCount).setOddPeriodDayCount(oddPeriodDayCount)
+                .setFirstCoupon(firstCoupon);
+    }
+
+    /// Returns these terms with their interest accrued on another day count, and every coupon's amount as it is.
+    ///
+    /// @param dayCount the day count of the accrued interest.
+    /// @return the terms.
+    FixedCouponTerms accruingOn(final DayCount dayCount) {
+        final Builder accruing = toBuilder().setAccrualDayCount(dayCount);
+        if (amountRule == FixedCoupon.AmountRule.COUPON_PERIODS) {
+            // An odd period's amount is by the accrual day count where it has none of its own.
+            accruing.setOddPeriodDayCount(oddPeriodDayCount.or(() -> accrualDayCount)
+                    .or(() -> Optional.of(basis.getDayCount())));
+        }
+        return accruing.build();
+    }
+
+    @Override
+    public Optional<InterestRateBasis> rateBasis() {
+        return Optional.of(basis);
     }
 
     /// {@inheritDoc}
@@ -113,8 +144,8 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
     /// @throws IllegalArgumentException naming `rates` if a rate starts inside the period, none is in force at its
     ///         start, or, under `COMPOUNDED`, it leaves nothing of the notional within the period, whatever the basis;
     ///         `firstCoupon` if the first coupon is to be paid in full and its period is not the end of a regular one;
-    ///         `basis` or `accrualDayCount` if that day count cannot measure the period; or `amountRule` if it is
-    ///         `COUPON_PERIODS` and the period accrues on other dates than its schedule's.
+    ///         `basis`, `accrualDayCount` or `oddPeriodDayCount` if that day count cannot measure the period; or
+    ///         `amountRule` if it is `COUPON_PERIODS` and the period accrues on other dates than its schedule's.
     @Override
     public InterestPayment coupon(final CouponPeriod period) {
         final FixedRate rate = new FixedRate(rateFor(period.scheduled()), basis);
@@ -130,9 +161,11 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
         }
         // The coupon does not measure its period by this day count until it is asked for its accrued interest.
         final DayCount dayCount = accrualDayCount.get();
+        final DayCount oddDayCount = oddPeriodDayCount.orElse(dayCount);
         Measured.years("accrualDayCount", over, dayCount);
+        oddPeriodDayCount.ifPresent(odd -> Measured.years("oddPeriodDayCount", over, odd));
         return Measured.by("basis", over,
-                () -> new FixedCoupon(rate, over, period.exCouponDate(), dayCount, amountRule));
+                () -> new FixedCoupon(rate, over, period.exCouponDate(), dayCount, amountRule, oddDayCount));
     }
 
     private double rateFor(final SchedulePeriod period) {
@@ -187,6 +220,7 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
         private @Nullable InterestRateBasis basis;
         private FixedCoupon.AmountRule amountRule = FixedCoupon.AmountRule.DAY_COUNT;
         private Optional<DayCount> accrualDayCount = Optional.empty();
+        private Optional<DayCount> oddPeriodDayCount = Optional.empty();
         private FirstCoupon firstCoupon = FirstCoupon.PRORATED;
 
         private Builder() {
@@ -244,6 +278,16 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
             return this;
         }
 
+        /// Sets the day count of the amount of an odd period under
+        /// [com.soliscode.quant.cashflows.FixedCoupon.AmountRule#COUPON_PERIODS], or clears it.
+        ///
+        /// @param oddPeriodDayCountArg the day count, or empty for the accrued interest's.
+        /// @return this builder.
+        public Builder setOddPeriodDayCount(final Optional<DayCount> oddPeriodDayCountArg) {
+            this.oddPeriodDayCount = Objects.requireNonNull(oddPeriodDayCountArg, "oddPeriodDayCount");
+            return this;
+        }
+
         /// Sets what a first period shorter than a regular one pays.
         ///
         /// @param firstCouponArg the rule.
@@ -265,6 +309,7 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
             copy.basis = basis;
             copy.amountRule = amountRule;
             copy.accrualDayCount = accrualDayCount;
+            copy.oddPeriodDayCount = oddPeriodDayCount;
             copy.firstCoupon = firstCoupon;
             return copy;
         }
@@ -278,7 +323,7 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
         @Override
         public FixedCouponTerms build() {
             return new FixedCouponTerms(Required.setting(rates, "rates"), Required.setting(basis, "basis"),
-                    amountRule, accrualDayCount, firstCoupon);
+                    amountRule, accrualDayCount, oddPeriodDayCount, firstCoupon);
         }
     }
 }

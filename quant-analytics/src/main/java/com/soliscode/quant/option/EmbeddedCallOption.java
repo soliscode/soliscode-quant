@@ -27,10 +27,11 @@ public abstract class EmbeddedCallOption extends EmbeddedOption {
      * @param priceArg       The price paid by the issuer to the holder of the instrument.
      * @param exerciseStyle  The exercise style to use when determining exercise and any resulting payments.
      * @param isDefeased     {@code true} if the call has been defeased and can no longer be exercised.
+     * @throws IllegalArgumentException if {@code price} is negative or NaN.
      */
     protected EmbeddedCallOption(final double priceArg, final OptionStyle exerciseStyle, final boolean isDefeased) {
         super(exerciseStyle, isDefeased);
-        this.price = priceArg;
+        this.price = Preconditions.notNegative(priceArg, "price");
     }
 
     /**
@@ -119,10 +120,10 @@ public abstract class EmbeddedCallOption extends EmbeddedOption {
 
         /**
          * Sets the price for the option. This is the cost to the holder for exercising the option. If this not set, it
-         * will be equal to the original notional value of the bond. In order for the original notional to be used as
+         * will be equal to the size of the bond's original notional. In order for the original notional to be used as
          * the default, it must be set into the parent builder before the options is added, as in the example below:
          * ```java
-         *      FixedCouponBond bond = new FixedCouponBond.Builder()
+         *      Bond bond = Bond.builder()
          *          .setMaturityDate(LocalDate.of(2033,3,1))
          *          .setOriginalNotional(100.0)
          *          .addFullCallOption()

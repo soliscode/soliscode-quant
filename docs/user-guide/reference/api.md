@@ -14,9 +14,9 @@ Every package is under `com.soliscode.quant`; the names below leave that out.
 
 | Package | Purpose |
 |---|---|
-| [`instrument`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/package-summary.html) | The bonds: fixed-coupon, zero-coupon and interest-at-maturity bonds, built in a market, and the specifications they are built from |
-| [`instrument.us.municipal`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/us/municipal/package-summary.html) | The US municipal note and zero-coupon bond |
-| [`instrument.spec`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/spec/package-summary.html), [`instrument.spec.us.municipal`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/spec/us/municipal/package-summary.html) | The named bond specifications (`BondSpecs`), and the municipal one |
+| [`instrument`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/package-summary.html) | The bond, `Bond`, built in a market or from a type of bond, with a fixed coupon, none, or interest at maturity; an instrument's cash flows in money; and the amount a trade settles for, `SettlementAmount` |
+| [`terms`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/package-summary.html) | What a bond is made of: its legs, coupons, schedule and principal, and how it is quoted (`BondTerms`, `Leg`, `Quotations`), and the generator that makes its cash flows |
+| [`terms.catalog`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/catalog/package-summary.html) | The named types of bond, `BondTypes`, with the source of each convention |
 | [`cashflows`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/cashflows/package-summary.html) | Coupons, principal payments and cash-flow schedules, which a calculation reads whatever the instrument |
 | [`option`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/option/package-summary.html) | Embedded calls and puts, their exercise styles (American, Bermudan, European), and the option conventions that say which are exercised |
 | [`schedule`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/schedule/package-summary.html) | Periodic date schedules, such as a bond's coupon dates |

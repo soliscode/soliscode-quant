@@ -11,8 +11,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
 import com.soliscode.quant.market.quote.YieldQuote;
@@ -50,8 +49,8 @@ class TreasuryAppendixBTest {
     private static final InterestRateBasis MONEY_MARKET = new InterestRateBasis(DayCounts.ACTUAL_360,
         CompoundingMethod.SIMPLE, Frequency.SEMIANNUAL);
 
-    private static ZeroCouponBond bill(final LocalDate issue, final LocalDate maturity) {
-        return ZeroCouponBond.newBuilder()
+    private static Bond bill(final LocalDate issue, final LocalDate maturity) {
+        return Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(issue)
             .setMaturityDate(maturity)
@@ -77,7 +76,7 @@ class TreasuryAppendixBTest {
         // VI.D.1's example: "a cash management bill issued June 1, 1990, due June 21, 1990, with a price of
         // $99.559444 (computed from a discount rate of 7.930%) ... y = 365. ... (3) i = .080756. (4) i = 8.076%."
         final LocalDate issue = LocalDate.of(1990, 6, 1);
-        final ZeroCouponBond bill = bill(issue, LocalDate.of(1990, 6, 21));
+        final Bond bill = bill(issue, LocalDate.of(1990, 6, 21));
 
         // VI.A's formula gives the printed price: r = 20, P = 100(1 - .0793 * 20/360) = 99.559444 (six places).
         assertEquals(99.559444, bill.priceFromQuote(yieldQuote(0.0793, issue, DISCOUNT_RATE), Scenario.empty()),
@@ -108,7 +107,7 @@ class TreasuryAppendixBTest {
         // 8.237%." The root i = (-b + sqrt(b^2 - 4ac))/2a, a = r/2y - .25, b = r/y, c = (P - 100)/P, is
         // 0.08237324412482056.
         final LocalDate issue = LocalDate.of(1990, 6, 7);
-        final ZeroCouponBond bill = bill(issue, LocalDate.of(1991, 6, 6));
+        final Bond bill = bill(issue, LocalDate.of(1991, 6, 6));
         final double i = bill.yieldFromQuote(price(92.265, issue), Scenario.empty());
         assertEquals(0.082373244, i, NINE_PLACES);
         assertEquals(0.08237324412482056, i, 1e-11);
@@ -134,7 +133,7 @@ class TreasuryAppendixBTest {
         // therefore y = 366." To 30 August 2019, r = 182: at 98.75, i = (1.25/98.75)(366/182) =
         // 0.02545555710112672.
         final LocalDate issue = LocalDate.of(2019, 3, 1);
-        final ZeroCouponBond bill = bill(issue, LocalDate.of(2019, 8, 30));
+        final Bond bill = bill(issue, LocalDate.of(2019, 8, 30));
         assertEquals(0.02545555710112672, bill.yieldFromQuote(price(98.75, issue), Scenario.empty()), TOLERANCE);
     }
 
@@ -147,7 +146,7 @@ class TreasuryAppendixBTest {
         // SSCM's periodic formula with A = 0 (requirements R-01; D-10 leaves the auction rule out, and here the two
         // agree).
         final LocalDate issue = LocalDate.of(1990, 5, 15);
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(issue)
             .setMaturityDate(LocalDate.of(2020, 5, 15))
@@ -171,7 +170,7 @@ class TreasuryAppendixBTest {
         // 1990: 75 days of the half-year 15 November 1989 to 15 May 1990 (181 days) and 78 of the half-year 15 May
         // to 15 November 1990 (184 days), so 4.25 * (75/181 + 78/184) = 3.562680158539515. (I.D.4's rounding to
         // five places for $1,000 par is a presentation step the calculation leaves out.)
-        final FixedCouponBond note = FixedCouponBond.builder()
+        final Bond note = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(1990, 3, 1))
             .setMaturityDate(LocalDate.of(1995, 5, 15))

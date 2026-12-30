@@ -19,7 +19,7 @@ A bond is built in a [market](../glossary.md), whose conventions it takes: here 
 import java.time.LocalDate;
 import java.util.Locale;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.Scenario;
@@ -27,7 +27,7 @@ import com.soliscode.quant.model.Scenario;
 public class FirstSteps {
 
     public static void main(final String[] args) {
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(1990, 5, 15))
             .setMaturityDate(LocalDate.of(2020, 5, 15))

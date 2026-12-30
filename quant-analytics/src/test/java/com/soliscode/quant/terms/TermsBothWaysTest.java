@@ -14,8 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.InterestAtMaturityBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.rate.CompoundingMethod;
@@ -28,9 +27,9 @@ import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/// Terms give the cash flows that today's bond classes do, bit for bit (F-002 requirement R-56), so each comparison
-/// here is exact. The bond classes' own tests hold their figures to published ones.
-@DisplayName("Terms give the cash flows of today's bond classes")
+/// Terms written by hand give the cash flows of the bond whose builder fills them, bit for bit, so each comparison
+/// here is exact. The bonds' own tests hold their figures to published ones.
+@DisplayName("Terms by hand give the cash flows of a bond from the builder")
 class TermsBothWaysTest {
 
     private static void assertSame(final CashflowSchedule expected, final CashflowSchedule actual) {
@@ -56,7 +55,7 @@ class TermsBothWaysTest {
         final LocalDate maturity = LocalDate.of(2050, 1, 1);
         final InterestRateBasis basis = new InterestRateBasis(DayCounts.ACTUAL_365_FIXED, CompoundingMethod.PERIODIC,
                 Frequency.DAILY);
-        final FixedCouponBond bond = FixedCouponBond.builder().setMarket(Markets.DEFAULT_BOND_MARKET)
+        final Bond bond = Bond.builder().setMarket(Markets.DEFAULT_BOND_MARKET)
                 .setFirstSettleDate(issue).setMaturityDate(maturity).setAnnualRate(0.05).setCouponRateBasis(basis)
                 .setDateAdjustment(DateAdjustments.NONE).setRollConvention(RollConventions.NONE).build();
 
@@ -77,7 +76,7 @@ class TermsBothWaysTest {
         final LocalDate maturity = LocalDate.of(2030, 2, 28);
         final InterestRateBasis basis = new InterestRateBasis(DayCounts.ACTUAL_360, CompoundingMethod.PERIODIC,
                 Frequency.SEMIANNUAL);
-        final FixedCouponBond bond = FixedCouponBond.builder().setMarket(Markets.DEFAULT_BOND_MARKET)
+        final Bond bond = Bond.builder().setMarket(Markets.DEFAULT_BOND_MARKET)
                 .setHolidayCalendar(Calendars.WEEKENDS_ONLY).setFirstSettleDate(issue).setMaturityDate(maturity)
                 .setAnnualRate(0.0425).setCouponRateBasis(basis).setCouponDayCount(DayCounts.ACTUAL_360)
                 .setDateAdjustment(DateAdjustments.FOLLOWING)
@@ -103,10 +102,10 @@ class TermsBothWaysTest {
         for (final InterestRateBasis basis : List.of(
                 new InterestRateBasis(DayCounts.ACTUAL_365_FIXED, CompoundingMethod.SIMPLE, Frequency.ANNUAL),
                 new InterestRateBasis(DayCounts.ACTUAL_365_FIXED, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL))) {
-            final InterestAtMaturityBond bond = InterestAtMaturityBond.newBuilder()
+            final Bond bond = Bond.builder()
                     .setMarket(Markets.DEFAULT_BOND_MARKET).setHolidayCalendar(Calendars.WEEKENDS_ONLY)
-                    .setFirstSettleDate(issue).setMaturityDate(maturity).setAnnualRate(0.05)
-                    .setAccrualRateBasis(basis).setDateAdjustment(DateAdjustments.FOLLOWING).setOfferingYield(0.05)
+                    .setFirstSettleDate(issue).setMaturityDate(maturity).setInterestAtMaturity(0.05)
+                    .setMaturityInterestBasis(basis).setDateAdjustment(DateAdjustments.FOLLOWING).setOfferingYield(0.05)
                     .build();
 
             final LegCashflows terms = CashflowGenerator.generate(TestLegs.leg(issue, maturity,

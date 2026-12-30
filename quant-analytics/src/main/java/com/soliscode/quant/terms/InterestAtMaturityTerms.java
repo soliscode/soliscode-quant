@@ -6,6 +6,7 @@
 package com.soliscode.quant.terms;
 
 import java.util.Objects;
+import java.util.Optional;
 
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.InterestPayment;
@@ -37,6 +38,11 @@ public record InterestAtMaturityTerms(double rate, InterestRateBasis basis) impl
     @Override
     public CouponTiming timing() {
         return CouponTiming.AT_MATURITY;
+    }
+
+    @Override
+    public Optional<InterestRateBasis> rateBasis() {
+        return Optional.of(basis);
     }
 
     /// {@inheritDoc}

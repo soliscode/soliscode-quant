@@ -6,15 +6,27 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.IntStream;
 
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quotable;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.MissingFactorException;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measure;
 import com.soliscode.quant.pricing.Priceable;
+import com.soliscode.quant.pricing.PricingContext;
+import com.soliscode.quant.pricing.PricingEngine;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
 
@@ -52,6 +64,53 @@ public interface Instrument<M extends Market> extends Quotable, Priceable {
      * @return The date the bond will settle after being traded on the supplied trade date.
      */
     LocalDate settleDate(LocalDate tradeDate);
+
+    /**
+     * Returns the instrument's cash flows in money, from its start, in the order they are paid. Each is for the
+     * notional outstanding before it, and none allows for an option's exercise. A cash flow that is not principal is
+     * given as interest.
+     *
+     * @param scenario The market scenario: the rate paths that the coupons need, if any do.
+     * @return the cash flows, unmodifiable.
+     * @throws NullPointerException if {@code scenario} is {@code null}.
+     * @throws MissingFactorException if a required market factor is missing from the scenario.
+     */
+    default List<InstrumentCashflow> cashflows(final Scenario scenario) {
+        Objects.requireNonNull(scenario, "scenario");
+        final CashflowSchedule schedule = getPricingTerms().getCashflows();
+        final InstrumentCashflow[] flows = new InstrumentCashflow[schedule.size()];
+        final int[] asScheduled = IntStream.range(0, flows.length).boxed()
+                .sorted(Comparator.comparing((Integer i) -> schedule.get(i).getScheduledDate())
+                        .thenComparing(i -> schedule.get(i).isPrincipal())).mapToInt(Integer::intValue).toArray();
+        double notional = schedule.getOriginalNotional();
+        for (final int i : asScheduled) {
+            final Cashflow cashflow = schedule.get(i);
+            flows[i] = new InstrumentCashflow(cashflow.getDate(), cashflow.getScheduledDate(),
+                    cashflow.getCashAmount(scenario, notional), getCurrency(),
+                    cashflow.isPrincipal() ? CashflowKind.PRINCIPAL : CashflowKind.INTEREST, 0, cashflow.isCertain());
+            notional -= cashflow.getNotionalAmount(scenario, notional);
+        }
+        return List.copyOf(Arrays.asList(flows));
+    }
+
+    /**
+     * Analyzes the instrument from a market quote: the measures asked for, each with its value or a typed error, by
+     * the pricing engine under the context its market gives
+     * ({@link PricingContext#forInstrument(Priceable, Scenario)}): the default model
+     * ({@link com.soliscode.quant.pricing.LatticeModel#bdt()}), its market's option convention and its market
+     * convention's yield solver settings. To price under another model, option convention or solver, call
+     * {@link PricingEngine#analyze} with a context that sets it.
+     *
+     * @param quote    The quote for the instrument in the market.
+     * @param measures The measures to compute.
+     * @param scenario The market scenario: the curves, volatility and rate paths the measures need.
+     * @return the analysis.
+     * @throws NullPointerException if an argument, or a measure in the set, is {@code null}.
+     * @throws IllegalArgumentException if the set of measures is empty.
+     */
+    default Analysis analyze(final Quote quote, final Set<? extends Measure<?>> measures, final Scenario scenario) {
+        return PricingEngine.of(PricingContext.forInstrument(this, scenario)).analyze(this, quote, measures);
+    }
 
     /**
      * Calculates the present value of the instrument from market scenario.

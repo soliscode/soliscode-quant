@@ -40,7 +40,14 @@ Build a market of your own with [`BondMarket.Builder`](https://soliscode.github.
 
 ### A bond
 
-A bond's builder takes its market with `setMarket`, and each of its other settings falls back to the market's. The settings are in the Javadoc of [`Bond.Builder`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/Bond.Builder.html) (the dates, the notional, the yield basis or its day count, frequency and compounding, the offering price or yield, the price convention), [`CouponBond.Builder`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/CouponBond.Builder.html) (the coupon basis, the date adjustment, the roll convention, the first and last regular dates), and each bond's own builder, such as [`FixedCouponBond.Builder`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/FixedCouponBond.Builder.html) (the coupon rate). The option convention is not the bond's: it is its market's by default, and the pricing context's where one sets it ([F-001](../../design/features/001-pricing-engine/requirements.md), R-07; [The pricing context](#the-pricing-context)).
+A bond's builder, `Bond.builder()`, takes its market with `setMarket`, and each of its other settings falls back to the market's. `setMarket` also replaces the conventions set before it, so set the market first. `Bond.builder(BondType)` starts from a named type of bond, such as `BondTypes.US_TREASURY`, which gives the market and what a market does not hold. The settings are in the Javadoc of [`Bond.Builder`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/Bond.Builder.html) and of [`BondSettings`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/BondSettings.html), whose setters it has:
+- the dates, the notional, the offering price and yield, and the price convention;
+- the coupon rate, or `setInterestAtMaturity` for a bond that pays its interest at maturity, or neither for one with no coupon;
+- the basis of the coupon and of the yield, whole or by day count, frequency and compounding;
+- the date adjustment, the roll convention, the first and last regular dates, the ex-coupon rule, and the holiday, payment and settlement calendars;
+- the options, and the quotation.
+
+A bond with coupons that change, or with a principal repaid in parts, is given its leg whole, with `setLeg` ([`Leg`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/Leg.html)). The option convention is not the bond's: it is its market's by default, and the pricing context's where one sets it ([F-001](../../design/features/001-pricing-engine/requirements.md), R-07; [The pricing context](#the-pricing-context)).
 
 ### The solver
 

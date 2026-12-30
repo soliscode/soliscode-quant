@@ -235,4 +235,19 @@ class YieldToWorstNotionalTest {
         assertEquals(presentValue(amortizing(), C1, 0.06, call), priceFromYieldToWorst(amortizing(), C1, 0.06, call),
                 TOLERANCE);
     }
+
+    /// The bond paid the other way: its price to worst is the lowest in size, and its yield to worst is the same.
+    @Test
+    @DisplayName("a negative notional has the positive one's worst redemption")
+    void negativeNotional() {
+        final CashflowSchedule negative = CashflowSchedule.of(List.<Cashflow>of(new FixedCoupon(COUPON, C0, C1),
+                new FixedCoupon(COUPON, C1, C2), new PartialPrincipalPayment(C2, -50.0, -50.0),
+                new FixedCoupon(COUPON, C2, C3), new FixedCoupon(COUPON, C3, C4), new FullPrincipalPayment(C4)),
+                -100.0);
+
+        assertEquals(-MATURITY_BEFORE_AT_6, priceFromYieldToWorst(negative, C1, 0.06, callAt101()), TOLERANCE);
+        assertEquals(-CALL_BEFORE_AT_2, priceFromYieldToWorst(negative, C1, 0.02, callAt101()), TOLERANCE);
+        assertEquals(0.02, CashflowYieldToWorstCalculations.yieldToWorstFromPrice(negative, -CALL_BEFORE_AT_2, BASIS,
+                C1, C1, PriceConvention.DIRTY_PRICE, callAt101()), YIELD_TOLERANCE);
+    }
 }

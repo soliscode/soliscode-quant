@@ -54,13 +54,17 @@ class OASBracketFallbackTest {
 
     /// A 5% semiannual bond from 15 March 2026 to 15 March 2028.
     private static CashflowSchedule bond() {
+        return bond(100.0);
+    }
+
+    private static CashflowSchedule bond(final double notional) {
         final FixedRate coupon = new FixedRate(0.05, COUPON_BASIS);
         return CashflowSchedule.of(List.of(
             new FixedCoupon(coupon, SETTLE, SETTLE.plusMonths(6)),
             new FixedCoupon(coupon, SETTLE.plusMonths(6), SETTLE.plusMonths(12)),
             new FixedCoupon(coupon, SETTLE.plusMonths(12), SETTLE.plusMonths(18)),
             new FixedCoupon(coupon, SETTLE.plusMonths(18), SETTLE.plusMonths(24)),
-            new FullPrincipalPayment(SETTLE.plusMonths(24))), 100.0);
+            new FullPrincipalPayment(SETTLE.plusMonths(24))), notional);
     }
 
     private static RateLattice tenYearStep() {
@@ -85,6 +89,22 @@ class OASBracketFallbackTest {
         assertTrue(e.getMessage().startsWith("presentValue:"), e.getMessage());
         assertTrue(e.getMessage().contains("needs an OAS above"), e.getMessage());
         SolverFailures.notBracketing(e.getCause());
+    }
+
+    /// The bond paid the other way: -1 is beyond the domain's bound as 1 is, and -250 beyond the solver's as 250 is.
+    @Test
+    @DisplayName("a negative notional is refused on the side that the positive one is")
+    void negativeNotional() {
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> oas(bond(-100.0), -1.0)).getMessage()
+            .contains("needs an OAS above"));
+        SolverFailures.notBracketing(assertThrows(SolverException.class, () -> oas(bond(-100.0), -250.0)));
+        SolverFailures.notBracketing(assertThrows(SolverException.class, () -> oas(bond(), 250.0)));
+    }
+
+    private static double oas(final CashflowSchedule cashflows, final double price) {
+        return CashflowOASCalculations.oasFromPrice(cashflows, SETTLE, SETTLE, price, tenYearStep(), List.of(),
+            OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty(), PriceConvention.DIRTY_PRICE,
+            BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
     }
 
     @Test

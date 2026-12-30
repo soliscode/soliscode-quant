@@ -53,7 +53,7 @@ The features, each designed in its task (the folders and labels in [features/REA
 | Feature | What | Goals | Task | State |
 |---------|------|-------|------|-------|
 | F-001 | The pricing engine: one model interface, a pricing context, one entry point, the measures, the risk policy ([features/001-pricing-engine](../features/001-pricing-engine/requirements.md)) | 1, 2, 3, 4 | #34 | Partly built (#69, #70) |
-| F-002 | Instruments built from parts: terms, legs, features, one cash-flow generator, and the catalogue of each market's bonds and swaps ([features/002-instrument-composition](../features/002-instrument-composition/requirements.md)) | 3, 4 | #35 | Partly built: two fixes to the code it builds on (#91), what the engine and the markets gain for it (#92), and the terms and the cash-flow generator for fixed, zero-coupon and interest-at-maturity legs (#93) |
+| F-002 | Instruments built from parts: terms, legs, features, one cash-flow generator, and the catalogue of each market's bonds and swaps ([features/002-instrument-composition](../features/002-instrument-composition/requirements.md)) | 3, 4 | #35 | Partly built: two fixes to the code it builds on (#91), what the engine and the markets gain for it (#92), the terms and the cash-flow generator for fixed, zero-coupon and interest-at-maturity legs (#93), and the one bond class made from them, with the types of the US markets (#94) |
 | F-003 | Curves and the zero-OAS fit | 1, 2, 5 | #36 | Designed |
 | F-004 | Option models: Hull-White trinomial and a corrected BDT | 1, 2 | #37 | Designed |
 | F-005 | Portfolio analytics | 4 | #38 | Designed |
@@ -61,7 +61,7 @@ The features, each designed in its task (the folders and labels in [features/REA
 | F-007 | The OAS rate lattice: a BDT tree calibrated by state prices, rooted at settlement, and the OAS walk with the present value's exercise rules | 1, section 6 | #24 | Built (#24) |
 | F-008 | The holiday calendars of the major financial centres, and the years each covers | Section 4.2, section 6 | #62 | Built (#63 to #66) |
 
-The instruments added to the scope (the user's decision, #23): floating-rate notes, amortizing and sinking-fund bonds, and interest-rate swaps, each built on F-002's parts (#35), and with them inflation-linked, perpetual and fixed-to-float bonds. Today's bond classes go when F-002 is built, in favour of one bond made from terms (the user's decision, 2026-12-28, #35). F-003's curve instruments (deposits, FRAs, futures, OIS and swaps) are in scope as inputs to a curve (#36).
+The instruments added to the scope (the user's decision, #23): floating-rate notes, amortizing and sinking-fund bonds, and interest-rate swaps, each built on F-002's parts (#35), and with them inflation-linked, perpetual and fixed-to-float bonds. One bond made from terms has taken the place of the earlier bond classes (Built, #94; the user's decision, 2026-12-28, #35). F-003's curve instruments (deposits, FRAs, futures, OIS and swaps) are in scope as inputs to a curve (#36).
 
 Built in a task of its own: price↔yield to each market's convention (F-006, #43, section 6; #29 built an earlier version, a second calculation engine, which #43 replaced). Built in a task of its own: Hipparchus in place of Commons Math 3 (#30). Designed in a task of its own: the benchmark module and gate (#31, superseded by soliscode/soliscode-parent#21; a quant task follows its release, soliscode/soliscode-parent#24).
 

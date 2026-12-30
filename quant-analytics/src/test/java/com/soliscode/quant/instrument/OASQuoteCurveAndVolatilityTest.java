@@ -93,8 +93,8 @@ class OASQuoteCurveAndVolatilityTest {
     /// A market other than the bond's, for the quotes that name no curve or volatility.
     private static final Market OTHER_MARKET = Markets.US_CORPORATE_BOND_MARKET;
 
-    private static FixedCouponBond bond() {
-        return FixedCouponBond.builder()
+    private static Bond bond() {
+        return Bond.builder()
                 .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(BASIS))
                 .setBasis(BASIS)
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
@@ -108,32 +108,32 @@ class OASQuoteCurveAndVolatilityTest {
                 .addPoint(30.0, rate).build();
     }
 
-    private static RateLattice lattice(final FixedCouponBond bond, final ZeroRateCurve curve) {
+    private static RateLattice lattice(final Bond bond, final ZeroRateCurve curve) {
         return CashflowOASCalculations.lattice(bond.getCashflows(), TRADE, SETTLE, bond.getOptions(),
                 bond.getOptionConvention(), Scenario.empty(), curve, new ConstantFactorPath<>(0.0));
     }
 
     /// The bond's market's curve flat at 6%. No volatility is held under the bond's market's symbol, so a method
     /// that reads it is refused for want of it.
-    private static Scenario bondMarketCurve(final FixedCouponBond bond) {
+    private static Scenario bondMarketCurve(final Bond bond) {
         return Scenario.empty().overrideFactor(bond.getMarket().getDiscountCurveSymbol(), flat(0.06));
     }
 
     /// An analysis on the lattice for every bond, as the bond's methods named for an OAS valued (F-001 design
     /// section 11: `LatticeModel.bdt(Scope.ALL)`).
-    private static Analysis onLattice(final FixedCouponBond bond, final Quote quote, final Scenario scenario,
+    private static Analysis onLattice(final Bond bond, final Quote quote, final Scenario scenario,
             final Measure<?>... measures) {
         return TestEngines.analyze(TestEngines.onLattice(bond, scenario), bond, quote, measures);
     }
 
-    private static OASQuote otherOAS(final double oas, final FixedCouponBond bond) {
+    private static OASQuote otherOAS(final double oas, final Bond bond) {
         return new OASQuote(oas, OTHER_CURVE, OTHER_VOLATILITY, TRADE, SETTLE, bond.getMarket());
     }
 
     @Test
     @DisplayName("an OAS quote is valued on the curve and volatility it names when the scenario holds no lattice")
     void quoteCurveAndVolatility() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final ZeroRateCurve curve = flat(0.04);
         final FactorPath<Double> volatility = new ConstantFactorPath<>(0.0);
         final Scenario scenario = bondMarketCurve(bond).overrideFactor(OTHER_CURVE, curve)
@@ -152,7 +152,7 @@ class OASQuoteCurveAndVolatilityTest {
     @Test
     @DisplayName("a lattice the scenario holds is read under the curve key the OAS quote names")
     void heldLatticeUnderQuoteCurveKey() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final RateLattice lattice = lattice(bond, flat(0.04));
         final Scenario scenario = bondMarketCurve(bond)
                 .overrideFactor(bond.getMarket().getDiscountLatticeSymbol(), lattice(bond, flat(0.06)))
@@ -167,7 +167,7 @@ class OASQuoteCurveAndVolatilityTest {
     @Test
     @DisplayName("an OAS quote on the bond's market still reads the market's lattice, curve and volatility")
     void marketQuoteUnchanged() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final Scenario scenario = Scenario.empty()
                 .overrideFactor(bond.getMarket().getDiscountCurveSymbol(), flat(0.04))
                 .overrideFactor(bond.getMarket().getVolatilitySymbol(), new ConstantFactorPath<>(0.0));
@@ -188,7 +188,7 @@ class OASQuoteCurveAndVolatilityTest {
                 return shared;
             }
         };
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
                 .setMarket(market)
                 .setBasis(BASIS)
                 .setFirstSettleDate(LocalDate.of(2025, 1, 15))
@@ -210,7 +210,7 @@ class OASQuoteCurveAndVolatilityTest {
     @Test
     @DisplayName("a price quote's OAS is solved on its market's curve and volatility, and round-trips through them")
     void priceQuoteOnItsMarket() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         assertNotEquals(bond.getMarket().getDiscountCurveSymbol(), OTHER_MARKET.getDiscountCurveSymbol());
         final Scenario scenario = bondMarketCurve(bond)
                 .overrideFactor(bond.getMarket().getVolatilitySymbol(), new ConstantFactorPath<>(0.0))
@@ -234,7 +234,7 @@ class OASQuoteCurveAndVolatilityTest {
     @Test
     @DisplayName("a price quote's OAS reads a held lattice under its market's discount-lattice symbol")
     void priceQuoteHeldLattice() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final RateLattice lattice = lattice(bond, flat(0.04));
         final Scenario scenario = Scenario.empty()
                 .overrideFactor(bond.getMarket().getDiscountLatticeSymbol(), lattice(bond, flat(0.06)))
@@ -252,7 +252,7 @@ class OASQuoteCurveAndVolatilityTest {
     @Test
     @DisplayName("the OAS analysis of an OAS quote, for a bond with no options, carries the volatility it names")
     void optionFreeAnalysisVolatility() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final FactorPath<Double> volatility = new ConstantFactorPath<>(0.0);
         final Scenario scenario = bondMarketCurve(bond)
                 .overrideFactor(bond.getMarket().getVolatilitySymbol(), new ConstantFactorPath<>(0.0))
@@ -273,7 +273,7 @@ class OASQuoteCurveAndVolatilityTest {
     @Test
     @DisplayName("the OAS analysis of a z-spread quote is on the curve it names, with its market's volatility")
     void zSpreadQuoteCurve() {
-        final FixedCouponBond bond = FixedCouponBond.builder(bond())
+        final Bond bond = bond().toBuilder()
                 .addOption(new EmbeddedFullCallOption(110.0,
                         new BermudanOptionStyle(List.of(LocalDate.of(2027, 1, 15)), 0), false))
                 .build();
@@ -297,7 +297,7 @@ class OASQuoteCurveAndVolatilityTest {
     @Test
     @DisplayName("the OAS analysis of a z-spread quote on a bond with no options is its z-spread analysis there")
     void zSpreadQuoteCurveOptionFree() {
-        final FixedCouponBond bond = bond();
+        final Bond bond = bond();
         final ZeroRateCurve curve = flat(0.04);
         final Scenario scenario = bondMarketCurve(bond).overrideFactor(OTHER_CURVE, curve);
 

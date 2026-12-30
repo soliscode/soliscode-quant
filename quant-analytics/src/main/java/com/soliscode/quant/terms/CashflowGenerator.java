@@ -23,17 +23,14 @@ import com.soliscode.quant.cashflows.InterestPayment;
 import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.schedule.PeriodLength;
-import com.soliscode.quant.schedule.PeriodicSchedule;
 import com.soliscode.quant.schedule.SchedulePeriod;
-import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.YearNotCoveredException;
-import com.soliscode.quant.time.calendar.catalog.Calendars;
 
 /// Turns a leg into cash flows, for every instrument (F-002 requirements R-04, design section 3). It makes each
 /// segment's periods, asks the segment's [CouponTerms] for the coupon of each and the leg's [PrincipalTerms] for the
 /// repayments, and never looks at which implementation it has.
 ///
-/// The cash flows are positive amounts on the leg's notional, whichever its [Side].
+/// The cash flows have the sign of the leg's notional, whichever its [Side].
 public final class CashflowGenerator {
 
     /// How far the repayments may be from the notional, as a part of it.
@@ -73,7 +70,8 @@ public final class CashflowGenerator {
         for (int i = 0; i < segments.size(); i++) {
             final Optional<LocalDate> next = i + 1 < segments.size()
                     ? Optional.of(segments.get(i + 1).startDate()) : Optional.empty();
-            final SegmentDates segment = SegmentDates.of(segments.get(i), next, maturityDate);
+            final boolean startIsPaid = i > 0 && !dates.getLast().periods().isEmpty();
+            final SegmentDates segment = SegmentDates.of(segments.get(i), next, maturityDate, startIsPaid);
             dates.add(segment);
             coupons += segment.periods().size();
         }
@@ -212,13 +210,13 @@ public final class CashflowGenerator {
             return payments;
         }
         final Map<LocalDate, Set<LocalDate>> paymentDates = paymentDates(periods);
-        final double tolerance = NOTIONAL_TOLERANCE * periods.notional();
+        final double tolerance = NOTIONAL_TOLERANCE * Math.abs(periods.notional());
         double left = periods.notional();
         // The engine's order: by scheduled date, and those of one date as they are paid.
         for (final PrincipalPayment payment : payments.stream()
                 .sorted(Comparator.comparing(Cashflow::getScheduledDate).thenComparing(Cashflow::getDate)).toList()) {
             checkDates(payment, paymentDates);
-            left -= redeemed(payment, left, tolerance);
+            left -= redeemed(payment, left, tolerance, Math.signum(periods.notional()));
         }
         if (Math.abs(left) > tolerance) {
             throw new IllegalArgumentException("principal: the payments leave " + left + " of the notional "
@@ -261,10 +259,11 @@ public final class CashflowGenerator {
     }
 
     /// What a repayment redeems of the notional left, refused where that is less than nothing or more than there is, or
-    /// where it pays no finite amount.
-    private static double redeemed(final PrincipalPayment payment, final double left, final double tolerance) {
+    /// where it pays no finite amount. A negative notional is repaid by negative amounts.
+    private static double redeemed(final PrincipalPayment payment, final double left, final double tolerance,
+            final double sign) {
         final double redeemed = payment.getNotionalAmount(Scenario.empty(), left);
-        if (!(redeemed >= -tolerance && redeemed <= left + tolerance)) {
+        if (!(sign * redeemed >= -tolerance && sign * redeemed <= sign * left + tolerance)) {
             throw new IllegalArgumentException("principal: the payment on " + payment.getScheduledDate() + " redeems "
                     + redeemed + " of the " + left + " that is left");
         }
@@ -286,9 +285,9 @@ public final class CashflowGenerator {
             List<LocalDate> regularDates) {
 
         static SegmentDates of(final CouponSegment segment, final Optional<LocalDate> nextStart,
-                final LocalDate maturityDate) {
+                final LocalDate maturityDate, final boolean startIsPaid) {
             final List<SchedulePeriod> periods = switch (segment.coupon().timing()) {
-                case PERIODIC -> periodic(segment, nextStart, maturityDate);
+                case PERIODIC -> periodic(segment, nextStart, maturityDate, startIsPaid);
                 case AT_MATURITY -> List.of(whole(segment, nextStart.orElse(maturityDate)));
                 case NONE -> List.of();
             };
@@ -308,15 +307,17 @@ public final class CashflowGenerator {
         }
 
         /// The periods of the segment's schedule run to the maturity, up to the start of the next segment. Only those
-        /// kept are adjusted, since the segment's calendar need not cover the years after them.
+        /// kept are adjusted, since the segment's calendar need not cover the years after them; nor is a start on which
+        /// no coupon before the segment is paid, which may be in a year before those the calendar covers.
         private static List<SchedulePeriod> periodic(final CouponSegment segment, final Optional<LocalDate> nextStart,
-                final LocalDate maturityDate) {
+                final LocalDate maturityDate, final boolean startIsPaid) {
             final List<SchedulePeriod> toMaturity = scheduled(segment, maturityDate,
                     () -> unadjusted(segment, maturityDate));
             final List<SchedulePeriod> kept = nextStart.map(next -> upTo(next, toMaturity, segment))
                     .orElse(toMaturity);
             return scheduled(segment, maturityDate,
-                    () -> kept.stream().map(period -> adjusted(period, segment.schedule())).toList());
+                    () -> kept.stream().map(period -> adjusted(period, segment.schedule(),
+                            startIsPaid || !period.getStartDate().equals(segment.startDate()))).toList());
         }
 
         private static List<SchedulePeriod> upTo(final LocalDate nextStart, final List<SchedulePeriod> periods,
@@ -345,32 +346,24 @@ public final class CashflowGenerator {
         }
 
         private static List<SchedulePeriod> unadjusted(final CouponSegment segment, final LocalDate maturityDate) {
-            final ScheduleTerms terms = segment.schedule();
-            return PeriodicSchedule.builder()
-                    .setEffectiveDate(segment.startDate())
-                    .setTerminationDate(maturityDate)
-                    .setPeriod(terms.period())
-                    .setCalendar(Calendars.NONE)
-                    .setDateAdjustment(DateAdjustments.NONE)
-                    .setRollConvention(terms.roll())
-                    .setStubConvention(terms.stub())
-                    .setFirstRegularDate(terms.firstRegularDate())
-                    .setLastRegularDate(terms.lastRegularDate())
-                    .build().getPeriods();
+            return segment.schedule().schedule(segment.startDate(), maturityDate).getPeriods();
         }
 
-        private static SchedulePeriod adjusted(final SchedulePeriod period, final ScheduleTerms terms) {
+        private static SchedulePeriod adjusted(final SchedulePeriod period, final ScheduleTerms terms,
+                final boolean startIsPaid) {
             return new SchedulePeriod(period.getStartDate(), period.getEndDate(),
-                    terms.couponAdjustment().adjust(period.getStartDate(), terms.calendar()),
+                    startIsPaid ? terms.couponAdjustment().adjust(period.getStartDate(), terms.calendar())
+                            : period.getStartDate(),
                     terms.couponAdjustment().adjust(period.getEndDate(), terms.calendar()),
                     period.getRefStartDate(), period.getRefEndDate(), period.getLength());
         }
 
-        /// The one period of a segment that pays its interest at its end.
+        /// The one period of a segment that pays its interest at its end. Nothing is paid at its start, so that is not
+        /// adjusted, and may be in a year that the calendar does not cover.
         private static SchedulePeriod whole(final CouponSegment segment, final LocalDate end) {
             final ScheduleTerms terms = segment.schedule();
             final LocalDate start = segment.startDate();
-            return new SchedulePeriod(start, end, terms.couponAdjustment().adjust(start, terms.calendar()),
+            return new SchedulePeriod(start, end, start,
                     terms.couponAdjustment().adjust(end, terms.calendar()), start, end, PeriodLength.REGULAR);
         }
 

@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 import com.soliscode.common.core.builder.IncompleteBuilderException;
-import com.soliscode.quant.instrument.FixedRateBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
 
@@ -26,7 +26,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * </ul>
  * These calculation are provided between any two points represented by the curve. This class is generally used
  * for discounting cashflows when calculating the present value of a security. It is provided as an input to
- * {@link FixedRateBond#presentValueFromZSpread(LocalDate, double, ZeroRateCurve)}. The pricing engine
+ * {@link Bond#presentValueFromZSpread(LocalDate, double, ZeroRateCurve)}. The pricing engine
  * ({@link com.soliscode.quant.pricing.PricingEngine}) discounts on it for a z-spread and the curve's risk measures.
  *
  * @author evanbergstrom

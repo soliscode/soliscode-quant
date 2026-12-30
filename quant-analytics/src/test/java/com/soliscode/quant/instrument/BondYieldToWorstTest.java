@@ -16,7 +16,6 @@ import org.junit.jupiter.api.function.Executable;
 import com.soliscode.quant.calc.BondCalculations;
 import com.soliscode.quant.calc.CashflowYieldToWorstCalculations;
 import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.instrument.us.municipal.MunicipalNote;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -38,6 +37,7 @@ import com.soliscode.quant.pricing.PricingContext;
 import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.catalog.BondTypes;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.DayCounts;
 
@@ -98,13 +98,13 @@ class BondYieldToWorstTest {
         return new EmbeddedFullCallOption(price, new EuropeanOptionStyle(date, 0), false);
     }
 
-    private static FixedCouponBond.Builder builder() {
-        return FixedCouponBond.builder().setMarket(MARKET).setBasis(SEMIANNUAL).setFirstSettleDate(SETTLE)
+    private static Bond.Builder builder() {
+        return Bond.builder().setMarket(MARKET).setBasis(SEMIANNUAL).setFirstSettleDate(SETTLE)
             .setMaturityDate(MATURITY).setAnnualRate(0.05);
     }
 
     private static Bond bond(final EmbeddedOption... options) {
-        final FixedCouponBond.Builder builder = builder();
+        final Bond.Builder builder = builder();
         for (final EmbeddedOption option : options) {
             builder.addOption(option);
         }
@@ -230,7 +230,7 @@ class BondYieldToWorstTest {
         final LocalDate trade = LocalDate.of(2028, 12, 14);
         final LocalDate settle = LocalDate.of(2028, 12, 15);
         final BondMarket municipal = Markets.US_MUNICIPAL_BOND_MARKET;
-        final Bond bond = FixedCouponBond.builder().setMarket(municipal).setFirstSettleDate(LocalDate.of(2026, 3, 15))
+        final Bond bond = Bond.builder().setMarket(municipal).setFirstSettleDate(LocalDate.of(2026, 3, 15))
             .setMaturityDate(LocalDate.of(2030, 3, 15)).setAnnualRate(0.05)
             .addOption(new EmbeddedFullCallOption(100.5,
                 new AmericanOptionStyle(LocalDate.of(2027, 3, 15), LocalDate.of(2030, 3, 15), 30), false))
@@ -252,7 +252,7 @@ class BondYieldToWorstTest {
         // Issued and settled 15 January 2026, due 15 January 2030, callable at 90 on 15 April 2028, between its
         // quasi-coupon dates. At 4%, v = 1/1.02: to the call 90 v^4.5 = 82.326895, to maturity 100 v^8 = 85.349037.
         final LocalDate callDate = LocalDate.of(2028, 4, 15);
-        final Bond zero = ZeroCouponBond.newBuilder().setMarket(MARKET).setYieldBasis(SEMIANNUAL)
+        final Bond zero = Bond.builder().setMarket(MARKET).setYieldBasis(SEMIANNUAL)
             .setFirstSettleDate(SETTLE).setMaturityDate(MATURITY).setOfferingYield(0.04)
             .addOption(call(callDate, 90.0)).build();
         final Analysis analysis = toWorst(zero, yieldQuote(0.04));
@@ -266,14 +266,14 @@ class BondYieldToWorstTest {
     @Test
     @DisplayName("an interest-at-maturity security's call pays the interest accrued since issue")
     void callableInterestAtMaturity() {
-        // InterestAtMaturityBond takes no options, so its cash flows are priced with a call as a CashflowInstrument
+        // Bond takes no options, so its cash flows are priced with a call as a CashflowInstrument
         // (F-001 R-04), under ONLY_OPTIMAL_CALLS, the yield to worst's walk (design section 11). A 4%
         // municipal note issued 15 March 2028, due 15 March 2029, settled 15 June 2028 (A = 90), callable at 100.25
         // on 15 December 2028 (270 days from issue). MSRB Rule G-33(b)(i)(A) at 1%: to maturity
         // (100 + 4) / (1 + (270/360) 0.01) − 1 = 102.225806; to the call (100.25 + (270/360) 4) /
         // (1 + (180/360) 0.01) − 1 = 101.736318.
-        final MunicipalNote note = MunicipalNote.builder().setFirstSettleDate(LocalDate.of(2028, 3, 15))
-            .setMaturityDate(LocalDate.of(2029, 3, 15)).setAnnualRate(0.04).build();
+        final Bond note = Bond.builder(BondTypes.US_MUNICIPAL_NOTE).setFirstSettleDate(LocalDate.of(2028, 3, 15))
+            .setMaturityDate(LocalDate.of(2029, 3, 15)).setInterestAtMaturity(0.04).build();
         final LocalDate settle = LocalDate.of(2028, 6, 15);
         final LocalDate callDate = LocalDate.of(2028, 12, 15);
         final CashflowInstrument callable = CashflowInstrument.builder(note.getCashflows(), note.getMarket(),

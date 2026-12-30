@@ -11,7 +11,6 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.spec.us.municipal.MunicipalFixedCouponBondSpec;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.CustomBondMarket;
 import com.soliscode.quant.market.catalog.Markets;
@@ -26,6 +25,8 @@ import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.BondParts;
+import com.soliscode.quant.terms.catalog.BondTypes;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.daycount.ActualOverYDayCount;
 import com.soliscode.quant.time.daycount.CouponPeriodDayCount;
@@ -51,8 +52,8 @@ class MarketConventionBondTest {
     private static final double YIELD_TOLERANCE = 1e-9;
 
     /// A 4% Treasury note, 15 May 2025 to 15 May 2030, semiannual, on the Treasury market's defaults.
-    private static FixedCouponBond treasuryNote() {
-        return FixedCouponBond.builder()
+    private static Bond treasuryNote() {
+        return Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(2025, 5, 15))
             .setMaturityDate(LocalDate.of(2030, 5, 15))
@@ -61,8 +62,8 @@ class MarketConventionBondTest {
     }
 
     /// A 6% corporate bond paying on the last day of February and August, 31 August 2025 to 31 August 2030.
-    private static FixedCouponBond.Builder corporateMonthEnd() {
-        return FixedCouponBond.builder()
+    private static Bond.Builder corporateMonthEnd() {
+        return Bond.builder()
             .setMarket(Markets.US_CORPORATE_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(2025, 8, 31))
             .setMaturityDate(LocalDate.of(2030, 8, 31))
@@ -96,7 +97,7 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("a Treasury bond is priced by SSCM's periodic formula, and by simple interest in its final period")
     void treasuryPrice() {
-        final FixedCouponBond note = treasuryNote();
+        final Bond note = treasuryNote();
         // R-01, settlement 20 August 2027 in the period 15 May to 15 November 2027: A = 97, E = 184 actual days,
         // N = 6 coupons of 2 to go. P = 100/1.0225^(5 + 87/184) + sum_{K=1..6} 2/1.0225^(K - 1 + 87/184)
         // - 2 * 97/184 = 98.72054925855186 (Python decimal).
@@ -117,12 +118,12 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("a corporate bond paying on month ends takes 30/360 PSA as its inner day count")
     void corporateMonthEndTakesPsa() {
-        final FixedCouponBond bond = corporateMonthEnd().build();
+        final Bond bond = corporateMonthEnd().build();
         final CouponPeriodDayCount periods = (CouponPeriodDayCount) bond.getYieldBasis().getDayCount();
         assertEquals(DayCounts.THIRTY_360_PSA, periods.getInnerDayCount());
         assertEquals(CouponPeriodDayCount.PeriodLength.NOMINAL, periods.getPeriodLength());
         // The coupon basis itself stays the market's 30/360 ISDA.
-        assertEquals(DayCounts.THIRTY_360_ISDA, bond.getCouponBasis().getDayCount());
+        assertEquals(DayCounts.THIRTY_360_ISDA, BondParts.fixedCoupon(bond).basis().getDayCount());
 
         // Accrued interest at 15 March 2027 in the period from 28 February 2027 (FINRA Rule 11620(b), E = 360/2 =
         // 180; TBMA SF E.1, a period starting on the last day of February starts on the 30th): 30/360 PSA counts
@@ -133,7 +134,7 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("a corporate bond not paying on month ends keeps 30/360 ISDA as its inner day count")
     void corporateMidMonthKeepsIsda() {
-        final FixedCouponBond bond = corporateMonthEnd()
+        final Bond bond = corporateMonthEnd()
             .setFirstSettleDate(LocalDate.of(2025, 8, 15))
             .setMaturityDate(LocalDate.of(2030, 8, 15))
             .build();
@@ -144,7 +145,7 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("a caller's coupon day count is the inner day count, even for a bond paying on month ends")
     void callersCouponDayCountIsInner() {
-        final FixedCouponBond bond = corporateMonthEnd().setCouponDayCount(DayCounts.THIRTY_360_ISDA).build();
+        final Bond bond = corporateMonthEnd().setCouponDayCount(DayCounts.THIRTY_360_ISDA).build();
         final CouponPeriodDayCount periods = (CouponPeriodDayCount) bond.getYieldBasis().getDayCount();
         assertEquals(DayCounts.THIRTY_360_ISDA, periods.getInnerDayCount());
         // 30/360 ISDA counts 15 March 2027 from 28 February 2027 as 30 * (3 - 2) + (15 - 28) = 17 days:
@@ -153,32 +154,32 @@ class MarketConventionBondTest {
             PRICE_TOLERANCE);
         // A copy of the bond keeps the caller's coupon day count; a copy of the market's bond takes PSA again.
         assertEquals(DayCounts.THIRTY_360_ISDA,
-            ((CouponPeriodDayCount) FixedCouponBond.builder(bond).build().getYieldBasis().getDayCount())
+            ((CouponPeriodDayCount) bond.toBuilder().build().getYieldBasis().getDayCount())
                 .getInnerDayCount());
         assertEquals(DayCounts.THIRTY_360_PSA,
-            ((CouponPeriodDayCount) FixedCouponBond.builder(corporateMonthEnd().build()).build().getYieldBasis()
+            ((CouponPeriodDayCount) corporateMonthEnd().build().toBuilder().build().getYieldBasis()
                 .getDayCount()).getInnerDayCount());
     }
 
     @Test
     @DisplayName("a caller's yield basis is used as given, with its final-period basis")
     void callersYieldBasisAsGiven() {
-        final FixedCouponBond plain = FixedCouponBond.builder(treasuryNote())
+        final Bond plain = treasuryNote().toBuilder()
             .setYieldBasis(InterestRateBases.DEFAULT)
             .build();
         assertEquals(InterestRateBases.DEFAULT, plain.getYieldBasis());
 
         final InterestRateBasis withFinal = InterestRateBases.DEFAULT
             .withFinalPeriodBasis(InterestRateBases.DEFAULT.withCompounding(CompoundingMethod.SIMPLE));
-        final FixedCouponBond given = FixedCouponBond.builder(treasuryNote()).setYieldBasis(withFinal).build();
+        final Bond given = treasuryNote().toBuilder().setYieldBasis(withFinal).build();
         assertEquals(withFinal, given.getYieldBasis());
-        assertEquals(withFinal, FixedCouponBond.builder(given).build().getYieldBasis());
+        assertEquals(withFinal, given.toBuilder().build().getYieldBasis());
     }
 
     @Test
     @DisplayName("a municipal coupon accrues R x days / 360 by 30/360 ISDA")
     void municipalAccrual() {
-        final FixedCouponBond bond = MunicipalFixedCouponBondSpec.builder()
+        final Bond bond = Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 8, 31))
             .setMaturityDate(LocalDate.of(2035, 8, 31))
             .setAnnualRate(0.05)
@@ -193,7 +194,7 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("a callable municipal's option takes the market's notice one day after trade")
     void municipalNoticeAfterTrade() {
-        final FixedCouponBond bond = MunicipalFixedCouponBondSpec.builder()
+        final Bond bond = Bond.builder(BondTypes.US_MUNICIPAL)
             .setFirstSettleDate(LocalDate.of(2025, 6, 1))
             .setMaturityDate(LocalDate.of(2035, 6, 1))
             .setAnnualRate(0.05)
@@ -211,11 +212,11 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("a municipal interest-at-maturity bond is priced by G-33(b)(i)(A) on 30/360 from its issue date")
     void municipalInterestAtMaturity() {
-        final InterestAtMaturityBond bond = InterestAtMaturityBond.newBuilder()
+        final Bond bond = Bond.builder()
             .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(2026, 1, 15))
             .setMaturityDate(LocalDate.of(2027, 1, 15))
-            .setAnnualRate(0.04)
+            .setInterestAtMaturity(0.04)
             .setOfferingYield(0.04)
             .build();
         assertEquals(new InterestRateBasis(new IssueDateDayCount(LocalDate.of(2026, 1, 15), DayCounts.THIRTY_360_ISDA),
@@ -229,7 +230,7 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("a 26-week Treasury bill takes Appendix B VI's basis, the same at two settlement dates")
     void treasuryBill() {
-        final ZeroCouponBond bill = ZeroCouponBond.newBuilder()
+        final Bond bill = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(1982, 12, 30))
             .setMaturityDate(LocalDate.of(1983, 6, 30))
@@ -253,7 +254,7 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("a 10-year Treasury zero takes SSCM's basis in half-years from maturity, the same at two settlements")
     void treasuryZero() {
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(2020, 5, 15))
             .setMaturityDate(LocalDate.of(2030, 5, 15))
@@ -283,7 +284,7 @@ class MarketConventionBondTest {
     void quoteBasis() {
         final InterestRateBasis discount = new InterestRateBasis(DayCounts.ACTUAL_360,
             CompoundingMethod.SIMPLE_DISCOUNT, Frequency.SEMIANNUAL);
-        final ZeroCouponBond bill = ZeroCouponBond.newBuilder()
+        final Bond bill = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(1982, 12, 30))
             .setMaturityDate(LocalDate.of(1983, 6, 30))
@@ -296,7 +297,7 @@ class MarketConventionBondTest {
 
         // Appendix B VI.A's example: the bill issued 24 November 1989, due 22 February 1990, at a discount rate of
         // 7.610%, r = 90: P = 100(1 - .0761 * 90/360) = 98.097500 (printed to six places).
-        final ZeroCouponBond vi = ZeroCouponBond.newBuilder()
+        final Bond vi = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setFirstSettleDate(LocalDate.of(1989, 11, 24))
             .setMaturityDate(LocalDate.of(1990, 2, 22))
@@ -317,7 +318,7 @@ class MarketConventionBondTest {
     @Test
     @DisplayName("the yield is solved with the market's solver configuration, or the caller's in its place")
     void solverConfig() {
-        final FixedCouponBond note = treasuryNote();
+        final Bond note = treasuryNote();
         final LocalDate settle = LocalDate.of(2027, 8, 20);
         // The price of the R-01 test at 4.5%.
         final PriceQuote quote = priceQuote(98.72054925855186, settle, note.getMarket());
@@ -337,7 +338,7 @@ class MarketConventionBondTest {
                 .setYieldSolverConfig(narrow)
                 .build())
             .build();
-        final FixedCouponBond narrowNote = FixedCouponBond.builder(note).setMarket(narrowMarket).build();
+        final Bond narrowNote = note.toBuilder().setMarket(narrowMarket).build();
         assertThatThrownBy(() -> narrowNote.yieldFromQuote(priceQuote(98.72054925855186, settle, narrowMarket),
             Scenario.empty()))
             .isInstanceOf(MeasureException.class)

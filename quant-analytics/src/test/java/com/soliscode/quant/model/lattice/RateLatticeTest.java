@@ -12,7 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.calc.BondCalculations;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.ConstantFactorPath;
@@ -44,7 +44,7 @@ public class RateLatticeTest {
                 CompoundingMethod.PERIODIC,
                 Frequency.ANNUAL);
 
-        FixedCouponBond.Builder builder = FixedCouponBond.builder()
+        Bond.Builder builder = Bond.builder()
             .setBasis(basis)
             .setFirstSettleDate(referenceDate);
 

@@ -11,8 +11,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
-import com.soliscode.quant.instrument.ZeroCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -52,9 +51,9 @@ class StreetConventionBondTest {
         return new PriceQuote(price, settle.minusDays(1), settle, market);
     }
 
-    private static FixedCouponBond.Builder bond(final BondMarket market, final LocalDate dated,
+    private static Bond.Builder bond(final BondMarket market, final LocalDate dated,
             final LocalDate maturity, final double rate) {
-        return FixedCouponBond.builder()
+        return Bond.builder()
             .setMarket(market)
             .setFirstSettleDate(dated)
             .setMaturityDate(maturity)
@@ -62,12 +61,12 @@ class StreetConventionBondTest {
     }
 
     /// A 6% corporate bond, 15 March 2025 to 15 March 2030, semiannual.
-    private static FixedCouponBond corporate() {
+    private static Bond corporate() {
         return bond(CORPORATE, LocalDate.of(2025, 3, 15), LocalDate.of(2030, 3, 15), 0.06).build();
     }
 
     /// Asserts the price at a yield and the yield back from that price (R-08).
-    private static void assertPriceAndYield(final FixedCouponBond bond, final LocalDate settle, final double yield,
+    private static void assertPriceAndYield(final Bond bond, final LocalDate settle, final double yield,
             final double expectedPrice) {
         final double price = bond.priceFromQuote(yieldQuote(yield, settle, bond.getMarket()), Scenario.empty());
         assertEquals(expectedPrice, price, PRICE_TOLERANCE);
@@ -101,7 +100,7 @@ class StreetConventionBondTest {
         // is 2 * 165/184 = 1.7934782608695652. Settled 10 July 2025: DSC = 128 days, A = 37 days from the dated date
         // (R-03's reading). At 4.25%, P = 2(165/184) v^(128/184) + sum_{K=2..5} 2 v^(K - 1 + 128/184)
         // + 100 v^(4 + 128/184) - 2 * 37/184 = 99.44549886223004.
-        final FixedCouponBond note = bond(TREASURY, LocalDate.of(2025, 6, 3), LocalDate.of(2027, 11, 15), 0.04)
+        final Bond note = bond(TREASURY, LocalDate.of(2025, 6, 3), LocalDate.of(2027, 11, 15), 0.04)
             .build();
         final LocalDate settle = LocalDate.of(2025, 7, 10);
         assertEquals(1.7934782608695652, note.getCashflows().getFirst().getCashAmount(Scenario.empty(), 100.0),
@@ -118,7 +117,7 @@ class StreetConventionBondTest {
         // from the dated date, DSC = 74 (106 days from the quasi-coupon date 15 March). At 5.5%,
         // P = 3(95/180) v^(74/180) + sum_{K=2..7} 3 v^(K - 1 + 74/180) + 100 v^(6 + 74/180) - 3 * 21/180 =
         // 101.45712533494907.
-        final FixedCouponBond bond = bond(CORPORATE, LocalDate.of(2025, 6, 10), LocalDate.of(2028, 9, 15), 0.06)
+        final Bond bond = bond(CORPORATE, LocalDate.of(2025, 6, 10), LocalDate.of(2028, 9, 15), 0.06)
             .build();
         final LocalDate settle = LocalDate.of(2025, 7, 1);
         assertEquals(1.5833333333333333, bond.getCashflows().getFirst().getCashAmount(Scenario.empty(), 100.0),
@@ -135,7 +134,7 @@ class StreetConventionBondTest {
         // fraction." The quasi-coupon periods are 15 November 2024 to 15 May 2025 (181 days, of which 73 from the
         // dated date) and 15 May to 15 November 2025 (184), so the first coupon is 2(73/181 + 1) =
         // 2.806629834254144.
-        final FixedCouponBond note = bond(TREASURY, LocalDate.of(2025, 3, 3), LocalDate.of(2027, 11, 15), 0.04)
+        final Bond note = bond(TREASURY, LocalDate.of(2025, 3, 3), LocalDate.of(2027, 11, 15), 0.04)
             .setFirstRegularDate(LocalDate.of(2025, 11, 15))
             .build();
         assertEquals(2.806629834254144, note.getCashflows().getFirst().getCashAmount(Scenario.empty(), 100.0),
@@ -165,7 +164,7 @@ class StreetConventionBondTest {
         // 2025, 145 days into the first quasi-coupon period and 20 from the dated date: at 5.5%,
         // P = c1 v^(1 + 35/180) + sum_{k=1..6} 3 v^(1 + 35/180 + k) + 100 v^(7 + 35/180) - 3 * 20/180 =
         // 101.5920726951896.
-        final FixedCouponBond bond = bond(CORPORATE, LocalDate.of(2025, 1, 20), LocalDate.of(2028, 9, 15), 0.06)
+        final Bond bond = bond(CORPORATE, LocalDate.of(2025, 1, 20), LocalDate.of(2028, 9, 15), 0.06)
             .setFirstRegularDate(LocalDate.of(2025, 9, 15))
             .build();
         final LocalDate settle = LocalDate.of(2025, 2, 10);
@@ -182,7 +181,7 @@ class StreetConventionBondTest {
         // fractional final period. The final cash flow is RV plus the prorated coupon, discounted with simple
         // interest if settlement falls within that period." The quasi-coupon period 15 May to 15 November 2027 is
         // 184 days and the odd period 108, so the final cash flow is 100 + 2 * 108/184 = 101.17391304347826.
-        final FixedCouponBond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2027, 8, 31), 0.04)
+        final Bond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2027, 8, 31), 0.04)
             .setLastRegularDate(LocalDate.of(2027, 5, 15))
             .build();
 
@@ -202,7 +201,7 @@ class StreetConventionBondTest {
         // A 6% bond from 15 March 2025, last regular coupon 15 March 2028, due 1 July 2028: the odd period is 106
         // days by 30/360, the final cash flow 100 + 3 * 106/180. Settled 20 April 2028, A = 35: at 5.5%,
         // P = (100 + 3 * 106/180)/(1 + (71/180)(0.0275)) - 3 * 35/180 = 100.09129328625145.
-        final FixedCouponBond bond = bond(CORPORATE, LocalDate.of(2025, 3, 15), LocalDate.of(2028, 7, 1), 0.06)
+        final Bond bond = bond(CORPORATE, LocalDate.of(2025, 3, 15), LocalDate.of(2028, 7, 1), 0.06)
             .setLastRegularDate(LocalDate.of(2028, 3, 15))
             .build();
         assertPriceAndYield(bond, LocalDate.of(2028, 4, 20), 0.055, 100.09129328625145);
@@ -215,7 +214,7 @@ class StreetConventionBondTest {
         // maturity (ONLY_OPTIMAL_CALLS, set in the pricing context: the Treasury market's own convention never calls,
         // F-001 R-07). At 2% the call is the lower. The call pays 100 plus 2 * 92/184 = 1 accrued
         // from 15 May 2028 (92 of the 184 days to 15 November 2028).
-        final FixedCouponBond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2030, 5, 15), 0.04)
+        final Bond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2030, 5, 15), 0.04)
             .addFullCallOption()
                 .setPrice(100.0)
                 .setEuropeanOptionStyle()
@@ -256,7 +255,7 @@ class StreetConventionBondTest {
         // seller, A = 0, and N = 5 coupons remain (15 March 2028 to 15 March 2030), each a whole number of periods
         // away. At 5.5%, R-01 gives P = 100 v^(5 - 1 + 1) + sum_{K=1..5} 3 v^(K - 1 + 1) - 0 =
         // 101.15314546604603.
-        final FixedCouponBond bond = corporate();
+        final Bond bond = corporate();
         final LocalDate settle = LocalDate.of(2027, 9, 15);
         assertEquals(0.0, bond.accruedInterest(settle, Scenario.empty()), PRICE_TOLERANCE);
         assertPriceAndYield(bond, settle, 0.055, 101.15314546604603);
@@ -268,7 +267,7 @@ class StreetConventionBondTest {
         // A 4% note, 15 May 2025 to 15 May 2030, settled on its coupon date 15 November 2027 (a Monday): A = 0, and
         // N = 5 coupons remain, 15 May 2028 to 15 May 2030. At 4.25%, R-01 gives P = 100 v^5 + sum_{K=1..5} 2 v^K
         // = 99.41294902496503.
-        final FixedCouponBond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2030, 5, 15), 0.04)
+        final Bond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2030, 5, 15), 0.04)
             .build();
         final LocalDate settle = LocalDate.of(2027, 11, 15);
         assertEquals(0.0, note.accruedInterest(settle, Scenario.empty()), PRICE_TOLERANCE);
@@ -295,7 +294,7 @@ class StreetConventionBondTest {
         // The odd-last bond of corporateOddLast settled on its last regular coupon date 15 March 2028: settlement is
         // in the final period [15 March 2028, 1 July 2028) with A = 0, so R-02: P = (100 + 3 * 106/180)/(1 +
         // (106/180)(0.0275)) - 0 = 100.14487603531695.
-        final FixedCouponBond bond = bond(CORPORATE, LocalDate.of(2025, 3, 15), LocalDate.of(2028, 7, 1), 0.06)
+        final Bond bond = bond(CORPORATE, LocalDate.of(2025, 3, 15), LocalDate.of(2028, 7, 1), 0.06)
             .setLastRegularDate(LocalDate.of(2028, 3, 15))
             .build();
         assertPriceAndYield(bond, LocalDate.of(2028, 3, 15), 0.055, 100.14487603531695);
@@ -307,7 +306,7 @@ class StreetConventionBondTest {
         // The callable note of callBetweenCouponDates settled on 15 May 2028, the start of the call's period: A = 0,
         // and to the call P = 101/(1 + (92/184)(0.01)) = 100.49751243781095, against sum_{K=1..4} 2 v^K + 100 v^4 =
         // 103.90196555171837 to maturity at 2%.
-        final FixedCouponBond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2030, 5, 15), 0.04)
+        final Bond note = bond(TREASURY, LocalDate.of(2025, 5, 15), LocalDate.of(2030, 5, 15), 0.04)
             .addFullCallOption()
                 .setPrice(100.0)
                 .setEuropeanOptionStyle()
@@ -334,7 +333,7 @@ class StreetConventionBondTest {
         // final half-year is [15 March 2028, 15 September 2028), so it is discounted by simple interest over its
         // 150 days (30/360) of 180: at 5%, P = 90/(1 + (150/180)(0.025)) = 88.16326530612245, below 100 v^4 =
         // 90.59506447997548 to maturity. Periodic discounting would give 90 v^(150/180) = 88.16697794328096.
-        final ZeroCouponBond zero = ZeroCouponBond.newBuilder()
+        final Bond zero = Bond.builder()
             .setMarket(CORPORATE)
             .setFirstSettleDate(LocalDate.of(2025, 3, 15))
             .setMaturityDate(LocalDate.of(2030, 3, 15))
@@ -364,7 +363,7 @@ class StreetConventionBondTest {
         // starts on the 30th, A = 15, E = 180, N = 7. At 5%, P = 100 v^(6 + 165/180) + sum_{K=1..7} 3 v^(K - 1 +
         // 165/180) - 3 * 15/180 = 103.13721827783711. Each regular coupon pays exactly 3, though 28 February to 31
         // August is 183 days by 30/360 ISDA.
-        final FixedCouponBond bond = bond(CORPORATE, LocalDate.of(2025, 8, 31), LocalDate.of(2030, 8, 31), 0.06)
+        final Bond bond = bond(CORPORATE, LocalDate.of(2025, 8, 31), LocalDate.of(2030, 8, 31), 0.06)
             .build();
         assertPriceAndYield(bond, LocalDate.of(2027, 3, 15), 0.05, 103.13721827783711);
         assertEquals(3.0, bond.getCashflows().get(3).getCashAmount(Scenario.empty(), 100.0), PRICE_TOLERANCE);
@@ -384,7 +383,7 @@ class StreetConventionBondTest {
             .setFirstRegularDate(LocalDate.of(2025, 11, 15)).build(), LocalDate.of(2025, 4, 1), 0.0425);
     }
 
-    private static void assertDerivatives(final FixedCouponBond bond, final LocalDate settle, final double yield) {
+    private static void assertDerivatives(final Bond bond, final LocalDate settle, final double yield) {
         final BondMarket market = bond.getMarket();
         // The raw dP/dy and d2P/dy2, -PV x duration and PV x convexity (F-001 R-17).
         final Analysis analysis = bond.analyze(yieldQuote(yield, settle, market), Set.of(Measures.PRICE,

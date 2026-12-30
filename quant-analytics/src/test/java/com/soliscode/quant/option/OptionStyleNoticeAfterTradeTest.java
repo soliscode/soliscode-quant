@@ -11,7 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -145,8 +145,8 @@ class OptionStyleNoticeAfterTradeTest {
 
     /// A 3% municipal bond, callable at any time from 2020 with 30 days' notice, its three calls' styles: one whose
     /// constructor gives 0 days after trade, one whose builder sets 0, and one that gives none.
-    private static FixedCouponBond municipalCallable() {
-        return FixedCouponBond.builder()
+    private static Bond municipalCallable() {
+        return Bond.builder()
             .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
             .setMaturityDate(LocalDate.of(2030, 5, 1))
             .setFirstSettleDate(LocalDate.of(2015, 5, 1))
@@ -183,7 +183,7 @@ class OptionStyleNoticeAfterTradeTest {
     void reusedInTreasuryMarket() {
         // The Treasury market has no day after trade: the call given none, which took the municipal market's 1,
         // takes the Treasury's 0 (earliest call 2 March + 30 = 1 April); the calls given 0 keep it.
-        final FixedCouponBond.Builder treasury = FixedCouponBond.builder()
+        final Bond.Builder treasury = Bond.builder()
             .setMarket(Markets.US_TREASURY_BOND_MARKET)
             .setMaturityDate(LocalDate.of(2030, 5, 1))
             .setFirstSettleDate(LocalDate.of(2015, 5, 1))
@@ -200,7 +200,7 @@ class OptionStyleNoticeAfterTradeTest {
     @Test
     @DisplayName("the builders set the days after trade, zero by default")
     void builders() {
-        final FixedCouponBond bond = FixedCouponBond.builder()
+        final Bond bond = Bond.builder()
                 .setMaturityDate(LocalDate.of(2030, 5, 1))
                 .setFirstSettleDate(LocalDate.of(2015, 5, 1))
                 .setAnnualRate(0.03)

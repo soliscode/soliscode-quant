@@ -62,8 +62,8 @@ public class OptionFreeOASAnalysisTest {
     /// among them) counts as one: 350/365 + 4 + 14/365 = 4 + 364/365.
     private static final double YEARS_TO_MATURITY = 4.0 + 364.0 / 365.0;
 
-    private static ZeroCouponBond bond() {
-        return new ZeroCouponBond.BuilderBase()
+    private static Bond bond() {
+        return Bond.builder()
                 .setFirstSettleDate(SETTLE)
                 .setMaturityDate(MATURITY)
                 .setOfferingYield(0.04)
@@ -81,7 +81,7 @@ public class OptionFreeOASAnalysisTest {
                 .build();
     }
 
-    private static Scenario scenarioWith(final ZeroCouponBond bond, final ZeroRateCurve curve) {
+    private static Scenario scenarioWith(final Bond bond, final ZeroRateCurve curve) {
         return Scenario.empty().overrideFactor(bond.getMarket().getDiscountCurveSymbol(), curve);
     }
 
@@ -98,7 +98,7 @@ public class OptionFreeOASAnalysisTest {
     @Test
     @DisplayName("an option-free bond's OAS analysis needs no volatility in the scenario, and returns the OAS quoted")
     public void testOASAnalysisWithoutVolatility() {
-        final ZeroCouponBond bond = bond();
+        final Bond bond = bond();
         final ZeroRateCurve curve = new YieldTermStructure.Builder()
                 .setBaseDate(SETTLE)
                 .addFixedCouponTerm(MATURITY, 0.04, Quote.ofYield(0.04, SETTLE))
@@ -121,7 +121,7 @@ public class OptionFreeOASAnalysisTest {
     @ValueSource(doubles = {-0.005, 0.0, 0.001, 0.01, 0.05})
     @DisplayName("the OAS analysis of an OAS quote returns the spread quoted, at the hand-calculated price")
     public void testOASAnalysisRoundTrip(final double spread) {
-        final ZeroCouponBond bond = bond();
+        final Bond bond = bond();
         final Scenario scenario = scenarioWith(bond, flatCurve());
         final OASQuote quote = Quote.ofOAS(spread, SETTLE, bond.getMarket());
 
@@ -141,7 +141,7 @@ public class OptionFreeOASAnalysisTest {
     @ValueSource(doubles = {-0.005, 0.0, 0.001, 0.01, 0.05})
     @DisplayName("the price from a z-spread and the z-spread from that price agree with the hand calculation")
     public void testZSpreadPriceRoundTrip(final double spread) {
-        final ZeroCouponBond bond = bond();
+        final Bond bond = bond();
         final Scenario scenario = scenarioWith(bond, flatCurve());
 
         final double price = bond.priceFromQuote(Quote.ofZSpread(spread, SETTLE, bond.getMarket()), scenario);

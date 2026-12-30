@@ -8,13 +8,14 @@ package com.soliscode.quant.model.termstructure;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.instrument.Bond;
-import com.soliscode.quant.instrument.FixedCouponBond;
+import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.catalog.Markets;
@@ -34,6 +35,7 @@ import com.soliscode.quant.model.curve.interpolate.InterpolationMethods;
 import com.soliscode.quant.option.EmbeddedFullCallOption;
 import com.soliscode.quant.option.EuropeanOptionStyle;
 import com.soliscode.quant.option.OptionConventions;
+import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.pricing.PricingContext;
 import com.soliscode.quant.pricing.TestEngines;
 import com.soliscode.quant.rate.CompoundingMethod;
@@ -92,7 +94,7 @@ public class CurveBootstrapCalcTest {
     private static YieldTermStructure parTerms(final InterestRateBasis basis, final LocalDate baseDate,
             final Market quoteMarket, final double... coupons) {
         BondMarket market = Markets.DEFAULT_BOND_MARKET.withBasis(basis);
-        FixedCouponBond.Builder builder = FixedCouponBond.builder()
+        Bond.Builder builder = Bond.builder()
             .setBasis(basis)
             .setFirstSettleDate(baseDate);
         YieldTermStructure.Builder terms = new YieldTermStructure.Builder()
@@ -118,10 +120,11 @@ public class CurveBootstrapCalcTest {
     }
 
     /// The clean price of a bond off a curve at a zero z-spread, settling on the base date.
-    private static double priceOffCurve(final Bond bond, final ZeroRateCurve curve) {
+    private static double priceOffCurve(final Instrument<BondMarket> bond, final ZeroRateCurve curve) {
         Scenario scenario = Scenario.empty().overrideFactor(bond.getMarket().getDiscountCurveSymbol(), curve);
         LocalDate tradeDate = BASE.minusDays(1);
-        return bond.priceFromQuote(Quote.ofZSpread(0.0, tradeDate, BASE, bond.getMarket()), scenario);
+        return bond.analyze(Quote.ofZSpread(0.0, tradeDate, BASE, bond.getMarket()), Set.of(Measures.PRICE), scenario)
+            .getDouble(Measures.PRICE);
     }
 
     @Test
@@ -210,7 +213,7 @@ public class CurveBootstrapCalcTest {
         // The first term is dated 1 November 2020, but its bond matures a year later. Its knot reprices it with the
         // rate constant beyond 2020 (constant extrapolation), but the next term's knot, at 2022, then sets the rate
         // at 2021 by interpolation, and the first bond no longer reprices.
-        FixedCouponBond.Builder builder = FixedCouponBond.builder().setBasis(ANNUAL).setFirstSettleDate(BASE);
+        Bond.Builder builder = Bond.builder().setBasis(ANNUAL).setFirstSettleDate(BASE);
         YieldTermStructure terms = new YieldTermStructure.Builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(ANNUAL))
             .setBaseDate(BASE)
@@ -233,7 +236,7 @@ public class CurveBootstrapCalcTest {
         YieldTermStructure terms = new YieldTermStructure.Builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(ANNUAL))
             .setBaseDate(BASE)
-            .addTerm(Quote.ofYield(-0.5, BASE), FixedCouponBond.builder().setBasis(ANNUAL).setFirstSettleDate(BASE)
+            .addTerm(Quote.ofYield(-0.5, BASE), Bond.builder().setBasis(ANNUAL).setFirstSettleDate(BASE)
                 .setMaturityDate(BASE.plusYears(1)).setAnnualRate(0.03))
             .build();
         assertThatExceptionOfType(CurveBootstrapException.class)
@@ -354,8 +357,8 @@ public class CurveBootstrapCalcTest {
     /// so the default market's convention, `ALL_OPTIMAL`, calls it, on the yield and on the curve; `ALL_NEVER` never
     /// does. On a curve of one flat knot the call changes nothing (the yield and the curve are then the same rate), so
     /// each test puts a term quoted at another yield before it.
-    private static FixedCouponBond premiumCallable(final int years) {
-        return FixedCouponBond.builder()
+    private static Bond premiumCallable(final int years) {
+        return Bond.builder()
             .setBasis(ANNUAL)
             .setFirstSettleDate(BASE)
             .setMaturityDate(BASE.plusYears(years))
@@ -365,8 +368,8 @@ public class CurveBootstrapCalcTest {
             .build();
     }
 
-    private static FixedCouponBond premiumBullet(final int years) {
-        return FixedCouponBond.builder()
+    private static Bond premiumBullet(final int years) {
+        return Bond.builder()
             .setBasis(ANNUAL)
             .setFirstSettleDate(BASE)
             .setMaturityDate(BASE.plusYears(years))
@@ -384,7 +387,7 @@ public class CurveBootstrapCalcTest {
             .build();
     }
 
-    private static PricingContext neverCalled(final Bond bond) {
+    private static PricingContext neverCalled(final Instrument<BondMarket> bond) {
         return TestEngines.withConvention(bond, Scenario.empty(), OptionConventions.ALL_NEVER);
     }
 
@@ -407,8 +410,8 @@ public class CurveBootstrapCalcTest {
     @DisplayName("a function can give each term its own convention: one curve of a callable never called and one "
         + "called")
     void mixedConventions() {
-        FixedCouponBond first = premiumCallable(2);
-        FixedCouponBond second = premiumCallable(4);
+        Bond first = premiumCallable(2);
+        Bond second = premiumCallable(4);
         YieldTermStructure terms = termsOf(first, second);
         ZeroRateCurve mixed = CurveBootstrapCalculations.bootstrapZeroRateCurve(terms,
             bond -> bond == first ? neverCalled(bond) : PricingContext.forInstrument(bond, Scenario.empty()));
@@ -473,7 +476,7 @@ public class CurveBootstrapCalcTest {
     void yieldQuoteOnItsOwnBasis() {
         InterestRateBasis semiannual =
             new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
-        FixedCouponBond bond = premiumBullet(3);
+        Bond bond = premiumBullet(3);
         YieldQuote quote = new YieldQuote(0.0325, BASE.minusDays(1), BASE, Markets.DEFAULT_MARKET, semiannual);
         YieldTermStructure terms = new YieldTermStructure.Builder()
             .setMarket(Markets.DEFAULT_BOND_MARKET.withBasis(ANNUAL))
@@ -516,7 +519,7 @@ public class CurveBootstrapCalcTest {
         YieldTermStructure terms = parTerms(ANNUAL, PAR_COUPONS[0]);
         assertThatNullPointerException()
             .isThrownBy(() -> CurveBootstrapCalculations.bootstrapZeroRateCurve(terms,
-                (Function<Bond, PricingContext>) null))
+                (Function<Instrument<BondMarket>, PricingContext>) null))
             .withMessage("contextFor");
         assertThatNullPointerException()
             .isThrownBy(() -> CurveBootstrapCalculations.bootstrapZeroRateCurve(terms, bond -> null))

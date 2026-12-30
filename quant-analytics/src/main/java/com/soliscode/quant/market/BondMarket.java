@@ -32,7 +32,7 @@ import com.soliscode.quant.time.calendar.catalog.Calendars;
  * Instances of the `BondMarket` interface can be used to set all the default values for a market into an
  * instrument builder. The individual settings can then be overridden as needed.
  * ```java
- *      Bond bond = new FixedCouponBond.Builder()
+ *      Bond bond = Bond.builder()
  *          .setMarket(Markets.US_TREASURY_BOND_MARKET)
  *          // ...
  *          .build();
@@ -41,7 +41,7 @@ import com.soliscode.quant.time.calendar.catalog.Calendars;
  * the instrument for a market without having to remember all the market conventions. If some of the values need to
  * be overridden, they should be set into the builder after setting the market.
  * ```java
- *      Bond bond = new FixedCouponBond.Builder()
+ *      Bond bond = Bond.builder()
  *          .setMarket(Markets.US_MUNICIPAL_BOND_MARKET)
  *      `   .setCallNoticeDays(20)   // Default is 30
  *          // ...

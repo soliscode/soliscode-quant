@@ -645,11 +645,17 @@ final class AnalysisRun {
         final double yield = finite(quoted.getValue(), "yield");
         final List<CompiledYield> walks = worstWalks(quoted.getBasis().orElseGet(() -> basis(null)));
         // Nothing left after settlement is worth 0, as calc's price to worst gives it; only a solve refuses it.
+        final double sign = notionalSign();
         double lowest = Double.POSITIVE_INFINITY;
         for (final CompiledYield walk : walks) {
-            lowest = Math.min(lowest, walk.presentValue(yield));
+            lowest = Math.min(lowest, sign * walk.presentValue(yield));
         }
-        return finite(priceConvention.priceFromPresentValue(lowest, quotedAccrued()), "price to worst");
+        return finite(priceConvention.priceFromPresentValue(sign * lowest, quotedAccrued()), "price to worst");
+    }
+
+    /// The sign of the notional, which every value has: the lowest value of a negative one is the lowest in size.
+    private double notionalSign() {
+        return terms.getCashflows().getOriginalNotional() < 0.0 ? -1.0 : 1.0;
     }
 
     /// The yield the quote carries, and its basis, where it is a yield or a benchmark spread.
@@ -735,7 +741,7 @@ final class AnalysisRun {
             return new YieldSolve(yield, walks.get(0), scratch.fellBack());
         }
         walks.get(0).requireRemaining();
-        final ToWorst function = new ToWorst(walks, presentValue);
+        final ToWorst function = new ToWorst(walks, presentValue, notionalSign());
         boolean fellBack = false;
         double yield = Double.NaN;
         boolean solved = false;
@@ -757,16 +763,18 @@ final class AnalysisRun {
         return new YieldSolve(yield, walks.get(function.lowest(yield)), fellBack);
     }
 
-    /// The lowest present value over the redemptions to worst, less a target; its derivative is the lowest
-    /// redemption's, the later on a tie (F-006 D-5).
+    /// The lowest present value over the redemptions to worst, in size where the notional is negative, less a target;
+    /// its derivative is the lowest redemption's, the later on a tie (F-006 D-5).
     private static final class ToWorst implements DifferentiableFunction {
 
         private final List<CompiledYield> walks;
         private final double target;
+        private final double sign;
 
-        ToWorst(final List<CompiledYield> walksArg, final double targetArg) {
+        ToWorst(final List<CompiledYield> walksArg, final double targetArg, final double signArg) {
             this.walks = walksArg;
             this.target = targetArg;
+            this.sign = signArg;
         }
 
         boolean hasDerivative() {
@@ -777,9 +785,9 @@ final class AnalysisRun {
         public double value(final double x) {
             double lowest = Double.POSITIVE_INFINITY;
             for (final CompiledYield walk : walks) {
-                lowest = Math.min(lowest, walk.presentValue(x));
+                lowest = Math.min(lowest, sign * walk.presentValue(x));
             }
-            return lowest - target;
+            return sign * lowest - target;
         }
 
         @Override
@@ -791,9 +799,9 @@ final class AnalysisRun {
         /// The index of the redemption lowest at a yield, the later on a tie.
         int lowest(final double x) {
             int index = 0;
-            double lowest = walks.get(0).presentValue(x);
+            double lowest = sign * walks.get(0).presentValue(x);
             for (int i = 1; i < walks.size(); i++) {
-                final double value = walks.get(i).presentValue(x);
+                final double value = sign * walks.get(i).presentValue(x);
                 if (value <= lowest) {
                     lowest = value;
                     index = i;
@@ -1003,7 +1011,7 @@ final class AnalysisRun {
             return brentModelSpread(function, config, bracket, start, prepared,
                     method == SolverMethod.NEWTON_BISECTION);
         } catch (final SolverException e) {
-            throw bracket.refusal(e, prepared, target);
+            throw bracket.refusal(e, prepared, target, notionalSign());
         }
     }
 
@@ -1030,16 +1038,18 @@ final class AnalysisRun {
 
         /// A solve that found no bracket refuses the present value only on a narrowed bound's side: above the value
         /// at a raised lower bound, or below the value at a lowered upper one, as calc's OAS refuses it. Otherwise
-        /// the solver's own exception says the price is out of the configured range.
-        RuntimeException refusal(final SolverException e, final ModelValuation prepared, final double target) {
+        /// the solver's own exception says the price is out of the configured range. The values of a negative notional
+        /// are compared in size.
+        RuntimeException refusal(final SolverException e, final ModelValuation prepared, final double target,
+                final double sign) {
             if (e.getReason() != SolverException.Reason.NO_BRACKET) {
                 return e;
             }
-            if (lower > config.getMinValue() && prepared.presentValue(lower) < target) {
+            if (lower > config.getMinValue() && sign * prepared.presentValue(lower) < sign * target) {
                 return new IllegalArgumentException("presentValue: " + target + " needs a spread below " + lower
                         + ", the lowest at which the model's valuation is defined", e);
             }
-            if (upper < config.getMaxValue() && prepared.presentValue(upper) > target) {
+            if (upper < config.getMaxValue() && sign * prepared.presentValue(upper) > sign * target) {
                 return new IllegalArgumentException("presentValue: " + target + " needs a spread above " + upper
                         + ", the highest at which the model's valuation is defined", e);
             }
