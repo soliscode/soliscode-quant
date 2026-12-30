@@ -1,0 +1,389 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.soliscode.quant.terms;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.InterestPayment;
+import com.soliscode.quant.cashflows.PrincipalPayment;
+import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.schedule.PeriodLength;
+import com.soliscode.quant.schedule.PeriodicSchedule;
+import com.soliscode.quant.schedule.SchedulePeriod;
+import com.soliscode.quant.time.adjust.DateAdjustments;
+import com.soliscode.quant.time.calendar.YearNotCoveredException;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
+
+/// Turns a leg into cash flows, for every instrument (F-002 requirements R-04, design section 3). It makes each
+/// segment's periods, asks the segment's [CouponTerms] for the coupon of each and the leg's [PrincipalTerms] for the
+/// repayments, and never looks at which implementation it has.
+///
+/// The cash flows are positive amounts on the leg's notional, whichever its [Side].
+public final class CashflowGenerator {
+
+    /// How far the repayments may be from the notional, as a part of it.
+    private static final double NOTIONAL_TOLERANCE = 1e-9;
+
+    private CashflowGenerator() {
+    }
+
+    /// Makes the cash flows of a leg.
+    ///
+    /// @param leg the leg.
+    /// @return the cash flows.
+    /// @throws NullPointerException if `leg` is `null`.
+    /// @throws IllegalArgumentException naming `maturity` for a perpetual leg or `indexation` for an indexed one,
+    ///         neither of which it makes cash flows for yet.
+    public static LegCashflows generate(final Leg leg) {
+        Objects.requireNonNull(leg, "leg");
+        if (!(leg.maturity() instanceof Maturity.Dated maturity)) {
+            throw new IllegalArgumentException("maturity: the cash flows of a perpetual leg are not supported yet");
+        }
+        if (leg.indexation().isPresent()) {
+            throw new IllegalArgumentException("indexation: the cash flows of an indexed leg are not supported yet");
+        }
+        return generate(leg.notional(), leg.startDate(), maturity.date(), leg.coupons(), leg.principal());
+    }
+
+    /// Refuses parts of a leg that make no cash flows together.
+    static void check(final double notional, final LocalDate startDate, final LocalDate maturityDate,
+            final List<CouponSegment> segments, final PrincipalTerms principal) {
+        generate(notional, startDate, maturityDate, segments, principal);
+    }
+
+    private static LegCashflows generate(final double notional, final LocalDate startDate,
+            final LocalDate maturityDate, final List<CouponSegment> segments, final PrincipalTerms principal) {
+        final List<SegmentDates> dates = new ArrayList<>(segments.size());
+        int coupons = 0;
+        for (int i = 0; i < segments.size(); i++) {
+            final Optional<LocalDate> next = i + 1 < segments.size()
+                    ? Optional.of(segments.get(i + 1).startDate()) : Optional.empty();
+            final SegmentDates segment = SegmentDates.of(segments.get(i), next, maturityDate);
+            dates.add(segment);
+            coupons += segment.periods().size();
+        }
+
+        final List<Cashflow> cashflows = new ArrayList<>(coupons + 1);
+        final List<CouponPeriod> periods = new ArrayList<>(coupons);
+        final List<LocalDate> regularDates = new ArrayList<>(coupons + 1);
+        LocalDate accruedTo = startDate;
+        for (final SegmentDates segment : dates) {
+            if (segment.periods().isEmpty() && segment.end().isAfter(accruedTo)) {
+                // Nothing accrues over the segment, so the next coupon starts at its end.
+                accruedTo = segment.end();
+            }
+            for (final SchedulePeriod scheduled : segment.periods()) {
+                final ScheduleTerms schedule = segment.segment().schedule();
+                final SchedulePeriod accrual = accrualPeriod(scheduled, schedule, accruedTo);
+                accruedTo = accrual.getEndDate();
+                final CouponPeriod period = new CouponPeriod(scheduled, accrual, exCoupon(scheduled, accrual, schedule),
+                        segment.regularDates(), periods.isEmpty(), periods.size() == coupons - 1);
+                periods.add(period);
+                cashflows.add(coupon(segment.segment(), period, notional, startDate));
+            }
+            for (final LocalDate date : segment.regularDates()) {
+                if (regularDates.isEmpty() || regularDates.getLast().isBefore(date)) {
+                    regularDates.add(date);
+                }
+            }
+        }
+
+        final ScheduleTerms last = segments.getLast().schedule();
+        final PrincipalPeriods principalPeriods = new PrincipalPeriods(notional, periods, maturityDate,
+                accruedTo, last.redemptionAdjustment().adjust(maturityDate, last.calendar()));
+        cashflows.addAll(repayments(principal, principalPeriods));
+        if (cashflows.isEmpty()) {
+            throw new IllegalArgumentException("principal: a leg without coupons must repay its notional, or it pays "
+                    + "nothing");
+        }
+        return new LegCashflows(CashflowSchedule.of(cashflows, notional), periods, regularDates,
+                principalPeriods.redemptionDate());
+    }
+
+    /// The period a coupon accrues over, from where the coupon before it stopped, with the date it is paid.
+    private static SchedulePeriod accrualPeriod(final SchedulePeriod scheduled, final ScheduleTerms schedule,
+            final LocalDate start) {
+        final LocalDate adjustedEnd = scheduled.getAdjustedEndDate();
+        final LocalDate end = schedule.interestFollowsAdjustment() ? adjustedEnd : scheduled.getEndDate();
+        final LocalDate paymentDate = schedule.paymentLag() == 0 ? adjustedEnd
+                : schedule.calendar().plusBusinessDays(adjustedEnd, schedule.paymentLag());
+        if (!start.isBefore(end)) {
+            throw new IllegalArgumentException("interestFollowsAdjustment: the coupon period from "
+                    + scheduled.getStartDate() + " to " + scheduled.getEndDate()
+                    + " has no days left once its dates are adjusted, to " + start + " and " + end);
+        }
+        // A regular period is its own reference period, and a stub keeps its own but for an end the two share.
+        final boolean regular = scheduled.isRegular();
+        final LocalDate refStart = regular || scheduled.getRefStartDate().equals(scheduled.getStartDate())
+                ? start : scheduled.getRefStartDate();
+        final LocalDate refEnd = regular || scheduled.getRefEndDate().equals(scheduled.getEndDate())
+                ? end : scheduled.getRefEndDate();
+        if (!refStart.isBefore(refEnd)) {
+            throw new IllegalArgumentException("interestFollowsAdjustment: the reference period of the coupon from "
+                    + scheduled.getStartDate() + " to " + scheduled.getEndDate()
+                    + " has no days left once its dates are adjusted, to " + refStart + " and " + refEnd);
+        }
+        return new SchedulePeriod(start, end, scheduled.getAdjustedStartDate(), paymentDate, refStart, refEnd,
+                scheduled.getLength());
+    }
+
+    private static Optional<ExCoupon> exCoupon(final SchedulePeriod scheduled, final SchedulePeriod accrual,
+            final ScheduleTerms schedule) {
+        final Optional<ExCoupon> exCoupon = schedule.exCoupon()
+                .map(rule -> rule.exCoupon(scheduled.getEndDate(), accrual.getAdjustedEndDate()));
+        exCoupon.ifPresent(ex -> {
+            if (!ex.firstWithout().isAfter(accrual.getStartDate())) {
+                throw new IllegalArgumentException("exCoupon: the coupon scheduled on " + scheduled.getEndDate()
+                        + " is ex-coupon from " + ex.firstWithout() + ", which must be after its interest starts, on "
+                        + accrual.getStartDate());
+            }
+            // From the end of its accrual a coupon is the seller's, whatever its ex-coupon date. Days on which nothing
+            // settles make no difference.
+            final LocalDate end = accrual.getEndDate();
+            if (end.isBefore(ex.firstWithout())
+                    && schedule.calendar().nextBusinessDateIfHoliday(end).isBefore(ex.firstWithout())) {
+                throw new IllegalArgumentException("exCoupon: the coupon scheduled on " + scheduled.getEndDate()
+                        + " is ex-coupon from " + ex.firstWithout() + ", after its interest ends, on " + end
+                        + ", from when the buyer does not get it");
+            }
+        });
+        return exCoupon;
+    }
+
+    private static InterestPayment coupon(final CouponSegment segment, final CouponPeriod period,
+            final double notional, final LocalDate legStart) {
+        final InterestPayment coupon = Objects.requireNonNull(segment.coupon().coupon(period), "coupon");
+        final LocalDate scheduled = period.accrual().getEndDate();
+        if (!coupon.getScheduledDate().equals(scheduled) || !coupon.getDate().equals(period.paymentDate())) {
+            throw new IllegalArgumentException("coupon: the coupon scheduled on " + scheduled + " and paid on "
+                    + period.paymentDate() + " was made for " + coupon.getScheduledDate() + " and "
+                    + coupon.getDate());
+        }
+        // A full first coupon accrues from before the leg starts. No other may leave its period, or a day would be
+        // counted twice or not at all, or a time without coupons would have interest.
+        final LocalDate start = period.accrual().getStartDate();
+        final LocalDate from = coupon.getAccrualStartDate();
+        final boolean mayStartEarlier = period.first() && segment.startDate().equals(legStart);
+        if (mayStartEarlier ? from.isAfter(start) : !from.equals(start)) {
+            throw new IllegalArgumentException("coupon: the coupon scheduled on " + scheduled + " accrues from " + from
+                    + ", and its period from " + start);
+        }
+        // A caller's own interest payment may keep its scheduled date apart from the end of its accrual.
+        if (!coupon.getAccrualEndDate().equals(scheduled)) {
+            throw new IllegalArgumentException("coupon: the coupon scheduled on " + scheduled + " accrues to "
+                    + coupon.getAccrualEndDate());
+        }
+        final Optional<LocalDate> exCouponDate = coupon.hasExCouponDate()
+                ? Optional.of(coupon.getExCouponDate()) : Optional.empty();
+        if (!exCouponDate.equals(period.exCouponDate())) {
+            throw new IllegalArgumentException("coupon: the coupon scheduled on " + scheduled
+                    + " does not have the ex-coupon date of its period, " + period.exCouponDate());
+        }
+        if (coupon.isCertain() && !Double.isFinite(coupon.getCashAmount(Scenario.empty(), notional))) {
+            throw new IllegalArgumentException("coupon: the coupon scheduled on " + scheduled
+                    + " has no finite amount: " + coupon.getCashAmount(Scenario.empty(), notional));
+        }
+        return coupon;
+    }
+
+    /// The principal payments, checked: certain, on the leg's dates, and redeeming the notional and no more.
+    private static List<PrincipalPayment> repayments(final PrincipalTerms principal, final PrincipalPeriods periods) {
+        final List<PrincipalPayment> payments = List.copyOf(principal.payments(periods));
+        if (!principal.repaysNotional()) {
+            if (!payments.isEmpty()) {
+                throw new IllegalArgumentException("principal: a notional that is not repaid has " + payments.size()
+                        + " payments");
+            }
+            return payments;
+        }
+        final Map<LocalDate, Set<LocalDate>> paymentDates = paymentDates(periods);
+        final double tolerance = NOTIONAL_TOLERANCE * periods.notional();
+        double left = periods.notional();
+        // The engine's order: by scheduled date, and those of one date as they are paid.
+        for (final PrincipalPayment payment : payments.stream()
+                .sorted(Comparator.comparing(Cashflow::getScheduledDate).thenComparing(Cashflow::getDate)).toList()) {
+            checkDates(payment, paymentDates);
+            left -= redeemed(payment, left, tolerance);
+        }
+        if (Math.abs(left) > tolerance) {
+            throw new IllegalArgumentException("principal: the payments leave " + left + " of the notional "
+                    + periods.notional());
+        }
+        return payments;
+    }
+
+    /// The dates a repayment may be paid on, by the date it is scheduled on.
+    private static Map<LocalDate, Set<LocalDate>> paymentDates(final PrincipalPeriods periods) {
+        final Map<LocalDate, Set<LocalDate>> paymentDates = new HashMap<>();
+        for (final CouponPeriod period : periods.couponPeriods()) {
+            // At the maturity a repayment is paid on the redemption's date, not the last coupon's.
+            if (!period.scheduled().getEndDate().equals(periods.maturityDate())) {
+                paymentDates.computeIfAbsent(period.accrual().getEndDate(), date -> new HashSet<>())
+                        .add(period.paymentDate());
+            }
+        }
+        paymentDates.computeIfAbsent(periods.redemptionDate(), date -> new HashSet<>())
+                .add(periods.redemptionPaymentDate());
+        return paymentDates;
+    }
+
+    /// Refuses a repayment that is uncertain, or is not on the dates of the leg.
+    private static void checkDates(final PrincipalPayment payment,
+            final Map<LocalDate, Set<LocalDate>> paymentDates) {
+        final LocalDate date = payment.getScheduledDate();
+        if (payment.isUncertain()) {
+            throw new IllegalArgumentException("principal: the payment on " + date
+                    + " depends on the market, and principal must be known when the terms are made");
+        }
+        final Set<LocalDate> paidOn = paymentDates.getOrDefault(date, Set.of());
+        if (paidOn.isEmpty()) {
+            throw new IllegalArgumentException("principal: " + date + " is neither a coupon date nor the maturity");
+        }
+        if (!paidOn.contains(payment.getDate())) {
+            throw new IllegalArgumentException("principal: the payment scheduled on " + date + " is paid on "
+                    + payment.getDate() + ", not on " + paidOn.stream().sorted().toList());
+        }
+    }
+
+    /// What a repayment redeems of the notional left, refused where that is less than nothing or more than there is, or
+    /// where it pays no finite amount.
+    private static double redeemed(final PrincipalPayment payment, final double left, final double tolerance) {
+        final double redeemed = payment.getNotionalAmount(Scenario.empty(), left);
+        if (!(redeemed >= -tolerance && redeemed <= left + tolerance)) {
+            throw new IllegalArgumentException("principal: the payment on " + payment.getScheduledDate() + " redeems "
+                    + redeemed + " of the " + left + " that is left");
+        }
+        final double paid = payment.getCashAmount(Scenario.empty(), left);
+        if (!Double.isFinite(paid)) {
+            throw new IllegalArgumentException("principal: the payment on " + payment.getScheduledDate()
+                    + " has no finite amount: " + paid);
+        }
+        return redeemed;
+    }
+
+    /// A segment, the periods it asks for coupons for, and the starts and ends of its regular ones.
+    ///
+    /// @param segment      the segment.
+    /// @param end          the start of the next segment, or the maturity.
+    /// @param periods      the periods.
+    /// @param regularDates the dates.
+    private record SegmentDates(CouponSegment segment, LocalDate end, List<SchedulePeriod> periods,
+            List<LocalDate> regularDates) {
+
+        static SegmentDates of(final CouponSegment segment, final Optional<LocalDate> nextStart,
+                final LocalDate maturityDate) {
+            final List<SchedulePeriod> periods = switch (segment.coupon().timing()) {
+                case PERIODIC -> periodic(segment, nextStart, maturityDate);
+                case AT_MATURITY -> List.of(whole(segment, nextStart.orElse(maturityDate)));
+                case NONE -> List.of();
+            };
+            segment.schedule().exCoupon().ifPresent(rule -> checkReplacements(rule, periods));
+            final List<LocalDate> regularDates = new ArrayList<>(periods.size() + 1);
+            if (segment.coupon().timing() == CouponTiming.PERIODIC) {
+                for (final SchedulePeriod period : periods) {
+                    if (period.isRegular()) {
+                        if (regularDates.isEmpty()) {
+                            regularDates.add(period.getStartDate());
+                        }
+                        regularDates.add(period.getEndDate());
+                    }
+                }
+            }
+            return new SegmentDates(segment, nextStart.orElse(maturityDate), periods, List.copyOf(regularDates));
+        }
+
+        /// The periods of the segment's schedule run to the maturity, up to the start of the next segment. Only those
+        /// kept are adjusted, since the segment's calendar need not cover the years after them.
+        private static List<SchedulePeriod> periodic(final CouponSegment segment, final Optional<LocalDate> nextStart,
+                final LocalDate maturityDate) {
+            final List<SchedulePeriod> toMaturity = scheduled(segment, maturityDate,
+                    () -> unadjusted(segment, maturityDate));
+            final List<SchedulePeriod> kept = nextStart.map(next -> upTo(next, toMaturity, segment))
+                    .orElse(toMaturity);
+            return scheduled(segment, maturityDate,
+                    () -> kept.stream().map(period -> adjusted(period, segment.schedule())).toList());
+        }
+
+        private static List<SchedulePeriod> upTo(final LocalDate nextStart, final List<SchedulePeriod> periods,
+                final CouponSegment segment) {
+            for (int i = 0; i < periods.size(); i++) {
+                if (periods.get(i).getEndDate().equals(nextStart)) {
+                    return periods.subList(0, i + 1);
+                }
+            }
+            throw new IllegalArgumentException("coupons: the segment from " + nextStart
+                    + " does not start on a period end of the one before it, from " + segment.startDate());
+        }
+
+        /// Returns a part of a segment's schedule, or refuses it, naming the schedule. A year that a calendar does not
+        /// cover is refused as it is.
+        private static List<SchedulePeriod> scheduled(final CouponSegment segment, final LocalDate maturityDate,
+                final Supplier<List<SchedulePeriod>> part) {
+            try {
+                return part.get();
+            } catch (final YearNotCoveredException e) {
+                throw e;
+            } catch (final IllegalArgumentException e) {
+                throw new IllegalArgumentException("schedule: the segment from " + segment.startDate() + " to "
+                        + maturityDate + ": " + e.getMessage(), e);
+            }
+        }
+
+        private static List<SchedulePeriod> unadjusted(final CouponSegment segment, final LocalDate maturityDate) {
+            final ScheduleTerms terms = segment.schedule();
+            return PeriodicSchedule.builder()
+                    .setEffectiveDate(segment.startDate())
+                    .setTerminationDate(maturityDate)
+                    .setPeriod(terms.period())
+                    .setCalendar(Calendars.NONE)
+                    .setDateAdjustment(DateAdjustments.NONE)
+                    .setRollConvention(terms.roll())
+                    .setStubConvention(terms.stub())
+                    .setFirstRegularDate(terms.firstRegularDate())
+                    .setLastRegularDate(terms.lastRegularDate())
+                    .build().getPeriods();
+        }
+
+        private static SchedulePeriod adjusted(final SchedulePeriod period, final ScheduleTerms terms) {
+            return new SchedulePeriod(period.getStartDate(), period.getEndDate(),
+                    terms.couponAdjustment().adjust(period.getStartDate(), terms.calendar()),
+                    terms.couponAdjustment().adjust(period.getEndDate(), terms.calendar()),
+                    period.getRefStartDate(), period.getRefEndDate(), period.getLength());
+        }
+
+        /// The one period of a segment that pays its interest at its end.
+        private static SchedulePeriod whole(final CouponSegment segment, final LocalDate end) {
+            final ScheduleTerms terms = segment.schedule();
+            final LocalDate start = segment.startDate();
+            return new SchedulePeriod(start, end, terms.couponAdjustment().adjust(start, terms.calendar()),
+                    terms.couponAdjustment().adjust(end, terms.calendar()), start, end, PeriodLength.REGULAR);
+        }
+
+        private static void checkReplacements(final ExCouponRule rule, final List<SchedulePeriod> periods) {
+            if (rule.replacements().isEmpty()) {
+                return;
+            }
+            final Set<LocalDate> unknown = new HashSet<>(rule.replacements().keySet());
+            periods.forEach(period -> unknown.remove(period.getEndDate()));
+            if (!unknown.isEmpty()) {
+                throw new IllegalArgumentException("exCoupon: no coupon is scheduled on "
+                        + unknown.stream().sorted().toList() + ", which replacements names");
+            }
+        }
+    }
+}

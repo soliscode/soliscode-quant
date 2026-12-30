@@ -2,7 +2,7 @@
 
 How the library meets [requirements.md](requirements.md). Label `quant::F-002`, task #35.
 
-Status: Partly built (#35). Built: the multiplier of `FloatingRate` (section 2.1) and the accrued interest from an ex-coupon date (section 2.3), both #91; and, in #92, what section 5 marks Built (the yield view and the exercise scale in the engine, the final period, the redemption's discount date, `DayPeriodCompounding`, the dated settlement lag and the rounding settings), with `Rounding` of section 2.4. Every section is Designed unless it says Built. What exists today is named as such.
+Status: Partly built (#35). Built: the multiplier of `FloatingRate` (section 2.1) and the accrued interest from an ex-coupon date (section 2.3), both #91; and, in #92, what section 5 marks Built (the yield view and the exercise scale in the engine, the final period, the redemption's discount date, `DayPeriodCompounding`, the dated settlement lag and the rounding settings), with `Rounding` of section 2.4; and, in #93, the package `terms` with the records of section 2 but `SwapTerms`, the fixed, interest-at-maturity and no-coupon terms of section 2.1, `BulletPrincipal` and the checks of section 2.2, section 2.3, the types of section 2.4 without a reference or cash flows, section 3's generator for a leg with a maturity and no indexation, and `Quotation` with `NOMINAL` of section 5. Every section is Designed unless it says Built. What exists today is named as such.
 
 ## 1. The shape
 
@@ -32,7 +32,7 @@ An instrument is two things: its terms, which are data, and an implementation of
 
 | Package | Holds | Uses |
 |---------|-------|------|
-| `com.soliscode.quant.terms` (new, exported) | the records, the open part interfaces and their library implementations, `CashflowGenerator`, `LegCashflows` | layers 1 to 11 of [architecture.md](../../system/architecture.md) section 3, `pricing` included, for `YieldView` |
+| `com.soliscode.quant.terms` (new, exported; Built, #93, with what the status above names) | the records, the open part interfaces and their library implementations, `CashflowGenerator`, `LegCashflows` | layers 1 to 11 of [architecture.md](../../system/architecture.md) section 3, `pricing` included, for `YieldView` |
 | `com.soliscode.quant.instrument` (kept, exported) | `Instrument`, `Bond`, `Swap`, `AbstractInstrument`, `InstrumentCashflow`, `SettlementAmount` | `terms`, `terms.catalog` |
 | `com.soliscode.quant.terms.catalog` (new, exported) | `BondType`, `BondTypes`, `SwapType`, `SwapTypes` | `terms`, `market.catalog` |
 | `com.soliscode.quant.market.catalog` (kept) | `Markets`, and the new `EuropeanBondMarkets`, `AsiaPacificBondMarkets`, `AmericasBondMarkets`, `AfricaMiddleEastBondMarkets` | `market`, `time.calendar.catalog` |
@@ -71,30 +71,44 @@ public record Offering(double price, OptionalDouble yield) { }
 - **Start date.** It is the date interest accrues from. `Bond.getFirstSettleDate()` returns it, as today's builders set both with `setFirstSettleDate`.
 - **Settlement calendar.** The instrument's own calendar for counting settlement, by default the market's. The coupon dates have the schedule's calendar. `setHolidayCalendar` sets both, as it does today (section 2.5).
 - **Which curve.** A leg holds no curve name. A floating coupon names its index, whose rate path is a scenario factor. The discount curve is the context's or the market's (`Market.getDiscountCurveSymbol()`, Built), one for the instrument. F-003's `CurveSet` can supply both under those symbols without a change here. The proposal on #35 to name curves on the leg is answered this way: a leg's index symbol names its projection, and one instrument in one currency has one discount curve.
-- **Segments.** The first starts on the leg's start date. Each later one starts on a date where the one before it, running to maturity, would have had a regular period end. It is refused otherwise.
+- **Segments.** The first starts on the leg's start date. Each later one starts on a date where the one before it, running to maturity, would have had a period end. It is refused otherwise. A segment without periodic coupons (`CouponTiming`, section 2.1) has no such dates, so the next one may start on any date before maturity: a bond that pays nothing for five years and then a coupon.
+- **What is checked where (Built, #93).** Each record checks what it can see alone. A rule that needs the dates (a segment's start, a rate step inside a period, a repayment on no payment date or paid on another, repayments that do not sum to the notional, a full first coupon on a long first period, a schedule that does not fit the leg's dates, an ex-coupon date on or before its accrual's start or after its end, an ex-coupon replacement for a date with no coupon) is checked by `Leg`'s compact constructor, which generates the leg's real cash flows once and drops them. So a `Leg` that exists generates, and `generate` does the work a second time: a 30-year daily leg makes its 10,958 coupons twice. A record cannot keep them, and a cache is not worth its state. Two legs are built that `generate` refuses until their tasks: a perpetual one (#97), naming `maturity`, whose dates are not checked, and an indexed one (#98), naming `indexation`, whose real cash flows are checked.
+- **Builders (Built, #93).** `Leg`, `ScheduleTerms`, `ExCouponRule`, `FixedCouponTerms`, `IndexationTerms` and `BondTerms` have one (R-06). `CouponPeriod`, `PrincipalPeriods` and `LegCashflows` have none, since the generator makes them. A part's builder knows no market, so it refuses a setting left out with `IncompleteBuilderException`, naming it, but for those whose absence has a meaning: no regular date, no ex-coupon rule, no replacement, no indexation, no lag, no roll back, interest on the unadjusted dates, `StubConvention.DEFAULT`, the redemption's adjustment (the coupon's), the amount rule (`DAY_COUNT`), the first coupon (`PRORATED`), and the accrual after the ex-coupon date (`NEGATIVE`, R-16). `BondTerms.builder()` takes a leg already made, and fills the market, the price convention, the quotation, the settlement calendar and the offering price by section 2.5. The defaults of section 2.5 that read or make the leg's parts, the yield basis and the offering yield among them, are #94's: until then those two stay empty where the caller set none.
 
 ### 2.1 Coupons (R-08 to R-13)
 
 ```java
 public interface CouponTerms {
     InterestPayment coupon(CouponPeriod period);
-    default Optional<LocalDate> repeatsFrom() { return Optional.empty(); }   // for a perpetual leg (section 6)
+    default CouponTiming timing() { return CouponTiming.PERIODIC; }
+    default void checkSchedule(ScheduleTerms schedule) { }                    // throws where the two don't go together
+    default Optional<LocalDate> repeatsFrom() { return Optional.empty(); }   // for a perpetual leg (section 6; Designed, #97)
 }
 
-public record CouponPeriod(SchedulePeriod period, LocalDate paymentDate, Optional<LocalDate> exCouponDate,
+public enum CouponTiming { PERIODIC, AT_MATURITY, NONE }
+
+public record CouponPeriod(SchedulePeriod scheduled, SchedulePeriod accrual, Optional<ExCoupon> exCoupon,
         List<LocalDate> regularDates, boolean first, boolean last) { }
+
+public record ExCoupon(LocalDate firstWithout, ExAccrual accrual) { }
 ```
 
-`CouponTerms` is open (R-03). The generator calls it once for each period. `InterestPayment` (Built) already takes the scenario and the notional outstanding when asked for its amount, so a coupon needs to know neither when it is made. The library's implementations:
+`timing` says which periods the generator asks for: the schedule's, one from the segment's start to its end, or none. It is how `InterestAtMaturityTerms` and `NoCoupon` differ from the rest with no test on their type (section 3). `scheduled` is the schedule's own period, on unadjusted dates, which rate steps and ex-coupon rules are read against. `accrual` is the period interest accrues over: the same dates, or the adjusted ones where interest follows them (section 2.3), and its adjusted end date is the payment date, lag included, which `paymentDate()` returns. A coupon is made of it, but for a full first coupon, which `FixedCouponTerms` makes from the start of the reference period (below); the `CouponPeriod` keeps the leg's own dates. `exCoupon` is the first settlement without the coupon and what accrues from it, and `exCouponDate()` the date alone. `regularDates` are the starts and ends of the segment's regular periods, one list that its periods share, which `toString` counts and does not print. `first` and `last` are the leg's. `CouponSegment` calls `checkSchedule`, so that a coupon refuses a schedule it cannot be paid on whatever the dates turn out to be.
+
+`CouponTerms` is open (R-03). The generator calls it once for each period. `InterestPayment` (Built) already takes the scenario and the notional outstanding when asked for its amount, so a coupon needs to know neither when it is made. The generator checks what it is given: a coupon that is not scheduled on the accrual's end, not paid on `paymentDate()`, or not ex on `exCouponDate()`, or that accrues from or to another day than its period does, is refused, naming `coupon`, so a caller's own coupon cannot leave the terms' dates. A coupon at the start of the leg may accrue from an earlier day, as a full one does; one after a segment with no coupon may not, so a full first coupon there is refused where its period is short. A coupon that is certain must have a finite amount, and interest under the amount rule `COMPOUNDED`, which interest at maturity has, a rate that, on a simple basis or a compounded one, `InterestRateBasis.allowsRate` takes over all of it, naming `rate` or `rates`: at −150% compounded annually the payment after two years is a number and the interest accrued after one and a half is not. A basis whose compounding reads its frequency (`PERIODIC`, `SIMPLE_FRACTION`) needs one of at least once a year: at `Frequency.AT_MATURITY` its interest would be nothing, or not a number, so the terms refuse it when they are made, naming `basis`. The basis's day count must measure every period, also where the amount rule does not use it, since the accrued interest does unless it has a day count of its own (Built, #93). The library's implementations (Built, #93, but for `FloatingCouponTerms`, #95's):
 
 | Record | Makes |
 |--------|-------|
-| `FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, AmountRule amountRule, DayCount accrualDayCount, FirstCoupon firstCoupon)` | `FixedCoupon`, with the step in force at the period's start. A step inside a period is refused. `FirstCoupon` is `PRORATED` or `FULL` |
+| `FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, AmountRule amountRule, Optional<DayCount> accrualDayCount, FirstCoupon firstCoupon)` | `FixedCoupon`, with the step in force at the period's start. A step inside a period is refused. With no accrual day count the coupon has its own accrual (section 2.5). `FirstCoupon` is `PRORATED` or `FULL` |
 | `FloatingCouponTerms(IndexedRate rate, InterestRateBasis basis, RateObservation observation)` | `ObservedCoupon`, new in `terms` |
 | `InterestAtMaturityTerms(double rate, InterestRateBasis basis)` | one `FixedCoupon` over the life |
 | `NoCoupon()` | nothing. The generator asks for no period |
 
-`FixedCoupon` (Built) already takes a day count for its accrued interest apart from its rate's, an ex-coupon date and an amount rule, in one constructor. It does not change.
+`FixedCoupon` (Built) already takes a day count for its accrued interest apart from its rate's, an ex-coupon date and an amount rule, in one constructor. It has one more, the same without the day count (Built, #93): a coupon of its own accrual with an ex-coupon date and an amount rule, which a coupon with no accrual day count and interest at maturity with an ex-coupon date both need. The existing ones do not change.
+
+**Rate steps.** `RateStep(LocalDate startDate, double rate)`. They are in order of date, and the first is in force from its date: a coupon period that starts before it is refused. `RateStep.always(rate)` starts at `LocalDate.MIN`. A step is compared with the unadjusted period, so an adjusted accrual date never puts it inside one.
+
+**A full first coupon** (Brazil, Sweden, Denmark) is the coupon of the whole regular period that the short first period is part of: its accrual runs from that period's start, before the leg's, to the coupon's own accrual end, and its amount and accrued interest are a regular coupon's. So the first buyer pays the interest accrued from that date, as Danmarks Nationalbank says: the coupon "covers an interest period of one year, adjustment being made on sale for accrued interest". Settlement before the leg's start, but after that date, has accrued interest too. It does nothing to a regular first period. On a long one it is refused, naming `firstCoupon`: the sources speak only of an issue inside a period.
 
 `IndexedRate(Symbol<RatePath> index, double multiplier, double spread, Optional<Double> cap, Optional<Double> floor, LimitLevel limitLevel)`. `LimitLevel` is `INDEX_DAILY`, `RATE_DAILY`, `PERIOD_RATE` or `COUPON` (R-11). The period's rate is `multiplier × observed + spread`, limited at the level named. `COUPON` limits the period's amount, as Italy's CCTeu sets a negative coupon to zero. It gives the amount `PERIOD_RATE` gives, and is a level of its own because the terms state it on the amount.
 
@@ -124,10 +138,19 @@ public interface RateObservation {
 ```java
 public interface PrincipalTerms {
     List<PrincipalPayment> payments(PrincipalPeriods periods);
+    default boolean repaysNotional() { return true; }
 }
 ```
 
-`PrincipalPeriods` gives the notional, the coupon periods, the maturity, and the payment date for a scheduled date. The generator checks that the notional amounts sum to the leg's notional to 1e-9 of it, except for `NotionalOnly`.
+`PrincipalPeriods(double notional, List<CouponPeriod> couponPeriods, LocalDate maturityDate, LocalDate redemptionDate, LocalDate redemptionPaymentDate)` gives them the notional, the coupon periods, the maturity and the redemption's two dates. A pattern is written in unadjusted dates, those of the schedule, and `PrincipalPeriods` maps each to the two a payment is made with: `scheduledDate(date)`, the end of the accrual of the coupon due then, which is another day where interest follows the adjusted dates, so that the repayment comes after its coupon; and `paymentDate(date)`. At the maturity both are the redemption's, not the last coupon's. Both refuse a date that is neither a coupon's nor the maturity, naming it.
+
+The generator checks the payments, in the order of their scheduled dates, and those of one date in the order they are paid: each is scheduled on a date that `scheduledDate` gives, and paid on the date that `paymentDate` gives for the same day of the schedule, so a caller's own pattern cannot move a payment the terms' adjustments have placed; each pays a finite amount; each redeems no less than 0 and no more than what is left, to 1e-9 of the leg's notional; and nothing is left after the last, to the same. The last may come before the maturity: a coupon after it is on a notional of 0. A sum alone would not do, since a `FullPrincipalPayment` redeems whatever it is given: after 60 and 60 of 100 it would redeem −20. A payment that is uncertain (`Cashflow.isUncertain`) is refused first, naming `principal`: principal is known when the terms are made. So the walk needs no scenario, and is given the empty one. The check is not made where `PrincipalTerms.repaysNotional()` (true by default) is false, as for `NotionalOnly`, which must give no payments; a leg that then has no coupon either pays nothing, and is refused, naming `principal`. `BondTerms` refuses options on such a leg. (A perpetual leg has no redemption: #97.)
+
+**The redemption's dates.** It is scheduled on the date the last accrual ends: the maturity, or the maturity moved by the coupon's adjustment where that segment has a coupon, periodic or at maturity, whose interest follows the adjusted dates, since a coupon scheduled after the principal would be on no notional; or, after a short last segment without coupons, where the last coupon accrued to, if that is later. It is paid on the maturity moved by the last segment's `redemptionAdjustment` on that segment's calendar, with no lag. A lag is the coupons' alone: the ARRC's notes pay the last period at maturity with no delay, which #95 decides with the rate cut-off that goes with it.
+
+**Interest before principal of the same date.** The engine takes the notional before each cash flow in the order of the scheduled dates, and where two shared one, in the order they are paid (#50). A redemption paid before the coupon due with it (India's, moved back where the coupon moves on, or any coupon with a payment lag) would then leave that coupon no notional, and its amount would be 0. So `CashflowCalculations.scheduledOrder` puts principal after the other cash flows scheduled on its date (Built, #93), as `Cashflow.compareTo` does for one payment date. It is the one order the yield walk, the lattice's walk and the total interest use. It is a change in results for a caller's own schedule that has such a pair: its price, yield, spreads and total interest. No library bond has one.
+
+Built (#93): `BulletPrincipal`. The others are #96's, and `NotionalOnly` #99's.
 
 | Record | Payments |
 |--------|----------|
@@ -143,13 +166,19 @@ Prices are per 100 of the notional repaid.
 ### 2.3 Schedules and ex-coupon dates (R-14 to R-16)
 
 `ScheduleTerms(Period period, RollConvention roll, StubConvention stub, Optional<LocalDate> firstRegularDate, Optional<LocalDate> lastRegularDate, Calendar calendar, DateAdjustment couponAdjustment, DateAdjustment redemptionAdjustment, boolean interestFollowsAdjustment, int paymentLag, Optional<ExCouponRule> exCoupon)`. The generator gives them to `PeriodicSchedule` (Built), whose builder already takes a `Period` of days.
+- A segment that is not the last has its own schedule run to the leg's maturity and cut at the next segment's start, so its dates do not depend on where it is cut. Only the dates it keeps are adjusted, so its calendar need not cover the years after them.
+- `period` may be `Period.ZERO` (`Frequency.AT_MATURITY`'s) for a segment without periodic coupons. `CouponSegment` refuses it for one with them.
+- A payment date is the scheduled date moved by `couponAdjustment`, then `paymentLag` business days later on `calendar`.
+- With `interestFollowsAdjustment`, a coupon accrues to its own end moved by `couponAdjustment` (not the lag). Every coupon, whether or not its own segment has the setting, accrues from the date the one before it accrued to, so no day is counted twice or left out where segments differ. A segment's first coupon after one with no coupon accrues from the segment's start, or from where the last coupon accrued to if that is later, and the leg's start is not moved. A regular period's reference period moves with it, so under Actual/Actual (ICMA) such a period pays the rate over the frequency whatever its days, as that day count means a regular coupon to: there the setting moves the accrual's dates and not the amount, and so does an earlier segment's. A period left with no days, as a daily schedule's weekend has, is refused naming `interestFollowsAdjustment`, and so is a stub whose reference period is left with none. `COUPON_PERIODS` pays a regular period the rate over M whatever its days, so `FixedCouponTerms.checkSchedule` refuses the pair, naming `amountRule`. Its `coupon` refuses the same where a regular period's accrual dates differ from its scheduled ones, which the first coupon after a segment whose interest follows the dates can have.
+- `FixedCouponTerms.checkSchedule` also refuses `COUPON_PERIODS` on a period that is not 1 to 12 whole months, naming `amountRule`: there is no M, and `FixedCoupon` would round 182 days to six months. Today's bonds take `DAY_COUNT` there (section 2.5), and so does a caller of the terms, by name.
 
 `ExCouponRule(int count, DayKind kind, Anchor anchor, Calendar calendar, boolean rollBack, FirstWithout firstWithout, ExAccrual accrual, Map<LocalDate, LocalDate> replacements)`:
 - `kind` is `CALENDAR_DAYS` or `BUSINESS_DAYS`. `anchor` is the coupon's `SCHEDULED_DATE` or `PAYMENT_DATE`.
 - `rollBack` moves the counted date to the business day before it when it is not one.
 - `firstWithout` is `ON_DATE`, `NEXT_DAY` or `NEXT_BUSINESS_DAY`.
 - `accrual` is `NEGATIVE` or `ZERO`.
-- `replacements` gives the first settlement without the coupon outright, by scheduled coupon date.
+- `replacements` gives the first settlement without the coupon outright, by scheduled coupon date (unadjusted). One for a date with no coupon in its segment is refused.
+- A first settlement without the coupon, counted or replaced, that is on or before the start of the coupon's accrual is refused, naming `exCoupon`: the coupon before it would still be accruing, so two would be ex at once, and the accrued interest is that of one; and on the start itself, no buyer in the period would ever get the coupon. It is the accrual's start, not the scheduled period's, which differ where interest follows the adjusted dates: a coupon scheduled on Saturday 31 January accrues to Monday 2 February, and the next cannot be ex on Sunday the 1st. A replacement can set a later one for a very short first period. One that leaves a business day on or after the end of the coupon's accrual and before it is refused too, naming `exCoupon`: from that end the engine gives the coupon to the seller (Built, #46), paid late or not, so a buyer settling on that day would not get what the terms say. A payment lag with a rule counted from the payment date can do this. The business days are the schedule's calendar's: a leg does not know the calendar its bond settles on.
 
 The date it gives the coupon is the first settlement without it, which is what `InterestPayment.isExCoupon` tests (Built: ex when the date is not after settlement). The rules found:
 
@@ -163,9 +192,9 @@ The date it gives the coupon is the first settlement without it, which is what `
 | Norway, Hungary | 2 business days | the next business day |
 | Euro area, Denmark, Switzerland, Taiwan, UAE, Eurobonds | none | the payment date, so no rule is needed |
 
-The DMO's example is a test (Built, #91, on a coupon given the date; the rule that counts it is Designed): for the dividend of 31 January 2025 the ex-dividend date is 22 January, so 22 January carries the coupon and 23 January does not.
+The DMO's example is a test (Built, #91, on a coupon given the date, and #93, on the rule that counts it): for the dividend of 31 January 2025 the ex-dividend date is 22 January, so 22 January carries the coupon and 23 January does not.
 
-**Accrued interest** (Built, #91, but for `ZERO`). `CashflowCalculations.accruedInterest`, `accruedFixedInterest` and `accrueFloatingInterest` give a coupon's accrual, less the coupon's amount when the coupon is ex. Both are on the notional outstanding when the period starts. The generator's schedule, with `ZERO`, gives 0 there (Designed). No library bond sets an ex date today, so only a caller's own coupons changed, and `RELEASES.md` says so. Dirty price less accrued is then continuous across the ex date but for discounting: going ex takes the coupon's present value from the one and the whole coupon from the other, so the difference moves by the coupon's discount over the days left to it, and by nothing at a yield of zero, where no principal is repaid inside the coupon's period. A test shows both.
+**Accrued interest** (Built, #91, and `ZERO` #93). `CashflowCalculations.accruedInterest`, `accruedFixedInterest` and `accrueFloatingInterest` give a coupon's accrual, less the coupon's amount when the coupon is ex. Both are on the notional outstanding when the period starts. `LegCashflows.accruedInterest(date, scenario)` is the schedule's, which it takes from a `PricingTerms` of the schedule, since `terms` does not name `calc` (section 14), and 0 from the ex-coupon date of a coupon whose rule is `ZERO` to its scheduled date (Built, #93); `Bond` gives it to the terms with `setAccruedInterest`. The schedule alone cannot say so, since a coupon's own `accruedInterest` is what has accrued. No library bond sets an ex date today, so only a caller's own coupons changed, and `RELEASES.md` says so. Dirty price less accrued is then continuous across the ex date but for discounting: going ex takes the coupon's present value from the one and the whole coupon from the other, so the difference moves by the coupon's discount over the days left to it, and by nothing at a yield of zero, where no principal is repaid inside the coupon's period. A test shows both.
 
 An option's redemption inside the ex-coupon period that holds the settlement date pays no negative accrual (`CashflowCalculations.interestAtRedemption`): the buyer's cash flows have lost the coupon, so it pays the redemption price alone. No rule is decided for it, and no library bond reaches it. It is to be decided before a callable bond has an ex-coupon rule.
 
@@ -185,7 +214,9 @@ public interface IndexReference {
 - `GeometricReference(int day, Optional<Calendar> businessDays)`: the last level times the next month's growth to the power of the elapsed share. Brazil's NTN-B counts calendar days in the Treasury's document and business days in ANBIMA's, and the price differs. `BR.NTN_B` counts business days, the secondary market's convention (D-8). A caller can set the other.
 - `UnitOfAccount()`: the day's published value, with base 1.
 
-`IndexBase` is a level or the date whose reference it is. `IndexRounding(Rounding level, Rounding ratio)` uses `market.Rounding(OptionalInt truncateTo, OptionalInt roundTo, RoundingMode mode)` (Built, #92), a record in `market`, since the market's settlement rounding uses it too and `market` is below `terms`. The United States, Germany and Italy truncate to 6 decimals and round to 5. The United Kingdom rounds to 5.
+Built (#93): the records, the enums and the two interfaces (`IndexReference`, `model.IndexPath`), and no reference: a leg can hold an indexation, and its cash flows are #98's.
+
+`IndexBase` is sealed: `Level(double level)`, or `ReferenceDate(LocalDate date)`, the date whose reference it is. `IndexRounding(Rounding level, Rounding ratio)` uses `market.Rounding(OptionalInt truncateTo, OptionalInt roundTo, RoundingMode mode)` (Built, #92), a record in `market`, since the market's settlement rounding uses it too and `market` is below `terms`. The United States, Germany and Italy truncate to 6 decimals and round to 5. The United Kingdom rounds to 5.
 
 `DeflationFloor` is `NONE`, `PRINCIPAL`, or `PRINCIPAL_AND_COUPONS_RATCHET`. `UpliftPayment` is `AT_REDEMPTION` or `WITH_COUPONS`. With the last two, each coupon's base is the highest reference used before (BTP Italia).
 
@@ -195,7 +226,7 @@ public interface IndexReference {
 
 Each amount is the real amount times the ratio on its scheduled date, not the business day it is paid on: a payment that moves earns no interest (31 CFR 356.30, the DMO's section on quasi-coupon dates), and so no indexation. `IndexationTerms` has an `IndexDate`, `SCHEDULED` by default, or `PAYMENT` for a unit of account converted on the day of payment (Mexico, Chile, Colombia). A test has a coupon due on a Saturday. The amounts are floored where the terms say, and each adds the index's symbol to `getScenarioSymbols`. Neither is certain, so the terms are scenario-dependent (`PricingTerms.isScenarioDependent`, Built) and are compiled for each scenario.
 
-**`model.IndexPath`** (new) extends `FactorPath<Double>`: a level by month, the last published month, and projections after it. `PublishedIndexPath(levels, annualGrowth)` holds published levels and projects at a constant rate. It fills a month the publisher missed by the formula the source gives where the caller asks. F-003 adds one built from inflation swaps or breakevens.
+**`model.IndexPath`** (Built, #93) extends `FactorPath<Double>`: `getLevel(YearMonth)`, published or projected, and `getLastPublishedMonth()`. `getAtDate(date)` is by default the level of the date's month; a unit of account published each day overrides it. A month with no level is a `MissingFactorException`. `PublishedIndexPath(levels, annualGrowth)` holds published levels and projects at a constant rate. It fills a month the publisher missed by the formula the source gives where the caller asks. F-003 adds one built from inflation swaps or breakevens.
 
 ### 2.5 Where a setting comes from (R-06, R-07)
 
@@ -232,14 +263,14 @@ A swap has no bond market. Its settings come from its `SwapType`. Without one, a
 
 ## 3. The generator
 
-`CashflowGenerator.generate(Leg)` is public and static, and returns `LegCashflows`: the `CashflowSchedule`, the coupon periods, the regular dates and the redemption date. In order:
+Built (#93), but for the perpetual leg (#97) and the indexation of step 5 (#98). `CashflowGenerator.generate(Leg)` is public and static, and returns `LegCashflows(CashflowSchedule schedule, List<CouponPeriod> couponPeriods, List<LocalDate> regularDates, LocalDate redemptionDate)`, `regularDates` being those of the segments in order, each once. In order:
 1. Make each segment's `PeriodicSchedule`, from its start to the next one's start or to the maturity. For a perpetual leg the horizon stands for the maturity (section 6).
 2. For each period, make a `CouponPeriod` with its payment and ex-coupon dates, and ask the segment's `CouponTerms` for the coupon.
 3. Ask the leg's `PrincipalTerms` for the payments.
 4. Wrap for indexation, if any.
 5. Merge in order of date, interest before principal, as `Cashflow.compareTo` does (Built).
 
-It has no test on the type of a part. A leg of n periods makes at most 2n + 1 cash flows. There is no limit on n: a 30-year daily bond, which today's classes build (F-006 design 10.3), has about 10,957 periods, and a test builds it both ways.
+It has no test on the type of a part: what it needs to know of one it asks (`CouponTerms.timing`, `PrincipalTerms.repaysNotional`). `Maturity`, which is sealed, is the exception. A leg of n periods makes at most 2n + 1 cash flows. There is no limit on n: a 30-year daily bond, which today's classes build (F-006 design 10.3), has 10,958 periods from 1 January 2020 to 1 January 2050, and a test builds it both ways.
 
 ## 4. From terms to the engine
 
@@ -269,7 +300,7 @@ public record YieldFlows(CashflowSchedule cashflows, double accruedInterest, dou
 
 `PricingTerms.Builder.setYieldView(YieldView)` is optional. Without it, and with the exercise scale at its default, nothing changes, bit for bit. With it, for settlement s:
 - let V(y) be the present value of the view's cash flows at yield y, A_v the view's accrued interest, u its unit, and A the money accrued interest of the terms;
-- a clean price is Q = V(y) − A_v, and the money present value is PV = u·Q + A. A dirty price is Q = V(y), and PV = u·Q;
+- a clean price is Q = V(y) − A_v, and the money present value is PV = u·Q + A. A dirty price is Q = V(y), and PV = u·Q, so A is not asked for, and one that cannot be found fails `ACCRUED` alone;
 - `PRICE` is (PV − A)/u, or PV/u when dirty. `PRESENT_VALUE` and `ACCRUED` stay in money, so for a clean price `PRESENT_VALUE` = u × `PRICE` + `ACCRUED`;
 - `DV01` = −u·V′(y)·0.0001, in money. `MODIFIED_DURATION` = −u·V′(y)/PV, and the convexity is u·V″(y)/PV;
 - the view's basis, when it has one, takes the place of the terms' yield basis. A basis the caller names, in a `YieldQuote` or in `Measures.yield(basis)`, takes the place of both, on the view's cash flows, as it does today on the terms';
@@ -287,7 +318,7 @@ How the engine uses them (#92):
 
 Designed, to the end of the discount margin: `NominalSwitch` is `NONE` or `WHEN_ALL_KNOWN`. With the second, once every index level that the remaining cash flows need is published, the view is those known nominal flows, with a nominal yield. The DMO's paper gives this for both kinds of index-linked gilt, so only the two UK types set it. For no other market was such a rule found.
 
-`terms.Quotation` is an open interface, `Optional<YieldView> view(BondTerms terms, LegCashflows cashflows)`. The library's, in `Quotations`:
+`terms.Quotation` is an open interface, `Optional<YieldView> view(BondTerms terms, LegCashflows cashflows)`. The library's, in `Quotations` (Built, #93: the interface and `NOMINAL`):
 
 | Quotation | View |
 |-----------|------|
@@ -456,9 +487,9 @@ It is `NOT_APPLICABLE` where the function is not set, and, in the linear case, `
 
 Built (#92): `YieldView`, `YieldFlows`, the first two of the builder settings, and the market's settings. The rest is Designed.
 
-Every change to `pricing`, `calc`, `market`, `model`, `rate` and `cashflows` in this design is an addition with a default that keeps today's result: `YieldView`, `YieldFlows`, `PerpetualTail`, six builder settings on `PricingTerms` (the yield view, the exercise scale, the perpetual tail, the spread and notional flags, and the par rate's cash flows), two measures, two notes, `ValuationModel.prepareShifted` and `valuesPerpetualTail`, `EmbeddedOption.isDelivery` with its step in the lattice's walk, the market's settings above, `CurveShiftable`, `CompoundedRates`, `Compounding.isGeometric`. None names an instrument. `Measure` is sealed, and the two measures are new `ValueKind`s, so a caller's exhaustive `switch` over that enum has two more cases. `ValueKind` is public, and so are `MeasureNote`, with two more constants, and `MarketConvention.DiscountTo`, with one. Section 13 lists the three as breaks.
+Every change to `pricing`, `calc`, `market`, `model`, `rate` and `cashflows` in this design, but for the three at the end of this section, is an addition with a default that keeps today's result: `YieldView`, `YieldFlows`, `PerpetualTail`, six builder settings on `PricingTerms` (the yield view, the exercise scale, the perpetual tail, the spread and notional flags, and the par rate's cash flows), two measures, two notes, `ValuationModel.prepareShifted` and `valuesPerpetualTail`, `EmbeddedOption.isDelivery` with its step in the lattice's walk, the market's settings above, `CurveShiftable`, `CompoundedRates`, `Compounding.isGeometric`. None names an instrument. `Measure` is sealed, and the two measures are new `ValueKind`s, so a caller's exhaustive `switch` over that enum has two more cases. `ValueKind` is public, and so are `MeasureNote`, with two more constants, and `MarketConvention.DiscountTo`, with one. Section 13 lists the three as breaks.
 
-The accrued interest from an ex-coupon date and the multiplier (both Built, #91) are the only changes in results.
+The accrued interest from an ex-coupon date and the multiplier (both Built, #91), and the order of interest and principal scheduled on one date (section 2.2; Built, #93), are the only changes in results.
 
 ## 9. The instruments
 
@@ -671,11 +702,11 @@ Swaps: `USD.SOFR.OIS`, `GBP.SONIA.OIS`, `EUR.ESTR.OIS`, `JPY.TONA.OIS`, `CHF.SAR
 
 ## 13. Public API, and what breaks
 
-- **Exported:** `terms`, `terms.catalog`. `ExportedApiTest`'s list (Built) gains both and loses the four `instrument` subpackages.
+- **Exported:** `terms`, `terms.catalog`. `ExportedApiTest`'s list (Built) has `terms` (Built, #93), gains `terms.catalog` and loses the four `instrument` subpackages.
 - **Package-private:** `ObservedCoupon`, `IndexedInterest`, `IndexedPrincipal`, `SignedCashflow`, the period chain's day count and compounding, the builders' defaulting.
 - **Breaks, for `RELEASES.md`:** the classes of section 12; `Bond` from interface to final class, so code compiled against it is recompiled; `Bond.Builder` losing its type parameters; the term-structure types of section 12, whose parameters and results are `Instrument<BondMarket>` where they were `Bond`; the setters and getters of interest at maturity, renamed (section 12); and three public enums with new constants, so that a caller's exhaustive `switch` no longer compiles: `ValueKind` (two), `MeasureNote` (two: `INTRINSIC_LIMITS` and `PROJECTED_COUPONS`) and `MarketConvention.DiscountTo` (`SCHEDULED_EXCEPT_REDEMPTION`).
-- **Changes in results** (Built, #91): the multiplier of `FloatingRate`; accrued interest from an ex-coupon date.
-- **Additions:** the rest of this design. Built (#92): those of section 5 marked so, and with them the break of `MarketConvention.DiscountTo`.
+- **Changes in results**, for `RELEASES.md`: the multiplier of `FloatingRate`, and accrued interest from an ex-coupon date (Built, #91); and a coupon scheduled on the date of a principal payment that is paid before it, which is now on the notional before that payment (section 2.2; Built, #93).
+- **Additions:** the rest of this design. Built (#92): those of section 5 marked so, and with them the break of `MarketConvention.DiscountTo`. Built (#93): the package `terms` as the status above names it, `model.IndexPath`, and `FixedCoupon`'s constructor.
 
 A caller's own `Market`, `Instrument`, `Compounding`, `ValuationModel` or `Cashflow` compiles unchanged: every new method on those interfaces is a default.
 
@@ -696,7 +727,7 @@ Constitution section 3 left the choice between a test and a module of their own.
 | Case | What the caller sees |
 |------|----------------------|
 | Settlement on or after the last cash flow | `INVALID_INPUT`, as F-001 |
-| Settlement before the start | cash flows whole, accrued interest 0, as today |
+| Settlement before the start | cash flows whole, accrued interest 0, as today, but for a full first coupon (section 2.1) |
 | Settlement on an ex-dividend date | the coupon, by the DMO's rule |
 | A bond's settlement between a scheduled date and its payment date | the coupon is not the buyer's, as today (`hasOccurred` tests the scheduled date) |
 | A rate fixing missing for a date before the path's first projected date | `MISSING_DATA`, naming the index and date |
@@ -705,6 +736,7 @@ Constitution section 3 left the choice between a test and a module of their own.
 | An index month not published and not projected | `MISSING_DATA` |
 | A floater whose index plus margin gives a factor of 0 or less | the solve's bound excludes it. `NOT_CONVERGED` if no root is left |
 | A repayment on a date that is not a payment date | refused at `build()`, naming the date |
+| A redemption paid before the coupon scheduled with it | the coupon is on the notional before the redemption (section 2.2) |
 | A delivery date with no scheduled repayment, or that of the last repayment | refused at `build()`, naming the date |
 | An extra payment at another price than the mandatory payment on its date | refused at `build()`, naming the date |
 | Level payments at a rate of 0 | equal instalments |

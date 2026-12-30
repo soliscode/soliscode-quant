@@ -204,6 +204,51 @@ class YieldViewTest {
         assertThat(prices[1]).isCloseTo(2.0 * prices[0], within(1e-9));
     }
 
+    /// An instrument of terms of its own, whose accrued interest `CashflowInstrument` does not let a caller set.
+    private record Accruing(PricingTerms terms) implements Priceable {
+
+        @Override
+        public BondMarket getMarket() {
+            return MARKET;
+        }
+
+        @Override
+        public PricingTerms getPricingTerms() {
+            return terms;
+        }
+    }
+
+    private static PricingTerms.Builder dirtyTerms(final boolean withView) {
+        final PricingTerms.Builder terms = PricingTerms.builder(MONEY, MARKET.getMarketConvention(),
+                PriceConvention.DIRTY_PRICE).setYieldBasis(BASIS);
+        return withView ? terms.setYieldView((date, scenario) -> quoted()) : terms;
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("a dirty price needs no accrued interest, so where it is missing only ACCRUED fails")
+    void dirtyPriceWithoutAccruedInterest(final boolean withView) {
+        final PricingTerms.DateAmount none = (date, scenario) -> scenario.requireFactor(INDEX);
+        final Priceable expected = new Accruing(dirtyTerms(withView).build());
+        final Priceable instrument = new Accruing(dirtyTerms(withView).setAccruedInterest(none).build());
+        final PricingEngine engine = engine(curve(), OptionConventions.ALL_NEVER);
+        for (final Quote quote : List.of(Quote.ofPrice(withView ? 104.0 : 260.0, SETTLE, MARKET),
+                Quote.ofYield(0.05, SETTLE, MARKET), Quote.ofZSpread(0.01, SETTLE, MARKET))) {
+            final Analysis analysis = analyze(engine, instrument, quote);
+            final Analysis whole = analyze(engine, expected, quote);
+            assertFails(analysis, Measures.ACCRUED, MeasureErrorKind.MISSING_DATA);
+            for (final Measure<Double> measure : List.of(Measures.PRICE, Measures.PRICE_TO_WORST,
+                    Measures.PRESENT_VALUE, Measures.YIELD, Measures.DV01, Measures.Z_SPREAD)) {
+                assertThat(analysis.getDouble(measure)).as("%s from %s", measure.getName(), quote)
+                        .isEqualTo(whole.getDouble(measure));
+            }
+        }
+        final PreparedInstrument prepared = engine.prepare(instrument, SETTLE, SETTLE);
+        final PreparedInstrument whole = engine.prepare(expected, SETTLE, SETTLE);
+        assertThat(prepared.priceFromYield(0.05)).isEqualTo(whole.priceFromYield(0.05));
+        assertThat(prepared.priceFromZSpread(0.01)).isEqualTo(whole.priceFromZSpread(0.01));
+    }
+
     private static void assertFails(final Analysis analysis, final Measure<?> measure, final MeasureErrorKind kind) {
         final MeasureResult.Failure<?> failure = assertInstanceOf(MeasureResult.Failure.class,
                 analysis.result(measure), measure.getName());

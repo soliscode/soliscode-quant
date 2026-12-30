@@ -94,7 +94,7 @@ final class AnalysisRun {
     private final Step<YieldFlows> yieldView;
     // The quote's present value, forced for every measure, and its price, which only PRICE and PRICE_TO_WORST read
     // (design section 22.11): a present value from a yield, spread, z-spread or OAS quote reads no accrued interest,
-    // but from a yield or spread quote with a yield view, whose price is turned into money.
+    // but from a yield or spread quote with a yield view, whose clean price is turned into money.
     private final Step<Double> quotePresentValue;
     private final Step<Double> quotePrice;
     private final Step<ResolvedCurve> resolvedCurve;
@@ -328,10 +328,16 @@ final class AnalysisRun {
         return view == null ? 1.0 : view.unit();
     }
 
+    /// The money accrued interest that turns a price into a present value and back. A dirty price holds it already, so
+    /// there it is not asked for, and is 0: one that cannot be found fails only what reports it.
+    private double pricedAccrued() {
+        return priceConvention == PriceConvention.DIRTY_PRICE ? 0.0 : accrued.get();
+    }
+
     /// The accrued interest that the quote's clean price leaves out: the money's without a view.
     private double quotedAccrued() {
         final YieldFlows view = view();
-        return view == null ? accrued.get() : view.accruedInterest();
+        return view == null ? pricedAccrued() : view.accruedInterest();
     }
 
     private Object value(final Measure<?> measure, final Set<MeasureNote> notes) {
@@ -556,7 +562,7 @@ final class AnalysisRun {
         }
         final double value = switch (quote) {
             case PriceQuote priceQuote -> priceConvention.presentValueFromPrice(priceQuote.getValue() * unit(),
-                    accrued.get());
+                    pricedAccrued());
             case YieldQuote yield -> presentValueFromYield(yield);
             case SpreadQuote spread -> presentValueFromYield(spread.asYieldQuote(scenario));
             case ZSpreadQuote zSpreadQuote -> curve().presentValue(zSpreadQuote.getValue());
@@ -581,7 +587,7 @@ final class AnalysisRun {
         final double walked = walkedFromYield(yield);
         final YieldFlows view = view();
         return view == null ? walked : priceConvention.presentValueFromPrice(
-                priceConvention.priceFromPresentValue(walked, view.accruedInterest()) * view.unit(), accrued.get());
+                priceConvention.priceFromPresentValue(walked, view.accruedInterest()) * view.unit(), pricedAccrued());
     }
 
     /// The present value of the yield's own walk at a quoted yield.
@@ -613,7 +619,7 @@ final class AnalysisRun {
             return finite(priceConvention.priceFromPresentValue(walkedFromYield(quoted), view.accruedInterest()),
                     "price");
         }
-        return finite(priceConvention.priceFromPresentValue(quotePresentValue.get(), accrued.get()) / unit(),
+        return finite(priceConvention.priceFromPresentValue(quotePresentValue.get(), pricedAccrued()) / unit(),
                 "price");
     }
 

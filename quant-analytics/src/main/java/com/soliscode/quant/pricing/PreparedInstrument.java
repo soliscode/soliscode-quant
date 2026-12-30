@@ -78,7 +78,9 @@ public final class PreparedInstrument {
         this.settleDate = settleDateArg;
         this.scenario = context.getScenario();
         this.priceConvention = terms.getPriceConvention();
-        this.accruedInterest = terms.accruedInterest(settleDateArg, scenario);
+        // A dirty price holds the accrued interest already, so it is not asked for.
+        this.accruedInterest = priceConvention == PriceConvention.DIRTY_PRICE ? 0.0
+                : terms.accruedInterest(settleDateArg, scenario);
 
         final @Nullable YieldFlows view = terms.getYieldView().map(v -> v.at(settleDateArg, scenario)).orElse(null);
         this.quotedAccrued = view == null ? accruedInterest : view.accruedInterest();

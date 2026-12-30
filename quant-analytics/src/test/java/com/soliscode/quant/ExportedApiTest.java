@@ -72,6 +72,7 @@ class ExportedApiTest {
             "com.soliscode.quant.pricing",
             "com.soliscode.quant.rate",
             "com.soliscode.quant.schedule",
+            "com.soliscode.quant.terms",
             "com.soliscode.quant.time",
             "com.soliscode.quant.time.adjust",
             "com.soliscode.quant.time.calendar",

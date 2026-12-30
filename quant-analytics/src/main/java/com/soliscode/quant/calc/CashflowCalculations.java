@@ -169,18 +169,21 @@ public final class CashflowCalculations {
         return remainingNotional;
     }
 
-    /// The indices of the cashflows in the order of their scheduled dates ([Cashflow#getScheduledDate]), with those
-    /// scheduled on the same date in the schedule's order. A schedule is in payment-date order, and a business-day
-    /// adjustment, a tie on the payment date or a caller's schedule can pay a cashflow after one scheduled later; a
-    /// walk over principal applies it in this order, as [#remainingNotional(CashflowSchedule, LocalDate, boolean,
-    /// Scenario)] does (#50).
+    /// The indices of the cashflows in the order of their scheduled dates ([Cashflow#getScheduledDate]). Of those
+    /// scheduled on the same date, principal comes after the others, as [Cashflow#compareTo(Cashflow)] has it for one
+    /// payment date, so a coupon is on the notional before a redemption due with it even where the redemption is paid
+    /// first (F-002 design section 2.2); otherwise they are in the schedule's order. A schedule is in payment-date
+    /// order, and a business-day adjustment, a tie on the payment date or a caller's schedule can pay a cashflow after
+    /// one scheduled later; a walk over principal applies it in this order, as
+    /// [#remainingNotional(CashflowSchedule, LocalDate, boolean, Scenario)] does (#50).
     ///
     /// @param cashflows the cashflows.
     /// @return the indices of the cashflows, in scheduled order.
     static int[] scheduledOrder(final List<Cashflow> cashflows) {
         // A sorted stream of an ordered source is stable.
         return IntStream.range(0, cashflows.size()).boxed()
-                .sorted(Comparator.comparing(i -> cashflows.get(i).getScheduledDate()))
+                .sorted(Comparator.comparing((Integer i) -> cashflows.get(i).getScheduledDate())
+                        .thenComparing(i -> cashflows.get(i).isPrincipal()))
                 .mapToInt(Integer::intValue)
                 .toArray();
     }
@@ -235,8 +238,7 @@ public final class CashflowCalculations {
 
     /// Calculates the total amount of interest payments over the lifetime of the instrument. This method does not
     /// consider the potential exercise of any options. Each interest payment is on the notional outstanding after the
-    /// principal payments that precede it in the order of their scheduled dates, those scheduled on the same date in
-    /// the schedule's order.
+    /// principal payments scheduled before it, and before those scheduled on its own date.
     ///
     /// @param cashflows  The cashflows for the instrument.
     /// @param scenario    The market scenario to use.

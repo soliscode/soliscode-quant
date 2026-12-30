@@ -1,0 +1,48 @@
+/*
+ * Copyright 2025 Evan Bergstrom
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.soliscode.quant.terms;
+
+import com.soliscode.quant.cashflows.InterestPayment;
+
+/// What a leg pays as interest (F-002 requirements R-03 and R-08 to R-13): it makes the coupon of each period.
+///
+/// A caller may implement it for a coupon the library does not have, and use it in the library's own leg. It should be
+/// an immutable value with an `equals` of its own, as the library's records are, since the terms that hold it are
+/// compared by value.
+///
+/// @see FixedCouponTerms
+/// @see InterestAtMaturityTerms
+/// @see NoCoupon
+public interface CouponTerms {
+
+    /// Makes the coupon of a period. It accrues over [CouponPeriod#accrual()], is scheduled on the end of it, is paid
+    /// on [CouponPeriod#paymentDate()], and goes ex-coupon on [CouponPeriod#exCouponDate()]; the generator refuses one
+    /// that does not, except that a coupon at the start of the leg may accrue from an earlier date, as a full first
+    /// coupon does. Its amount may depend on the scenario it is later asked with; one that is certain must be finite.
+    /// The generator checks it on the leg's notional. The coupon must also give a finite amount on any other from 0 to
+    /// that, since repayments and a partial call change what is outstanding.
+    ///
+    /// @param period the period.
+    /// @return the coupon.
+    /// @throws IllegalArgumentException if there is no coupon for the period, naming the part of the terms that does
+    ///         not fit it.
+    InterestPayment coupon(CouponPeriod period);
+
+    /// Returns which periods the coupon is paid for; by default each period of the schedule.
+    ///
+    /// @return the timing.
+    default CouponTiming timing() {
+        return CouponTiming.PERIODIC;
+    }
+
+    /// Checks that the coupon can be paid on a schedule, whatever dates it has; by default it can. A
+    /// [CouponSegment] calls it when it is built.
+    ///
+    /// @param schedule the schedule.
+    /// @throws IllegalArgumentException if it cannot, naming the part of the terms.
+    default void checkSchedule(final ScheduleTerms schedule) {
+    }
+}

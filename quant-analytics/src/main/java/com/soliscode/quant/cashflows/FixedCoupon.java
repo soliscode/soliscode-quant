@@ -133,6 +133,23 @@ public class FixedCoupon extends AbstractCoupon<FixedRate> implements FixedInter
     }
 
     /**
+     * Construct a fixed coupon payment for a schedule period with an optional ex-coupon date and the rule for its
+     * amount. Its accrued interest is its own, by the day count of its rate.
+     * @param accrualRate     The rate that the coupon interest accrues (i.e. coupon rate).
+     * @param period          The period over which the coupon interest accrues.
+     * @param exCouponDate    The ex-coupon date if there is one.
+     * @param amountRuleArg   The rule for the coupon's amount.
+     * @throws NullPointerException if {@code amountRuleArg} is {@code null}.
+     */
+    public FixedCoupon(final FixedRate accrualRate, final SchedulePeriod period,
+            final Optional<LocalDate> exCouponDate, final AmountRule amountRuleArg) {
+        super(accrualRate, period, exCouponDate);
+        this.amountRule = Objects.requireNonNull(amountRuleArg, "amountRule");
+        this.fraction = amountFraction();
+        this.compoundingScale = compoundingScale(getAccrualRate().getAnnualRate() * fraction);
+    }
+
+    /**
      * Construct a fixed coupon payment for a date range.
      * @param accrualRate   The rate that the coupon interest accrues (i.e. coupon rate).
      * @param startDate     The start date for the coupon period.

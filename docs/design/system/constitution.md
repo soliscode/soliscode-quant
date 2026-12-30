@@ -53,7 +53,7 @@ The features, each designed in its task (the folders and labels in [features/REA
 | Feature | What | Goals | Task | State |
 |---------|------|-------|------|-------|
 | F-001 | The pricing engine: one model interface, a pricing context, one entry point, the measures, the risk policy ([features/001-pricing-engine](../features/001-pricing-engine/requirements.md)) | 1, 2, 3, 4 | #34 | Partly built (#69, #70) |
-| F-002 | Instruments built from parts: terms, legs, features, one cash-flow generator, and the catalogue of each market's bonds and swaps ([features/002-instrument-composition](../features/002-instrument-composition/requirements.md)) | 3, 4 | #35 | Partly built: two fixes to the code it builds on (#91), and what the engine and the markets gain for it (#92) |
+| F-002 | Instruments built from parts: terms, legs, features, one cash-flow generator, and the catalogue of each market's bonds and swaps ([features/002-instrument-composition](../features/002-instrument-composition/requirements.md)) | 3, 4 | #35 | Partly built: two fixes to the code it builds on (#91), what the engine and the markets gain for it (#92), and the terms and the cash-flow generator for fixed, zero-coupon and interest-at-maturity legs (#93) |
 | F-003 | Curves and the zero-OAS fit | 1, 2, 5 | #36 | Designed |
 | F-004 | Option models: Hull-White trinomial and a corrected BDT | 1, 2 | #37 | Designed |
 | F-005 | Portfolio analytics | 4 | #38 | Designed |

@@ -37,9 +37,10 @@ import com.soliscode.quant.time.daycount.DayCounts;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /// Every walk over principal applies the principal payments in the order of their scheduled dates, as
-/// `CashflowCalculations.remainingNotional` does (#48), with payments scheduled on the same date in the schedule's
-/// order (#50). A schedule is in payment-date order, and a business-day adjustment, a tie on the payment date or a
-/// caller's schedule can pay a principal payment after one scheduled later.
+/// `CashflowCalculations.remainingNotional` does (#48), with a coupon before a principal payment scheduled on its date
+/// (#93) and other payments of one date in the schedule's order (#50). A schedule is in payment-date order, and a
+/// business-day adjustment, a tie on the payment date or a caller's schedule can pay a principal payment after one
+/// scheduled later.
 ///
 /// Each schedule is on a notional of 100, with 5% semiannual coupons on the 30/360 day count of ISDA 2006 section
 /// 4.16(f), each paying notional × 0.05 / 2 for its half year: 2.5 on 100. A coupon is on the notional outstanding
@@ -134,6 +135,27 @@ class PrincipalScheduledOrderTest {
                     new ConstantFactorPath<>(0.0), List.of(), OptionConventions.ONLY_OPTIMAL_CALLS, Scenario.empty());
             assertEquals(presentValue(cashflows, d), oasValue, TOLERANCE, "settled on " + d);
         }
+    }
+
+    /// The half year to Saturday 17 January 2026, whose coupon is paid on Monday the 19th and whose redemption, due the
+    /// same day, on Friday the 16th, as an Indian government security's is (Reserve Bank of India, *Government
+    /// Securities Market in India: A Primer*).
+    private static CashflowSchedule redemptionPaidBeforeItsCoupon() {
+        final LocalDate start = LocalDate.of(2025, 7, 17);
+        return CashflowSchedule.of(List.of(
+                new FixedCoupon(COUPON, new SchedulePeriod(start, SATURDAY, start, MONDAY, start, SATURDAY,
+                        PeriodLength.REGULAR)),
+                new FullPrincipalPayment(FRIDAY, SATURDAY)), 100.0);
+    }
+
+    @Test
+    @DisplayName("a coupon is on the notional before a redemption due with it, though the redemption is paid first")
+    void couponBeforeRedemptionOfTheSameDate() {
+        final CashflowSchedule cashflows = redemptionPaidBeforeItsCoupon();
+        // 2.5 on the 100 outstanding over its period, and 100, where the payment-date order gave the coupon on 0.
+        assertEquals(102.5, presentValue(cashflows, SETTLE), TOLERANCE);
+        assertEquals(2.5, CashflowCalculations.totalInterestPayment(cashflows, Scenario.empty()), TOLERANCE);
+        assertOASAgrees(cashflows);
     }
 
     @Test
