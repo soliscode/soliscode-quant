@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
 /// (F-002 requirements R-02). A bond has one leg.
 ///
 /// A leg that exists has cash flows: its constructor makes them once to check that its parts go together, and keeps
-/// none, so [CashflowGenerator#generate(Leg)] makes them again. Two kinds of leg can be built and not yet generated: a
-/// perpetual one, whose dates are not checked, and an indexed one, whose cash flows are checked before indexation.
+/// none, so [CashflowGenerator#generate(Leg)] makes them again. One kind of leg can be built and not yet generated: an
+/// indexed one, whose cash flows are checked before indexation.
 ///
 /// @param side       whether the holder receives the payments or makes them.
 /// @param currency   the currency they are in.
@@ -47,7 +47,10 @@ public record Leg(Side side, Currency currency, double notional, LocalDate start
     /// @throws NullPointerException if an argument is `null`.
     /// @throws IllegalArgumentException naming the part that does not fit: a notional that is 0 or not finite;
     ///         a maturity not after the start; no segment, or one that does not start where it must; and whatever the
-    ///         coupons, the schedules and the principal refuse of the dates.
+    ///         coupons, the schedules and the principal refuse of the dates. A perpetual leg refuses `indexation`; a
+    ///         last segment that does not pay each period (`coupons`), is not on a schedule in months (`schedule`), or
+    ///         has a coupon that does not say from when it repeats (`coupon`); a `lastRegularDate`; and a `principal`
+    ///         that is repaid otherwise than at the maturity alone.
     /// @throws com.soliscode.quant.time.calendar.YearNotCoveredException if a payment date is in a year that the
     ///         schedule's calendar does not cover.
     public Leg {
@@ -72,6 +75,12 @@ public record Leg(Side side, Currency currency, double notional, LocalDate start
                         + " must start before the maturity " + dated.date());
             }
             CashflowGenerator.check(notional, startDate, dated.date(), coupons, principal);
+        } else {
+            if (indexation.isPresent()) {
+                throw new IllegalArgumentException("indexation: a perpetual leg's payments must repeat, and those that "
+                        + "follow an index grow without end");
+            }
+            CashflowGenerator.checkPerpetual(notional, startDate, coupons, principal);
         }
     }
 

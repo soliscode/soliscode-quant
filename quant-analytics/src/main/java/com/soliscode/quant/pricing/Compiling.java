@@ -12,6 +12,7 @@ import java.util.function.ToDoubleFunction;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.calc.CompiledCashflows;
+import com.soliscode.quant.calc.CompiledCashflows.Cycle;
 import com.soliscode.quant.calc.CompiledYield;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
@@ -37,6 +38,10 @@ final class Compiling {
     static CompiledYield yieldWalk(final PricingTerms terms, final @Nullable YieldFlows view,
             final InterestRateBasis basis, final LocalDate tradeDate, final LocalDate settleDate,
             final List<EmbeddedOption> options, final OptionConvention convention, final Scenario scenario) {
+        final @Nullable Cycle cycle = cycle(terms);
+        if (cycle != null) {
+            Cycle.checkBasis(basis);
+        }
         final InterestRateBasis finalBasis = basis.getFinalPeriodBasis().orElse(basis);
         final CashflowSchedule cashflows = view == null ? terms.getCashflows() : view.cashflows();
         final ToDoubleFunction<LocalDate> exerciseScale = view == null
@@ -61,7 +66,7 @@ final class Compiling {
         }
         final CompiledCashflows compiled = CompiledCashflows.compile(cashflows, tradeDate, settleDate, options,
                 convention, scenario, terms.getDiscountTo(), terms.getTimeMeasure().getPeriodDates(),
-                basis.getDayCount(), finalPeriodStart(terms), exerciseScale, notionalScale);
+                basis.getDayCount(), finalPeriodStart(terms), exerciseScale, notionalScale, cycle);
         return CompiledYield.coupon(compiled, options, tradeDate, convention, basis, finalBasis);
     }
 
@@ -78,6 +83,10 @@ final class Compiling {
             final OptionConvention convention, final Scenario scenario, final DayCount lifeDayCount) {
         return CompiledCashflows.compile(terms.getCashflows(), tradeDate, settleDate, terms.getOptions(), convention,
                 scenario, Cashflow::getDate, List.of(), lifeDayCount, FinalPeriodStart.LAST_REGULAR_DATE,
-                date -> terms.exerciseScale(date, scenario), 1.0);
+                date -> terms.exerciseScale(date, scenario), 1.0, cycle(terms));
+    }
+
+    private static @Nullable Cycle cycle(final PricingTerms terms) {
+        return terms.getPerpetualTail().map(PerpetualTail::cycle).orElse(null);
     }
 }

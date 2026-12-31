@@ -80,6 +80,13 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
         }
     }
 
+    /// {@inheritDoc}
+    /// It is the date of the last rate.
+    @Override
+    public Optional<LocalDate> repeatsFrom() {
+        return Optional.of(rates.getLast().startDate());
+    }
+
     /// Returns a builder. The rate and the basis are required. By default the amount rule is
     /// [com.soliscode.quant.cashflows.FixedCoupon.AmountRule#DAY_COUNT], the coupon has its own accrual, and a short
     /// first period is prorated.

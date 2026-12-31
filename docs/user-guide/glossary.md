@@ -36,6 +36,9 @@
 **Option-adjusted spread (OAS)**
 : The spread over a rate lattice's short rates that gives a bond with embedded options its price, with each option exercised where the lattice says it is optimal. See [F-007](../design/features/007-oas-rate-lattice/requirements.md).
 
+**Perpetual bond**
+: A bond with no maturity, which pays its coupon for ever unless the issuer calls it. See [Configuration](reference/configuration.md#a-perpetual-or-fixed-to-float-bond).
+
 **Present value**
 : The value of a bond's remaining cash flows at settlement, discounted at a yield or on a curve. It includes the accrued interest.
 

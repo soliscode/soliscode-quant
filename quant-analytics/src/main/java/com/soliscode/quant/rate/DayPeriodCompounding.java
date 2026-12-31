@@ -112,4 +112,11 @@ public record DayPeriodCompounding(int periodDays, int yearDays) implements Comp
             throw new IllegalArgumentException(name + " must be positive: " + days);
         }
     }
+
+    /// {@inheritDoc}
+    /// It is: every period has the same factor.
+    @Override
+    public boolean isGeometric() {
+        return true;
+    }
 }

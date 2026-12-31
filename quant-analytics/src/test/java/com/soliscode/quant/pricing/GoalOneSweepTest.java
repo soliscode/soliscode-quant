@@ -34,6 +34,8 @@ import com.soliscode.quant.terms.FixingTime;
 import com.soliscode.quant.terms.Floaters;
 import com.soliscode.quant.terms.FloatingCouponTerms;
 import com.soliscode.quant.terms.IndexedRate;
+import com.soliscode.quant.terms.Leg;
+import com.soliscode.quant.terms.Maturity;
 import com.soliscode.quant.terms.Quotations;
 import com.soliscode.quant.terms.Repayment;
 import com.soliscode.quant.terms.SinkingFund;
@@ -46,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// `DiscountingModel`, `LatticeModel.bdt()` and `bdt(Scope.ALL)`, from a price and from an OAS, with every measure of
 /// [Measures], the constants and the forms on a basis of their own and to worst. Each cell is section 9's: a value, or
 /// `NOT_APPLICABLE` where the table says so. Any other error, or an exception, fails the sweep, naming the cell.
-/// F-002 adds its instruments to it: a floater, an amortizing bond and a sinking fund.
+/// F-002 adds its instruments to it: a floater, an amortizing bond, a sinking fund and a perpetual.
 @DisplayName("Goal 1's sweep: every measure, every model, each kind of bond")
 class GoalOneSweepTest {
 
@@ -58,6 +60,13 @@ class GoalOneSweepTest {
     private static final Set<Measure<?>> NEEDS_THE_LATTICE = Set.of(Measures.OAS, Measures.OAS_DURATION,
             Measures.OAS_CONVEXITY, Measures.EFFECTIVE_DURATION, Measures.EFFECTIVE_CONVEXITY, Measures.EFFECTIVE_DV01,
             Measures.KEY_RATE_DV01, Measures.VEGA);
+
+    /// F-002 section 8's measures that a perpetual has only where an option redeems it, and vega, which no model that
+    /// values a perpetual has.
+    private static final Set<Measure<?>> NEEDS_A_REDEMPTION = Set.of(Measures.REDEMPTION_DATE,
+            Measures.REDEMPTION_PRICE, Measures.WORST_DATE, Measures.WORST_PRICE, Measures.Z_SPREAD_REDEMPTION_DATE,
+            Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE, Measures.VEGA, Measures.redemptionDate(ANNUAL),
+            Measures.redemptionPrice(ANNUAL), Measures.worstDate(ANNUAL), Measures.worstPrice(ANNUAL));
 
     /// Every measure of [Measures]: its constants, and each family on an annual basis of its own and to worst.
     static List<Measure<?>> everyMeasure() {
@@ -104,6 +113,12 @@ class GoalOneSweepTest {
                 .build();
     }
 
+    /// A 5% semiannual perpetual that is not called (F-002 section 6).
+    private static Bond perpetual() {
+        final Leg leg = bullet().getTerms().leg();
+        return Bond.builder().setLeg(leg.toBuilder().setMaturity(Maturity.perpetual()).build()).build();
+    }
+
     /// A sinking fund with the issuer's two rights, under a convention that takes both.
     private static Bond sinking() {
         final LocalDate first = LocalDate.of(2028, 1, 15);
@@ -120,9 +135,24 @@ class GoalOneSweepTest {
                 .addOption(new EmbeddedSinkingOption(List.of(second), List.of(0.25), List.of(100.0))).build();
     }
 
+    /// F-002 section 8's column of a perpetual that is not called: no redemption and no life, no vega, and nothing of a
+    /// model on its lattice.
+    private static boolean notApplicableToPerpetual(final ValuationModel model, final Quote quote,
+            final Measure<?> measure) {
+        final boolean onLattice = model instanceof LatticeModel lattice
+                && lattice.getScope() == LatticeModel.Scope.ALL;
+        return onLattice && (quote instanceof OASQuote || NEEDS_THE_LATTICE.contains(measure))
+                || NEEDS_A_REDEMPTION.contains(measure);
+    }
+
     /// Section 9's cell: whether the measure is `NOT_APPLICABLE` for the bond, the model and the quote.
-    private static boolean notApplicable(final ValuationModel model, final boolean rateDependent, final boolean floats,
-            final Quote quote, final Measure<?> measure) {
+    private static boolean notApplicable(final Bond bond, final ValuationModel model, final Quote quote,
+            final Measure<?> measure) {
+        if (bond.isPerpetual() && notApplicableToPerpetual(model, quote, measure)) {
+            return true;
+        }
+        final boolean rateDependent = bond.hasRateDependentOptions(bond.getOptionConvention());
+        final boolean floats = bond.getPricingTerms().isScenarioDependent();
         if (measure.equals(Measures.VEGA) && !model.hasVolatility()) {
             return true;
         }
@@ -141,20 +171,20 @@ class GoalOneSweepTest {
         final List<String> wrong = new ArrayList<>();
         int cells = 0;
         for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable(), floater(), amortizing(),
-                sinking())) {
+                sinking(), perpetual())) {
             final Market market = bond.getMarket();
             final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04)
                     .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1))
                     .overrideFactor(Floaters.INDEX, new ForwardRatePath(Floaters.INDEX, Floaters.curve(TRADE, 0.03,
                             0.05), Period.ofMonths(3), Floaters.ACT_360, Floaters.percents("2026-01-15 4")));
-            final boolean rateDependent = bond.hasRateDependentOptions(bond.getOptionConvention());
             for (final ValuationModel model : List.of(DiscountingModel.INSTANCE, LatticeModel.bdt(),
                     LatticeModel.bdt(LatticeModel.Scope.ALL))) {
                 final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario).setModel(model)
                         .build());
                 for (final Quote quote : List.of(Quote.ofPrice(101.0, TRADE, market),
                         Quote.ofOAS(0.01, TRADE, market))) {
-                    final String where = bond.getMaturityDate() + ", " + model.getName() + ", "
+                    final String where = (bond.isPerpetual() ? "perpetual" : bond.getMaturityDate())
+                            + ", " + model.getName() + ", "
                             + quote.getClass().getSimpleName();
                     final Analysis analysis;
                     try {
@@ -166,8 +196,7 @@ class GoalOneSweepTest {
                     for (final Measure<?> measure : everyMeasure()) {
                         cells++;
                         final MeasureResult<?> result = analysis.result(measure);
-                        final boolean expectNotApplicable = notApplicable(model, rateDependent,
-                                bond.getPricingTerms().isScenarioDependent(), quote, measure);
+                        final boolean expectNotApplicable = notApplicable(bond, model, quote, measure);
                         final boolean ok = expectNotApplicable
                                 ? result instanceof MeasureResult.Failure<?> f
                                         && f.kind() == MeasureErrorKind.NOT_APPLICABLE

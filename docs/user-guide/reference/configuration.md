@@ -62,6 +62,20 @@ A note that follows an index is given its leg with a [`FloatingCouponTerms`](htt
 
 The scenario holds the index's path under the index's symbol. [`ForwardRatePath`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/ForwardRatePath.html) gives the fixings published and projects the rest from a curve: the constructor for a term rate, `overnight` for SOFR and the like, and `stepped` for a rate that holds between auctions. A shift of the discount curve moves its projections, so the effective duration and the key-rate DV01s have values. On a path that does not move, such as `ConstantRatePath`, they are `NOT_APPLICABLE`.
 
+### A perpetual or fixed-to-float bond
+
+A leg has a list of `CouponSegment`s, each with its start, its coupon and its schedule, so a bond that pays a fixed rate twice a year can float four times a year from its reset date. Where the segments differ in frequency, day count or grid, and the market measures a yield in coupon periods, give the bond a yield basis: `build()` refuses it without one, unless it is quoted on a discount margin.
+
+A bond with no maturity is given its leg with `setMaturity(Maturity.perpetual())`:
+
+- Its coupons are made to 1 January 2190, or later where its terms change late, and the last years are then repeated without end. [`PerpetualTail`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/pricing/PerpetualTail.html) states the error of that. There is none for a level coupon on a yield in coupon periods.
+- Past the last year of its schedule's calendar, only weekends count. [`WeekendsBeyondCoverage`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/time/calendar/WeekendsBeyondCoverage.html) does the same for a calendar that you give a floating coupon's observation or a day count.
+- The last segment's period is in months, and its yield basis compounds, with periodic or continuous compounding. A simple yield is refused, since the payments then have no finite value.
+- A coupon of your own says from when it repeats, with `CouponTerms.repeatsFrom()`.
+- A call that can be exercised at any time needs an expiration date.
+
+Its yield to worst is the lower of its calls' and its yield for ever. `REDEMPTION_DATE`, `REDEMPTION_PRICE` and the lives are `NOT_APPLICABLE` where no call redeems it, and `Bond.isPerpetual()` says whether `getMaturityDate()` has an answer. A model that values it on a rate lattice gives it no value.
+
 ### An amortizing or sinking-fund bond
 
 A bond is repaid in full at its maturity unless `setPrincipal` says otherwise. Each coupon is on the notional outstanding.

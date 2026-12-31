@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import com.soliscode.quant.cashflows.InterestPayment;
+import com.soliscode.quant.model.ConstantRatePath;
 import com.soliscode.quant.model.ForwardRatePath;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.curve.CurveShift;
@@ -225,6 +226,41 @@ class OvernightObservationTest {
                 terms(observation(Averaging.COMPOUNDED, AccrualDays.BUSINESS_DAYS, 1, 2, 0, false), ACT_360))
                 .accruedInterest(Floaters.scenario(Floaters.fixings(FIVE_RATES)), LocalDate.of(2026, 3, 9), 100.0))
                 .isCloseTo(4.0 * 2 / 360.0, within(ROUNDING));
+    }
+
+    @ParameterizedTest(name = "{0}, lockout {1}, before settlement {2}")
+    @CsvSource({"BUSINESS_DAYS, 2, true, 2", "CALENDAR_DAYS, 2, true, 2", "BUSINESS_DAYS, 1, false, 16",
+        "CALENDAR_DAYS, 1, false, 4"})
+    @DisplayName("A shift that leaves the days before settlement one date gives the rate a lockout holds for it")
+    void emptyShiftedPeriodLocked(final AccrualDays days, final int lockout, final boolean beforeSettlement,
+            final double percent) {
+        // From Saturday to a settlement on Monday, one business day back, is Friday to Friday, at 16%. Two days locked
+        // before settlement are Wednesday and Thursday, and hold Tuesday's 2%. A lockout at the periods' ends alone
+        // does not reach the Friday by business day; by calendar day the first day takes the rate held before it.
+        final InterestPayment coupon = Floaters.coupon(LocalDate.of(2026, 3, 7), LocalDate.of(2026, 4, 7),
+                terms(observation(Averaging.SIMPLE, days, 0, 1, lockout, beforeSettlement), ACT_360));
+
+        assertThat(coupon.accruedInterest(Floaters.scenario(Floaters.fixings(FIVE_RATES)), LocalDate.of(2026, 3, 9),
+                100.0)).isCloseTo(percent * 2 / 360.0, within(ROUNDING));
+    }
+
+    @Test
+    @DisplayName("A shift that leaves a whole period one date gives the rate its lockout holds")
+    void emptyShiftedWholePeriodLocked() {
+        // Friday to Friday again: Thursday is locked, and holds Wednesday's 4%.
+        assertThat(interest(LocalDate.of(2026, 3, 7), LocalDate.of(2026, 3, 9), terms(observation(Averaging.SIMPLE,
+                AccrualDays.BUSINESS_DAYS, 0, 1, 1, false), ACT_360), Floaters.fixings(FIVE_RATES)))
+                .isCloseTo(0.04 * 2 / 360.0, within(ROUNDING));
+    }
+
+    @Test
+    @DisplayName("A rate for each calendar day asks nothing of a calendar that ends before the period")
+    void calendarDaysPastTheCalendar() {
+        final OvernightObservation daily = new OvernightObservation(Averaging.SIMPLE, AccrualDays.CALENDAR_DAYS, 0, 0,
+                0, false, Calendars.TARGET);
+
+        assertThat(interest(LocalDate.of(2300, 1, 15), LocalDate.of(2300, 4, 15), terms(daily, ACT_360),
+                new ConstantRatePath(0.04, ACT_360, 0.25))).isCloseTo(0.04 * 90 / 360.0, within(ROUNDING));
     }
 
     // The lockout

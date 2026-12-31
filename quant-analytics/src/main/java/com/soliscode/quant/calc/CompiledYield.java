@@ -75,6 +75,10 @@ public final class CompiledYield {
                     true);
         }
 
+        if (compiled.isPerpetual()) {
+            // What is left is never one payment, though one date may come before the tail.
+            return solvedOnly(compiled, discounting);
+        }
         final LocalDate payDate = compiled.getSlotDate(0);
         for (int i = 1; i < compiled.getCashflowCount(); i++) {
             if (!compiled.getSlotDate(i).isEqual(payDate)) {

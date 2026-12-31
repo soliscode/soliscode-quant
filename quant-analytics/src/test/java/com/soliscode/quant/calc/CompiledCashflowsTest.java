@@ -7,6 +7,7 @@ package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.hipparchus.analysis.differentiation.DSFactory;
 import org.junit.jupiter.api.DisplayName;
@@ -15,12 +16,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.soliscode.quant.calc.CashflowPresentValueCalculations.PVAnalysis;
+import com.soliscode.quant.calc.CompiledCashflows.Cycle;
 import com.soliscode.quant.calc.CompiledCashflows.Discounting;
 import com.soliscode.quant.calc.CompiledCashflows.Scratch;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
+import com.soliscode.quant.market.MarketConvention.FinalPeriodStart;
 import com.soliscode.quant.math.solver.SolverConfig;
 import com.soliscode.quant.math.solver.SolverException;
 import com.soliscode.quant.math.solver.SolverMethod;
@@ -61,6 +64,7 @@ class CompiledCashflowsTest {
             CompoundingMethod.PERIODIC, Frequency.SEMIANNUAL);
     private static final FixedRate COUPON = new FixedRate(0.05, PERIODIC.withCompounding(CompoundingMethod.SIMPLE));
     private static final LocalDate SETTLE = LocalDate.of(2025, 3, 1);
+    private static final Cycle CYCLE = new Cycle(LocalDate.of(2025, 7, 15), LocalDate.of(2026, 7, 15));
     /// The yield solver of the US markets, whose accuracy of 1e-12 lets a Newton and a Brent root be compared.
     private static final SolverConfig CONFIG = new SolverConfig(1e-12, 1e-8, 200, -0.5, 1.0);
     /// The calls of the test compoundings' `DerivativeStructure` factor, which only a solve that differentiates makes.
@@ -157,6 +161,81 @@ class CompiledCashflowsTest {
     private static CompiledCashflows compiled(final List<EmbeddedOption> options) {
         return CompiledCashflows.compile(bullet(), SETTLE, SETTLE, options, OptionConventions.ALL_OPTIMAL,
                 Scenario.empty(), Cashflow::getDate, List.of(), DayCounts.THIRTY_360_ISDA);
+    }
+
+    /// A coupon of 5 on 15 July 2026, and again each year after it without end.
+    private static CompiledCashflows perpetual() {
+        return perpetual(new FixedCoupon(COUPON, CYCLE.start(), CYCLE.end()), SETTLE, CYCLE, List.of());
+    }
+
+    private static CompiledCashflows perpetual(final Cashflow coupon, final LocalDate settle, final Cycle cycle,
+            final List<EmbeddedOption> options) {
+        return CompiledCashflows.compile(CashflowSchedule.of(List.of(coupon), 100.0), settle, settle, options,
+                OptionConventions.ALL_ALWAYS, Scenario.empty(), Cashflow::getDate, List.of(),
+                DayCounts.THIRTY_360_ISDA, FinalPeriodStart.ONE_PAYMENT_DATE_REMAINS, date -> 1.0, 1.0, cycle);
+    }
+
+    private static List<EmbeddedOption> callOn(final LocalDate date) {
+        return List.of(new EmbeddedFullCallOption(100.0, new EuropeanOptionStyle(date, 0), false));
+    }
+
+    @Test
+    @DisplayName("a perpetual stream is called on its last scheduled date, though its last payment is made before that")
+    void perpetualCalledAfterItsLastPayment() {
+        final Cashflow early = new FixedCoupon(COUPON, CYCLE.start(), CYCLE.end(), CYCLE.end().minusDays(2),
+                FixedCoupon.AmountRule.DAY_COUNT);
+        final CompiledCashflows compiled = perpetual(early, SETTLE, CYCLE, callOn(CYCLE.end()));
+
+        // A redemption pays the coupon scheduled on its date with it, as for a bond that ends: 105, in 494 days.
+        assertThat(compiled.presentValue(compiled.yieldDiscounting(PERIODIC, PERIODIC), 0.04)).isCloseTo(
+                105.0 * Math.pow(1.02, -494.0 / 180.0), within(1e-10));
+        assertThat(assertThrows(IllegalArgumentException.class, () -> perpetual(early, SETTLE, CYCLE,
+                callOn(CYCLE.end().plusDays(1))))).hasMessageStartingWith("options");
+        // By the cycle's end, but after its coupon, when the interest accrued is the next one's, which is not given.
+        final Cycle later = new Cycle(CYCLE.start(), CYCLE.end().plusMonths(1));
+        assertThat(assertThrows(IllegalArgumentException.class, () -> perpetual(early, SETTLE, later,
+                callOn(CYCLE.end().plusDays(1))))).hasMessageStartingWith("options");
+    }
+
+    @Test
+    @DisplayName("a perpetual stream is refused where a coupon that repeats is ex-coupon at settlement")
+    void perpetualExCouponInTheCycle() {
+        final LocalDate date = LocalDate.of(2025, 7, 15);
+        final Cashflow coupon = new FixedCoupon(COUPON, new SchedulePeriod(date.minusYears(1), date,
+                date.minusYears(1), date, PeriodLength.REGULAR),
+                Optional.of(date.minusDays(8)));
+        final Cycle cycle = new Cycle(date.minusDays(4), date.minusDays(4).plusYears(1));
+
+        assertThat(perpetual(coupon, date.minusDays(9), cycle, List.of()).isPerpetual()).isTrue();
+        assertThat(assertThrows(IllegalArgumentException.class,
+                () -> perpetual(coupon, date.minusDays(7), cycle, List.of()))).hasMessageStartingWith("settleDate");
+    }
+
+    @Test
+    @DisplayName("a perpetual stream with one payment before its tail is in no final period, and is not one payment")
+    void perpetualOfOnePayment() {
+        final CompiledCashflows compiled = perpetual();
+        final CompiledYield yield = CompiledYield.coupon(compiled, List.of(), SETTLE, OptionConventions.ALL_OPTIMAL,
+                PERIODIC, PERIODIC.withCompounding(CompoundingMethod.SIMPLE));
+        // 494 days on 30/360 to the first, and two half-years from each to the next.
+        final double each = Math.pow(1.02, -2.0);
+        final double expected = 5.0 * Math.pow(1.02, -2.0 * 494.0 / 360.0) / (1.0 - each);
+
+        assertFalse(compiled.isMaturityOnFinalPeriod());
+        assertThat(yield.presentValue(0.04)).isCloseTo(expected, within(1e-10));
+        assertThat(yield.yieldFromPresentValue(expected, CONFIG, true, new Scratch())).isCloseTo(0.04, within(1e-9));
+    }
+
+    @Test
+    @DisplayName("a perpetual stream has no discounting on a yield whose compounding is not geometric")
+    void perpetualOnSimpleInterest() {
+        final CompiledCashflows compiled = perpetual();
+        final InterestRateBasis simple = PERIODIC.withCompounding(CompoundingMethod.SIMPLE);
+
+        assertThat(assertThrows(IllegalArgumentException.class, () -> compiled.yieldDiscounting(simple, PERIODIC)))
+                .hasMessageStartingWith("yieldBasis");
+        // One that ends has, as before.
+        assertThat(compiled(List.of()).yieldDiscounting(simple, simple)).isNotNull();
     }
 
     /// A compounding that passes every call to another, overriding what it is told to.

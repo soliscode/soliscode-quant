@@ -166,6 +166,14 @@ record PeriodChain(LocalDate settleDate, List<LocalDate> ends, List<Double> leng
         return Compounding.finiteDiscount(this, annualRate, years, frequency);
     }
 
+    /// {@inheritDoc}
+    /// It is over whole cycles of a perpetual's periods, whose lengths repeat (F-002 design section 6): each multiplies
+    /// the factor by the same product.
+    @Override
+    public boolean isGeometric() {
+        return true;
+    }
+
     /// The day count of the basis: the position of a date among the periods, from settlement.
     ///
     /// @param chain the periods.

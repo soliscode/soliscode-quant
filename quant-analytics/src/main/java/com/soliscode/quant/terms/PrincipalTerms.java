@@ -40,4 +40,12 @@ public interface PrincipalTerms {
     default boolean repaysNotional() {
         return true;
     }
+
+    /// Whether the notional is repaid at the maturity alone, so that a leg with no maturity never repays it. By
+    /// default it is not said to be, and such a leg refuses a principal that is repaid otherwise.
+    ///
+    /// @return `true` if it is.
+    default boolean repaysOnlyAtMaturity() {
+        return false;
+    }
 }

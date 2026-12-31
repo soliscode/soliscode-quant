@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -22,6 +23,8 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.InterestPayment;
 import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.option.EmbeddedOption;
+import com.soliscode.quant.pricing.PerpetualTail;
 import com.soliscode.quant.schedule.PeriodLength;
 import com.soliscode.quant.schedule.SchedulePeriod;
 import com.soliscode.quant.time.calendar.YearNotCoveredException;
@@ -44,17 +47,49 @@ public final class CashflowGenerator {
     /// @param leg the leg.
     /// @return the cash flows.
     /// @throws NullPointerException if `leg` is `null`.
-    /// @throws IllegalArgumentException naming `maturity` for a perpetual leg or `indexation` for an indexed one,
-    ///         neither of which it makes cash flows for yet.
+    /// @throws IllegalArgumentException naming `indexation` for an indexed leg, which it does not make cash flows for
+    ///         yet.
     public static LegCashflows generate(final Leg leg) {
-        Objects.requireNonNull(leg, "leg");
-        if (!(leg.maturity() instanceof Maturity.Dated maturity)) {
-            throw new IllegalArgumentException("maturity: the cash flows of a perpetual leg are not supported yet");
-        }
+        return generate(Objects.requireNonNull(leg, "leg"), List.of());
+    }
+
+    /// Makes the cash flows of a bond. They are its leg's, but that those of a perpetual leg run far enough past the
+    /// last date of the bond's options, which the leg does not know.
+    ///
+    /// @param terms the bond's terms.
+    /// @return the cash flows.
+    /// @throws NullPointerException if `terms` is `null`.
+    /// @throws IllegalArgumentException as [#generate(Leg)] does.
+    public static LegCashflows generate(final BondTerms terms) {
+        Objects.requireNonNull(terms, "terms");
+        return generate(terms.leg(), terms.options());
+    }
+
+    /// Makes the cash flows of a leg with the options given on it.
+    static LegCashflows generate(final Leg leg, final List<EmbeddedOption> options) {
         if (leg.indexation().isPresent()) {
             throw new IllegalArgumentException("indexation: the cash flows of an indexed leg are not supported yet");
         }
-        return generate(leg.notional(), leg.startDate(), maturity.date(), leg.coupons(), leg.principal());
+        return leg.maturity() instanceof Maturity.Dated maturity
+                ? generate(leg.notional(), leg.startDate(), maturity.date(), leg.coupons(), leg.principal())
+                : perpetual(leg.notional(), leg.startDate(), leg.coupons(), leg.principal(), options);
+    }
+
+    /// Refuses parts of a perpetual leg that make no cash flows together.
+    static void checkPerpetual(final double notional, final LocalDate startDate, final List<CouponSegment> segments,
+            final PrincipalTerms principal) {
+        perpetual(notional, startDate, segments, principal, List.of());
+    }
+
+    private static LegCashflows perpetual(final double notional, final LocalDate startDate,
+            final List<CouponSegment> segments, final PrincipalTerms principal, final List<EmbeddedOption> options) {
+        if (principal.repaysNotional() && !principal.repaysOnlyAtMaturity()) {
+            throw new IllegalArgumentException("principal: a perpetual leg has no maturity to repay its notional by: "
+                    + principal);
+        }
+        final PerpetualDates dates = PerpetualDates.of(startDate, segments, options);
+        return generate(notional, startDate, dates.horizon(), dates.segments(), principal,
+                OptionalInt.of(dates.couponsPerCycle()));
     }
 
     /// Refuses parts of a leg that make no cash flows together.
@@ -65,6 +100,14 @@ public final class CashflowGenerator {
 
     private static LegCashflows generate(final double notional, final LocalDate startDate,
             final LocalDate maturityDate, final List<CouponSegment> segments, final PrincipalTerms principal) {
+        return generate(notional, startDate, maturityDate, segments, principal, OptionalInt.empty());
+    }
+
+    /// Makes the cash flows to the maturity, or for a perpetual leg to its horizon, with the number of coupons that
+    /// repeat after it.
+    private static LegCashflows generate(final double notional, final LocalDate startDate,
+            final LocalDate maturityDate, final List<CouponSegment> segments, final PrincipalTerms principal,
+            final OptionalInt couponsPerCycle) {
         final List<SegmentDates> dates = new ArrayList<>(segments.size());
         int coupons = 0;
         for (int i = 0; i < segments.size(); i++) {
@@ -79,7 +122,6 @@ public final class CashflowGenerator {
         final List<Cashflow> cashflows = new ArrayList<>(coupons + 1);
         final List<InterestPayment> interest = new ArrayList<>(coupons);
         final List<CouponPeriod> periods = new ArrayList<>(coupons);
-        final List<LocalDate> regularDates = new ArrayList<>(coupons + 1);
         LocalDate accruedTo = startDate;
         for (final SegmentDates segment : dates) {
             if (segment.periods().isEmpty() && segment.end().isAfter(accruedTo)) {
@@ -91,14 +133,10 @@ public final class CashflowGenerator {
                 final SchedulePeriod accrual = accrualPeriod(scheduled, schedule, accruedTo);
                 accruedTo = accrual.getEndDate();
                 final CouponPeriod period = new CouponPeriod(scheduled, accrual, exCoupon(scheduled, accrual, schedule),
-                        segment.regularDates(), periods.isEmpty(), periods.size() == coupons - 1);
+                        segment.regularDates(), periods.isEmpty(),
+                        couponsPerCycle.isEmpty() && periods.size() == coupons - 1);
                 periods.add(period);
                 interest.add(coupon(segment.segment(), period, notional, startDate));
-            }
-            for (final LocalDate date : segment.regularDates()) {
-                if (regularDates.isEmpty() || regularDates.getLast().isBefore(date)) {
-                    regularDates.add(date);
-                }
             }
         }
 
@@ -107,13 +145,35 @@ public final class CashflowGenerator {
         final ScheduleTerms last = segments.getLast().schedule();
         final PrincipalPeriods principalPeriods = new PrincipalPeriods(notional, periods, interest,
                 maturityDate, accruedTo, last.redemptionAdjustment().adjust(maturityDate, last.calendar()));
-        cashflows.addAll(repayments(principal, principalPeriods));
+        if (couponsPerCycle.isEmpty() || !principal.repaysNotional()) {
+            cashflows.addAll(repayments(principal, principalPeriods));
+        }
         if (cashflows.isEmpty()) {
             throw new IllegalArgumentException("principal: a leg without coupons must repay its notional, or it pays "
                     + "nothing");
         }
-        return new LegCashflows(CashflowSchedule.of(cashflows, notional), periods, regularDates,
-                principalPeriods.redemptionDate());
+        return new LegCashflows(CashflowSchedule.of(cashflows, notional), periods, regularDates(dates),
+                principalPeriods.redemptionDate(), couponsPerCycle.isEmpty() ? Optional.empty()
+                        : Optional.of(tail(periods, couponsPerCycle.getAsInt())));
+    }
+
+    /// The regular dates of the segments, in order, each once.
+    private static List<LocalDate> regularDates(final List<SegmentDates> segments) {
+        final List<LocalDate> regularDates = new ArrayList<>();
+        for (final SegmentDates segment : segments) {
+            for (final LocalDate date : segment.regularDates()) {
+                if (regularDates.isEmpty() || regularDates.getLast().isBefore(date)) {
+                    regularDates.add(date);
+                }
+            }
+        }
+        return regularDates;
+    }
+
+    /// The tail after the coupons of a perpetual leg, by the dates they are scheduled on.
+    private static PerpetualTail tail(final List<CouponPeriod> periods, final int couponsPerCycle) {
+        return new PerpetualTail(periods.get(periods.size() - couponsPerCycle).accrual().getStartDate(),
+                periods.getLast().accrual().getEndDate());
     }
 
     /// The period a coupon accrues over, from where the coupon before it stopped, with the date it is paid.

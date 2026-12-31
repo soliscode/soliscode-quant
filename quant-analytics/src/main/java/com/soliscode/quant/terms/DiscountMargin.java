@@ -19,6 +19,7 @@ import com.soliscode.quant.cashflows.InterestPayment;
 import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.Symbol;
+import com.soliscode.quant.pricing.PerpetualTail;
 import com.soliscode.quant.pricing.YieldFlows;
 import com.soliscode.quant.pricing.YieldView;
 import com.soliscode.quant.rate.FixedRate;
@@ -34,7 +35,7 @@ record DiscountMargin() implements Quotation {
 
     @Override
     public Optional<YieldView> view(final BondTerms terms, final LegCashflows cashflows) {
-        final List<Floating> segments = floating(terms.leg(), cashflows.redemptionDate());
+        final List<Floating> segments = floating(terms.leg(), cashflows);
         final Symbol<RatePath> index = segments.getFirst().coupon().rate().index();
         if (segments.stream().anyMatch(segment -> !segment.coupon().rate().index().equals(index))) {
             throw new IllegalArgumentException("coupons: a discount margin is over one index, not over those of "
@@ -74,27 +75,39 @@ record DiscountMargin() implements Quotation {
             flows.add(flow instanceof InterestPayment payment && payment.getScenarioSymbols().contains(index)
                     ? new HeldCoupon(payment, index, held) : flow);
         }
-        if (last.isAfter(settleDate)) {
-            ends.add(last);
-        }
-        if (lastPaid.isAfter(last)) {
-            // A walk with an option, or for the risk measures, asks for the time to a redemption's payment too. The
-            // days after the last discount date are a period of their own, which no discount factor reads.
-            ends.add(lastPaid);
-        }
+        addLast(ends, settleDate, last, lastPaid, cashflows);
         return YieldFlows.of(CashflowSchedule.of(flows, cashflows.schedule().getOriginalNotional()),
                         cashflows.accruedInterest(settleDate, scenario.overrideFactor(index, held)))
                 .withBasis(PeriodChain.basis(settleDate, List.copyOf(ends), coupon.basis().getDayCount()))
                 .withReferenceRate(reference);
     }
 
-    /// The segments of a leg that float, each with its end.
-    private static List<Floating> floating(final Leg leg, final LocalDate redemptionDate) {
+    /// Adds the ends after the coupons' own: the last discount date, and the later dates that a walk asks for the time
+    /// to and no discount factor of a payment reads.
+    private static void addLast(final TreeSet<LocalDate> ends, final LocalDate settleDate, final LocalDate last,
+            final LocalDate lastPaid, final LegCashflows cashflows) {
+        if (last.isAfter(settleDate)) {
+            ends.add(last);
+        }
+        if (lastPaid.isAfter(last)) {
+            // A walk with an option, or for the risk measures, asks for the time to a redemption's payment too. The
+            // days after the last discount date are a period of their own.
+            ends.add(lastPaid);
+        }
+        // A perpetual's walk asks for the time to the end of its last cycle, which is a scheduled date: where the last
+        // payment is moved back from it, the days between are a period of their own too.
+        final LocalDate latest = lastPaid.isAfter(last) ? lastPaid : last;
+        cashflows.tail().map(PerpetualTail::last).filter(end -> end.isAfter(latest)).ifPresent(ends::add);
+    }
+
+    /// The segments of a leg that float, each with the date its interest ends on: moved by a holiday where the interest
+    /// follows the adjusted dates.
+    private static List<Floating> floating(final Leg leg, final LegCashflows cashflows) {
         final List<Floating> segments = new ArrayList<>();
         for (int i = 0; i < leg.coupons().size(); i++) {
             if (leg.coupons().get(i).coupon() instanceof FloatingCouponTerms coupon) {
-                segments.add(new Floating(coupon, i + 1 < leg.coupons().size() ? leg.coupons().get(i + 1).startDate()
-                        : redemptionDate));
+                segments.add(new Floating(coupon, i + 1 < leg.coupons().size()
+                        ? accruedTo(leg.coupons().get(i + 1).startDate(), cashflows) : cashflows.redemptionDate()));
             }
         }
         if (segments.isEmpty()) {
@@ -102,6 +115,13 @@ record DiscountMargin() implements Quotation {
                     + "FloatingCouponTerms");
         }
         return List.copyOf(segments);
+    }
+
+    /// The date that the last coupon before a segment's start accrues to.
+    private static LocalDate accruedTo(final LocalDate nextStart, final LegCashflows cashflows) {
+        return cashflows.couponPeriods().stream()
+                .filter(period -> period.scheduled().getEndDate().equals(nextStart))
+                .map(period -> period.accrual().getEndDate()).findFirst().orElse(nextStart);
     }
 
     /// A segment that floats.

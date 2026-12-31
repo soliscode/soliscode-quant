@@ -5,6 +5,7 @@
 
 package com.soliscode.quant.terms;
 
+import java.time.LocalDate;
 import java.util.Optional;
 
 import com.soliscode.quant.cashflows.InterestPayment;
@@ -46,6 +47,16 @@ public interface CouponTerms {
     ///
     /// @return the basis, or empty for a coupon with none.
     default Optional<InterestRateBasis> rateBasis() {
+        return Optional.empty();
+    }
+
+    /// Returns the date from which the coupon's terms no longer change, which a leg with no maturity needs of its last
+    /// segment: the last cycle of its payments is then repeated without end (F-002 design section 6). By default the
+    /// coupon does not say, and such a leg refuses it.
+    ///
+    /// @return the date, `LocalDate.MIN` for terms that never change, or empty where the coupon does not repeat or does
+    ///         not say.
+    default Optional<LocalDate> repeatsFrom() {
         return Optional.empty();
     }
 

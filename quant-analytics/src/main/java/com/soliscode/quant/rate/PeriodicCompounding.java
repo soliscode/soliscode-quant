@@ -253,4 +253,11 @@ public class PeriodicCompounding implements Compounding {
         return Double.isFinite(annualRate) && 1.0 + annualRate / frequency.getTimesPerYear() > 0.0
                 && Compounding.finiteDiscount(this, annualRate, years, frequency);
     }
+
+    /// {@inheritDoc}
+    /// It is, for this class itself. A subclass may change the factor, so it answers for itself.
+    @Override
+    public boolean isGeometric() {
+        return getClass() == PeriodicCompounding.class;
+    }
 }

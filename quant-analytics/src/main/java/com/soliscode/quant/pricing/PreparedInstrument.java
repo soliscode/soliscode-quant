@@ -124,11 +124,13 @@ public final class PreparedInstrument {
     ///
     /// @param yieldValue the yield.
     /// @return the price, by the terms' price convention.
-    /// @throws IllegalArgumentException naming `yield` if it is not finite.
+    /// @throws IllegalArgumentException naming `yield` if it is not finite, or if the instrument is perpetual and has
+    ///         no finite value at it.
     /// @throws IllegalStateException if neither the terms' view nor the terms have a yield basis.
     public double priceFromYield(final double yieldValue) {
         requireFinite(yieldValue, "yield");
         final double presentValue = requireYield().presentValue(yieldValue);
+        requireFiniteTail(presentValue, yieldValue, "yield");
         return priceConvention.priceFromPresentValue(presentValue, quotedAccrued);
     }
 
@@ -152,15 +154,23 @@ public final class PreparedInstrument {
     /// @param margin the discount margin, as a decimal: 0.001 is 10 basis points.
     /// @return the price, by the terms' price convention.
     /// @throws IllegalArgumentException naming `margin` if it is not finite, or if the index plus the margin is so far
-    ///         below zero that a period's compound factor is not positive.
+    ///         below zero that a period's compound factor is not positive, or that there is no finite price.
     /// @throws IllegalStateException if the terms have no view with a reference rate.
     public double priceFromDiscountMargin(final double margin) {
         requireFinite(margin, "margin");
         final double index = requireReferenceRate();
-        final double price = priceFromYield(index + margin);
-        if (Double.isNaN(price)) {
+        final double yieldValue = index + margin;
+        requireFinite(yieldValue, "margin over the index");
+        final double presentValue = requireYield().presentValue(yieldValue);
+        if (!Double.isFinite(presentValue) && spreadCompiled.isPerpetual()) {
+            throw new IllegalArgumentException("margin: a perpetual instrument has no finite value at " + margin
+                    + " over an index of " + index);
+        }
+        final double price = priceConvention.priceFromPresentValue(presentValue, quotedAccrued);
+        if (!Double.isFinite(price)) {
             throw new IllegalArgumentException("margin: " + margin + " over an index of " + index
-                    + " takes the compound factor of a period to zero or below");
+                    + (Double.isNaN(price) ? " takes the compound factor of a period to zero or below"
+                            : " takes the compound factor to a payment too close to zero for a finite price"));
         }
         return price;
     }
@@ -181,11 +191,13 @@ public final class PreparedInstrument {
     ///
     /// @param spread the z-spread.
     /// @return the price, by the terms' price convention.
-    /// @throws IllegalArgumentException naming `spread` if it is not finite.
+    /// @throws IllegalArgumentException naming `spread` if it is not finite, or if the instrument is perpetual and has
+    ///         no finite value at it.
     /// @throws com.soliscode.quant.model.MissingFactorException if the scenario has no discount curve.
     public double priceFromZSpread(final double spread) {
         requireFinite(spread, "spread");
         final double presentValue = spreadCompiled.presentValue(requireCurve(), spread);
+        requireFiniteTail(presentValue, spread, "spread");
         return priceConvention.priceFromPresentValue(presentValue, accruedInterest) / unit;
     }
 
@@ -253,6 +265,14 @@ public final class PreparedInstrument {
     private static Scratch scratch() {
         final Scratch scratch = SCRATCH.get();
         return scratch.isInUse() ? new Scratch() : scratch;
+    }
+
+    /// Refuses a yield or spread at which a perpetual instrument has no finite value. The value of one that ends is
+    /// given whatever it is.
+    private void requireFiniteTail(final double presentValue, final double value, final String name) {
+        if (!Double.isFinite(presentValue) && spreadCompiled.isPerpetual()) {
+            throw new IllegalArgumentException(name + ": a perpetual instrument has no finite value at " + value);
+        }
     }
 
     private static void requireFinite(final double value, final String name) {

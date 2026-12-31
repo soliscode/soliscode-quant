@@ -65,6 +65,8 @@ public interface ModelValuation {
     ///
     /// @param spread the spread.
     /// @return the lives.
+    /// @throws UnsupportedOperationException if the instrument is perpetual and no option redeems it at the spread, so
+    ///         that it has none; the engine reports them not applicable.
     ModelLives lives(double spread);
 
     /// Returns the valuation recalibrated to the discount curve shifted (F-001 requirements R-19 to R-21, design

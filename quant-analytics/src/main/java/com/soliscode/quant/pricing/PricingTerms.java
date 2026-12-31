@@ -14,6 +14,7 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 import com.soliscode.quant.calc.CashflowCalculations;
+import com.soliscode.quant.calc.CompiledCashflows.Cycle;
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.PrincipalPayment;
@@ -47,6 +48,7 @@ public final class PricingTerms {
     private final boolean scenarioDependent;
     private final @Nullable YieldView yieldView;
     private final DateAmount exerciseScale;
+    private final @Nullable PerpetualTail perpetualTail;
 
     private PricingTerms(final Builder builder) {
         this.cashflows = builder.cashflows;
@@ -62,6 +64,7 @@ public final class PricingTerms {
         this.scenarioDependent = builder.scenarioDependent;
         this.yieldView = builder.yieldView;
         this.exerciseScale = builder.exerciseScale;
+        this.perpetualTail = builder.perpetualTail;
     }
 
     /// Returns a builder for terms of these cash flows and conventions, with the defaults its setters state.
@@ -175,6 +178,13 @@ public final class PricingTerms {
         return exerciseScale.at(date, scenario);
     }
 
+    /// Returns what follows the last cash flow of a perpetual instrument.
+    ///
+    /// @return the tail, or empty for an instrument that ends.
+    public Optional<PerpetualTail> getPerpetualTail() {
+        return Optional.ofNullable(perpetualTail);
+    }
+
     /// Returns whether an option of the terms has an exercise that depends on rates under a convention: one that is
     /// not defeased, that the convention considers, and whose exercise under the convention's strategy for it
     /// depends on rates (F-001 requirements R-16, design section 19.3). A model that values no such option gives no
@@ -217,6 +227,7 @@ public final class PricingTerms {
         private boolean scenarioDependent;
         private @Nullable YieldView yieldView;
         private DateAmount exerciseScale = (date, scenario) -> 1.0;
+        private @Nullable PerpetualTail perpetualTail;
 
         private Builder(final CashflowSchedule cashflowsArg, final MarketConvention marketConventionArg,
                 final PriceConvention priceConventionArg) {
@@ -335,13 +346,28 @@ public final class PricingTerms {
             return this;
         }
 
+        /// Sets what follows the last cash flow of a perpetual instrument (F-002 requirements R-21); by default
+        /// nothing does. The yield is then on a compounding that is geometric
+        /// ([com.soliscode.quant.rate.Compounding#isGeometric()]).
+        ///
+        /// @param perpetualTailArg the tail.
+        /// @return this builder.
+        /// @throws NullPointerException if `perpetualTailArg` is `null`.
+        public Builder setPerpetualTail(final PerpetualTail perpetualTailArg) {
+            this.perpetualTail = Objects.requireNonNull(perpetualTailArg, "perpetualTail");
+            return this;
+        }
+
         /// Builds the terms.
         ///
         /// @return the terms.
         /// @throws IllegalArgumentException naming `timeMeasure` if its period dates are not strictly increasing, or
         ///         if a `DiscountBond` measure's convention is not the market convention's or the schedule is not one
         ///         principal payment. Or naming `options` if one does not go with the cash flows
-        ///         ([EmbeddedOption#checkSchedule]).
+        ///         ([EmbeddedOption#checkSchedule]). For terms with a tail, naming `perpetualTail` if no cash flow is
+        ///         in its cycle, if one is after it or if one in it is principal; `options` if one can be exercised
+        ///         after the last cash flow; `timeMeasure` if it is a `DiscountBond` measure; or `yieldBasis` if its
+        ///         compounding is not geometric.
         public PricingTerms build() {
             final List<LocalDate> dates = timeMeasure.getPeriodDates();
             for (int i = 1; i < dates.size(); i++) {
@@ -362,7 +388,24 @@ public final class PricingTerms {
                 }
             }
             options.forEach(option -> option.checkSchedule(cashflows));
+            if (perpetualTail != null) {
+                checkTail(perpetualTail);
+            }
             return new PricingTerms(this);
+        }
+
+        private void checkTail(final PerpetualTail tail) {
+            if (timeMeasure instanceof TimeMeasure.DiscountBond) {
+                throw new IllegalArgumentException("timeMeasure: a perpetual instrument has no redemption, which a "
+                        + "DiscountBond measure needs");
+            }
+            tail.cycle().check(cashflows, "perpetualTail");
+            for (final EmbeddedOption option : options) {
+                Cycle.checkExercise(option.getExpirationDate(), cashflows);
+            }
+            if (yieldBasis != null) {
+                Cycle.checkBasis(yieldBasis);
+            }
         }
     }
 }

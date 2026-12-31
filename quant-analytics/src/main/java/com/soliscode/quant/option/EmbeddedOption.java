@@ -39,13 +39,17 @@ import com.soliscode.quant.model.Symbol;
   */
 public abstract class EmbeddedOption {
 
-    /// The order of the evaluations in a walk: by date, and on one date the issuer's options before the holder's
-    /// (F-006 design section 3.5). The walk goes backward, so on a date it values the holder's choice first and the
-    /// issuer then decides on the value left to it: the call is decided first, since the issuer's notice precedes
-    /// the holder's election.
+    /// The order of the evaluations in a walk: by date, and on one date a certain redemption, then the issuer's
+    /// options, those that redeem in full before those that redeem in part, then the holder's (F-006 design section
+    /// 3.5). The walk goes backward, so on a date it values the holder's choice first and the issuer then decides on
+    /// the value left to it: the call is decided first, since the issuer's notice precedes the holder's election. A
+    /// full redemption is decided on what a partial one leaves, and leaves nothing for it to redeem, and a certain
+    /// one takes place whatever is decided. Options of one kind keep the order they were given in.
     private static final Comparator<EmbeddedOptionEval> WALK_ORDER = Comparator
             .comparing(EmbeddedOptionEval::getDate)
-            .thenComparing(e -> e.getOption().isHolderOption());
+            .thenComparing(e -> !e.getOption().isCertain())
+            .thenComparing(e -> e.getOption().isHolderOption())
+            .thenComparing(e -> e.getOption().isPartialRedemption());
 
     private final OptionStyle exerciseStyle;
     private final boolean isDefeased;
@@ -519,8 +523,9 @@ public abstract class EmbeddedOption {
     /**
      * Get all the remaining evaluations for the options based upon the option convention and returns them in order
      * of increasing dates. A certain redemption ({@link #isCertain()}) is included whatever the convention says. On
-     * one date the issuer's options come before the holder's, the order the walk's backward pass needs for the call
-     * to be decided first (F-006 design section 3.5). A delivery option ({@link #isDelivery()}) has none.
+     * one date a certain redemption comes first, then the issuer's full redemptions, its partial ones, and the
+     * holder's options, the order the walk's backward pass needs for the call to be decided first (F-006 design
+     * section 3.5). Options of one kind keep the order of the list. A delivery option ({@link #isDelivery()}) has none.
      *
      * @param options the options.
      * @param tradeDate the date the bond is traded.
@@ -541,8 +546,8 @@ public abstract class EmbeddedOption {
     /**
      * Get all the remaining evaluations for the options based upon the option convention and the dates on which the
      * present value is evaluated by the model. As in {@link #remainingEvaluations}, a certain redemption
-     * ({@link #isCertain()}) is included whatever the convention says, and on one date the issuer's options come
-     * before the holder's (F-006 design section 3.5, F-007 requirements R-15). An American option is evaluated on
+     * ({@link #isCertain()}) is included whatever the convention says, and the options of one date are in the
+     * same order (F-006 design section 3.5, F-007 requirements R-15). An American option is evaluated on
      * each model date in its window, where {@link #remainingEvaluations} takes its earliest exercise date only. A
      * delivery option ({@link #isDelivery()}) has none.
      *

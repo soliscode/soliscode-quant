@@ -15,6 +15,7 @@ import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.terms.Maturity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -43,6 +44,15 @@ class PreparedInstrumentAllocationTest {
         assertAllocatesNothing(CashflowInstrument.builder(bond.getCashflows(), bond.getMarket(), bond.getYieldBasis(),
                 bond.getPriceConvention())
                 .setYieldView((settle, scenario) -> YieldFlows.of(bond.getCashflows(), 1.0).withUnit(1.25)).build());
+    }
+
+    @Test
+    @DisplayName("nor do they for a perpetual, whose solves keep above the yields at which it has no finite value")
+    void allocatesNothingForAPerpetual() {
+        final Bond perpetual = Bond.builder().setMarket(Markets.US_TREASURY_BOND_MARKET)
+                .setLeg(treasury().getTerms().leg().toBuilder().setMaturity(Maturity.perpetual()).build()).build();
+        assertThat(perpetual.isPerpetual()).isTrue();
+        assertAllocatesNothing(perpetual);
     }
 
     private static Bond treasury() {

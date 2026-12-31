@@ -113,6 +113,7 @@ public final class CashflowPresentValueCalculations {
         private final LocalDate redemptionDate;
         private final double redemptionPrice;
         private final double averageLife;
+        private final boolean redeemed;
 
         /// The field constructor for the analysis object.
         ///
@@ -122,10 +123,23 @@ public final class CashflowPresentValueCalculations {
         /// @param averageLifeArg     The average life for the cashflows.
         PVAnalysis(final T presentValueArg, final LocalDate redemptionDateArg, final double redemptionPriceArg,
                 final double averageLifeArg) {
+            this(presentValueArg, redemptionDateArg, redemptionPriceArg, averageLifeArg, true);
+        }
+
+        /// The field constructor for a stream that may have no end.
+        ///
+        /// @param presentValueArg    The present value.
+        /// @param redemptionDateArg  The redemption date, or the last date of the walk where there is none.
+        /// @param redemptionPriceArg The price of that redemption, for the original notional.
+        /// @param averageLifeArg     The average life for the cashflows.
+        /// @param redeemedArg        Whether the stream ends.
+        PVAnalysis(final T presentValueArg, final LocalDate redemptionDateArg, final double redemptionPriceArg,
+                final double averageLifeArg, final boolean redeemedArg) {
             this.presentValue = presentValueArg;
             this.redemptionDate = redemptionDateArg;
             this.redemptionPrice = redemptionPriceArg;
             this.averageLife = averageLifeArg;
+            this.redeemed = redeemedArg;
         }
 
         /// Returns the present value.
@@ -133,6 +147,14 @@ public final class CashflowPresentValueCalculations {
         /// @return The present value.
         public T getPresentValue() {
             return presentValue;
+        }
+
+        /// Returns whether the stream valued ends. A perpetual one that no option redeems does not: it then has no
+        /// redemption date, price or life, and those here say nothing.
+        ///
+        /// @return `false` for a perpetual stream that is not redeemed in full.
+        public boolean isRedeemed() {
+            return redeemed;
         }
 
         /// Returns the redemption date used to calculate the present value.

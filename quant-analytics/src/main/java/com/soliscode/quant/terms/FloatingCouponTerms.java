@@ -5,6 +5,7 @@
 
 package com.soliscode.quant.terms;
 
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -43,6 +44,16 @@ public record FloatingCouponTerms(IndexedRate rate, InterestRateBasis basis, Rat
     @Override
     public Optional<InterestRateBasis> rateBasis() {
         return Optional.of(basis);
+    }
+
+    /// {@inheritDoc}
+    /// They never change. What a leg with no maturity repeats is the last cycle's coupons as the index's path projects
+    /// them: what the path says of later years is not used. An observation that counts business days reads its own
+    /// calendar over the whole of that leg, to the year 2190 or later. Where the calendar ends before then, the caller
+    /// gives it through [com.soliscode.quant.time.calendar.WeekendsBeyondCoverage].
+    @Override
+    public Optional<LocalDate> repeatsFrom() {
+        return Optional.of(LocalDate.MIN);
     }
 
     @Override

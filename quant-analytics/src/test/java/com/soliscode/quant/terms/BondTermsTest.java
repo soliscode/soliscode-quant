@@ -39,8 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/// The terms of a bond, the builders of the terms and their parts (F-002 requirements R-01 and R-06), and the two legs
-/// that can be built and not yet generated.
+/// The terms of a bond, the builders of the terms and their parts (F-002 requirements R-01 and R-06), and the leg that
+/// can be built and not yet generated.
 @DisplayName("Bond terms and the builders")
 class BondTermsTest {
 
@@ -202,12 +202,10 @@ class BondTermsTest {
     }
 
     @Test
-    @DisplayName("a perpetual leg can be built, and its cash flows are refused for now")
+    @DisplayName("terms of a perpetual leg have no maturity")
     void perpetualLeg() {
         final Leg perpetual = LEG.toBuilder().setMaturity(Maturity.perpetual()).build();
 
-        assertThat(assertThrows(IllegalArgumentException.class, () -> CashflowGenerator.generate(perpetual))
-                .getMessage()).startsWith("maturity");
         assertEquals(Optional.empty(), BondTerms.builder().setLeg(perpetual).getMaturityDate());
     }
 

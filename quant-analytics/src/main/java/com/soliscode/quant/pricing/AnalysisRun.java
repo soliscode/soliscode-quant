@@ -54,6 +54,7 @@ import com.soliscode.quant.model.curve.CurveShift;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.model.lattice.LatticeCalibrationException;
 import com.soliscode.quant.model.lattice.RateLattice;
+import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.pricing.Measure.DateMeasure;
 import com.soliscode.quant.pricing.Measure.KeyRateMeasure;
@@ -77,6 +78,8 @@ final class AnalysisRun {
     private static final double SECOND_DIFFERENCE_ULPS = 64.0;
     // The lattice OAS's start, calc's INITIAL_OAS_GUESS (design section 20.4).
     private static final double LATTICE_START = 0.0;
+    // How far below the lowest yield at which a perpetual has a value its sign there is asked.
+    private static final double BELOW_LOWEST = 1e-6;
 
     private final PricingContext context;
     private final Priceable instrument;
@@ -295,6 +298,9 @@ final class AnalysisRun {
                     throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the model " + model.getName()
                             + " has no volatility", null);
                 }
+                if (terms.getPerpetualTail().isPresent() && !model.valuesPerpetualTail()) {
+                    throw noTail();
+                }
             }
             default -> {
                 // The other measures need neither the model's options nor a bump.
@@ -345,6 +351,23 @@ final class AnalysisRun {
             throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the model " + model.getName()
                     + " values no option whose exercise depends on rates, and the instrument has one", null);
         }
+        if (terms.getPerpetualTail().isPresent() && !model.valuesPerpetualTail() && !onCurve()) {
+            throw noTail();
+        }
+    }
+
+    private StepFailure noTail() {
+        return new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the model " + model.getName()
+                + " does not value a perpetual instrument", null);
+    }
+
+    /// An analysis whose redemption is asked for, refused where a perpetual instrument has none.
+    private static PVAnalysis<Double> redeemed(final PVAnalysis<Double> analysis) {
+        if (!analysis.isRedeemed()) {
+            throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE,
+                    "the instrument is perpetual, and no option redeems it", null);
+        }
+        return analysis;
     }
 
     /// The measure's basis, else the view's, else the terms'.
@@ -384,12 +407,12 @@ final class AnalysisRun {
     private Object value(final Measure<?> measure, final Set<MeasureNote> notes) {
         return switch (measure) {
             case ValueMeasure value -> valueOf(value.kind(), notes);
-            case DateMeasure date -> zSpread(notes).analysis().getRedemptionDate();
+            case DateMeasure date -> redeemed(zSpread(notes).analysis()).getRedemptionDate();
             case YieldMeasure yield -> yieldSolve(yield.kind(), basis(yield.basis()), notes).value();
-            case RedemptionDateMeasure date -> yieldSolve(date.kind(), basis(date.basis()), notes).analysis()
+            case RedemptionDateMeasure date -> redeemed(yieldSolve(date.kind(), basis(date.basis()), notes).analysis())
                     .getRedemptionDate();
-            case RedemptionPriceMeasure price -> yieldSolve(price.kind(), basis(price.basis()), notes).analysis()
-                    .getRedemptionPrice();
+            case RedemptionPriceMeasure price -> redeemed(yieldSolve(price.kind(), basis(price.basis()), notes)
+                    .analysis()).getRedemptionPrice();
             case KeyRateMeasure keyRate -> {
                 modelSpread(notes);
                 yield keyRateBumps.get();
@@ -437,14 +460,31 @@ final class AnalysisRun {
     /// The lives (R-24): the model's at its spread; under a model that values no rate-dependent option, for terms
     /// that have one, the z-spread walk's (R-29, section 9), as `DiscountingModel` measures them.
     private ModelLives lives(final Set<MeasureNote> notes) {
+        requireRedeemable();
         if (model.valuesRateDependentOptions() || !terms.hasRateDependentOptions(convention)) {
-            return modelSpread(notes).lives();
+            final SpreadSolve spread = modelSpread(notes);
+            try {
+                return spread.lives();
+            } catch (final UnsupportedOperationException e) {
+                throw StepFailure.of(MeasureErrorKind.NOT_APPLICABLE, e);
+            }
         }
         final SpreadSolve solve = zSpread(notes);
-        final PVAnalysis<Double> analysis = solve.analysis();
+        final PVAnalysis<Double> analysis = redeemed(solve.analysis());
         final double maximumLife = Math.max(0.0,
                 resolvedCurve.get().curve().getDayCount().yearFraction(settleDate, analysis.getRedemptionDate()));
         return new ModelLives(analysis.getAverageLife(), maximumLife);
+    }
+
+    /// Refuses the lives of a perpetual instrument with no exercise to come, which nothing redeems at any spread: they
+    /// need no curve to say so.
+    private void requireRedeemable() {
+        if (terms.getPerpetualTail().isPresent()
+                && EmbeddedOption.remainingEvaluations(terms.getOptions(), tradeDate, convention).stream()
+                        .noneMatch(eval -> eval.getDate().isAfter(settleDate))) {
+            throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE,
+                    "a perpetual instrument that no option redeems has no life", null);
+        }
     }
 
     /// The index that the view's margin is over.
@@ -850,13 +890,14 @@ final class AnalysisRun {
         }
         walks.get(0).requireRemaining();
         final ToWorst function = new ToWorst(walks, presentValue, notionalSign());
+        final double min = lowestToWorst(walks, notionalSign(), config);
         boolean fellBack = false;
         double yield = Double.NaN;
         boolean solved = false;
         if (method == SolverMethod.NEWTON_BISECTION && function.hasDerivative()) {
             try {
                 yield = NewtonRaphsonWithBisectionSolver.solve("yield to worst", function, config,
-                        config.getMinValue(), config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS);
+                        min, config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS);
                 solved = true;
             } catch (final CompiledCashflows.NoDerivativeException e) {
                 fellBack = true;
@@ -865,10 +906,37 @@ final class AnalysisRun {
             fellBack = method == SolverMethod.NEWTON_BISECTION;
         }
         if (!solved) {
-            yield = BrentRootSolver.solve("yield to worst", function::value, config, config.getMinValue(),
-                    config.getMaxValue(), BondCalculations.INITIAL_YIELD_GUESS);
+            yield = BrentRootSolver.solve("yield to worst", function::value, config, min, config.getMaxValue(),
+                    BondCalculations.INITIAL_YIELD_GUESS);
         }
         return new YieldSolve(yield, walks.get(function.lowest(yield)), fellBack);
+    }
+
+    /// The lower end of a yield to worst's bracket: the configuration's, or where the lowest present value over the
+    /// redemptions is not finite there, the first yield above it at which it is.
+    ///
+    /// A redemption without end is worth plus infinity below its own lowest yield, so another is the lowest there, and
+    /// the bracket starts where any has a value. With negative coupons it is worth minus infinity and is the lowest
+    /// itself, so the bracket starts above its lowest yield.
+    private static double lowestToWorst(final List<CompiledYield> walks, final double sign,
+            final SolverConfig config) {
+        final double min = config.getMinValue();
+        double lowest = Double.POSITIVE_INFINITY;
+        double above = Double.NEGATIVE_INFINITY;
+        for (final CompiledYield walk : walks) {
+            final double own = walk.getCompiled().lowestFinite(walk.getDiscounting(), min);
+            lowest = Math.min(lowest, own);
+            // Just below its own lowest yield, where its discount factors are finite, as they may not be at the bound.
+            if (own > min && sign * walk.presentValue(Math.max(min, own - BELOW_LOWEST)) < 0.0) {
+                above = Math.max(above, own);
+            }
+        }
+        lowest = Math.max(lowest, above);
+        if (!(lowest < config.getMaxValue())) {
+            throw new SolverException(SolverException.Reason.NO_BRACKET, "yield to worst", min,
+                    config.getMaxValue(), 0, "a perpetual instrument has no finite value below " + lowest);
+        }
+        return lowest;
     }
 
     /// The lowest present value over the redemptions to worst, in size where the notional is negative, less a target;
@@ -1138,6 +1206,7 @@ final class AnalysisRun {
         // #24), from the lattice's start of 0 as calc's OAS solve starts, or else the yield's.
         final Bracket bracket = new Bracket(prepared.getAllowedSpread(config.getMinValue()),
                 prepared.getAllowedSpread(config.getMaxValue()), config);
+        bracket.requireSpreads();
         final double start = onLattice() ? Math.min(Math.max(LATTICE_START, bracket.lower()), bracket.upper())
                 : BondCalculations.INITIAL_YIELD_GUESS;
         try {
@@ -1177,6 +1246,20 @@ final class AnalysisRun {
 
     /// The bounds of the model's spread solve, each narrowed to the spreads the valuation is defined at.
     private record Bracket(double lower, double upper, SolverConfig config) {
+
+        /// Refuses a configured range with no spread at which the valuation is defined, as the z-spread's solve does.
+        void requireSpreads() {
+            final double min = config.getMinValue();
+            final double max = config.getMaxValue();
+            if (lower > min && !(lower < max)) {
+                throw new SolverException(SolverException.Reason.NO_BRACKET, "OAS", min, max, 0,
+                        "the model's valuation is defined at no spread below " + lower);
+            }
+            if (upper < max && !(upper > min)) {
+                throw new SolverException(SolverException.Reason.NO_BRACKET, "OAS", min, max, 0,
+                        "the model's valuation is defined at no spread above " + upper);
+            }
+        }
 
         /// A solve that found no bracket refuses the present value only on a narrowed bound's side: above the value
         /// at a raised lower bound, or below the value at a lowered upper one, as calc's OAS refuses it. Otherwise

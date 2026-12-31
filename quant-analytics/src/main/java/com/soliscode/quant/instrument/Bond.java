@@ -66,7 +66,7 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     private Bond(final BondTerms termsArg, final @Nullable Builder settingsArg) {
         super(termsArg.market(), termsArg.settlementCalendar());
         this.terms = termsArg;
-        this.cashflows = CashflowGenerator.generate(termsArg.leg());
+        this.cashflows = CashflowGenerator.generate(termsArg);
         this.pricingTerms = pricingTerms(termsArg, cashflows);
         this.settings = settingsArg;
     }
@@ -85,6 +85,7 @@ public final class Bond extends AbstractInstrument<BondMarket> {
             builder.setTimeMeasure(TimeMeasure.discountBond(terms.quasiCouponDates(),
                     market.getMarketConvention().getZeroCouponConvention()));
         }
+        cashflows.tail().ifPresent(builder::setPerpetualTail);
         terms.quotation().view(terms, cashflows).ifPresent(builder::setYieldView);
         return builder.build();
     }
@@ -95,8 +96,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     ///              measure names.
     /// @return the bond.
     /// @throws NullPointerException if `terms` is `null`.
-    /// @throws IllegalArgumentException naming the part of the terms that cannot be priced: a perpetual or an indexed
-    ///         leg, which are not supported yet, or a quotation that the bond cannot have.
+    /// @throws IllegalArgumentException naming the part of the terms that cannot be priced: an indexed leg, which is
+    ///         not supported yet, or a quotation that the bond cannot have.
     public static Bond of(final BondTerms terms) {
         return new Bond(Objects.requireNonNull(terms, "terms"), null);
     }
@@ -863,6 +864,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     }
 
     /// Returns the cash flows from the start to the maturity. They leave out what an option's exercise would change.
+    /// Those of a perpetual bond run to 1 January 2190 or later, and [PricingTerms#getPerpetualTail()] says which
+    /// repeat after them.
     ///
     /// @return the cash flows.
     public CashflowSchedule getCashflows() {
@@ -884,10 +887,17 @@ public final class Bond extends AbstractInstrument<BondMarket> {
         return terms.leg().startDate();
     }
 
+    /// Returns whether the bond is perpetual: whether it has no maturity.
+    ///
+    /// @return `true` if it is, and [#getMaturityDate()] then throws.
+    public boolean isPerpetual() {
+        return terms.leg().maturity() instanceof Maturity.Perpetual;
+    }
+
     /// Returns the maturity: the date of the last principal payment, before any adjustment to a business day.
     ///
     /// @return the date.
-    /// @throws IllegalStateException if the bond is perpetual.
+    /// @throws IllegalStateException if the bond is perpetual ([#isPerpetual()]).
     public LocalDate getMaturityDate() {
         if (terms.leg().maturity() instanceof Maturity.Dated maturity) {
             return maturity.date();

@@ -359,6 +359,43 @@ class DiscountMarginTest {
                 .withMessageContaining("margin");
     }
 
+    @Test
+    @DisplayName("A margin at which the distant factors come to 0 gives no price, and is refused")
+    void marginWithoutAFinitePrice() {
+        final LocalDate start = LocalDate.of(2026, 1, 15);
+        final PreparedInstrument note = prepare(term(start, LocalDate.of(2086, 1, 15), FixingTime.IN_ADVANCE),
+                Floaters.scenario(new ConstantRatePath(0.04, ACT_360, 0.25)), start);
+
+        // Each factor is at least 1 - 3.86·92/360 = 0.013, and 240 of them multiply to less than the least double.
+        assertThatIllegalArgumentException().isThrownBy(() -> note.priceFromDiscountMargin(-3.9))
+                .withMessageStartingWith("margin").withMessageContaining("finite price");
+    }
+
+    @ParameterizedTest(name = "settled on {0}")
+    @CsvSource({"2027-05-13, 4", "2027-05-14, 3", "2027-05-17, 3"})
+    @DisplayName("From the day a moved coupon ends a floating segment, the index is read by the rule of the next")
+    void segmentEndMovedByAWeekend(final LocalDate settle, final double percent) {
+        // The change is on Saturday 15 May 2027, moved back to the Friday. The first segment reads the index on the
+        // day, 4% from the 13th, and the second five business days before, 3%.
+        final LocalDate start = LocalDate.of(2026, 5, 15);
+        final ScheduleTerms schedule = TestLegs.months(3).setCouponAdjustment(DateAdjustments.PRECEDING)
+                .setInterestFollowsAdjustment(true).build();
+        final Bond bond = Floaters.note(TestLegs.leg(start, LocalDate.of(2027, 11, 15))
+                .addCoupons(new CouponSegment(start, inAdvance(0), schedule))
+                .addCoupons(new CouponSegment(LocalDate.of(2027, 5, 15), inAdvance(5), schedule)).build());
+        final Scenario scenario = Floaters.scenario(Floaters.fixings(Floaters.percents("2027-02-15 3, 2027-05-06 3, "
+                + "2027-05-07 3, 2027-05-10 3, 2027-05-13 4, 2027-05-14 4, 2027-05-17 4, 2027-08-06 9")));
+        final PreparedInstrument note = prepare(bond, scenario, settle);
+
+        assertThat(note.yieldFromPrice(100.0) - note.discountMarginFromPrice(100.0)).isCloseTo(percent / 100.0,
+                within(1e-12));
+    }
+
+    private static FloatingCouponTerms inAdvance(final int lookback) {
+        return new FloatingCouponTerms(IndexedRate.of(INDEX, 0.0), ACT_360, new TermRateObservation(lookback,
+                Calendars.WEEKENDS_ONLY, FixingTime.IN_ADVANCE));
+    }
+
     private static PricingEngine solved(final RatePath path, final double lowest) {
         return PricingEngine.of(PricingContext.builder(Floaters.scenario(path))
                 .setYieldSolverConfig(new SolverConfig(1e-12, 1_000, lowest, 1_000.0)).build());

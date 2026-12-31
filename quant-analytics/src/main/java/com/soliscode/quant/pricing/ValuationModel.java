@@ -37,6 +37,15 @@ public interface ValuationModel {
     /// @return `true` if it has one.
     boolean hasVolatility();
 
+    /// Returns whether the model values what follows the last cash flow of a perpetual instrument
+    /// ([PricingTerms#getPerpetualTail()]). One that does not gives no spread, and so no value from an OAS, for such an
+    /// instrument (F-002 design section 6). By default it does not.
+    ///
+    /// @return `true` if it does.
+    default boolean valuesPerpetualTail() {
+        return false;
+    }
+
     /// Prepares the model for one instrument at one settlement: calibrated, and ready to value it at any spread.
     ///
     /// @param request what the model needs.

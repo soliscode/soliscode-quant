@@ -47,6 +47,7 @@ public record BondTerms(BondMarket market, Leg leg, List<EmbeddedOption> options
     /// @throws IllegalArgumentException naming `leg` if the holder pays it: a short position is a negative quantity of
     ///         the bond. Or naming `options` if there are any and the leg repays no principal, or if one
     ///         does not go with its cash flows, as an option of a sinking fund on a date without a repayment does not.
+    ///         Or naming `yieldBasis` if the leg is perpetual and the basis's compounding is not geometric.
     public BondTerms {
         Objects.requireNonNull(market, "market");
         Objects.requireNonNull(leg, "leg");
@@ -62,6 +63,11 @@ public record BondTerms(BondMarket market, Leg leg, List<EmbeddedOption> options
         if (!options.isEmpty() && !leg.principal().repaysNotional()) {
             throw new IllegalArgumentException("options: a leg that repays no principal has none to redeem");
         }
+        if (leg.maturity() instanceof Maturity.Perpetual
+                && !yieldBasis.map(basis -> basis.getCompounding().isGeometric()).orElse(true)) {
+            throw new IllegalArgumentException("yieldBasis: a perpetual bond has no yield on "
+                    + yieldBasis.orElseThrow().getCompounding().name() + " compounding");
+        }
         final int noticeAfterTradeDays = market.getMarketConvention().getNoticeAfterTradeDays();
         checkOptions(leg, options);
         options = options.stream().map(option -> option.getExerciseStyle().isNoticeAfterTradeDaysGiven()
@@ -70,10 +76,10 @@ public record BondTerms(BondMarket market, Leg leg, List<EmbeddedOption> options
 
     /// Refuses options that do not go with the leg's cash flows, where it has some that can be made.
     private static void checkOptions(final Leg leg, final List<EmbeddedOption> options) {
-        if (options.isEmpty() || leg.indexation().isPresent() || !(leg.maturity() instanceof Maturity.Dated maturity)) {
+        if (options.isEmpty() || leg.indexation().isPresent()) {
             return;
         }
-        final LegCashflows cashflows = CashflowGenerator.generate(leg);
+        final LegCashflows cashflows = CashflowGenerator.generate(leg, options);
         for (final EmbeddedOption option : options) {
             option.checkSchedule(cashflows.schedule());
             if (option instanceof EmbeddedSinkingOption sinking) {
@@ -81,7 +87,9 @@ public record BondTerms(BondMarket market, Leg leg, List<EmbeddedOption> options
                 for (final CouponPeriod period : cashflows.couponPeriods()) {
                     checkMoved(sinking, period.scheduled().getEndDate(), period.accrual().getEndDate());
                 }
-                checkMoved(sinking, maturity.date(), cashflows.redemptionDate());
+                if (leg.maturity() instanceof Maturity.Dated maturity) {
+                    checkMoved(sinking, maturity.date(), cashflows.redemptionDate());
+                }
             }
         }
     }

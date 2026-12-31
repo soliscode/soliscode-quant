@@ -186,4 +186,11 @@ public class ContinuousCompounding implements Compounding {
     public boolean allowsRate(final double annualRate, final double years, final Frequency frequency) {
         return Compounding.finiteDiscount(this, annualRate, years, frequency);
     }
+
+    /// {@inheritDoc}
+    /// It is, for this class itself. A subclass may change the factor, so it answers for itself.
+    @Override
+    public boolean isGeometric() {
+        return getClass() == ContinuousCompounding.class;
+    }
 }

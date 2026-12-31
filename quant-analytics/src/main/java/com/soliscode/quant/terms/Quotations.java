@@ -64,8 +64,9 @@ public final class Quotations {
     ///
     /// @param overOneYear   the day count of T.
     /// @param withinOneYear its day count where the maturity is before the first anniversary of settlement.
-    /// @return the quotation. It refuses a bond with options, not repaid once, at par and at its maturity, with
-    ///         a coupon that is not one fixed rate each period, or with a dirty price, naming that part of its terms.
+    /// @return the quotation. It refuses a bond with no maturity, with options, not repaid once, at par and at its
+    ///         maturity, with a coupon that is not one fixed rate each period, or with a dirty price, naming that part
+    ///         of its terms.
     /// @throws NullPointerException if an argument is `null`.
     public static Quotation simpleYield(final DayCount overOneYear, final DayCount withinOneYear) {
         return new SimpleYield(overOneYear, withinOneYear);
@@ -147,8 +148,11 @@ public final class Quotations {
             final LocalDate finalStart = cashflows.schedule().stream().filter(InterestPayment.class::isInstance)
                     .map(InterestPayment.class::cast).map(InterestPayment::getAccrualStartDate)
                     .max(Comparator.naturalOrder()).orElseThrow();
-            final LegCashflows before = CashflowGenerator.generate(accruing(terms.leg(), regular));
-            final LegCashflows within = CashflowGenerator.generate(accruing(terms.leg(), finalPeriod));
+            // A perpetual leg's coupons run past the bond's last option, as the bond's own do.
+            final LegCashflows before = CashflowGenerator.generate(accruing(terms.leg(), regular),
+                    terms.options());
+            final LegCashflows within = CashflowGenerator.generate(accruing(terms.leg(), finalPeriod),
+                    terms.options());
             return Optional.of((settleDate, scenario) -> YieldFlows.of(cashflows.schedule(),
                     (settleDate.isBefore(finalStart) ? before : within).accruedInterest(settleDate, scenario)));
         }
@@ -189,6 +193,10 @@ public final class Quotations {
 
         @Override
         public Optional<YieldView> view(final BondTerms terms, final LegCashflows cashflows) {
+            if (terms.leg().maturity() instanceof Maturity.Perpetual) {
+                throw new IllegalArgumentException("maturity: a simple yield is to the maturity, and the bond has "
+                        + "none");
+            }
             if (!terms.options().isEmpty()) {
                 throw new IllegalArgumentException("options: a simple yield is to the maturity, so the bond can have "
                         + "none");

@@ -111,7 +111,7 @@ public record OvernightObservation(Averaging averaging, AccrualDays days, int lo
             final CouponPeriod period, final LocalDate settleDate) {
         final LocalDate to = shifted(settleDate);
         final LocalDate ofPeriod = firstLocked(shifted(period.accrual().getEndDate()));
-        final LocalDate ofSettlement = lockoutBeforeSettlement ? firstLocked(to) : to;
+        final LocalDate ofSettlement = lockoutBeforeSettlement ? firstLocked(to) : LocalDate.MAX;
         return rate.rate(observed(index, rate, basis.getDayCount(), shifted(period.accrual().getStartDate()), to,
                 ofPeriod.isBefore(ofSettlement) ? ofPeriod : ofSettlement));
     }
@@ -144,11 +144,11 @@ public record OvernightObservation(Averaging averaging, AccrualDays days, int lo
         if (!from.isBefore(to) || years == 0.0) {
             // A shift can move both ends of a few days without a business day to one date, and a 30/360 day count can
             // give two dates no time between them: the rate is the first day's, held where a lockout holds it.
-            final LocalDate day = from.isBefore(to) ? rateDay(from, from, firstLocked) : from;
-            return rate.limited(index.getAtDate(observationDate(day)));
+            return rate.limited(index.getAtDate(observationDate(rateDay(from, from, firstLocked))));
         }
         final CompoundedRates projected = projected(index, rate, dayCount);
-        final LocalDate lastBusinessDay = fixingCalendar.previousBusinessDateIfHoliday(to);
+        // The calendar is asked only where a path compounds up to it: it need not cover the years of calendar days.
+        final LocalDate lastBusinessDay = projected == null ? to : fixingCalendar.previousBusinessDateIfHoliday(to);
         double factor = 1.0;
         double sum = 0.0;
         double weights = 0.0;
@@ -211,9 +211,9 @@ public record OvernightObservation(Averaging averaging, AccrualDays days, int lo
         return next.isAfter(end) ? end : next;
     }
 
-    /// The first of the days before an end that the lockout takes, or the end where there is no lockout.
+    /// The first of the days before an end that the lockout takes, or a date after every day where there is no lockout.
     private LocalDate firstLocked(final LocalDate end) {
-        return fixingCalendar.minusBusinessDays(end, lockout);
+        return lockout == 0 ? LocalDate.MAX : fixingCalendar.minusBusinessDays(end, lockout);
     }
 
     /// The day whose rate the locked days take.

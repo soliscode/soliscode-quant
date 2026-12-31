@@ -30,6 +30,14 @@ public record BulletPrincipal(double redemptionPrice) implements PrincipalTerms 
         }
     }
 
+    /// Returns `true`: a leg with no maturity repays nothing.
+    ///
+    /// @return `true`.
+    @Override
+    public boolean repaysOnlyAtMaturity() {
+        return true;
+    }
+
     @Override
     public List<PrincipalPayment> payments(final PrincipalPeriods periods) {
         return List.of(new FullPrincipalPayment(periods.redemptionPaymentDate(), periods.redemptionDate(),

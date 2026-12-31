@@ -61,6 +61,14 @@ public final class DiscountingModel implements ValuationModel {
         return false;
     }
 
+    /// Returns `true`: the walk's closed form values it.
+    ///
+    /// @return `true`.
+    @Override
+    public boolean valuesPerpetualTail() {
+        return true;
+    }
+
     /// Prepares the valuation: the z-spread's compiled walk of the request on its curve.
     ///
     /// @param request what the model needs.
@@ -116,6 +124,13 @@ public final class DiscountingModel implements ValuationModel {
             return compiled.presentValue(discounting, spread, derivative);
         }
 
+        /// The bound, or for a perpetual instrument with no finite value there, the first spread above it at which it
+        /// has one.
+        @Override
+        public double getAllowedSpread(final double bound) {
+            return compiled.lowestFinite(discounting, bound);
+        }
+
         @Override
         public ModelSensitivity sensitivity(final double spread) {
             final DerivativeStructure pv = compiled.derivativeAnalysis(discounting, SECOND_ORDER.variable(0, spread))
@@ -128,6 +143,9 @@ public final class DiscountingModel implements ValuationModel {
         @Override
         public ModelLives lives(final double spread) {
             final PVAnalysis<Double> analysis = compiled.analysis(discounting, spread);
+            if (!analysis.isRedeemed()) {
+                throw new UnsupportedOperationException("a perpetual instrument that no option redeems has no life");
+            }
             final double maximumLife = Math.max(0.0,
                     curve.getDayCount().yearFraction(settleDate, analysis.getRedemptionDate()));
             return new ModelLives(analysis.getAverageLife(), maximumLife);

@@ -164,13 +164,14 @@ class BondSettingsRefusalTest {
     }
 
     @Test
-    @DisplayName("a perpetual leg, for now")
+    @DisplayName("a perpetual leg whose period no frequency has, where the yield is measured in periods")
     void perpetual() {
-        final Leg perpetual = leg(6).toBuilder().setMaturity(Maturity.perpetual()).build();
+        final Leg perpetual = leg(9).toBuilder().setMaturity(Maturity.perpetual()).build();
+        final Bond.Builder treasury = Bond.builder().setMarket(Markets.US_TREASURY_BOND_MARKET).setLeg(perpetual);
 
-        refused(() -> Bond.builder().setLeg(perpetual).build(), "maturity");
-        incomplete(() -> Bond.builder().setMarket(Markets.US_TREASURY_BOND_MARKET).setLeg(perpetual).build(),
-                "yieldBasis", "perpetual");
+        incomplete(treasury::build, "yieldBasis", "P9M");
+        assertThat(treasury.copy().setLeg(leg(6).toBuilder().setMaturity(Maturity.perpetual()).build()).build()
+                .getYieldBasis().getFrequency()).isEqualTo(Frequency.SEMIANNUAL);
     }
 
     @Test

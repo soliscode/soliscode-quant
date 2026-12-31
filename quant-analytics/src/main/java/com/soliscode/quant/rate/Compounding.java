@@ -166,6 +166,17 @@ public interface Compounding {
         return Double.isFinite(annualRate) && Double.isFinite(df) && df > 0.0;
     }
 
+    /// Whether the discount factor over a length of time depends on that length alone, wherever the time starts:
+    /// whether the factor over s + t is the product of those over s and t. The payments of a perpetual bond then add
+    /// up to a geometric series, and without it their sum may have no finite value, as at simple interest (F-002
+    /// design section 6). By default it is `false`, so a compounding of a caller's own says so before a perpetual bond
+    /// may have a yield on it.
+    ///
+    /// @return `true` if it does.
+    default boolean isGeometric() {
+        return false;
+    }
+
     /// Whether a compounding's discount factor at a rate over a time is finite, the rate finite. Each library
     /// compounding's [#allowsRate] tests it beside its domain, so that a rate in the domain whose factor overflows
     /// over the time is refused too. A factor that underflows to 0 is allowed: it is right to the precision of a

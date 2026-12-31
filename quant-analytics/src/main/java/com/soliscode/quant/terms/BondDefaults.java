@@ -137,7 +137,7 @@ final class BondDefaults {
             return market.getDefaultYieldBasis();
         }
         final Optional<DayCount> own = dayCount(leg.coupons().getFirst());
-        return periodic(market, wholeSchedule(leg, maturity(leg)),
+        return periodic(market, wholeSchedule(leg),
                 own.orElseGet(() -> market.getDefaultCouponRateBasis().getDayCount()),
                 own.isPresent()).yieldBasis(market, frequency(terms.period()));
     }
@@ -147,16 +147,24 @@ final class BondDefaults {
     /// @throws IncompleteBuilderException naming `yieldBasis` if the segments' coupons are not on one grid of dates,
     ///         since their stubs or regular dates differ. Where they are, how long the last period is does not matter:
     ///         the yield's day count reads the grid alone.
-    private static PeriodicSchedule wholeSchedule(final Leg leg, final LocalDate maturity) {
-        final List<CouponSegment> segments = leg.coupons();
+    private static PeriodicSchedule wholeSchedule(final Leg leg) {
+        if (leg.maturity() instanceof Maturity.Dated dated) {
+            return wholeSchedule(leg.startDate(), leg.coupons(), dated.date());
+        }
+        final PerpetualDates dates = PerpetualDates.of(leg.startDate(), leg.coupons(), List.of());
+        return wholeSchedule(leg.startDate(), dates.segments(), dates.horizon());
+    }
+
+    private static PeriodicSchedule wholeSchedule(final LocalDate startDate, final List<CouponSegment> segments,
+            final LocalDate maturity) {
         final ScheduleTerms first = segments.getFirst().schedule();
         if (segments.size() == 1) {
-            return first.schedule(leg.startDate(), maturity);
+            return first.schedule(startDate, maturity);
         }
         final PeriodicSchedule schedule;
         try {
             schedule = first.toBuilder().setLastRegularDate(segments.getLast().schedule().lastRegularDate()).build()
-                    .schedule(leg.startDate(), maturity);
+                    .schedule(startDate, maturity);
         } catch (final IllegalArgumentException e) {
             throw new IncompleteBuilderException(notOneGrid(segments) + ": " + e.getMessage());
         }
