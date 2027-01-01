@@ -33,6 +33,7 @@ As a task merges, it adds what a user of the libraries will see differently unde
 
 ## Unreleased
 
+- **A guide to adding an instrument that the library does not have (T-0100; F-002 requirements R-60 and R-61).** Nothing in the library's API or results changes, and nothing breaks. [How to add an instrument](docs/user-guide/how-to/adding-an-instrument.md) says which part to write for which instrument, and writes a range accrual note: a `CouponTerms` of the caller's own, put in a `Bond` and analysed. The build runs its code, and checks that `Bond`, `Swap` and their terms, like the example, use only packages that are exported.
 - **Interest-rate swaps: `Swap`, made from the legs that a bond is made from, with a value, a par rate and the curve's risk measures (T-0099; F-002 requirements R-39 and R-55).** No value that the library gave before changes.
   - **Breaking: two public enums have new constants**, so an exhaustive `switch` over either no longer compiles: `ValueMeasure.ValueKind` has `PAR_RATE`, and `TermsSetting` has `PAYMENT_LAG`, `ACCRUAL_DATES` and `INDEX_OBSERVATION`.
   - **`Swap.builder(SwapType)`** makes the two legs from a type's conventions, each of which can be replaced. It needs the dates, and the fixed leg's side and rate. **`Swap.builder()`** and `Swap.of(SwapTerms)` take the legs whole: a basis swap, an amortizing one, or legs with coupons of your own. A leg in another currency than the market's, indexed, perpetual or with an ex-coupon rule is refused.

@@ -15,6 +15,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.soliscode.quant.guide.RangeAccrualTerms;
 import com.soliscode.quant.instrument.Bond;
 import com.soliscode.quant.instrument.Instrument;
 import com.soliscode.quant.instrument.Swap;
@@ -25,15 +26,19 @@ import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.Quote;
 import com.soliscode.quant.model.ConstantFactorPath;
 import com.soliscode.quant.model.ForwardRatePath;
+import com.soliscode.quant.model.RatePath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.option.EmbeddedDeliveryOption;
 import com.soliscode.quant.option.EmbeddedSinkingOption;
 import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.CouponSegment;
 import com.soliscode.quant.terms.DeflationFloor;
 import com.soliscode.quant.terms.EqualInstalments;
+import com.soliscode.quant.terms.FixedCouponTerms;
 import com.soliscode.quant.terms.FixingTime;
 import com.soliscode.quant.terms.Floaters;
 import com.soliscode.quant.terms.FloatingCouponTerms;
@@ -43,6 +48,7 @@ import com.soliscode.quant.terms.Linkers;
 import com.soliscode.quant.terms.Maturity;
 import com.soliscode.quant.terms.NominalSwitch;
 import com.soliscode.quant.terms.Quotations;
+import com.soliscode.quant.terms.RateStep;
 import com.soliscode.quant.terms.Repayment;
 import com.soliscode.quant.terms.Side;
 import com.soliscode.quant.terms.SinkingFund;
@@ -55,13 +61,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// `DiscountingModel`, `LatticeModel.bdt()` and `bdt(Scope.ALL)`, from a price and from an OAS, with every measure of
 /// [Measures], the constants and the forms on a basis of their own and to worst. Each cell is section 9's: a value, or
 /// `NOT_APPLICABLE` where the table says so. Any other error, or an exception, fails the sweep, naming the cell.
-/// F-002 adds its instruments to it: a floater, an amortizing bond, a sinking fund, a perpetual, an index-linked
-/// bond, and a swap.
-@DisplayName("Goal 1's sweep: every measure, every model, each kind of bond")
+/// F-002 adds its instruments to it, every one of its requirements R-51, and the user guide's range accrual note, which
+/// the library does not have.
+@DisplayName("Goal 1's sweep: every measure, every model, each instrument")
 class GoalOneSweepTest {
 
     private static final LocalDate TRADE = LocalDate.of(2026, 1, 15);
     private static final InterestRateBasis ANNUAL = InterestRateBases.DEFAULT;
+    /// The index of the basis swap's semiannual leg, with a projection of its own.
+    private static final Symbol<RatePath> SIX_MONTHS = Symbol.of("T-0100 Six months", RatePath.class);
 
     /// Section 9's measures that hold the OAS, the bump measures and vega: not applicable under a model that
     /// cannot value a rate-dependent option, for a bond that has one.
@@ -109,6 +117,47 @@ class GoalOneSweepTest {
                 .setMaturityDate(LocalDate.of(2032, 1, 15))
                 .setAnnualRate(0.05)
                 .build();
+    }
+
+    /// A semiannual bond whose coupon steps up from 4% to 6%.
+    private static Bond stepped() {
+        final Leg leg = bullet().getTerms().leg();
+        final CouponSegment segment = leg.coupons().getFirst();
+        final FixedCouponTerms coupon = FixedCouponTerms.builder().setRates(List.of(RateStep.always(0.04),
+                new RateStep(LocalDate.of(2028, 1, 15), 0.06))).setBasis(segment.coupon().rateBasis().orElseThrow())
+                .build();
+        return Bond.builder().setLeg(leg.toBuilder().setMaturityDate(LocalDate.of(2032, 7, 15)).setCoupons(List.of(
+                new CouponSegment(segment.startDate(), coupon, segment.schedule()))).build()).build();
+    }
+
+    /// A zero-coupon bond.
+    private static Bond zero() {
+        return Bond.builder().setFirstSettleDate(LocalDate.of(2025, 1, 15))
+                .setMaturityDate(LocalDate.of(2029, 1, 15)).setOfferingYield(0.04).build();
+    }
+
+    /// A bond that pays all its interest at maturity.
+    private static Bond interestAtMaturity() {
+        return Bond.builder().setFirstSettleDate(LocalDate.of(2025, 1, 15))
+                .setMaturityDate(LocalDate.of(2027, 7, 15)).setInterestAtMaturity(0.05).setOfferingYield(0.05)
+                .build();
+    }
+
+    /// Two years of 5%, then two that float (F-002 requirements R-10), quoted on its cash flows as projected.
+    private static Bond fixedToFloat() {
+        final Leg floating = floater().getTerms().leg();
+        final CouponSegment segment = floating.coupons().getFirst();
+        final LocalDate change = LocalDate.of(2028, 1, 15);
+        return Bond.builder().setLeg(floating.toBuilder().setMaturityDate(LocalDate.of(2030, 1, 15))
+                .setCoupons(List.of(new CouponSegment(floating.startDate(), FixedCouponTerms.builder().setRate(0.05)
+                        .setBasis(Floaters.ACT_360).build(), segment.schedule()),
+                        new CouponSegment(change, segment.coupon(), segment.schedule()))).build()).build();
+    }
+
+    /// The user guide's range accrual note, on an index that is projected (F-002 design section 15).
+    private static Bond rangeAccrual() {
+        return Bond.builder().setLeg(Floaters.leg(TRADE, LocalDate.of(2028, 7, 15), new RangeAccrualTerms(
+                Floaters.INDEX, 0.06, 0.03, 0.04, Floaters.ACT_360), Calendars.WEEKENDS_ONLY)).build();
     }
 
     /// A quarterly floater of the US Treasury market, whose maturity is a Saturday, quoted on its discount margin and
@@ -164,6 +213,15 @@ class GoalOneSweepTest {
                         Swaps.every(Period.ofMonths(3))));
     }
 
+    /// Two years of a three-month index each quarter for a six-month one each half year and a spread.
+    private static Swap basisSwap() {
+        return Swaps.swap(
+                Swaps.leg(Side.PAY, TRADE, TRADE.plusYears(2), Swaps.floating(SIX_MONTHS, 0.001),
+                        Swaps.every(Period.ofMonths(6))),
+                Swaps.leg(Side.RECEIVE, TRADE, TRADE.plusYears(2), Swaps.floating(Floaters.INDEX, 0.0),
+                        Swaps.every(Period.ofMonths(3))));
+    }
+
     /// F-002 section 8's column of a swap: no yield, spread or life.
     private static boolean notApplicableToSwap(final ValuationModel model, final Measure<?> measure) {
         return measure.equals(Measures.VEGA) ? !model.hasVolatility() : !OF_A_SWAP.contains(measure);
@@ -212,13 +270,16 @@ class GoalOneSweepTest {
     void sweep() {
         final List<String> wrong = new ArrayList<>();
         int cells = 0;
-        for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable(), floater(), amortizing(),
-                sinking(), perpetual(), linker())) {
+        for (final Bond bond : List.of(bullet(), stepped(), zero(), interestAtMaturity(),
+                AnalyzeAgainstBondTest.callable(), floater(), fixedToFloat(), amortizing(), sinking(), perpetual(),
+                linker(), rangeAccrual())) {
             cells += sweep(bond, bond.isPerpetual() ? "perpetual" : bond.getMaturityDate().toString(), 0.01,
                     (model, quote, measure) -> notApplicable(bond, model, quote, measure), wrong);
         }
         // No spread but 0 values a swap.
         cells += sweep(swap(), "swap", 0.0, (model, quote, measure) -> notApplicableToSwap(model, measure), wrong);
+        cells += sweep(basisSwap(), "basis swap", 0.0,
+                (model, quote, measure) -> notApplicableToSwap(model, measure), wrong);
         final int total = cells;
         assertTrue(wrong.isEmpty(), () -> wrong.size() + " of " + total + " cells are wrong:\n  "
                 + String.join("\n  ", wrong));
@@ -232,6 +293,8 @@ class GoalOneSweepTest {
                 .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1))
                 .overrideFactor(Floaters.INDEX, new ForwardRatePath(Floaters.INDEX, Floaters.curve(TRADE, 0.03,
                         0.05), Period.ofMonths(3), Floaters.ACT_360, Floaters.percents("2026-01-15 4")))
+                .overrideFactor(SIX_MONTHS, new ForwardRatePath(SIX_MONTHS, Floaters.curve(TRADE, 0.035, 0.055),
+                        Period.ofMonths(6), Floaters.ACT_360, Floaters.percents("2026-01-15 4.1")))
                 .overrideFactor(Linkers.INDEX, Linkers.constant(112.0));
         int cells = 0;
         for (final ValuationModel model : List.of(DiscountingModel.INSTANCE, LatticeModel.bdt(),

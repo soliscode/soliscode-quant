@@ -13,15 +13,19 @@ The guide follows the [Diátaxis](https://diataxis.fr/) framework. Each part ans
 | Part | Use it when you want to… | Style |
 |---|---|---|
 | [Getting started](getting-started/installation.md) | **learn** by doing | Guided lessons, start to finish |
+| [How-to guides](how-to/README.md) | **do** a specific task | Recipes for one goal each |
 | [Reference](reference/api.md) | **look up** exact details | Complete, short, structured |
 
-How-to guides and concepts are to come.
+More how-to guides, and concepts, are to come.
 
 ## Contents
 
 ### Getting started
 1. [Installation](getting-started/installation.md)
 2. [First steps](getting-started/first-steps.md)
+
+### How-to guides
+- [How to add an instrument](how-to/adding-an-instrument.md)
 
 ### Reference
 - [Configuration](reference/configuration.md)

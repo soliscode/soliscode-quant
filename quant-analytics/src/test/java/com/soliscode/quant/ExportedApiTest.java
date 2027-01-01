@@ -42,14 +42,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// exported. The classes are read from the main class directory on the test class path.
 class ExportedApiTest {
 
-    /// The packages that are not exported (design section 13; `architecture.md` section 3).
-    private static final Set<String> NOT_EXPORTED = Set.of(
-            "com.soliscode.quant.calc",
-            "com.soliscode.quant.math",
-            "com.soliscode.quant.math.algebra");
-
     /// The exported packages: every package of the module but those [#NOT_EXPORTED] names.
-    private static final Set<String> EXPORTED = Set.of(
+    static final Set<String> EXPORTED = Set.of(
             "com.soliscode.quant",
             "com.soliscode.quant.cashflows",
             "com.soliscode.quant.instrument",
@@ -82,6 +76,12 @@ class ExportedApiTest {
             "com.soliscode.quant.time.daycount",
             "com.soliscode.quant.time.series");
 
+    /// The packages that are not exported (design section 13; `architecture.md` section 3).
+    static final Set<String> NOT_EXPORTED = Set.of(
+            "com.soliscode.quant.calc",
+            "com.soliscode.quant.math",
+            "com.soliscode.quant.math.algebra");
+
     private static final String HIPPARCHUS = "org.hipparchus.";
 
     private static final String MODULE_PREFIX = "com.soliscode.quant.";
@@ -93,7 +93,7 @@ class ExportedApiTest {
             + "that exist")
     void everyPackageIsPlaced() throws IOException, URISyntaxException {
         final Set<String> packages = new TreeSet<>();
-        for (final String className : mainClassNames()) {
+        for (final String className : classNames(PricingEngine.class)) {
             packages.add(packageOf(className));
         }
 
@@ -115,7 +115,7 @@ class ExportedApiTest {
     void exportedSignaturesNameOnlyExportedTypes() throws IOException, URISyntaxException, ClassNotFoundException {
         final List<String> offenders = new ArrayList<>();
         final ClassLoader loader = ExportedApiTest.class.getClassLoader();
-        for (final String className : mainClassNames()) {
+        for (final String className : classNames(PricingEngine.class)) {
             if (className.endsWith(".package-info") || !EXPORTED.contains(packageOf(className))) {
                 continue;
             }
@@ -342,14 +342,21 @@ class ExportedApiTest {
         return Modifier.isPublic(modifiers) || Modifier.isProtected(modifiers);
     }
 
-    private static String packageOf(final String className) {
+    static String packageOf(final String className) {
         return className.substring(0, className.lastIndexOf('.'));
     }
 
-    /// The binary names of the main classes, from the directory that holds [PricingEngine]'s class file.
-    private static List<String> mainClassNames() throws IOException, URISyntaxException {
-        final Path root = Path.of(PricingEngine.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        assertThat(root).as("the main classes are a directory on the test class path").isDirectory();
+    /// The directory on the test class path that holds a class's file.
+    static Path classRoot(final Class<?> beside) throws URISyntaxException {
+        final Path root = Path.of(beside.getProtectionDomain().getCodeSource().getLocation().toURI());
+        assertThat(root).as("the classes are a directory on the test class path").isDirectory();
+        return root;
+    }
+
+    /// The binary names of the classes in the directory that holds another class's file: the main classes, for
+    /// [PricingEngine].
+    static List<String> classNames(final Class<?> beside) throws IOException, URISyntaxException {
+        final Path root = classRoot(beside);
         try (Stream<Path> files = Files.walk(root)) {
             return files.filter(file -> file.toString().endsWith(".class"))
                     .map(file -> root.relativize(file).toString())
