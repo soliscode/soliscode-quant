@@ -19,10 +19,12 @@ public enum MeasureNote {
 
     /// A cash flow that the value counts has a limit in its terms, a cap or a floor on its rate or a floor on what it
     /// repays (`Cashflow.isLimited`), and the limit was applied at the amount projected. What the limit may be worth
-    /// at other rates is not in the value (F-002 requirements R-54).
+    /// at other rates is not in the value (F-002 requirements R-54). For a value found on a yield view's cash flows it
+    /// is one of those that has the limit: a real yield counts no deflation floor.
     INTRINSIC_LIMITS,
 
-    /// The value is a lattice's, or was solved from one, and coupons in it depend on rates but were projected from the
-    /// scenario, the same at every node, rather than from the lattice's rates (F-002 requirements R-54).
+    /// The value is a lattice's, or was solved from one, and coupons in it depend on rates or an index but were
+    /// projected from the scenario, the same at every node, rather than from the lattice's rates (F-002 requirements
+    /// R-54).
     PROJECTED_COUPONS
 }

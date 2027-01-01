@@ -152,6 +152,8 @@ No numerical price example is published in the paper.
 
 - **Source:** the same paper, pages 6 to 8. First edition: https://www.dmo.gov.uk/media/gxraurqc/yldeqns_v1.pdf
 
+**Accrued interest** (section 3, (1)(i), "All gilts excluding index-linked gilts with a 3-month indexation lag", read 2026-12-31): (t/s) × d1, or (t/s − 1) × d1 after the ex-dividend date, with d1 the "Next dividend per £100 nominal of the gilt, as published". So it is on the coupon's own index, not settlement's.
+
 **Index.** One month's RPI, no interpolation. Base RPI: "relating to the month eight months prior to the month of first issue of the gilt" (first issued in November → March's RPI). Coupon = (c/2) × RPI(8 months before the payment month)/RPI_B. Each gilt has its own rounding: 4⅛% IL 2030 down to 4 dp, others nearest 6 dp.
 
 **Price: nominal, dirty, per £100.** Two or more flows left:
@@ -175,6 +177,8 @@ All flows known (y is then a nominal yield, v = 1/(1 + y/2)):
     P = v^(r/s + α)·(d_last + R)      or      P = (d_pen + (d_last + R)·v)·v^(r/s)
 
 Estimates for later flows: d_{i+1} = (c/2)(a/u^i), R = 100·a/u^n, unrounded.
+
+**Inconsistency in the paper:** for one flow with α = 0 the formula above has a/u, but the estimate R = 100·a/u^n has n = 0 there, and so a. Both cannot hold, and they differ by 1/u (1.49%). The library follows the estimate.
 
 Revised RPI: first publication for dividends and accrued; the revised figure for RPI_L in the price/yield formula.
 
@@ -218,6 +222,7 @@ The sites of Agence France Trésor and Légifrance refused automated reading (40
 - **The base ratchets:** after a period of deflation the next CI is measured from the highest index used before, not from the last coupon date.
 - Redemption at nominal, since uplift has already been paid. A loyalty premium goes to retail holders from issue to maturity (0.4% in 2012).
 - Missing index: FOI_{m−1} × (FOI_{m−1}/FOI_{m−13})^(1/12).
+- **Where the floor applies** (read 2026-12-31, Art. 4): "Nel caso in cui il Coefficiente di Indicizzazione della data di pagamento di una cedola di un semestre sia inferiore all'unità … il Coefficiente di Indicizzazione è posto uguale a uno". The paragraph on the secondary market takes "il "Coefficiente di Indicizzazione" relativo al giorno di regolamento dello scambio" and gives no floor for it.
 - Secondary market, per nominal: accrued interest = (accrued per 100, 5 dp) × CI × nominal/100. Accrued revaluation = **real price** × (CI − 1) × nominal/100: it depends on the traded price.
 
 *Example, index:* FOI Dec 2011 104.0, Jan 2012 104.4, issue 1 Mar 2012. 2 March: NI 104.01290, CI 1.00012. 15 March: NI 104.18065, CI 1.00174.
@@ -276,6 +281,8 @@ The sites of Agence France Trésor and Légifrance refused automated reading (40
 |---|---|---|---|---|---|---|---|
 | 15 Sep 2019, cum | 67 | 92 | 83 | 114.1 → 114.8 | .31 | 107.12 → 107.45 | **132.835** |
 | 15 Nov 2019, ex | 6 | 92 | 83 | as above | .31 | 107.45 | **132.794** |
+
+*The chain of K (recomputed 2026-12-31):* the all-groups CPI, September 2014 to June 2019: 106.4, 106.6, 106.8, 107.5, 108.0, 108.4, 108.2, 108.6, 109.4, 110.0, 110.5, 110.7, 111.4, 112.1, 112.6, 113.0, 113.5, 114.1, 114.1, 114.8 (2011-12 = 100). These are recalled, not read: the Bureau of Statistics' pages did not answer. They were checked against the Reserve Bank's table G1, series GCPIAG, https://www.rba.gov.au/statistics/tables/csv/g1-data.csv , which is on September 2025 = 100: one factor, about 1.4399, gives all twenty at 1 decimal. From K = 100 on 21 May 2015, with p and K rounded to 2 decimals, they give 107.12 and 107.45. With K not rounded they give 107.137 and 107.469.
 
 - Maturity: "investors receive the adjusted capital value". **Floor: UNVERIFIED.** AFMA's 2026 comments on the draft memorandum for a new monthly-CPI line say that "it appears that there is no coupon deflation floor", which says nothing on the principal or on the existing lines (https://fxglobalcoderegister.afma.com.au/policy/submissions/2026/r41-26-aofm-tibmi-im-afma-member-comments.pdf). That new line will need a second convention for one issuer.
 

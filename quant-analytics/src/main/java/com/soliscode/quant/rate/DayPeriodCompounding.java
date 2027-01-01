@@ -84,8 +84,17 @@ public record DayPeriodCompounding(int periodDays, int yearDays) implements Comp
 
     /// {@inheritDoc}
     /// It is (C^(p/(364&middot;t)) &minus; 1)&middot;Y/p.
+    ///
+    /// @throws IllegalArgumentException naming `years` or `compoundFactor` if it is not positive and finite: no rate
+    ///         of the domain gives the factor over the time.
     @Override
     public double impliedRate(final double compoundFactor, final double years, final Frequency frequency) {
+        if (!(years > 0.0) || Double.isInfinite(years)) {
+            throw new IllegalArgumentException("years must be positive and finite: " + years);
+        }
+        if (!(compoundFactor > 0.0) || Double.isInfinite(compoundFactor)) {
+            throw new IllegalArgumentException("compoundFactor must be positive and finite: " + compoundFactor);
+        }
         return (Math.pow(compoundFactor, 1.0 / periods(years)) - 1.0) / ratePeriod();
     }
 

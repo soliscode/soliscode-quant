@@ -924,4 +924,88 @@ class PerpetualBondTest {
         assertThat(cashflows.couponPeriods()).isEqualTo(CashflowGenerator.generate(treasury().build().getTerms().leg())
                 .couponPeriods());
     }
+
+    /// A 5% perpetual paid twice a year, or one of the rate given, in the Treasury market.
+    private static Bond paying(final double rate) {
+        return Bond.builder().setMarket(TREASURY).setLeg(perpetual(START, TestLegs.fixed(rate).build(),
+                TestLegs.months(6).build()).build()).build();
+    }
+
+    private static ZeroRateCurve flatCurve(final Compounding compounding, final double rate) {
+        return new ZeroRateCurve.Builder().setBaseDate(SETTLE).setBasis(new InterestRateBasis(
+                        DayCounts.ACTUAL_365_FIXED, compounding, Frequency.ANNUAL))
+                .addPoint(0.0, rate).addPoint(10.0, rate).build();
+    }
+
+    private static MeasureResult<Double> atSpread(final Bond bond, final ZeroRateCurve curve, final double spread,
+            final LocalDate settle) {
+        return PricingEngine.of(PricingContext.builder(Scenario.of(TREASURY.getDiscountCurveSymbol(), curve)).build())
+                .analyze(bond, Quote.ofZSpread(spread, settle, settle, TREASURY), Set.of(Measures.PRESENT_VALUE))
+                .result(Measures.PRESENT_VALUE);
+    }
+
+    @Test
+    @DisplayName("with negative coupons has no OAS at a positive price for the reason that it has no z-spread")
+    void noSpreadForANegativeCoupon() {
+        final Scenario scenario = Scenario.of(TREASURY.getDiscountCurveSymbol(), Floaters.curve(SETTLE, 0.02, 0.02));
+        final Analysis analysis = PricingEngine.of(PricingContext.builder(scenario).build())
+                .analyze(paying(-0.05), priceOf(50.0, TREASURY), Set.of(Measures.OAS, Measures.Z_SPREAD));
+
+        assertThat(failure(analysis.result(Measures.Z_SPREAD))).isEqualTo(MeasureErrorKind.NOT_CONVERGED);
+        assertThat(failure(analysis.result(Measures.OAS))).isEqualTo(MeasureErrorKind.NOT_CONVERGED);
+    }
+
+    @Test
+    @DisplayName("has its OAS sought within the bounds given, on a curve whose rates have an upper limit")
+    void upperBoundOnASimpleDiscountCurve() {
+        final Scenario scenario = Scenario.of(TREASURY.getDiscountCurveSymbol(),
+                flatCurve(CompoundingMethod.SIMPLE_DISCOUNT, 0.0));
+        final Analysis analysis = PricingEngine.of(PricingContext.builder(scenario)
+                        .setZSpreadSolverConfig(new SolverConfig(1e-10, 100, 0.0005, 0.2)).build())
+                .analyze(paying(0.05), priceOf(2000.0, TREASURY), Set.of(Measures.OAS, Measures.Z_SPREAD));
+
+        assertThat(failure(analysis.result(Measures.OAS))).isEqualTo(failure(analysis.result(Measures.Z_SPREAD)));
+        assertThat(analysis.result(Measures.OAS).toString()).contains("[5.0E-4, 0.2]");
+    }
+
+    @Test
+    @DisplayName("has no value at the spread that is a simple discount's limit over its cycle")
+    void atTheLimitOfASimpleDiscount() {
+        final Bond bond = paying(0.05);
+        final double years = DayCounts.ACTUAL_365_FIXED.yearFraction(SETTLE,
+                bond.getPricingTerms().getPerpetualTail().orElseThrow().last());
+        double limit = 1.0 / years;
+        while (1.0 - limit * years > 0.0) {
+            limit = Math.nextUp(limit);
+        }
+
+        final ZeroRateCurve curve = flatCurve(CompoundingMethod.SIMPLE_DISCOUNT, 0.0);
+        assertThat(atSpread(bond, curve, 0.5 * limit, SETTLE).isValue()).isTrue();
+        assertThat(failure(atSpread(bond, curve, limit, SETTLE))).isEqualTo(MeasureErrorKind.INVALID_INPUT);
+    }
+
+    @Test
+    @DisplayName("has a value at a spread so high that its last factor is 0, whatever the curve's compounding")
+    void factorsThatUnderflow() {
+        for (final Compounding compounding : List.of(CompoundingMethod.PERIODIC, OWN)) {
+            assertThat(atSpread(paying(0.05), flatCurve(compounding, 0.03), 1e4, SETTLE).isValue()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("has no value at a spread that takes settlement's own rate below -100%, on a curve dated before it")
+    void outsideTheDomainAtSettlement() {
+        final LocalDate settle = LocalDate.of(2026, 1, 15);
+        final Bond bond = Bond.builder().setMarket(TREASURY).setLeg(perpetual(settle, TestLegs.fixed(0.05).build(),
+                unadjusted(12)).build()).build();
+        // 3% to settlement, two years on, and 120% from soon after it.
+        final ZeroRateCurve curve = new ZeroRateCurve.Builder().setBaseDate(settle.minusYears(2))
+                .setBasis(new InterestRateBasis(DayCounts.THIRTY_360_ISDA, CompoundingMethod.PERIODIC,
+                        Frequency.ANNUAL))
+                .addPoint(0.0, 0.03).addPoint(2.01, 0.03).addPoint(2.5, 1.2).addPoint(200.0, 1.2).build();
+
+        assertThat(atSpread(bond, curve, -0.45, settle).isValue()).isTrue();
+        // At -1.04 settlement's factor would be (-0.01)^2, which is positive.
+        assertThat(failure(atSpread(bond, curve, -1.04, settle))).isEqualTo(MeasureErrorKind.INVALID_INPUT);
+    }
 }

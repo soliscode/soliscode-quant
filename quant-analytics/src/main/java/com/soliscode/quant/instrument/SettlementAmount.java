@@ -30,7 +30,7 @@ import com.soliscode.quant.terms.Quotations;
 /// rounded but by the rule. A price for the notional outstanding ([Quotations#OUTSTANDING] and
 /// [Quotations#toStatedMaturity()]) is settled by the share outstanding, from the bond's own repayments. Where a
 /// quotation of another kind has another unit, that unit is recovered from the analysis, as a number of at most 12
-/// decimals. Any other has the last bits of the measures in it, which can decide a tie.
+/// decimals and 13 digits. Any other has the last bits of the measures in it, which can decide a tie.
 ///
 /// @param price   the money price per `perFace`, rounded. It leaves out the accrued interest or not, as the bond's
 ///                price convention has it.
@@ -39,8 +39,12 @@ import com.soliscode.quant.terms.Quotations;
 ///                face amount over `perFace`, rounded.
 public record SettlementAmount(double price, double accrued, double amount) {
 
-    /// The decimal places of a quotation's unit, such as an index ratio of five.
+    /// The most decimal places of a quotation's unit, such as an index ratio of five.
     private static final int UNIT_PLACES = 12;
+
+    /// The most digits of a unit in all, of the 15 to 17 that a `double` has: a unit of account may be in the tens of
+    /// thousands.
+    private static final int UNIT_DIGITS = 13;
 
     /// How far the unit may be from its rounding to those places, as a part of it, for the last bits of the measures.
     private static final BigDecimal UNIT_TOLERANCE = new BigDecimal("1e-14");
@@ -122,7 +126,8 @@ public record SettlementAmount(double price, double accrued, double amount) {
             return new Quotient(price.multiply(share.value()), share.over());
         }
         final BigDecimal unit = money.divide(price, MathContext.DECIMAL128);
-        final BigDecimal rounded = unit.setScale(UNIT_PLACES, RoundingMode.HALF_UP);
+        final BigDecimal rounded = unit.setScale(
+                Math.min(UNIT_PLACES, UNIT_DIGITS - (unit.precision() - unit.scale())), RoundingMode.HALF_UP);
         return Quotient.of(rounded.subtract(unit).abs().compareTo(unit.abs().multiply(UNIT_TOLERANCE)) <= 0
                 ? rounded.multiply(price) : money);
     }

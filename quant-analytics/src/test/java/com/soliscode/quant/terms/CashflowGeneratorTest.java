@@ -22,6 +22,7 @@ import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.schedule.RollConventions;
 import com.soliscode.quant.schedule.SchedulePeriod;
 import com.soliscode.quant.schedule.StubConvention;
 import com.soliscode.quant.time.Frequency;
@@ -42,6 +43,7 @@ import static com.soliscode.quant.terms.TestLegs.principal;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// The cash flows of fixed, zero-coupon and interest-at-maturity legs (F-002 requirements R-08, R-09, R-14 and R-17).
 ///
@@ -434,5 +436,28 @@ class CashflowGeneratorTest {
                 .addCoupons(new CouponSegment(start, TestLegs.fixed(0.04).build(), schedule))
                 .addCoupons(new CouponSegment(change, new InterestAtMaturityTerms(0.036, ACT_360), schedule))
                 .build());
+    }
+
+    @Test
+    @DisplayName("a first period over a weekend may be paid before the day it starts, unless interest follows that")
+    void firstPeriodPaidBeforeItsStart() {
+        // From Saturday 30 to Sunday 31 August 2025, paid on Friday the 29th: the Monday is in the next month.
+        final LocalDate start = LocalDate.of(2025, 8, 30);
+        final ScheduleTerms.Builder schedule = months(6).setRoll(RollConventions.END_OF_MONTH)
+                .setCouponAdjustment(DateAdjustments.MODIFIED_FOLLOWING);
+        final Leg.Builder leg = leg(start, LocalDate.of(2026, 8, 31));
+        final LegCashflows cashflows = CashflowGenerator.generate(leg.copy()
+                .addCoupons(new CouponSegment(start, fixed(0.04).setBasis(ACT_360).build(), schedule.build()))
+                .build());
+
+        assertEquals(List.of(LocalDate.of(2025, 8, 29), LocalDate.of(2026, 2, 27), LocalDate.of(2026, 8, 31)),
+                paidOn(cashflows));
+        assertEquals(4.0 / 360, amounts(cashflows)[0], TOLERANCE);
+        assertEquals(LocalDate.of(2025, 8, 29), cashflows.couponPeriods().getFirst().scheduled()
+                .getAdjustedStartDate());
+        final IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class, () -> leg.copy()
+                .addCoupons(new CouponSegment(start, fixed(0.04).build(),
+                        schedule.setInterestFollowsAdjustment(true).build())).build());
+        assertTrue(refusal.getMessage().startsWith("interestFollowsAdjustment"), refusal.getMessage());
     }
 }

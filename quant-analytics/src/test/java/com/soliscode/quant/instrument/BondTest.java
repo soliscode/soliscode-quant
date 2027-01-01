@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
@@ -21,17 +22,23 @@ import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.model.ConstantRatePath;
 import com.soliscode.quant.model.ContinuousRatePath;
 import com.soliscode.quant.model.RatePath;
+import com.soliscode.quant.model.Scenario;
 import com.soliscode.quant.model.Symbol;
+import com.soliscode.quant.model.curve.ZeroRateCurve;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.rate.FloatingRate;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.terms.BondTerms;
 import com.soliscode.quant.terms.CouponPeriod;
 import com.soliscode.quant.terms.CouponSegment;
 import com.soliscode.quant.terms.CouponTerms;
+import com.soliscode.quant.terms.Floaters;
 import com.soliscode.quant.terms.FloatingLastCoupon;
 import com.soliscode.quant.terms.Leg;
 import com.soliscode.quant.terms.Offering;
 import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.calendar.catalog.Calendars;
 import com.soliscode.quant.time.daycount.DayCounts;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -220,5 +227,56 @@ class BondTest {
 
         assertThat(builder.build().getOriginalNotional()).isEqualTo(1000.0);
         assertThat(builder.build().hasOptions()).isFalse();
+    }
+
+    /// What a bond is worth on a trade date by each of its methods that take one.
+    private static List<Double> byTradeDate(final Bond bond, final LocalDate trade) {
+        final ZeroRateCurve curve = Floaters.curve(START, 0.03, 0.05);
+        final Scenario scenario = Scenario.of(bond.getMarket().getDiscountCurveSymbol(), curve);
+        final Set<Measure<Double>> value = Set.of(Measures.PRESENT_VALUE);
+        final Set<Measure<Double>> yield = Set.of(Measures.YIELD);
+        return List.of(bond.presentValue(trade, scenario), bond.presentValueFromPrice(trade, 99.0),
+                bond.presentValueFromYield(trade, 0.04), bond.presentValueFromZSpread(trade, 0.01, curve),
+                bond.priceFromYield(0.04, trade), bond.priceFromZSpread(trade, 0.01, curve),
+                bond.yieldFromPrice(trade, 99.0), bond.zSpreadFromPrice(trade, 99.0, curve),
+                bond.analyzeFromYield(trade, 0.04, value).get(Measures.PRESENT_VALUE),
+                bond.analyzeFromPrice(trade, 99.0, yield).get(Measures.YIELD),
+                bond.analyzeFromZSpread(trade, 0.01, curve, value).get(Measures.PRESENT_VALUE));
+    }
+
+    /// The same, where the coupons are on an index.
+    private static List<Double> byTradeDateOnAnIndex(final Bond bond, final LocalDate trade) {
+        final ZeroRateCurve curve = Floaters.curve(START, 0.03, 0.05);
+        final RatePath index = new ConstantRatePath(0.05, InterestRateBases.DEFAULT, 0.5);
+        final Set<Measure<Double>> value = Set.of(Measures.PRESENT_VALUE);
+        final Set<Measure<Double>> yield = Set.of(Measures.YIELD);
+        return List.of(bond.presentValueFromPrice(trade, 99.0, index), bond.presentValueFromYield(trade, 0.04, index),
+                bond.presentValueFromZSpread(trade, 0.01, curve, index), bond.priceFromYield(trade, 0.04, index),
+                bond.priceFromZSpread(trade, 0.01, curve, index), bond.yieldFromPrice(trade, 99.0, index),
+                bond.zSpreadFromPrice(trade, 99.0, curve, index),
+                bond.analyzeFromPrice(trade, 99.0, index, yield).get(Measures.YIELD),
+                bond.analyzeFromYield(trade, 0.04, index, value).get(Measures.PRESENT_VALUE));
+    }
+
+    @Test
+    @DisplayName("a method that takes a trade date settles on the bond's own calendar, and not before its first date")
+    void settlesAsTheBondDoes() {
+        // Tokyo is closed from Monday 4 to Wednesday 6 May 2026, so a trade of Friday settles on Thursday 7 May, as one
+        // of Wednesday does on weekdays alone.
+        final LocalDate friday = LocalDate.of(2026, 5, 1);
+        final LocalDate wednesday = LocalDate.of(2026, 5, 6);
+        final Bond weekdays = fixed().toBuilder().setSettlementCalendar(Calendars.WEEKENDS_ONLY).build();
+        final Bond tokyo = weekdays.toBuilder().setSettlementCalendar(Calendars.TOKYO).build();
+        final int delay = weekdays.getMarket().getSettleDelay(friday);
+        final LocalDate same = Calendars.WEEKENDS_ONLY.minusBusinessDays(tokyo.settleDate(friday), delay);
+        assertThat(tokyo.settleDate(friday)).isAfter(wednesday).isEqualTo(weekdays.settleDate(same));
+
+        assertThat(byTradeDate(tokyo, friday)).isEqualTo(byTradeDate(weekdays, same));
+        assertThat(byTradeDateOnAnIndex(FloatingLastCoupon.of(tokyo, "index"), friday))
+                .isEqualTo(byTradeDateOnAnIndex(FloatingLastCoupon.of(weekdays, "index"), same));
+
+        // A trade before the first settle date settles on it, as one a settlement earlier does.
+        final LocalDate issued = Calendars.WEEKENDS_ONLY.minusBusinessDays(START, delay);
+        assertThat(byTradeDate(weekdays, START.minusDays(20))).isEqualTo(byTradeDate(weekdays, issued));
     }
 }

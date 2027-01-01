@@ -8,6 +8,7 @@ package com.soliscode.quant.instrument;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -24,19 +25,29 @@ import com.soliscode.quant.market.Rounding;
 import com.soliscode.quant.market.SettlementRounding;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quote;
+import com.soliscode.quant.model.DailyIndexPath;
+import com.soliscode.quant.model.IndexPath;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.pricing.Analysis;
 import com.soliscode.quant.pricing.Measures;
 import com.soliscode.quant.pricing.YieldFlows;
 import com.soliscode.quant.pricing.YieldView;
 import com.soliscode.quant.terms.BondTerms;
+import com.soliscode.quant.terms.DeflationFloor;
 import com.soliscode.quant.terms.EqualInstalments;
+import com.soliscode.quant.terms.IndexBase;
+import com.soliscode.quant.terms.IndexRounding;
+import com.soliscode.quant.terms.IndexationTerms;
 import com.soliscode.quant.terms.LegCashflows;
 import com.soliscode.quant.terms.LevelPayments;
+import com.soliscode.quant.terms.NominalSwitch;
 import com.soliscode.quant.terms.Quotation;
 import com.soliscode.quant.terms.Quotations;
 import com.soliscode.quant.terms.Repayment;
 import com.soliscode.quant.terms.ScheduledPrincipal;
+import com.soliscode.quant.terms.UnitOfAccount;
+import com.soliscode.quant.terms.UpliftPayment;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
 import com.soliscode.quant.time.daycount.DayCounts;
@@ -103,6 +114,24 @@ class SettlementAmountTest {
     @DisplayName("a tie is a tie in decimals, and what is just below it is not")
     void ties(final double notional, final double price, final double rounded) {
         assertThat(settle(bond(notional).build(), price, 100.0).price()).isEqualTo(rounded);
+    }
+
+    /// Settled on the day interest starts, so the money is the price times the unit: 99.9 x 37,123.05 is 3,708,592.695.
+    @ParameterizedTest(name = "a unit of {0} at {1}")
+    @CsvSource({"37123.05, 99.9, 3708592.70", "37123.15, 99.9, 3708602.69", "37123.45, 100.3, 3723482.04",
+            "39210.15, 98.1, 3846515.72", "8.5125, 99.6, 847.85"})
+    @DisplayName("a price in a unit of account is settled at the unit's own value, in the tens of thousands too")
+    void unitOfAccount(final double unit, final double price, final double money) {
+        final Symbol<IndexPath> index = Symbol.of("TEST UF", IndexPath.class);
+        final Bond bond = bond(100.0).setIndexation(IndexationTerms.builder().setIndex(index)
+                .setReference(new UnitOfAccount()).setBase(new IndexBase.Level(1.0)).setRounding(IndexRounding.NONE)
+                .setFloor(DeflationFloor.NONE).setUplift(UpliftPayment.AT_REDEMPTION).build())
+                .setQuotation(Quotations.real(NominalSwitch.NONE)).build();
+        final Analysis analysis = bond.analyze(Quote.ofPrice(price, START, bond.getMarket()),
+                Set.of(Measures.PRICE, Measures.ACCRUED, Measures.PRESENT_VALUE),
+                Scenario.of(index, DailyIndexPath.of(index, Map.of(START, unit))));
+
+        assertThat(SettlementAmount.of(bond, analysis, 100.0).price()).isEqualTo(money);
     }
 
     @Test

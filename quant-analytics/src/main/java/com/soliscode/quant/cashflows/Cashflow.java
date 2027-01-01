@@ -180,13 +180,38 @@ public interface Cashflow extends Comparable<Cashflow> {
 
     /**
      * Determines if the terms of the cashflow limit its amount: a cap or a floor on its rate, or a floor on what it
-     * repays. An analysis then notes that a value took the limit at the amount projected, and not the option in it.
+     * repays. An analysis then notes that a value took the limit at the amount projected, and not the option in it. A
+     * cash flow that wraps another, for a yield view say, should pass its answer on.
      *
      * @return {@code true} if the amount has a limit, whether or not it is reached, {@code false} if it has none,
      * which is what this default does.
      */
     default boolean isLimited() {
         return false;
+    }
+
+    /**
+     * Returns the part of the amount that an index adds to principal: to a repayment, or to the whole notional where
+     * the terms pay its rise with a coupon. It is negative where the index has fallen and the principal with it. What
+     * an index adds to interest is not in it.
+     *
+     * @param scenario The market scenario to use.
+     * @param notional The remaining notional at the end of the payment period.
+     * @return the part of {@link #getCashAmount(Scenario, double)}, 0 for a cash flow that follows no index, which is
+     * what this default returns.
+     */
+    default double getIndexUplift(final Scenario scenario, final double notional) {
+        return 0.0;
+    }
+
+    /**
+     * Determines if the amount without its index uplift ({@link #getIndexUplift}) is not dependent on market
+     * conditions. The uplift itself may be, as where a fixed repayment follows an index.
+     *
+     * @return {@code true} if the rest of the amount is certain, which by default it is where the cash flow is.
+     */
+    default boolean isCertainBeforeUplift() {
+        return isCertain();
     }
 
     /**

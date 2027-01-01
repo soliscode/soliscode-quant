@@ -24,6 +24,9 @@
 **Embedded option**
 : A call or put that is part of a bond: the issuer's right to redeem it early, or the holder's to sell it back, on dates its exercise style sets.
 
+**Index ratio**
+: The level of a price index for a date over its level at the bond's base, which each payment of an index-linked bond is multiplied by. See [Configuration](reference/configuration.md#an-index-linked-bond).
+
 **Market**
 : The conventions and defaults of the market a bond trades in: its yield basis, coupon basis, price convention, calendar, settlement delay and market convention. A bond takes each setting from its market where it is not given one. See [Configuration](reference/configuration.md#the-market).
 
@@ -45,8 +48,11 @@
 **Quote**
 : A price, a yield, a benchmark spread, a z-spread or an OAS for a bond, on a trade date, in a market that sets its settlement date.
 
+**Real yield**
+: The yield of an index-linked bond before the inflation that its index adds.
+
 **Scenario**
-: The market data a calculation reads: curves, rate paths and volatilities, each held under a symbol. A price from a yield needs none, so `Scenario.empty()` does for it.
+: The market data a calculation reads: curves, rate paths, price indices and volatilities, each held under a symbol. A price from a yield needs none, so `Scenario.empty()` does for it.
 
 **Settlement date**
 : The date a trade is paid for and the bond delivered, a number of business days after the trade date that its market sets. Prices and yields are at settlement.

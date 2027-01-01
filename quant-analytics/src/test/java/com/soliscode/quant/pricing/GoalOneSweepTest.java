@@ -29,13 +29,16 @@ import com.soliscode.quant.option.ExerciseStrategy;
 import com.soliscode.quant.option.OptionConvention;
 import com.soliscode.quant.rate.InterestRateBases;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.terms.DeflationFloor;
 import com.soliscode.quant.terms.EqualInstalments;
 import com.soliscode.quant.terms.FixingTime;
 import com.soliscode.quant.terms.Floaters;
 import com.soliscode.quant.terms.FloatingCouponTerms;
 import com.soliscode.quant.terms.IndexedRate;
 import com.soliscode.quant.terms.Leg;
+import com.soliscode.quant.terms.Linkers;
 import com.soliscode.quant.terms.Maturity;
+import com.soliscode.quant.terms.NominalSwitch;
 import com.soliscode.quant.terms.Quotations;
 import com.soliscode.quant.terms.Repayment;
 import com.soliscode.quant.terms.SinkingFund;
@@ -48,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// `DiscountingModel`, `LatticeModel.bdt()` and `bdt(Scope.ALL)`, from a price and from an OAS, with every measure of
 /// [Measures], the constants and the forms on a basis of their own and to worst. Each cell is section 9's: a value, or
 /// `NOT_APPLICABLE` where the table says so. Any other error, or an exception, fails the sweep, naming the cell.
-/// F-002 adds its instruments to it: a floater, an amortizing bond, a sinking fund and a perpetual.
+/// F-002 adds its instruments to it: a floater, an amortizing bond, a sinking fund, a perpetual and an index-linked
+/// bond.
 @DisplayName("Goal 1's sweep: every measure, every model, each kind of bond")
 class GoalOneSweepTest {
 
@@ -119,6 +123,13 @@ class GoalOneSweepTest {
         return Bond.builder().setLeg(leg.toBuilder().setMaturity(Maturity.perpetual()).build()).build();
     }
 
+    /// An index-linked bond with a floor under its principal, quoted at a real price (F-002 section 5).
+    private static Bond linker() {
+        return bullet().toBuilder().setMaturityDate(LocalDate.of(2031, 1, 15)).setIndexation(Linkers.flat()
+                .toBuilder().setFloor(DeflationFloor.PRINCIPAL).build())
+                .setQuotation(Quotations.real(NominalSwitch.NONE)).build();
+    }
+
     /// A sinking fund with the issuer's two rights, under a convention that takes both.
     private static Bond sinking() {
         final LocalDate first = LocalDate.of(2028, 1, 15);
@@ -152,7 +163,7 @@ class GoalOneSweepTest {
             return true;
         }
         final boolean rateDependent = bond.hasRateDependentOptions(bond.getOptionConvention());
-        final boolean floats = bond.getPricingTerms().isScenarioDependent();
+        final boolean floats = bond.getTerms().quotation().equals(Quotations.discountMargin());
         if (measure.equals(Measures.VEGA) && !model.hasVolatility()) {
             return true;
         }
@@ -171,12 +182,13 @@ class GoalOneSweepTest {
         final List<String> wrong = new ArrayList<>();
         int cells = 0;
         for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable(), floater(), amortizing(),
-                sinking(), perpetual())) {
+                sinking(), perpetual(), linker())) {
             final Market market = bond.getMarket();
             final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04)
                     .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1))
                     .overrideFactor(Floaters.INDEX, new ForwardRatePath(Floaters.INDEX, Floaters.curve(TRADE, 0.03,
-                            0.05), Period.ofMonths(3), Floaters.ACT_360, Floaters.percents("2026-01-15 4")));
+                            0.05), Period.ofMonths(3), Floaters.ACT_360, Floaters.percents("2026-01-15 4")))
+                    .overrideFactor(Linkers.INDEX, Linkers.constant(112.0));
             for (final ValuationModel model : List.of(DiscountingModel.INSTANCE, LatticeModel.bdt(),
                     LatticeModel.bdt(LatticeModel.Scope.ALL))) {
                 final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario).setModel(model)

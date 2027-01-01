@@ -7,6 +7,7 @@ package com.soliscode.quant.calc;
 
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -1190,6 +1191,7 @@ public final class CompiledCashflows {
                     : bondBasis.discountFactor(x, yearsOf(bondBasis, bondYears, slot));
         }
 
+        /// A perpetual's yield compounds geometrically ([Cycle#checkBasis]), so one of 0 or more has no upper limit.
         @Override
         public boolean isInDomain(final int slot, final double x) {
             return x >= 0.0 || bondBasis.allowsRate(x, yearsOf(bondBasis, bondYears, slot));
@@ -1229,6 +1231,7 @@ public final class CompiledCashflows {
         private final double settleRate;
         private final double settleYears;
         private final boolean datedSettle;
+        private final boolean geometric;
         private final boolean derivative;
 
         /// Each rate and year fraction is read once, here, but for the slot of an exercise skipped for want of
@@ -1238,6 +1241,7 @@ public final class CompiledCashflows {
             this.curve = curveArg;
             this.basis = curveArg.getBasis();
             this.dayCount = basis.getDayCount();
+            this.geometric = basis.getCompounding().isGeometric();
             this.baseDate = curveArg.getBaseDate();
             this.rates = new double[slotDates.length];
             this.years = new double[slotDates.length];
@@ -1295,8 +1299,14 @@ public final class CompiledCashflows {
 
         @Override
         public boolean isInDomain(final int slot, final double x) {
-            final double rate = rate(slot) + x;
-            return rate >= 0.0 || basis.allowsRate(rate, years(slot));
+            return isAllowed(rate(slot) + x, years(slot))
+                    && (fromBase || isAllowed(settleRate() + x, settleYears()));
+        }
+
+        /// Whether a rate is in the basis's domain over a time. One of 0 or more is, where the compounding is
+        /// geometric; another, such as simple discount, may have an upper limit.
+        private boolean isAllowed(final double rate, final double time) {
+            return (rate >= 0.0 && geometric) || basis.allowsRate(rate, time);
         }
 
         private double rate(final int slot) {
@@ -1614,13 +1624,16 @@ public final class CompiledCashflows {
             final double notionalAfterAll = afterAll(remaining, order, notionalBefore);
             readCashflows(remaining, notionalBefore, discountTo);
 
-            final LocalDate maturityKey = finalRedemption.map(Cashflow::getScheduledDate).orElse(maturityDate);
+            // With no redemption to come, as after the last repayment, the stream ends with its last payment.
+            final Optional<PrincipalPayment> toCome = remaining.finalRedemption();
+            final LocalDate maturityKey = toCome.map(Cashflow::getScheduledDate)
+                    .orElseGet(() -> remaining.stream().map(Cashflow::getScheduledDate).max(Comparator.naturalOrder())
+                            .orElse(maturityDate));
             // A stream without end has no final period, however few payments come before its tail.
-            mainFinal = cycle == null
-                    && endsInFinalPeriod(cashflows, remaining, finalRedemption.isEmpty(), maturityKey);
-            redemptionDate = maturityDate;
-            redemptionPrice = remaining.isEmpty() ? 0.0 : finalRedemption
-                    .map(cf -> redemptionPrice(cf, scenario, cashflows.getOriginalNotional()))
+            mainFinal = cycle == null && endsInFinalPeriod(cashflows, remaining, toCome.isEmpty(), maturityKey);
+            redemptionDate = toCome.isPresent() || remaining.isEmpty() ? maturityDate
+                    : remaining.maxDate().orElse(maturityDate);
+            redemptionPrice = toCome.map(cf -> redemptionPrice(cf, scenario, cashflows.getOriginalNotional()))
                     .orElse(0.0);
 
             final List<EmbeddedOptionEval> walkOrder = Views.reverseList(evals);

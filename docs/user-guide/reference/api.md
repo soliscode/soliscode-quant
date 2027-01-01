@@ -15,7 +15,7 @@ Every package is under `com.soliscode.quant`; the names below leave that out.
 | Package | Purpose |
 |---|---|
 | [`instrument`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/package-summary.html) | The bond, `Bond`, built in a market or from a type of bond, with a fixed coupon, a floating one, none, or interest at maturity; an instrument's cash flows in money; and the amount a trade settles for, `SettlementAmount` |
-| [`terms`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/package-summary.html) | What a bond is made of: its legs, coupons, schedule and principal, and how it is quoted (`BondTerms`, `Leg`, `Maturity`, `FloatingCouponTerms`, `SinkingFund`, `Quotations`), and the generator that makes its cash flows |
+| [`terms`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/package-summary.html) | What a bond is made of: its legs, coupons, schedule and principal, and how it is quoted (`BondTerms`, `Leg`, `Maturity`, `FloatingCouponTerms`, `SinkingFund`, `IndexationTerms`, `Quotations`), and the generator that makes its cash flows |
 | [`terms.catalog`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/catalog/package-summary.html) | The named types of bond, `BondTypes`, with the source of each convention |
 | [`cashflows`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/cashflows/package-summary.html) | Coupons, principal payments and cash-flow schedules, which a calculation reads whatever the instrument |
 | [`option`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/option/package-summary.html) | Embedded calls and puts and a sinking fund's options, their exercise styles (American, Bermudan, European), and the option conventions that say which are exercised |
@@ -35,7 +35,7 @@ Every package is under `com.soliscode.quant`; the names below leave that out.
 | Package | Purpose |
 |---|---|
 | [`rate`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/rate/package-summary.html) | Interest rates, their bases and compounding |
-| [`model`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/package-summary.html) | Scenarios, the market data a calculation reads: curves, rate paths and volatilities, each under a symbol |
+| [`model`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/package-summary.html) | Scenarios, the market data a calculation reads: curves, rate paths, price indices and volatilities, each under a symbol |
 | [`model.curve`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/curve/package-summary.html), [`model.curve.interpolate`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/curve/interpolate/package-summary.html) | Rate curves, among them the zero-rate curve that discounts, and their interpolation |
 | [`model.lattice`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/lattice/package-summary.html) | The Black-Derman-Toy rate lattice, for the option-adjusted spread |
 | [`model.termstructure`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/termstructure/package-summary.html) | Term structures, and the bootstrap of a curve from bonds |

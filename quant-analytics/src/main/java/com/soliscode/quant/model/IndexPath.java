@@ -22,6 +22,8 @@ public interface IndexPath extends FactorPath<Double>, CurveShiftable {
     double getLevel(YearMonth month);
 
     /// Returns the last month whose level is published. The levels of the months after it are projections.
+    /// Where no month's is yet, as in a [DailyIndexPath] that has part of one month, it is a month before all that the
+    /// path has, and [#getLevel(YearMonth)] has no level for it.
     ///
     /// @return the month.
     YearMonth getLastPublishedMonth();

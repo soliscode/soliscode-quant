@@ -18,6 +18,7 @@ import com.soliscode.quant.cashflows.FixedCoupon;
 import com.soliscode.quant.cashflows.InterestPayment;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.rate.SimpleCompounding;
 import com.soliscode.quant.schedule.PeriodLength;
 import com.soliscode.quant.schedule.SchedulePeriod;
 import com.soliscode.quant.time.daycount.DayCount;
@@ -149,7 +150,8 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
     /// {@inheritDoc}
     ///
     /// @throws IllegalArgumentException naming `rates` if a rate starts inside the period, none is in force at its
-    ///         start, or, under `COMPOUNDED`, it leaves nothing of the notional within the period, whatever the basis;
+    ///         start, or it leaves nothing of the notional within the period, which is asked under `COMPOUNDED`
+    ///         whatever the basis, and under the other rules of a basis that is not at simple interest;
     ///         `firstCoupon` if the first coupon is to be paid in full and its period is not the end of a regular one;
     ///         `basis`, `accrualDayCount` or `oddPeriodDayCount` if that day count cannot measure the period; or
     ///         `amountRule` if it is `COUPON_PERIODS` and the period accrues on other dates than its schedule's.
@@ -157,7 +159,10 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
     public InterestPayment coupon(final CouponPeriod period) {
         final FixedRate rate = new FixedRate(rateFor(period.scheduled()), basis);
         final SchedulePeriod over = accrualPeriod(period);
-        if (amountRule == FixedCoupon.AmountRule.COMPOUNDED) {
+        // At simple interest every rate has an amount, but one that compounds may take the notional to nothing within
+        // the period, and its amount then means nothing whatever the rule.
+        if (amountRule == FixedCoupon.AmountRule.COMPOUNDED
+                || !(basis.getCompounding() instanceof SimpleCompounding)) {
             Measured.checkCompounds("rates", rate.getAnnualRate(), basis, over);
         }
         if (accrualDayCount.isEmpty()) {

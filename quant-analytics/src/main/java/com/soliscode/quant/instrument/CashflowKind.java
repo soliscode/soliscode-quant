@@ -14,6 +14,7 @@ public enum CashflowKind {
     /// A repayment of principal.
     PRINCIPAL,
 
-    /// What an index adds to a repayment of principal.
+    /// What an index adds to principal, or takes from it: with a repayment, or with a coupon where the terms pay it so.
+    /// It follows the cash flow it is paid with.
     INDEX_UPLIFT
 }

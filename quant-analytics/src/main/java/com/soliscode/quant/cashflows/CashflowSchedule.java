@@ -106,8 +106,10 @@ public interface CashflowSchedule extends List<Cashflow> {
     boolean hasPartialPrincipalPayments();
 
     /**
-     * Gets all the cashflows that result from interest payments.
-     * @return A list of the coupon payments.
+     * Gets the cashflows that are a {@link PartialPrincipalPayment}. A repayment of another class, as one that follows
+     * an index is, is not among them, though {@link #hasPartialPrincipalPayments()} counts it: find it by
+     * {@link Cashflow#isPrincipal()} and {@link Cashflow#isFinalRedemption()}.
+     * @return A list of the partial principal payments.
      */
     List<PartialPrincipalPayment> getPartialPrincipalPayments();
 

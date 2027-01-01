@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
 /// (F-002 requirements R-02). A bond has one leg.
 ///
 /// A leg that exists has cash flows: its constructor makes them once to check that its parts go together, and keeps
-/// none, so [CashflowGenerator#generate(Leg)] makes them again. One kind of leg can be built and not yet generated: an
-/// indexed one, whose cash flows are checked before indexation.
+/// none, so [CashflowGenerator#generate(Leg)] makes them again. Those of an indexed leg are
+/// checked before indexation, which needs a scenario.
 ///
 /// @param side       whether the holder receives the payments or makes them.
 /// @param currency   the currency they are in.
@@ -47,10 +47,11 @@ public record Leg(Side side, Currency currency, double notional, LocalDate start
     /// @throws NullPointerException if an argument is `null`.
     /// @throws IllegalArgumentException naming the part that does not fit: a notional that is 0 or not finite;
     ///         a maturity not after the start; no segment, or one that does not start where it must; and whatever the
-    ///         coupons, the schedules and the principal refuse of the dates. A perpetual leg refuses `indexation`; a
-    ///         last segment that does not pay each period (`coupons`), is not on a schedule in months (`schedule`), or
-    ///         has a coupon that does not say from when it repeats (`coupon`); a `lastRegularDate`; and a `principal`
-    ///         that is repaid otherwise than at the maturity alone.
+    ///         coupons, the schedules and the principal refuse of the dates. One whose uplift is paid with its
+    ///         coupons refuses a segment without coupons (`uplift`) and an ex-coupon rule (`exCoupon`). A perpetual
+    ///         leg refuses `indexation`; a last segment that does not pay each period (`coupons`), is not on a schedule
+    ///         in months (`schedule`), or has a coupon that does not say from when it repeats (`coupon`); a
+    ///         `lastRegularDate`; and a `principal` that is repaid otherwise than at the maturity alone.
     /// @throws com.soliscode.quant.time.calendar.YearNotCoveredException if a payment date is in a year that the
     ///         schedule's calendar does not cover.
     public Leg {
@@ -65,6 +66,9 @@ public record Leg(Side side, Currency currency, double notional, LocalDate start
             throw new IllegalArgumentException("notional must be finite and not 0: " + notional);
         }
         checkSegments(startDate, coupons);
+        if (indexation.isPresent() && indexation.get().uplift() == UpliftPayment.WITH_COUPONS) {
+            checkUplift(coupons);
+        }
         if (maturity instanceof Maturity.Dated dated) {
             if (!dated.date().isAfter(startDate)) {
                 throw new IllegalArgumentException("maturity " + dated.date() + " must be after startDate "
@@ -81,6 +85,21 @@ public record Leg(Side side, Currency currency, double notional, LocalDate start
                         + "follow an index grow without end");
             }
             CashflowGenerator.checkPerpetual(notional, startDate, coupons, principal);
+        }
+    }
+
+    /// Refuses segments that cannot pay an index's uplift with their coupons. From an ex-coupon date the seller has the
+    /// coupon and the uplift in it, and no terms that were read say what the ratio of a settlement is from then.
+    private static void checkUplift(final List<CouponSegment> coupons) {
+        for (final CouponSegment segment : coupons) {
+            if (segment.coupon().timing() == CouponTiming.NONE) {
+                throw new IllegalArgumentException("uplift: a segment without coupons pays none of the uplift that "
+                        + UpliftPayment.WITH_COUPONS + " pays with them");
+            }
+            if (segment.schedule().exCoupon().isPresent()) {
+                throw new IllegalArgumentException("exCoupon: a coupon that pays the uplift, as "
+                        + UpliftPayment.WITH_COUPONS + " has it, cannot go ex-coupon before it is due");
+            }
         }
     }
 

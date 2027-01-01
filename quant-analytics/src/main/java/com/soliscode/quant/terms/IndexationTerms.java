@@ -12,8 +12,8 @@ import org.jspecify.annotations.Nullable;
 import com.soliscode.quant.model.IndexPath;
 import com.soliscode.quant.model.Symbol;
 
-/// How a leg's payments follow an index (F-002 requirements R-22 to R-27). A leg may hold it, and the
-/// [CashflowGenerator] does not make an indexed leg's cash flows yet.
+/// How a leg's payments follow an index (F-002 requirements R-22 to R-27). Each payment is the real one times the index
+/// ratio of its date: the level that [IndexReference] gives for the date over the base.
 ///
 /// @param index     the symbol of the index in the scenario.
 /// @param reference which level of it applies to a day.
@@ -35,6 +35,9 @@ public record IndexationTerms(Symbol<IndexPath> index, IndexReference reference,
     /// @param uplift    when the rise of the principal is paid.
     /// @param indexDate the date of a payment that its ratio is taken on.
     /// @throws NullPointerException if an argument is `null`.
+    /// @throws IllegalArgumentException naming `uplift` if it is paid with the coupons and the floor is not
+    ///         [DeflationFloor#PRINCIPAL_AND_COUPONS_RATCHET], or the reverse: no bond that was read has one without
+    ///         the other, and what the coupons would then be measured from is not known.
     public IndexationTerms {
         Objects.requireNonNull(index, "index");
         Objects.requireNonNull(reference, "reference");
@@ -43,6 +46,10 @@ public record IndexationTerms(Symbol<IndexPath> index, IndexReference reference,
         Objects.requireNonNull(floor, "floor");
         Objects.requireNonNull(uplift, "uplift");
         Objects.requireNonNull(indexDate, "indexDate");
+        if ((uplift == UpliftPayment.WITH_COUPONS) != (floor == DeflationFloor.PRINCIPAL_AND_COUPONS_RATCHET)) {
+            throw new IllegalArgumentException("uplift: " + UpliftPayment.WITH_COUPONS + " and the floor "
+                    + DeflationFloor.PRINCIPAL_AND_COUPONS_RATCHET + " go together, not " + uplift + " and " + floor);
+        }
     }
 
     /// Returns a builder. Every part is required but the index date, which is [IndexDate#SCHEDULED] by default.
@@ -161,6 +168,7 @@ public record IndexationTerms(Symbol<IndexPath> index, IndexReference reference,
         /// @return the indexation.
         /// @throws com.soliscode.common.core.builder.IncompleteBuilderException naming a required part that was not
         ///         given.
+        /// @throws IllegalArgumentException as the constructor does.
         @Override
         public IndexationTerms build() {
             return new IndexationTerms(Required.setting(index, "index"), Required.setting(reference, "reference"),

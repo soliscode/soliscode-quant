@@ -91,4 +91,15 @@ class WeekendsBeyondCoverageTest {
     void refusesNull() {
         assertThatNullPointerException().isThrownBy(() -> new WeekendsBeyondCoverage(null)).withMessage("calendar");
     }
+
+    @Test
+    @DisplayName("wrapping it again changes nothing")
+    void wrappedTwice() {
+        final WeekendsBeyondCoverage twice = new WeekendsBeyondCoverage(WRAPPED);
+
+        assertThat(twice).isEqualTo(WRAPPED).hasSameHashCodeAs(WRAPPED);
+        assertThat(twice.getName()).isEqualTo(WRAPPED.getName());
+        assertThat(twice.isExtrapolated(BEYOND)).isTrue();
+        assertThat(twice.isExtrapolated(COVERED)).isFalse();
+    }
 }

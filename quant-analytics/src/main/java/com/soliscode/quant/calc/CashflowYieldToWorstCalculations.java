@@ -73,6 +73,9 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * take neither are the calculation as it was before F-006: the yield basis without its final-period basis, payment
  * dates, an empty scenario, and {@link BondCalculations#DEFAULT_YIELD_SOLVER_CONFIG} given.
  *
+ * An option's price is taken as money. Where the cashflows follow an index and the price does not, compile them with an
+ * exercise scale ({@link CompiledCashflows}), as the pricing engine does.
+ *
  * @author evanbergstrom
  * @since 1.0.0
  * @see CashflowPresentValueCalculations

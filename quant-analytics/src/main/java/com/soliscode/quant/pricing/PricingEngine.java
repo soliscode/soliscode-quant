@@ -87,7 +87,8 @@ public final class PricingEngine {
 
     /// Prepares an instrument for the primitive path (F-001 requirements R-37): its terms are read and its cash flows
     /// compiled once, under the context's scenario and option convention (else the terms' default), for a trade on a
-    /// date settling on another.
+    /// date settling on another. Those that a z-spread discounts are compiled at the first call that takes or gives
+    /// one, so a market factor that only they need is missing there and not here.
     ///
     /// @param instrument the instrument.
     /// @param tradeDate  the trade date, which decides the options remaining.

@@ -54,6 +54,9 @@ import static com.soliscode.quant.calc.CashflowCalculations.accruedInterest;
  * {@link OptionConvention} to customize these calculations, see the documentation for
  * {@link CashflowPresentValueCalculations}.
  *
+ * An option's price is taken as money. Where the cashflows follow an index and the price does not, compile them with an
+ * exercise scale ({@link CompiledCashflows}), as the pricing engine does.
+ *
  * @author evanbergstrom
  * @since 1.0.0
  */

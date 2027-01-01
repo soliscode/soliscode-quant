@@ -7,6 +7,7 @@ package com.soliscode.quant.pricing;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -27,7 +28,7 @@ import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.daycount.DayCounts;
 
 /// An instrument prepared for the primitive path (F-001 requirements R-37, design sections 14 and 14.1): its terms
-/// read and its cash flows compiled once, by [PricingEngine#prepare]. Its methods each take a `double` and give
+/// read and the yield's walk compiled once, by [PricingEngine#prepare]. Its methods each take a `double` and give
 /// one, with `double` arithmetic over the compiled arrays only: no automatic differentiation, no boxing, and, for a
 /// bond without options, no allocation once the thread has made its first call (R-38).
 ///
@@ -36,7 +37,9 @@ import com.soliscode.quant.time.daycount.DayCounts;
 /// - Where the terms have a [YieldView], a price is in its unit, and the yield is of its cash flows (F-002 design
 ///   section 5); the view is asked once, when the instrument is prepared.
 /// - The z-spread's run on the walk to payment dates, discounted on the curve the context names, else the one the
-///   instrument's market names (`Market.getDiscountCurveSymbol()`, R-09), in the context's scenario.
+///   instrument's market names (`Market.getDiscountCurveSymbol()`, R-09), in the context's scenario. That walk is
+///   compiled at the first z-spread call, since it may need what the yield's does not: the money an index-linked bond
+///   pays is known only from projections of its index, and its real yield needs none.
 /// - The options are exercised by the context's option convention, else the terms' default (R-07).
 /// - Each solve uses the context's solver settings for its variable, else design section 12.4's default. A
 ///   closed-form yield of one payment left is bounded by the yield's settings only where the context gives them.
@@ -61,13 +64,13 @@ public final class PreparedInstrument {
     private final SolverConfig yieldConfig;
     private final SolverMethod yieldMethod;
     private final boolean boundClosedForm;
-    private final CompiledCashflows spreadCompiled;
+    private final Supplier<CompiledCashflows> spreadWalk;
     private final Symbol<ZeroRateCurve> curveSymbol;
     private final @Nullable ZeroRateCurve curve;
-    // The curve's discounting, made at the first z-spread call, so that a curve the yield does not need (one that
-    // does not reach the last cash flow, say) fails no call but the z-spread's. A benign race: each thread that makes
-    // it makes the same immutable value.
-    private volatile @Nullable Discounting spreadDiscounting;
+    // The z-spread's walk on its curve, made at the first z-spread call, so that a curve or a level of an index that
+    // the yield does not need (a curve that does not reach the last cash flow, say) fails no call but the z-spread's.
+    // A benign race: each thread that makes it makes the same immutable value.
+    private volatile @Nullable OnCurve onCurve;
     private final SolverConfig spreadConfig;
     private final SolverMethod spreadMethod;
     private final CompileKey yieldKey;
@@ -100,9 +103,8 @@ public final class PreparedInstrument {
         this.curveSymbol = context.getDiscountCurveSymbol().orElse(instrument.getMarket().getDiscountCurveSymbol());
         final @Nullable ZeroRateCurve found = scenario.getFactor(curveSymbol);
         this.curve = found;
-        // The primitive path reports no life, so the z-spread's is measured on a day count that refuses no dates,
-        // and the curve is asked nothing until the first z-spread call.
-        this.spreadCompiled = Compiling.spreadWalk(terms, tradeDate, settleDateArg, convention, scenario,
+        // The primitive path reports no life, so the z-spread's is measured on a day count that refuses no dates.
+        this.spreadWalk = () -> Compiling.spreadWalk(terms, tradeDate, settleDateArg, convention, scenario,
                 DayCounts.ACTUAL_365_FIXED);
         this.spreadConfig = context.getZSpreadSolverConfig().orElse(BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG);
         this.spreadMethod = spreadConfig.getMethod().orElse(SolverMethod.NEWTON_BISECTION);
@@ -129,8 +131,9 @@ public final class PreparedInstrument {
     /// @throws IllegalStateException if neither the terms' view nor the terms have a yield basis.
     public double priceFromYield(final double yieldValue) {
         requireFinite(yieldValue, "yield");
-        final double presentValue = requireYield().presentValue(yieldValue);
-        requireFiniteTail(presentValue, yieldValue, "yield");
+        final CompiledYield prepared = requireYield();
+        final double presentValue = prepared.presentValue(yieldValue);
+        requireFiniteTail(prepared.getCompiled(), presentValue, yieldValue, "yield");
         return priceConvention.priceFromPresentValue(presentValue, quotedAccrued);
     }
 
@@ -161,8 +164,9 @@ public final class PreparedInstrument {
         final double index = requireReferenceRate();
         final double yieldValue = index + margin;
         requireFinite(yieldValue, "margin over the index");
-        final double presentValue = requireYield().presentValue(yieldValue);
-        if (!Double.isFinite(presentValue) && spreadCompiled.isPerpetual()) {
+        final CompiledYield prepared = requireYield();
+        final double presentValue = prepared.presentValue(yieldValue);
+        if (!Double.isFinite(presentValue) && prepared.getCompiled().isPerpetual()) {
             throw new IllegalArgumentException("margin: a perpetual instrument has no finite value at " + margin
                     + " over an index of " + index);
         }
@@ -193,11 +197,13 @@ public final class PreparedInstrument {
     /// @return the price, by the terms' price convention.
     /// @throws IllegalArgumentException naming `spread` if it is not finite, or if the instrument is perpetual and has
     ///         no finite value at it.
-    /// @throws com.soliscode.quant.model.MissingFactorException if the scenario has no discount curve.
+    /// @throws com.soliscode.quant.model.MissingFactorException if the scenario has no discount curve, or lacks a
+    ///         factor that the cash flows need.
     public double priceFromZSpread(final double spread) {
         requireFinite(spread, "spread");
-        final double presentValue = spreadCompiled.presentValue(requireCurve(), spread);
-        requireFiniteTail(presentValue, spread, "spread");
+        final OnCurve walk = requireCurve();
+        final double presentValue = walk.compiled().presentValue(walk.discounting(), spread);
+        requireFiniteTail(walk.compiled(), presentValue, spread, "spread");
         return priceConvention.priceFromPresentValue(presentValue, accruedInterest) / unit;
     }
 
@@ -206,16 +212,18 @@ public final class PreparedInstrument {
     /// @param price the price, by the terms' price convention.
     /// @return the z-spread.
     /// @throws IllegalArgumentException naming `price` if it is not finite, or if no cash flow remains (#54).
-    /// @throws com.soliscode.quant.model.MissingFactorException if the scenario has no discount curve.
+    /// @throws com.soliscode.quant.model.MissingFactorException if the scenario has no discount curve, or lacks a
+    ///         factor that the cash flows need.
     /// @throws com.soliscode.quant.math.solver.SolverException if the solve does not converge.
     public double zSpreadFromPrice(final double price) {
         requireFinite(price, "price");
-        final Discounting discounting = requireCurve();
-        if (spreadCompiled.getCashflowCount() == 0) {
+        final OnCurve walk = requireCurve();
+        if (walk.compiled().getCashflowCount() == 0) {
             throw CashflowCalculations.noCashflowRemains(settleDate, "a z-spread");
         }
         final double presentValue = priceConvention.presentValueFromPrice(price * unit, accruedInterest);
-        return spreadCompiled.solve(discounting, "z-spread", presentValue, spreadConfig, spreadMethod, scratch());
+        return walk.compiled().solve(walk.discounting(), "z-spread", presentValue, spreadConfig, spreadMethod,
+                scratch());
     }
 
     /// The key of the yield's compile step.
@@ -244,20 +252,25 @@ public final class PreparedInstrument {
         return prepared;
     }
 
-    private Discounting requireCurve() {
-        final Discounting made = spreadDiscounting;
+    private OnCurve requireCurve() {
+        final OnCurve made = onCurve;
         if (made != null) {
             return made;
         }
-        final ZeroRateCurve onCurve = curve;
-        if (onCurve == null) {
+        final ZeroRateCurve found = curve;
+        if (found == null) {
             // A new exception for each call, from the lookup itself.
             scenario.requireFactor(curveSymbol);
             throw new IllegalStateException("the scenario has no factor " + curveSymbol);
         }
-        final Discounting discounting = spreadCompiled.curveDiscounting(onCurve);
-        spreadDiscounting = discounting;
-        return discounting;
+        final CompiledCashflows compiled = spreadWalk.get();
+        final OnCurve walk = new OnCurve(compiled, compiled.curveDiscounting(found));
+        onCurve = walk;
+        return walk;
+    }
+
+    /// The z-spread's compiled walk, and the curve's discounting of it.
+    private record OnCurve(CompiledCashflows compiled, Discounting discounting) {
     }
 
     /// The thread's scratch, or a new one where a solve on this thread holds it already: the walk runs a caller's
@@ -269,8 +282,9 @@ public final class PreparedInstrument {
 
     /// Refuses a yield or spread at which a perpetual instrument has no finite value. The value of one that ends is
     /// given whatever it is.
-    private void requireFiniteTail(final double presentValue, final double value, final String name) {
-        if (!Double.isFinite(presentValue) && spreadCompiled.isPerpetual()) {
+    private static void requireFiniteTail(final CompiledCashflows compiled, final double presentValue,
+            final double value, final String name) {
+        if (!Double.isFinite(presentValue) && compiled.isPerpetual()) {
             throw new IllegalArgumentException(name + ": a perpetual instrument has no finite value at " + value);
         }
     }

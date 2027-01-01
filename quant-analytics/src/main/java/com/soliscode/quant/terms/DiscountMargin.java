@@ -7,7 +7,6 @@ package com.soliscode.quant.terms;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
@@ -76,10 +75,11 @@ record DiscountMargin() implements Quotation {
                     ? new HeldCoupon(payment, index, held) : flow);
         }
         addLast(ends, settleDate, last, lastPaid, cashflows);
-        return YieldFlows.of(CashflowSchedule.of(flows, cashflows.schedule().getOriginalNotional()),
+        return cashflows.withExerciseScale(YieldFlows.of(
+                        CashflowSchedule.of(flows, cashflows.schedule().getOriginalNotional()),
                         cashflows.accruedInterest(settleDate, scenario.overrideFactor(index, held)))
                 .withBasis(PeriodChain.basis(settleDate, List.copyOf(ends), coupon.basis().getDayCount()))
-                .withReferenceRate(reference);
+                .withReferenceRate(reference));
     }
 
     /// Adds the ends after the coupons' own: the last discount date, and the later dates that a walk asks for the time
@@ -167,65 +167,25 @@ record DiscountMargin() implements Quotation {
 
     /// A coupon that reads the held index, whatever the scenario has.
     ///
-    /// @param coupon the coupon.
-    /// @param index  the index's symbol.
-    /// @param held   its held path.
-    private record HeldCoupon(InterestPayment coupon, Symbol<RatePath> index, RatePath held)
-            implements InterestPayment {
-
-        @Override
-        public LocalDate getDate() {
-            return coupon.getDate();
-        }
-
-        @Override
-        public LocalDate getScheduledDate() {
-            return coupon.getScheduledDate();
-        }
+    /// @param payment the coupon.
+    /// @param index   the index's symbol.
+    /// @param held    its held path.
+    private record HeldCoupon(InterestPayment payment, Symbol<RatePath> index, RatePath held)
+            implements WrappedInterest {
 
         @Override
         public double getCashAmount(final Scenario scenario, final double notional) {
-            return coupon.getCashAmount(scenario.overrideFactor(index, held), notional);
+            return payment.getCashAmount(scenario.overrideFactor(index, held), notional);
         }
 
         @Override
         public double accruedInterest(final Scenario scenario, final LocalDate settleDate, final double notional) {
-            return coupon.accruedInterest(scenario.overrideFactor(index, held), settleDate, notional);
+            return payment.accruedInterest(scenario.overrideFactor(index, held), settleDate, notional);
         }
 
         @Override
-        public boolean hasExCouponDate() {
-            return coupon.hasExCouponDate();
-        }
-
-        @Override
-        public LocalDate getExCouponDate() {
-            return coupon.getExCouponDate();
-        }
-
-        @Override
-        public LocalDate getAccrualStartDate() {
-            return coupon.getAccrualStartDate();
-        }
-
-        @Override
-        public LocalDate getAccrualEndDate() {
-            return coupon.getAccrualEndDate();
-        }
-
-        @Override
-        public boolean isCertain() {
-            return coupon.isCertain();
-        }
-
-        @Override
-        public boolean isLimited() {
-            return coupon.isLimited();
-        }
-
-        @Override
-        public Collection<Symbol<?>> getScenarioSymbols() {
-            return coupon.getScenarioSymbols();
+        public double getExCouponAmount(final Scenario scenario, final LocalDate settleDate, final double notional) {
+            return payment.getExCouponAmount(scenario.overrideFactor(index, held), settleDate, notional);
         }
     }
 }

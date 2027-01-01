@@ -64,9 +64,9 @@ public final class Quotations {
     ///
     /// @param overOneYear   the day count of T.
     /// @param withinOneYear its day count where the maturity is before the first anniversary of settlement.
-    /// @return the quotation. It refuses a bond with no maturity, with options, not repaid once, at par and at its
-    ///         maturity, with a coupon that is not one fixed rate each period, or with a dirty price, naming that part
-    ///         of its terms.
+    /// @return the quotation. It refuses a bond with no maturity, with options, with an indexation, not repaid once, at
+    ///         par and at its maturity, with a coupon that is not one fixed rate each period, or with a dirty price,
+    ///         naming that part of its terms.
     /// @throws NullPointerException if an argument is `null`.
     public static Quotation simpleYield(final DayCount overOneYear, final DayCount withinOneYear) {
         return new SimpleYield(overOneYear, withinOneYear);
@@ -110,10 +110,63 @@ public final class Quotations {
     /// fund ([com.soliscode.quant.option.EmbeddedSinkingOption]) under an option convention that exercises it and
     /// redeems a part of the holder's bonds by it, which none of the library's does.
     ///
-    /// @return the quotation. It refuses a bond with no maturity, naming `maturity`, or whose notional is not repaid,
-    ///         naming `principal`, and a settlement date with nothing outstanding, naming `settleDate`.
+    /// @return the quotation. It refuses a bond with no maturity, naming `maturity`, whose notional is not repaid,
+    ///         naming `principal`, or whose payments follow an index, naming `indexation`, and a settlement date with
+    ///         nothing outstanding, naming `settleDate`.
     public static Quotation toStatedMaturity() {
         return new OutstandingNotional.StatedMaturity();
+    }
+
+    /// Returns the quotation of an index-linked bond by a real price and a real yield, as most are: US TIPS (31 CFR 356
+    /// Appendix B, I.B and III), UK gilts with a lag of 3 months, and those of Germany, Mexico and Italy's BTP
+    /// Italia. The yield discounts the cash flows as if the index stayed at its base, and a price of 1 is worth the
+    /// index ratio at settlement in money.
+    ///
+    /// @param nominalSwitch when the yield becomes a nominal one. The price then stays in the same unit, and the yield
+    ///                      discounts the money cash flows, over the index ratio at settlement.
+    /// @return the quotation. It refuses a bond whose leg has no indexation, naming `indexation`.
+    /// @throws NullPointerException if `nominalSwitch` is `null`.
+    public static Quotation real(final NominalSwitch nominalSwitch) {
+        return new IndexedQuotation.Real(nominalSwitch);
+    }
+
+    /// Returns the quotation of an index-linked bond by a real yield and a price in money: the real cash flows are
+    /// discounted at the yield and multiplied by the index ratio at settlement. Australia's Treasury Indexed Bonds,
+    /// Brazil's NTN-B and Sweden's index-linked bonds are quoted so (Australian Office of Financial Management,
+    /// *Treasury Indexed Bonds*; Tesouro Nacional; Swedish National Debt Office).
+    ///
+    /// @return the quotation. It refuses a bond whose leg has no indexation, naming `indexation`.
+    public static Quotation realYield() {
+        return new IndexedQuotation.RealYield();
+    }
+
+    /// Returns the quotation of an index-linked bond by a price in money and a real yield at an assumed rate of
+    /// inflation, as UK gilts with a lag of 8 months are, at 3% (UK Debt Management Office, *Formulae for Calculating
+    /// Gilt Prices from Yields*, 4th edition, section 3). The index grows at that rate from its last published month,
+    /// whatever the scenario projects, and each cash flow is divided by the growth from settlement to the date it is
+    /// discounted to, so that a real yield discounts it. The time of that growth is the bond's own yield basis', also
+    /// for a quote on another. A ratio that reads such a month is not rounded.
+    ///
+    /// For one cash flow left that is not yet known, on or after the last coupon date but one, the office's formula has
+    /// the index half a year further on than its own estimate of a cash flow has it. The estimate is followed.
+    ///
+    /// The accrued interest is the money that the buyer pays, so it is read from the scenario and not from the assumed
+    /// index. Where it needs a month that is not published, as for a last coupon whose index is still to come, the
+    /// scenario must project it, or the price and the yield are missing data.
+    ///
+    /// The office takes the last month's index as revised, and the others as first published. A path has one level
+    /// for a month, so the caller chooses.
+    ///
+    /// @param annual        the inflation assumed, a year, as a decimal: 0.03 is 3%.
+    /// @param nominalSwitch when the yield becomes a nominal one, of the money cash flows themselves.
+    /// @return the quotation. It refuses a bond whose leg has no indexation, naming `indexation`, one that pays its
+    ///         uplift with its coupons, naming `uplift`, and terms with no yield basis, naming `yieldBasis`. A bond
+    ///         whose [IndexReference] reads the value of a day has no quote, and is refused naming `reference` when one
+    ///         is asked for.
+    /// @throws NullPointerException if `nominalSwitch` is `null`.
+    /// @throws IllegalArgumentException naming `annual` if it is not finite and above -1.
+    public static Quotation assumedInflation(final double annual, final NominalSwitch nominalSwitch) {
+        return new IndexedQuotation.AssumedInflation(annual, nominalSwitch);
     }
 
     private record Nominal() implements Quotation {
@@ -153,8 +206,9 @@ public final class Quotations {
                     terms.options());
             final LegCashflows within = CashflowGenerator.generate(accruing(terms.leg(), finalPeriod),
                     terms.options());
-            return Optional.of((settleDate, scenario) -> YieldFlows.of(cashflows.schedule(),
-                    (settleDate.isBefore(finalStart) ? before : within).accruedInterest(settleDate, scenario)));
+            return Optional.of((settleDate, scenario) -> cashflows.withExerciseScale(YieldFlows.of(
+                    cashflows.schedule(),
+                    (settleDate.isBefore(finalStart) ? before : within).accruedInterest(settleDate, scenario))));
         }
 
         /// The leg with its interest accrued on another day count.
@@ -203,6 +257,10 @@ public final class Quotations {
             }
             if (terms.priceConvention() != PriceConvention.CLEAN_PRICE) {
                 throw new IllegalArgumentException("priceConvention: a simple yield gives a clean price");
+            }
+            if (cashflows.indexed().isPresent()) {
+                throw new IllegalArgumentException("indexation: a simple yield is of a repayment whose amount is "
+                        + "known, and an index changes it");
             }
             final double notional = terms.leg().notional();
             final List<Cashflow> principal = cashflows.schedule().stream().filter(Cashflow::isPrincipal).toList();

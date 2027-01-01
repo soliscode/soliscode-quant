@@ -315,4 +315,18 @@ class BondTypesTest {
         assertThat(BondParts.schedule(coupon(type).setMarket(MARKET).build()).couponAdjustment())
                 .isEqualTo(MARKET.getDefaultDateAdjustment());
     }
+
+    @Test
+    @DisplayName("a setting of a coupon is refused for a type that pays none, and does not ask for a coupon's rate")
+    void couponSettingsOfAZero() {
+        final Bond.Builder bill = Bond.builder(BondTypes.US_BILL).setFirstSettleDate(START)
+                .setMaturityDate(LocalDate.of(2026, 7, 16)).setOfferingYield(0.03);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> bill.copy().setCouponDayCount(DayCounts.ACTUAL_360)
+                .build()).withMessageStartingWith("couponDayCount cannot be set");
+        assertThatIllegalArgumentException().isThrownBy(() -> bill.copy()
+                .setMaturityInterestDayCount(DayCounts.ACTUAL_360).build())
+                .withMessageStartingWith("maturityInterestDayCount cannot be set");
+        assertThat(bill.build().toBuilder().build().getTerms()).isEqualTo(bill.build().getTerms());
+    }
 }

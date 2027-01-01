@@ -210,13 +210,12 @@ class BondTermsTest {
     }
 
     @Test
-    @DisplayName("an indexed leg can be built, and its cash flows are refused for now")
+    @DisplayName("an indexed leg takes its ratios on the scheduled dates by default")
     void indexedLeg() {
         final Leg indexed = LEG.toBuilder().setIndexation(indexation().build()).build();
 
-        assertThat(assertThrows(IllegalArgumentException.class, () -> CashflowGenerator.generate(indexed))
-                .getMessage()).startsWith("indexation");
         assertEquals(IndexDate.SCHEDULED, indexed.indexation().orElseThrow().indexDate());
+        assertEquals(indexed.indexation(), CashflowGenerator.generate(indexed).indexed().map(IndexedLeg::indexation));
     }
 
     @Test

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import com.soliscode.quant.model.curve.CurveShift;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.rate.CompoundedRates;
+import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
@@ -279,5 +280,50 @@ class ForwardRatePathTest {
         };
 
         assertThat(prices.shifted(UP)).isSameAs(prices);
+    }
+
+    @Test
+    @DisplayName("A basis that compounds no times a year is refused")
+    void compoundsNoTimesAYear() {
+        for (final Compounding compounding : List.of(CompoundingMethod.PERIODIC, CompoundingMethod.SIMPLE_FRACTION)) {
+            assertThatIllegalArgumentException().isThrownBy(() -> new ForwardRatePath(INDEX, curve(),
+                    Period.ofMonths(3), new InterestRateBasis(DayCounts.ACTUAL_360, compounding,
+                            Frequency.AT_MATURITY), DoubleDateSeries.empty())).withMessageStartingWith("basis");
+        }
+        assertThat(new ForwardRatePath(INDEX, curve(), Period.ofMonths(3), new InterestRateBasis(DayCounts.ACTUAL_360,
+                CompoundingMethod.SIMPLE, Frequency.AT_MATURITY), DoubleDateSeries.empty()).getAtDate(TODAY))
+                .isPositive();
+    }
+
+    @Test
+    @DisplayName("A forward over days that the day count gives no time is refused, whatever the compounding")
+    void forwardWithoutTime() {
+        final LocalDate thirtieth = LocalDate.of(2026, 1, 30);
+        for (final Compounding compounding : CompoundingMethod.VALUES) {
+            final InterestRateBasis basis = new InterestRateBasis(DayCounts.THIRTY_E_360, compounding,
+                    Frequency.ANNUAL);
+            final ForwardRatePath path = new ForwardRatePath(INDEX, curve(), Period.ofDays(1), basis,
+                    DoubleDateSeries.empty());
+            final ForwardRatePath stepped = ForwardRatePath.stepped(INDEX, curve(), Period.ofDays(1), basis,
+                    DoubleDateSeries.empty(), 0, TODAY);
+
+            assertThat(path.getAtDate(thirtieth.minusDays(1))).isPositive();
+            assertThatIllegalArgumentException().isThrownBy(() -> path.getAtDate(thirtieth))
+                    .withMessageStartingWith("dayCount");
+            assertThatIllegalArgumentException().isThrownBy(() -> stepped.getAtDate(thirtieth))
+                    .withMessageStartingWith("dayCount");
+        }
+    }
+
+    @Test
+    @DisplayName("An overnight path read night by night is made without asking the calendar for the day after a fixing")
+    void overnightAtTheEndOfItsCalendar() {
+        // Tokyo's calendar covers the years to 2099.
+        final LocalDate last = LocalDate.of(2099, 12, 30);
+        final ForwardRatePath path = ForwardRatePath.overnight(INDEX, curve(), DayCounts.THIRTY_E_360,
+                fixing(last, 0.05), Calendars.TOKYO, last);
+
+        assertThat(path.getAtDate(last)).isEqualTo(0.05);
+        assertThat(((CompoundedRates) path).projectedFrom()).isEqualTo(LocalDate.MAX);
     }
 }

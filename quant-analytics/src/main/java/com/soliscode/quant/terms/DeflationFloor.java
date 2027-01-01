@@ -15,6 +15,7 @@ public enum DeflationFloor {
     PRINCIPAL,
 
     /// Neither the principal nor a coupon is less than without the index, and each coupon is measured from the highest
-    /// reference used before it, as on Italy's BTP Italia.
+    /// reference used before it, as on Italy's BTP Italia. Each coupon reads the references of all before it, so the
+    /// work grows with the square of their number: it is for bonds of tens of coupons, not of thousands.
     PRINCIPAL_AND_COUPONS_RATCHET
 }

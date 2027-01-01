@@ -13,9 +13,12 @@ import java.util.Objects;
 import com.soliscode.quant.model.curve.CurveShift;
 import com.soliscode.quant.model.curve.ZeroRateCurve;
 import com.soliscode.quant.rate.CompoundedRates;
+import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.FixedRate;
 import com.soliscode.quant.rate.InterestRateBasis;
+import com.soliscode.quant.rate.PeriodicCompounding;
+import com.soliscode.quant.rate.SimpleFractionCompounding;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.YearNotCoveredException;
@@ -57,7 +60,8 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
     /// @param basisArg      the basis that the rate is quoted on.
     /// @param fixingsArg    the rates published, each by the date it is for.
     /// @throws NullPointerException if an argument is `null`.
-    /// @throws IllegalArgumentException naming `tenor` if it is zero or a part of it is negative.
+    /// @throws IllegalArgumentException naming `tenor` if it is zero or a part of it is negative, or `basis` if it
+    ///         compounds by its frequency and that is no times a year.
     public ForwardRatePath(final Symbol<RatePath> indexArg, final ZeroRateCurve projectionArg, final Period tenorArg,
             final InterestRateBasis basisArg, final DoubleDateSeries fixingsArg) {
         this(indexArg, projectionArg, tenorArg, basisArg, fixingsArg,
@@ -74,8 +78,9 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
     /// @param fixingsArg        the rates published, each by the date it is for.
     /// @param firstProjectedArg the first date whose rate may be projected.
     /// @throws NullPointerException if an argument is `null`.
-    /// @throws IllegalArgumentException naming `tenor` if it is zero or a part of it is negative, or
-    ///         `firstProjected` if it is before the projection curve's date.
+    /// @throws IllegalArgumentException naming `tenor` if it is zero or a part of it is negative, `basis` if it
+    ///         compounds by its frequency and that is no times a year, or `firstProjected` if it is before the
+    ///         projection curve's date.
     public ForwardRatePath(final Symbol<RatePath> indexArg, final ZeroRateCurve projectionArg, final Period tenorArg,
             final InterestRateBasis basisArg, final DoubleDateSeries fixingsArg, final LocalDate firstProjectedArg) {
         this.index = Objects.requireNonNull(indexArg, "index");
@@ -87,6 +92,12 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
         // Months less days could run forwards from one date and backwards from another.
         if (tenorArg.isZero() || tenorArg.isNegative()) {
             throw new IllegalArgumentException("tenor must be longer than zero, with no negative part: " + tenorArg);
+        }
+        final Compounding compounding = basisArg.getCompounding();
+        if ((compounding instanceof PeriodicCompounding || compounding instanceof SimpleFractionCompounding)
+                && !(basisArg.getFrequency().getTimesPerYear() > 0.0)) {
+            throw new IllegalArgumentException("basis: " + compounding + " compounding needs a frequency of at least "
+                    + "once a year, not " + basisArg.getFrequency());
         }
         if (firstProjectedArg.isBefore(projectionArg.getBaseDate())) {
             throw new IllegalArgumentException("firstProjected: " + firstProjectedArg
@@ -137,8 +148,9 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
     /// @param firstProjected  the first date whose rate may be projected.
     /// @return the path.
     /// @throws NullPointerException if an argument is `null`.
-    /// @throws IllegalArgumentException naming `tenor` if it is zero or a part of it is negative, `maximumDaysHeld`
-    ///         if it is negative, or `firstProjected` if it is before the projection curve's date.
+    /// @throws IllegalArgumentException naming `tenor` if it is zero or a part of it is negative, `basis` if it
+    ///         compounds by its frequency and that is no times a year, `maximumDaysHeld` if it is negative, or
+    ///         `firstProjected` if it is before the projection curve's date.
     public static ForwardRatePath stepped(final Symbol<RatePath> index, final ZeroRateCurve projection,
             final Period tenor, final InterestRateBasis basis, final DoubleDateSeries effectiveRates,
             final int maximumDaysHeld, final LocalDate firstProjected) {
@@ -150,6 +162,7 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
     /// @param date the date.
     /// @return the annual rate.
     /// @throws MissingFactorException if the date is before the first projected one and has no fixing.
+    /// @throws IllegalArgumentException naming `dayCount` if that of the basis gives the forward's tenor no time.
     @Override
     public Double getAtDate(final LocalDate date) {
         final int fixing = fixings.indexOf(date);
@@ -254,7 +267,13 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
         return projection.discountFactor(projection.getBaseDate(), date);
     }
 
+    /// The forward from one date to another, refused where the day count gives no time between them.
     final double forward(final LocalDate from, final LocalDate to) {
+        final DayCount dayCount = basis.getDayCount();
+        if (!(dayCount.yearFraction(from, to) > 0.0)) {
+            throw new IllegalArgumentException("dayCount: " + dayCount.name() + " gives no time from " + from + " to "
+                    + to + ", so the rate of " + index.getKey() + " has no forward for it");
+        }
         return basis.impliedRate(discountFactor(from) / discountFactor(to), from, to);
     }
 
@@ -271,12 +290,18 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
             super(index, projection, Period.ofDays(1), basis, fixings, firstProjected);
             this.fixingCalendar = fixingCalendarArg;
             this.everyNight = everyNightArg;
-            final LocalDate first = fixingCalendarArg.nextBusinessDateIfHoliday(firstProjected);
-            final LocalDate afterFixings = fixings.isEmpty() ? first
-                    : fixingCalendarArg.plusBusinessDays(fixings.dateAt(fixings.size() - 1), 1);
-            final LocalDate noFixing = afterFixings.isAfter(first) ? afterFixings : first;
             // One factor would pass over a night with no forward, so the nights are then read one by one.
-            this.projectedFrom = everyNightArg ? noFixing : LocalDate.MAX;
+            this.projectedFrom = everyNightArg ? firstWithoutFixing(fixings, fixingCalendarArg, firstProjected)
+                    : LocalDate.MAX;
+        }
+
+        /// The first business day, from the first projected on, after the last fixing.
+        private static LocalDate firstWithoutFixing(final DoubleDateSeries fixings, final Calendar fixingCalendar,
+                final LocalDate firstProjected) {
+            final LocalDate first = fixingCalendar.nextBusinessDateIfHoliday(firstProjected);
+            final LocalDate afterFixings = fixings.isEmpty() ? first
+                    : fixingCalendar.plusBusinessDays(fixings.dateAt(fixings.size() - 1), 1);
+            return afterFixings.isAfter(first) ? afterFixings : first;
         }
 
         @Override
@@ -287,13 +312,7 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
                 return getFixings().valueAt(fixing);
             }
             requireProjected(day);
-            final LocalDate next = fixingCalendar.plusBusinessDays(day, 1);
-            if (!(dayCount().yearFraction(day, next) > 0.0)) {
-                throw new IllegalArgumentException("dayCount: " + dayCount().name() + " gives no time from " + day
-                        + " to " + next + ", so the overnight rate of " + getIndex().getKey()
-                        + " has no forward for it");
-            }
-            return forward(day, next);
+            return forward(day, fixingCalendar.plusBusinessDays(day, 1));
         }
 
         @Override

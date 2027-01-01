@@ -136,4 +136,20 @@ class PeriodChainTest {
         assertThatIllegalArgumentException().isThrownBy(() -> none.getDayCount().yearFraction(SETTLE, FIRST))
                 .withMessageContaining("date");
     }
+
+    @Test
+    @DisplayName("No date is past the end of its period, on a day count that gives a part more time than the whole")
+    void partLongerThanItsPeriod() {
+        // On Actual/365L the year has 366 days to 29 February 2024, and 365 to the day before: 392/365 > 393/366.
+        final LocalDate start = LocalDate.of(2023, 2, 1);
+        final LocalDate end = LocalDate.of(2024, 2, 29);
+        final InterestRateBasis basis = PeriodChain.basis(start, List.of(end, end.plusYears(1)),
+                DayCounts.ACTUAL_365_L);
+
+        assertThat(DayCounts.ACTUAL_365_L.yearFraction(start, end.minusDays(1)))
+                .isGreaterThan(DayCounts.ACTUAL_365_L.yearFraction(start, end));
+        assertThat(basis.getDayCount().yearFraction(start, end.minusDays(1))).isEqualTo(1.0);
+        assertThat(PeriodChain.basis(start, List.of(end), DayCounts.ACTUAL_365_L)
+                .discountFactor(0.05, start, end.minusDays(1))).isEqualTo(basis.discountFactor(0.05, start, end));
+    }
 }

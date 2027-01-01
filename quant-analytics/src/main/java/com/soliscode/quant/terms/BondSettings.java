@@ -67,6 +67,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     private static final String FIRST_REGULAR_DATE = "firstRegularDate";
     private static final String LAST_REGULAR_DATE = "lastRegularDate";
     private static final String EX_COUPON = "exCoupon";
+    private static final String INDEXATION = "indexation";
     private static final String INTEREST_AT_MATURITY = "interestAtMaturity";
     private static final String MATURITY_DAY_COUNT = "maturityInterestDayCount";
     private static final String MATURITY_FREQUENCY = "maturityInterestFrequency";
@@ -92,7 +93,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     /// What a leg given whole has already.
     private static final Set<String> OF_LEG = union(PERIODIC, AT_MATURITY, Set.of(START_DATE, MATURITY_DATE,
             ORIGINAL_NOTIONAL, COUPON_RATE, INTEREST_AT_MATURITY, PRINCIPAL, DATE_ADJUSTMENT,
-            REDEMPTION_ADJUSTMENT, PAYMENT_CALENDAR));
+            REDEMPTION_ADJUSTMENT, PAYMENT_CALENDAR, INDEXATION));
 
     /// What [#setMarket(BondMarket)] puts the market's own value in place of.
     private static final Set<String> RESET_BY_MARKET = Set.of(COUPON_DAY_COUNT, COUPON_COMPOUNDING, COUPON_FREQUENCY,
@@ -120,6 +121,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     private Optional<LocalDate> firstRegularDate = Optional.empty();
     private Optional<LocalDate> lastRegularDate = Optional.empty();
     private Optional<ExCouponRule> exCoupon = Optional.empty();
+    private Optional<IndexationTerms> indexation = Optional.empty();
     private @Nullable Double maturityRate;
     private @Nullable DayCount maturityDayCount;
     private @Nullable Frequency maturityFrequency;
@@ -171,6 +173,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
         this.firstRegularDate = other.firstRegularDate;
         this.lastRegularDate = other.lastRegularDate;
         this.exCoupon = other.exCoupon;
+        this.indexation = other.indexation;
         this.maturityRate = other.maturityRate;
         this.maturityDayCount = other.maturityDayCount;
         this.maturityFrequency = other.maturityFrequency;
@@ -213,6 +216,15 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     /// @param timing when the type's bonds pay their interest.
     /// @throws IllegalArgumentException naming the settings that a bond of that timing does not have.
     protected final void clearGivenSettings(final CouponTiming timing) {
+        checkSettings(timing);
+        given.clear();
+    }
+
+    /// Refuses the settings made by the caller that only a bond which pays its interest at another time has.
+    ///
+    /// @param timing when the bond pays its interest.
+    /// @throws IllegalArgumentException naming the settings that a bond of that timing does not have.
+    protected final void checkSettings(final CouponTiming timing) {
         if (timing != CouponTiming.PERIODIC) {
             refuse(union(PERIODIC, Set.of(COUPON_RATE), Set.of()), "a type of bond with no periodic coupon");
         }
@@ -220,7 +232,6 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
             refuse(union(AT_MATURITY, Set.of(INTEREST_AT_MATURITY), Set.of()),
                     "a type of bond with no interest at maturity");
         }
-        given.clear();
     }
 
     /// Sets the market the bond trades in, and puts the market's values in place of these settings, whoever made them:
@@ -305,7 +316,8 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     }
 
     /// Sets what the bond pays, made by the caller, in place of the settings that a leg is made of: its dates, its
-    /// notional and how it is repaid, its rate and how it accrues, the schedule, and the ex-coupon rule. None of those
+    /// notional and how it is repaid, its rate and how it accrues, the schedule, the ex-coupon rule and the indexation.
+    /// None of those
     /// may be set beside it. Set it before building an option, which takes its default dates and price from it.
     ///
     /// @param legArg the leg.
@@ -634,6 +646,32 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
         return exCoupon;
     }
 
+    /// Sets how the bond's payments follow an index. Its coupon rate is then a real one, and so are its option prices.
+    /// Its quotation stays [Quotations#NOMINAL], of the payments as the scenario projects them, until another is set:
+    /// see [Quotations#real(NominalSwitch)]. It needs no offering yield, and takes none from its coupon.
+    ///
+    /// @param terms the indexation.
+    /// @return this builder.
+    public B setIndexation(final IndexationTerms terms) {
+        return setIndexation(Optional.of(terms));
+    }
+
+    /// Sets how the bond's payments follow an index, or that they do not.
+    ///
+    /// @param terms the indexation, or empty for a nominal bond.
+    /// @return this builder.
+    public B setIndexation(final Optional<IndexationTerms> terms) {
+        this.indexation = Objects.requireNonNull(terms, INDEXATION);
+        return given(INDEXATION);
+    }
+
+    /// Returns how the bond's payments follow an index.
+    ///
+    /// @return the indexation, or empty for a nominal bond.
+    public Optional<IndexationTerms> getIndexation() {
+        return indexation;
+    }
+
     /// Sets the rate of interest that is all paid at maturity, in place of a coupon each period.
     ///
     /// @param annualRate the annual rate, as a decimal: 0.05 is 5%.
@@ -838,7 +876,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
     }
 
     /// Sets the yield the bond was first sold at. A bond with a coupon rate has that rate by default. One without must
-    /// be given it.
+    /// be given it, unless its payments follow an index: such a bond has none by default.
     ///
     /// @param yield the yield, as a decimal.
     /// @return this builder.
@@ -952,7 +990,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
         checkCouponSettings();
         final LocalDate start = Required.setting(startDate, "startDate, the first settle date,");
         final LocalDate maturity = Required.setting(maturityDate, MATURITY_DATE);
-        final OptionalDouble yield = OptionalDouble.of(resolvedOfferingYield());
+        final OptionalDouble yield = resolvedOfferingYield();
         if (couponRate != null) {
             return periodic(couponRate, start, maturity, yield);
         }
@@ -998,7 +1036,7 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
         return Leg.builder().setSide(Side.RECEIVE).setCurrency(market.getCurrency()).setNotional(originalNotional)
                 .setStartDate(start).setMaturityDate(maturity)
                 .addCoupons(new CouponSegment(start, coupon, schedule(period)))
-                .setPrincipal(principal).build();
+                .setPrincipal(principal).setIndexation(indexation).build();
     }
 
     private ScheduleTerms schedule(final Period period) {
@@ -1019,15 +1057,19 @@ public abstract class BondSettings<B extends BondSettings<B>> implements WithOpt
                 getMaturityInterestFrequency().orElse(coupon.getFrequency()));
     }
 
-    private double resolvedOfferingYield() {
+    /// The yield of an indexed bond has no default: its rate is a real one.
+    private OptionalDouble resolvedOfferingYield() {
         if (offeringYield != null) {
-            return offeringYield;
+            return OptionalDouble.of(offeringYield);
+        }
+        if (indexation.isPresent()) {
+            return OptionalDouble.empty();
         }
         if (couponRate != null) {
-            return couponRate;
+            return OptionalDouble.of(couponRate);
         }
         if (maturityRate != null && offeringYieldFromInterest) {
-            return maturityRate;
+            return OptionalDouble.of(maturityRate);
         }
         throw new IncompleteBuilderException("offeringYield is required for a bond with no couponRate: set either");
     }

@@ -60,4 +60,17 @@ class DayPeriodCompoundingTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new DayPeriodCompounding(182, -1))
                 .withMessageContaining("yearDays");
     }
+
+    @Test
+    @DisplayName("no rate is implied over a time, or by a factor, that is not positive and finite")
+    void impliedRateRefusals() {
+        for (final double years : new double[] {0.0, -0.5, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertThatIllegalArgumentException().isThrownBy(() -> BANXICO.impliedRate(1.1, years, Frequency.ANNUAL))
+                    .withMessageStartingWith("years");
+        }
+        for (final double factor : new double[] {-0.5, 0.0, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertThatIllegalArgumentException().isThrownBy(() -> BANXICO.impliedRate(factor, 0.25, Frequency.ANNUAL))
+                    .withMessageStartingWith("compoundFactor");
+        }
+    }
 }

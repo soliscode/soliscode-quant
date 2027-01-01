@@ -52,7 +52,11 @@ record PeriodChain(LocalDate settleDate, List<LocalDate> ends, List<Double> leng
             final LocalDate end = ends.get(i);
             if (date.isBefore(end)) {
                 final double length = lengths.get(i);
-                return !date.isAfter(start) || !(length > 0.0) ? i : i + dayCount.yearFraction(start, date) / length;
+                if (!date.isAfter(start) || !(length > 0.0)) {
+                    return i;
+                }
+                // A day count whose year depends on the end, such as Actual/365L, can give a part more than the whole.
+                return i + Math.min(dayCount.yearFraction(start, date) / length, 1.0);
             }
             start = end;
         }

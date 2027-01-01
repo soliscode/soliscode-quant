@@ -66,6 +66,9 @@ import com.soliscode.quant.time.daycount.DayCount;
 /// embedded options are handled and how to use [OptionConvention] to customize these calculations, see the
 /// documentation for [CashflowPresentValueCalculations].
 ///
+/// An option's price is taken as money. Where the cashflows follow an index and the price does not, use the forms with
+/// an exercise scale, as the pricing engine does.
+///
 /// @author evanbergstrom
 /// @since 1.0.0
 public final class CashflowOASCalculations {

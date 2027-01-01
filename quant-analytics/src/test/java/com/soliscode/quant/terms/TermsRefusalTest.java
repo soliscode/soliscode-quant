@@ -553,4 +553,20 @@ class TermsRefusalTest {
             return false;
         }
     }
+
+    @Test
+    @DisplayName("a fixed rate outside what its compounding allows is refused, and any rate at simple interest is not")
+    void rateOutsideItsCompounding() {
+        assertRefused("rates", () -> yearly(2.0, CompoundingMethod.SIMPLE_DISCOUNT));
+        assertRefused("rates", () -> yearly(-3.0, CompoundingMethod.PERIODIC));
+        assertDoesNotThrow(() -> yearly(0.5, CompoundingMethod.SIMPLE_DISCOUNT));
+        assertDoesNotThrow(() -> yearly(-0.5, CompoundingMethod.PERIODIC));
+        assertDoesNotThrow(() -> yearly(-3.0, CompoundingMethod.CONTINUOUS));
+        assertDoesNotThrow(() -> yearly(-3.0, CompoundingMethod.SIMPLE));
+    }
+
+    private static Leg yearly(final double rate, final Compounding compounding) {
+        return leg(JAN_2025, JAN_2026, fixed(rate).setBasis(new InterestRateBasis(DayCounts.THIRTY_360_ISDA,
+                compounding, Frequency.SEMIANNUAL)).build(), months(12).build());
+    }
 }

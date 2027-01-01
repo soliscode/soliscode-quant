@@ -157,6 +157,19 @@ class FinalPeriodRuleTest {
 
     @ParameterizedTest
     @EnumSource(FinalPeriodStart.class)
+    @DisplayName("interest that goes on after the last repayment is in its final period when its own last one is")
+    void interestAfterTheLastRepayment(final FinalPeriodStart start) {
+        final CashflowSchedule flows = CashflowSchedule.of(List.of(new PartialPrincipalPayment(JANUARY_2026, 50.0),
+                new FixedCoupon(RATE, JANUARY_2026, JULY_2026), new FixedCoupon(RATE, JULY_2026, JANUARY_2027)), 100.0);
+        final CashflowInstrument repaid = instrument(flows, market(start)).build();
+        assertThat(price(repaid, LocalDate.of(2026, 1, 20), false)).isCloseTo(
+                1.25 * Math.pow(1.02, -176.0 / 181) + 1.25 * Math.pow(1.02, -(1.0 + 176.0 / 181)), within(TOLERANCE));
+        assertThat(price(repaid, LocalDate.of(2026, 7, 16), false))
+                .isCloseTo(1.25 / (1.0 + YIELD * 183 / 365), within(TOLERANCE));
+    }
+
+    @ParameterizedTest
+    @EnumSource(FinalPeriodStart.class)
     @DisplayName("terms of principal alone keep the rule of their period dates, of one payment or of two")
     void principalAlone(final FinalPeriodStart start) {
         final ZeroCouponConvention zeros = ZeroCouponConvention.builder()
@@ -258,5 +271,21 @@ class FinalPeriodRuleTest {
             assertThat(bond.getPricingTerms().getDiscountTo().apply(flow)).isEqualTo(
                     flow.getScheduledDate().equals(LocalDate.of(2027, 10, 31)) ? redeemed : flow.getScheduledDate());
         }
+    }
+
+    @Test
+    @DisplayName("a coupon scheduled after the last repayment is discounted to its own scheduled date")
+    void scheduledExceptRedemptionThenACoupon() {
+        final LocalDate repaid = LocalDate.of(2026, 10, 31);
+        final LocalDate last = LocalDate.of(2027, 10, 31);
+        final FixedRate rate = new FixedRate(0.03, new InterestRateBasis(DayCounts.THIRTY_360_ISDA,
+                CompoundingMethod.SIMPLE, Frequency.ANNUAL));
+        final CashflowSchedule flows = CashflowSchedule.of(List.of(
+                new PartialPrincipalPayment(LocalDate.of(2026, 11, 2), repaid, 50.0, 50.0),
+                new FixedCoupon(rate, repaid, last, LocalDate.of(2027, 11, 1), FixedCoupon.AmountRule.DAY_COUNT)),
+                100.0);
+
+        assertThat(flows.stream().map(DiscountTo.SCHEDULED_EXCEPT_REDEMPTION.dateFor(flows)))
+                .containsExactly(LocalDate.of(2026, 11, 2), last);
     }
 }

@@ -45,7 +45,7 @@ A bond's builder, `Bond.builder()`, takes its market with `setMarket`, and each 
 - the coupon rate, or `setInterestAtMaturity` for a bond that pays its interest at maturity, or neither for one with no coupon;
 - the basis of the coupon and of the yield, whole or by day count, frequency and compounding;
 - the date adjustment, the roll convention, the first and last regular dates, the ex-coupon rule, and the holiday, payment and settlement calendars;
-- how the principal is repaid (`setPrincipal`), the options, and the quotation.
+- how the principal is repaid (`setPrincipal`), how the payments follow a price index (`setIndexation`), the options, and the quotation.
 
 A bond with coupons that change is given its leg whole, with `setLeg` ([`Leg`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/Leg.html)). The option convention is not the bond's: it is its market's by default, and the pricing context's where one sets it ([F-001](../../design/features/001-pricing-engine/requirements.md), R-07; [The pricing context](#the-pricing-context)).
 
@@ -104,6 +104,55 @@ OptionConvention convention = OptionConvention.builder()
         .setStrategy(EmbeddedSinkingOption.class, ExerciseStrategy.OPTIMAL_PROPORTIONAL)
         .build();
 ```
+
+### An index-linked bond
+
+`setIndexation` makes each payment follow a price index: the payment in real terms, times the index ratio of its scheduled date. A US TIPS:
+
+```java
+Symbol<IndexPath> cpi = Symbol.of("US CPI-U NSA", IndexPath.class);
+Rounding fivePlaces = new Rounding(OptionalInt.of(6), OptionalInt.of(5), RoundingMode.HALF_UP);
+
+Bond tips = Bond.builder(BondTypes.US_TREASURY)
+        .setFirstSettleDate(LocalDate.of(2025, 1, 15))
+        .setMaturityDate(LocalDate.of(2035, 1, 15))
+        .setAnnualRate(0.02125)
+        .setIndexation(IndexationTerms.builder()
+                .setIndex(cpi)
+                .setReference(new InterpolatedReference(3, 1, MonthLength.ACTUAL))
+                .setBase(new IndexBase.ReferenceDate(LocalDate.of(2025, 1, 15)))
+                .setRounding(new IndexRounding(fivePlaces, fivePlaces))
+                .setFloor(DeflationFloor.PRINCIPAL)
+                .setUplift(UpliftPayment.AT_REDEMPTION)
+                .build())
+        .setQuotation(Quotations.real(NominalSwitch.NONE))
+        .build();
+```
+
+[`IndexationTerms`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/IndexationTerms.html) says which level of the index applies to a day, with an `IndexReference`:
+
+| Reference | Level | Used by |
+|---|---|---|
+| `InterpolatedReference` | Between two months, by days | US TIPS, UK gilts with a lag of 3 months, Germany, Italy, Japan, Sweden |
+| `MonthReference` | One month's | UK gilts with a lag of 8 months |
+| `GeometricReference` | Between two months, by a power | Brazil |
+| `QuarterlyAverageReference` | Australia's K, from a quarterly index | Australia |
+| `UnitOfAccount` | The day's published value | Mexico's UDI, Chile's UF |
+
+It also gives the base, the rounding, the floor, when the uplift is paid, and whether a payment takes the ratio of its scheduled or its payment date. A floor is valued as if the projected index were certain, and the note `INTRINSIC_LIMITS` says so.
+
+The scenario holds the index under its symbol: [`PublishedIndexPath`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/PublishedIndexPath.html) for a monthly or quarterly index, [`DailyIndexPath`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/model/DailyIndexPath.html) for a unit of account. Neither projects unless you give it a growth, with `withAnnualGrowth`. A level that a calculation needs and the path does not have is `MISSING_DATA`.
+
+The quotation says what the price and the yield are:
+
+| Quotation | Price | Yield |
+|---|---|---|
+| `Quotations.real(...)` | Real: times the index ratio at settlement, it is money | Real |
+| `Quotations.realYield()` | In money | Real |
+| `Quotations.assumedInflation(0.03, ...)` | In money | Real, at the inflation assumed |
+| `Quotations.NOMINAL`, the default | In money | Nominal, on the payments the scenario projects |
+
+`NominalSwitch.WHEN_ALL_KNOWN` turns the yield of the first and the third into a nominal one once every index level that the remaining payments need is published, as the UK gilts' convention does. The present value and the accrued interest are in money in each. A perpetual leg cannot be indexed.
 
 ### The solver
 

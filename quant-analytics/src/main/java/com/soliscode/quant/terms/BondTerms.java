@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.option.EmbeddedOption;
@@ -76,12 +77,15 @@ public record BondTerms(BondMarket market, Leg leg, List<EmbeddedOption> options
 
     /// Refuses options that do not go with the leg's cash flows, where it has some that can be made.
     private static void checkOptions(final Leg leg, final List<EmbeddedOption> options) {
-        if (options.isEmpty() || leg.indexation().isPresent()) {
+        if (options.isEmpty()) {
             return;
         }
         final LegCashflows cashflows = CashflowGenerator.generate(leg, options);
+        // An option's price is for the real notional, so it is checked against the real cash flows.
+        final CashflowSchedule schedule = cashflows.indexed().map(IndexedLeg::realCashflows)
+                .orElse(cashflows.schedule());
         for (final EmbeddedOption option : options) {
-            option.checkSchedule(cashflows.schedule());
+            option.checkSchedule(schedule);
             if (option instanceof EmbeddedSinkingOption sinking) {
                 // Beside no scheduled payment the option would pass for one alone.
                 for (final CouponPeriod period : cashflows.couponPeriods()) {

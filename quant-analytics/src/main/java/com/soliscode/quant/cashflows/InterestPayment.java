@@ -110,6 +110,21 @@ public interface InterestPayment extends Cashflow {
     }
 
     /**
+     * Returns what the accrued interest of a settlement from the ex-coupon date has taken off for this coupon, which
+     * the seller keeps. By default it is the coupon without what an index adds to principal
+     * ({@link #getIndexUplift}). A coupon that an index multiplies may answer with the index of the settlement, as
+     * the accrued interest is at, and not of its own date.
+     *
+     * @param scenario   The market scenario to use.
+     * @param settleDate The settlement date, on or after the ex-coupon date.
+     * @param notional   The notional amount outstanding at the start of the accrual period.
+     * @return the amount taken off.
+     */
+    default double getExCouponAmount(final Scenario scenario, final LocalDate settleDate, final double notional) {
+        return getCashAmount(scenario, notional) - getIndexUplift(scenario, notional);
+    }
+
+    /**
      * Indicates if this is a principal payment.
      * @return {@code true} if this is a principal payment, {@code false} if it is not.
      */

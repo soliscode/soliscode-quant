@@ -55,8 +55,10 @@ final class Compiling {
             }
             final LocalDate discounted = terms.getDiscountTo().apply(redemption);
             final double notional = cashflows.getOriginalNotional();
-            // What the redemption pays: the notional at par, as a zero's is.
-            final double amount = redemption.getCashAmount(scenario, notional);
+            // What the redemption pays: the notional at par, as a zero's is. One that is the seller's is not asked,
+            // since the scenario may have no level of its index.
+            final double amount = settleDate.isBefore(redemption.getScheduledDate())
+                    ? redemption.getCashAmount(scenario, notional) : 0.0;
             final CompiledCashflows compiled = CompiledCashflows.compileDiscountBond(redemption.getScheduledDate(),
                     redemption.getDate(), discounted, notional, amount, tradeDate, settleDate,
                     discount.getPeriodDates(), options, convention, basis.getDayCount(), scenario,

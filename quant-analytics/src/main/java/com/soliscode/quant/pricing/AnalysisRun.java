@@ -32,6 +32,7 @@ import com.soliscode.quant.calc.CompiledCashflows.Discounting;
 import com.soliscode.quant.calc.CompiledCashflows.Scratch;
 import com.soliscode.quant.calc.CompiledYield;
 import com.soliscode.quant.cashflows.Cashflow;
+import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.PriceConvention;
 import com.soliscode.quant.market.quote.OASQuote;
 import com.soliscode.quant.market.quote.PriceQuote;
@@ -342,7 +343,7 @@ final class AnalysisRun {
     /// alone, such as the floating coupons of a bond that is now fixed; terms that say so with no such cash flow are
     /// taken at their word.
     private boolean movesWithScenario() {
-        return terms.isScenarioDependent() && (anyRemains(Cashflow::isUncertain)
+        return terms.isScenarioDependent() && (anyRemains(terms.getCashflows(), Cashflow::isUncertain)
                 || terms.getCashflows().stream().noneMatch(Cashflow::isUncertain));
     }
 
@@ -503,7 +504,28 @@ final class AnalysisRun {
         if (quote instanceof PriceQuote) {
             return;
         }
-        noteSolved(notes);
+        noteBehind(notes);
+    }
+
+    /// The notes of what a yield is solved on: the view's cash flows, and those that the quote's value came from.
+    private void noteYield(final Set<MeasureNote> notes) {
+        noteLimits(yieldCashflows(), notes);
+        noteQuoted(notes);
+    }
+
+    /// The notes of the quote's own value: a yield's is on the view's cash flows, and a spread's on the terms'.
+    private void noteBehind(final Set<MeasureNote> notes) {
+        if (quotedYield() != null) {
+            noteLimits(yieldCashflows(), notes);
+        } else {
+            noteSolved(notes);
+        }
+    }
+
+    /// The cash flows that a yield discounts.
+    private CashflowSchedule yieldCashflows() {
+        final YieldFlows view = view();
+        return view == null ? terms.getCashflows() : view.cashflows();
     }
 
     /// The notes of what is found on the cash flows from the quote: a model's value is behind it where the quote is an
@@ -516,13 +538,18 @@ final class AnalysisRun {
     }
 
     private void noteLimits(final Set<MeasureNote> notes) {
-        if (anyRemains(Cashflow::isLimited)) {
+        noteLimits(terms.getCashflows(), notes);
+    }
+
+    private void noteLimits(final CashflowSchedule cashflows, final Set<MeasureNote> notes) {
+        if (anyRemains(cashflows, Cashflow::isLimited)) {
             notes.add(MeasureNote.INTRINSIC_LIMITS);
         }
     }
 
     private void noteProjected(final Set<MeasureNote> notes) {
-        if (onLattice() && anyRemains(cashflow -> cashflow.isInterest() && cashflow.isUncertain())) {
+        if (onLattice() && anyRemains(terms.getCashflows(),
+                cashflow -> cashflow.isInterest() && cashflow.isUncertain())) {
             notes.add(MeasureNote.PROJECTED_COUPONS);
         }
     }
@@ -532,8 +559,8 @@ final class AnalysisRun {
         return cashflow.isPending(settleDate, false);
     }
 
-    private boolean anyRemains(final Predicate<Cashflow> test) {
-        for (final Cashflow cashflow : terms.getCashflows()) {
+    private boolean anyRemains(final CashflowSchedule cashflows, final Predicate<Cashflow> test) {
+        for (final Cashflow cashflow : cashflows) {
             if (remains(cashflow) && test.test(cashflow)) {
                 return true;
             }
@@ -823,7 +850,7 @@ final class AnalysisRun {
         final Step<YieldSolve> step = steps.computeIfAbsent(BasisKey.of(basis), b -> new Step<>(
                 () -> kind == YieldKind.CONVENTION ? solveYield(basis) : solveYieldToWorst(basis)));
         final YieldSolve solve = step.get();
-        noteSolved(notes);
+        noteYield(notes);
         if (solve.fellBack()) {
             notes.add(MeasureNote.SOLVER_FALLBACK);
         }
@@ -1202,11 +1229,8 @@ final class AnalysisRun {
                 return prepared.presentValue(x, slope) - target;
             }
         };
-        // The solve keeps to the spreads at which the valuation is defined (design section 20.4; the user's decision,
-        // #24), from the lattice's start of 0 as calc's OAS solve starts, or else the yield's.
-        final Bracket bracket = new Bracket(prepared.getAllowedSpread(config.getMinValue()),
-                prepared.getAllowedSpread(config.getMaxValue()), config);
-        bracket.requireSpreads();
+        // From the lattice's start of 0 as calc's OAS solve starts, or else the yield's.
+        final Bracket bracket = modelBracket(prepared, config);
         final double start = onLattice() ? Math.min(Math.max(LATTICE_START, bracket.lower()), bracket.upper())
                 : BondCalculations.INITIAL_YIELD_GUESS;
         try {
@@ -1222,8 +1246,25 @@ final class AnalysisRun {
             return brentModelSpread(function, config, bracket, start, prepared,
                     method == SolverMethod.NEWTON_BISECTION);
         } catch (final SolverException e) {
-            throw bracket.refusal(e, prepared, target, notionalSign());
+            throw modelRefusal(e, bracket, prepared, target);
         }
+    }
+
+    /// The spreads the model's solve keeps to: those at which the valuation is defined (design section 20.4; the
+    /// user's decision, #24). On the curve only a perpetual narrows them, at the lower end, as the z-spread's solve
+    /// does.
+    private Bracket modelBracket(final ModelValuation prepared, final SolverConfig config) {
+        final double upper = onCurve() ? config.getMaxValue() : prepared.getAllowedSpread(config.getMaxValue());
+        final Bracket bracket = new Bracket(prepared.getAllowedSpread(config.getMinValue()), upper, config);
+        bracket.requireSpreads();
+        return bracket;
+    }
+
+    /// What a failed solve of the model's spread throws. A perpetual's value on the curve has no limit at the lowest
+    /// spread that gives it one, so no price is out of its reach, and the solver's own exception stands.
+    private RuntimeException modelRefusal(final SolverException e, final Bracket bracket,
+            final ModelValuation prepared, final double target) {
+        return onCurve() ? e : bracket.refusal(e, prepared, target, notionalSign());
     }
 
     private static SpreadSolve brentModelSpread(final DifferentiableFunction function, final SolverConfig config,

@@ -137,7 +137,7 @@ public final class MarketConvention {
         /// Appendix B count.
         SCHEDULED_DATE,
 
-        /// The scheduled date, but the payment date for the final redemption and what is scheduled with it (F-002
+        /// The scheduled date, but the payment date for the final redemption and what is scheduled on its date (F-002
         /// requirements R-32). Spain's bonds count so: Orden ECM/2/2026, article 14, takes the theoretical dates
         /// "excepto para el vencimiento [...] correspondiente a la fecha de amortizaci&oacute;n final de la
         /// emisi&oacute;n, en que se tomar&aacute; como fecha de vencimiento la fecha real de pago".
@@ -158,8 +158,8 @@ public final class MarketConvention {
                     final Optional<LocalDate> redemption = cashflows.finalRedemption()
                             .map(PrincipalPayment::getScheduledDate);
                     yield redemption.isEmpty() ? Cashflow::getScheduledDate
-                            : cashflow -> cashflow.getScheduledDate().isBefore(redemption.get())
-                                    ? cashflow.getScheduledDate() : cashflow.getDate();
+                            : cashflow -> cashflow.getScheduledDate().equals(redemption.get())
+                                    ? cashflow.getDate() : cashflow.getScheduledDate();
                 }
             };
         }

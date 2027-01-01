@@ -90,7 +90,8 @@ public final class CashflowCalculations {
     /// the coupon's ex-coupon date ([InterestPayment#isExCoupon(LocalDate)]) it is that interest less the whole
     /// coupon, which is negative: the seller keeps the coupon, and pays the buyer for the days left (UK Debt
     /// Management Office, *Formulae for Calculating Gilt Prices from Yields*, 4th edition, section 3). Both are on
-    /// the notional outstanding when the period starts.
+    /// the notional outstanding when the period starts. What is taken off is
+    /// [InterestPayment#getExCouponAmount], which an index multiplies as it does the interest accrued.
     ///
     /// @param cashflows          The cashflows for the instrument.
     /// @param settleDate         The settlement date to compute the accrued interest for.
@@ -108,7 +109,7 @@ public final class CashflowCalculations {
                             scenario);
                     final double accrual = cp.accruedInterest(scenario, settleDate, notionalAtAccrualStart);
                     return cp.isExCoupon(settleDate)
-                            ? accrual - cp.getCashAmount(scenario, notionalAtAccrualStart) : accrual;
+                            ? accrual - cp.getExCouponAmount(scenario, settleDate, notionalAtAccrualStart) : accrual;
                 })
                 .reduce(Double::sum)
                 .orElse(0.0);
@@ -238,7 +239,8 @@ public final class CashflowCalculations {
 
     /// Calculates the total amount of interest payments over the lifetime of the instrument. This method does not
     /// consider the potential exercise of any options. Each interest payment is on the notional outstanding after the
-    /// principal payments scheduled before it, and before those scheduled on its own date.
+    /// principal payments scheduled before it, and before those scheduled on its own date. What an index adds to
+    /// principal and a coupon pays ([Cashflow#getIndexUplift]) is not interest.
     ///
     /// @param cashflows  The cashflows for the instrument.
     /// @param scenario    The market scenario to use.
@@ -255,8 +257,8 @@ public final class CashflowCalculations {
                 final double cfNotionalAmount = cf.getNotionalAmount(scenario, remainingNotional);
                 remainingNotional -= cfNotionalAmount;
             } else if (cf.isInterest()) {
-                final double cfCashAmount = cf.getCashAmount(scenario, remainingNotional);
-                totalInterest += cfCashAmount;
+                totalInterest += cf.getCashAmount(scenario, remainingNotional)
+                        - cf.getIndexUplift(scenario, remainingNotional);
             }
         }
         return totalInterest;

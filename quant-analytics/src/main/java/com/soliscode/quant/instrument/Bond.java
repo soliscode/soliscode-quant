@@ -56,6 +56,10 @@ import com.soliscode.quant.terms.catalog.TermsSetting;
 ///
 /// Each calculation takes a [Quote] and a [Scenario]. Beside it are two shorter forms: one with no scenario, for a
 /// bond whose cash flows are known, and one that takes a [RatePath], for a bond whose coupons follow one index.
+///
+/// A method that takes a trade date settles on [#settleDate(LocalDate)], the bond's own settlement date. A quote made
+/// without a settlement date has its market's, which differs for a bond with a settlement calendar of its own, or for
+/// a trade before the first settle date.
 public final class Bond extends AbstractInstrument<BondMarket> {
 
     private final BondTerms terms;
@@ -84,8 +88,12 @@ public final class Bond extends AbstractInstrument<BondMarket> {
                 && schedule.get(0) instanceof PrincipalPayment) {
             builder.setTimeMeasure(TimeMeasure.discountBond(terms.quasiCouponDates(),
                     market.getMarketConvention().getZeroCouponConvention()));
+        } else if (cashflows.couponPeriods().isEmpty() && !terms.quasiCouponDates().isEmpty()) {
+            // Repaid in several payments, it is no discount bond, but its final period is that of a zero.
+            builder.setTimeMeasure(TimeMeasure.couponPeriods(terms.quasiCouponDates()));
         }
         cashflows.tail().ifPresent(builder::setPerpetualTail);
+        cashflows.indexed().ifPresent(indexed -> builder.setExerciseScale(indexed::exerciseScale));
         terms.quotation().view(terms, cashflows).ifPresent(builder::setYieldView);
         return builder.build();
     }
@@ -96,8 +104,7 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     ///              measure names.
     /// @return the bond.
     /// @throws NullPointerException if `terms` is `null`.
-    /// @throws IllegalArgumentException naming the part of the terms that cannot be priced: an indexed leg, which is
-    ///         not supported yet, or a quotation that the bond cannot have.
+    /// @throws IllegalArgumentException naming the part of the terms that its quotation cannot be of.
     public static Bond of(final BondTerms terms) {
         return new Bond(Objects.requireNonNull(terms, "terms"), null);
     }
@@ -133,6 +140,7 @@ public final class Bond extends AbstractInstrument<BondMarket> {
 
     // ----------------------------------------------------------------------------------------------------------------
     // Calculations: the facade (F-001 requirements R-33, design sections 10 and 22.2)
+    // A method that takes a trade date settles on settleDate(tradeDate), the bond's own settlement date.
     // ----------------------------------------------------------------------------------------------------------------
 
     /// Calculates the present value of the bond from a market scenario: its value under the default model at a zero
@@ -147,8 +155,9 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     ///         [com.soliscode.quant.model.MissingFactorException] for a missing curve or volatility, say).
     @Override
     public double presentValue(final LocalDate tradeDate, final Scenario scenario) {
-        return analyze(Quote.ofOAS(0.0, tradeDate, getMarket()), Set.of(Measures.PRESENT_VALUE), scenario)
-            .getDouble(Measures.PRESENT_VALUE);
+        final OASQuote quote = new OASQuote(0.0, getMarket().getDiscountCurveSymbol(),
+                getMarket().getVolatilitySymbol(), tradeDate, settleDate(tradeDate), getMarket());
+        return analyze(quote, Set.of(Measures.PRESENT_VALUE), scenario).getDouble(Measures.PRESENT_VALUE);
     }
 
     /// Calculates the present value of the bond from a market quote ([Measures#PRESENT_VALUE]).
@@ -292,7 +301,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double presentValueFromPrice(final LocalDate tradeDate, final double price) {
-        return presentValueFromQuote(Quote.ofPrice(price, tradeDate, getMarket()), Scenario.empty());
+        return presentValueFromQuote(new PriceQuote(price, tradeDate, settleDate(tradeDate), getMarket()),
+                Scenario.empty());
     }
 
     /// Calculates the present value of the bond from a yield on its yield basis.
@@ -306,7 +316,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double presentValueFromYield(final LocalDate tradeDate, final double yield) {
-        return presentValueFromQuote(Quote.ofYield(yield, tradeDate, getMarket()), Scenario.empty());
+        return presentValueFromQuote(new YieldQuote(yield, tradeDate, settleDate(tradeDate), getMarket()),
+                Scenario.empty());
     }
 
     /// Calculates the present value of the bond from a z-spread to a zero-rate curve.
@@ -322,7 +333,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     ///         exception.
     public double presentValueFromZSpread(final LocalDate tradeDate, final double zSpread,
             final ZeroRateCurve zeroCurve) {
-        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return presentValueFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
@@ -350,7 +362,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double priceFromYield(final double yield, final LocalDate tradeDate) {
-        return priceFromQuote(Quote.ofYield(yield, tradeDate, getMarket()), Scenario.empty());
+        return priceFromQuote(new YieldQuote(yield, tradeDate, settleDate(tradeDate), getMarket()),
+                Scenario.empty());
     }
 
     /// Analyzes the bond from a yield on its yield basis: the measures asked for.
@@ -365,7 +378,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
     public Analysis analyzeFromYield(final LocalDate tradeDate, final double yield,
             final Set<? extends Measure<?>> measures) {
-        return analyze(Quote.ofYield(yield, tradeDate, getMarket()), measures, Scenario.empty());
+        return analyze(new YieldQuote(yield, tradeDate, settleDate(tradeDate), getMarket()), measures,
+                Scenario.empty());
     }
 
     /// Calculates the price of the bond from a z-spread to a zero-rate curve.
@@ -381,7 +395,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     ///         exception.
     public double priceFromZSpread(final LocalDate tradeDate, final double zSpread,
             final ZeroRateCurve zeroCurve) {
-        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return priceFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
@@ -398,7 +413,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
     public Analysis analyzeFromZSpread(final LocalDate tradeDate, final double zSpread,
             final ZeroRateCurve zeroCurve, final Set<? extends Measure<?>> measures) {
-        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return analyze(quote, measures, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
@@ -426,7 +442,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double yieldFromPrice(final LocalDate tradeDate, final double price) {
-        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
+        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).setPrice(price).build();
         return yieldFromQuote(quote, Scenario.empty());
     }
 
@@ -442,7 +459,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
     public Analysis analyzeFromPrice(final LocalDate tradeDate, final double price,
             final Set<? extends Measure<?>> measures) {
-        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
+        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).setPrice(price).build();
         return analyze(quote, measures, Scenario.empty());
     }
 
@@ -458,7 +476,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double zSpreadFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve) {
-        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
+        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).setPrice(price).build();
         return zSpreadFromQuote(quote, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
@@ -475,7 +494,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
     public Analysis analyzeFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve,
             final Set<? extends Measure<?>> measures) {
-        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate).setPrice(price).build();
+        final PriceQuote quote = PriceQuote.builder(this).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).setPrice(price).build();
         return analyze(quote, measures, Scenario.of(getMarket().getDiscountCurveSymbol(), zeroCurve));
     }
 
@@ -532,7 +552,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double presentValueFromPrice(final LocalDate tradeDate, final double price, final RatePath indexRatePath) {
-        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return presentValueFromQuote(quote, index(indexRatePath));
     }
 
@@ -548,7 +569,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double presentValueFromYield(final LocalDate tradeDate, final double yield, final RatePath indexRatePath) {
-        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate).build();
+        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return presentValueFromQuote(quote, index(indexRatePath));
     }
 
@@ -566,7 +588,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     ///         exception.
     public double presentValueFromZSpread(final LocalDate tradeDate, final double zSpread,
             final ZeroRateCurve zeroCurve, final RatePath indexRatePath) {
-        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return presentValueFromQuote(quote, indexAndCurve(indexRatePath, zeroCurve));
     }
 
@@ -596,7 +619,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double priceFromYield(final LocalDate tradeDate, final double yield, final RatePath indexRatePath) {
-        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate).build();
+        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return priceFromQuote(quote, index(indexRatePath));
     }
 
@@ -613,7 +637,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
     public Analysis analyzeFromYield(final LocalDate tradeDate, final double yield, final RatePath indexRatePath,
             final Set<? extends Measure<?>> measures) {
-        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate).build();
+        final YieldQuote quote = YieldQuote.builder(this).setYield(yield).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return analyze(quote, measures, index(indexRatePath));
     }
 
@@ -631,7 +656,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     ///         exception.
     public double priceFromZSpread(final LocalDate tradeDate, final double zSpread, final ZeroRateCurve zeroCurve,
             final RatePath indexRatePath) {
-        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return priceFromQuote(quote, indexAndCurve(indexRatePath, zeroCurve));
     }
 
@@ -649,7 +675,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
     public Analysis analyzeFromZSpread(final LocalDate tradeDate, final double zSpread,
             final ZeroRateCurve zeroCurve, final RatePath indexRatePath, final Set<? extends Measure<?>> measures) {
-        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate).build();
+        final ZSpreadQuote quote = ZSpreadQuote.builder(this).setSpread(zSpread).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return analyze(quote, measures, indexAndCurve(indexRatePath, zeroCurve));
     }
 
@@ -679,7 +706,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws com.soliscode.quant.pricing.MeasureException if the engine cannot compute it; its cause is the original
     ///         exception.
     public double yieldFromPrice(final LocalDate tradeDate, final double price, final RatePath indexRatePath) {
-        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return yieldFromQuote(quote, index(indexRatePath));
     }
 
@@ -696,7 +724,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
     public Analysis analyzeFromPrice(final LocalDate tradeDate, final double price, final RatePath indexRatePath,
             final Set<? extends Measure<?>> measures) {
-        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return analyze(quote, measures, index(indexRatePath));
     }
 
@@ -714,7 +743,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     ///         exception.
     public double zSpreadFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve,
             final RatePath indexRatePath) {
-        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return zSpreadFromQuote(quote, indexAndCurve(indexRatePath, zeroCurve));
     }
 
@@ -732,7 +762,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     /// @throws NullPointerException if `measures`, or a measure in it, is `null`.
     public Analysis analyzeFromPrice(final LocalDate tradeDate, final double price, final ZeroRateCurve zeroCurve,
             final RatePath indexRatePath, final Set<? extends Measure<?>> measures) {
-        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate).build();
+        final PriceQuote quote = PriceQuote.builder(this).setPrice(price).setTradeDate(tradeDate)
+                .setSettleDate(settleDate(tradeDate)).build();
         return analyze(quote, measures, indexAndCurve(indexRatePath, zeroCurve));
     }
 
@@ -803,7 +834,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
 
     /// Returns the notional outstanding on a settlement date: the original notional less the principal payments
     /// scheduled before the date, each judged by its scheduled date and not its payment date. On the date of a
-    /// principal payment it is the notional before that payment, and after the maturity it is zero.
+    /// principal payment it is the notional before that payment, and after the maturity it is zero. That of a bond
+    /// whose payments follow an index is the real notional, before the index.
     ///
     /// @param settleDate the settlement date.
     /// @param scenario   the market scenario.
@@ -824,7 +856,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
     }
 
     /// Calculates the compound accreted value of a bond with no coupon: the original notional discounted from the
-    /// maturity to a date at the offering yield, compounded twice a year.
+    /// maturity to a date at the offering yield, compounded twice a year. For a bond whose payments follow an index
+    /// both are real, and the value times the index ratio of the date is money.
     ///
     /// @param accretionDate the date.
     /// @return the compound accreted value.
@@ -1056,6 +1089,7 @@ public final class Bond extends AbstractInstrument<BondMarket> {
                 checkRate(bondType, "couponRate", getAnnualRate(), timing == CouponTiming.PERIODIC);
                 checkRate(bondType, "interestAtMaturity", getInterestAtMaturity(),
                         timing == CouponTiming.AT_MATURITY);
+                checkSettings(timing);
             }
         }
 

@@ -7,6 +7,7 @@ package com.soliscode.quant.terms;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.soliscode.quant.cashflows.Cashflow;
 import com.soliscode.quant.cashflows.CashflowSchedule;
+import com.soliscode.quant.cashflows.FullPrincipalPayment;
+import com.soliscode.quant.cashflows.PartialPrincipalPayment;
+import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.market.catalog.Markets;
+import com.soliscode.quant.market.quote.YieldQuote;
 import com.soliscode.quant.model.Scenario;
+import com.soliscode.quant.pricing.Analysis;
+import com.soliscode.quant.pricing.Measure;
+import com.soliscode.quant.pricing.Measures;
 
 import static com.soliscode.quant.terms.TestLegs.fixed;
 import static com.soliscode.quant.terms.TestLegs.leg;
@@ -222,5 +231,43 @@ class RepaymentPatternsTest {
         final Leg.Builder floating = leg(START, MATURITY, new FloatingLastCoupon(fixed(0.05).build(), "index"),
                 months(12).build()).toBuilder();
         refused(() -> floating.setPrincipal(new LevelPayments()).build(), "principal");
+    }
+
+    @Test
+    @DisplayName("a bond repaid before its last coupon, of nothing, redeems no more once it is repaid")
+    void redemptionAfterTheLastRepayment() {
+        final LocalDate repaid = LocalDate.of(2026, 7, 15);
+        final Bond bond = Bond.builder().setMarket(Markets.US_TREASURY_BOND_MARKET)
+                .setFirstSettleDate(LocalDate.of(2025, 1, 15)).setMaturityDate(LocalDate.of(2027, 1, 15))
+                .setAnnualRate(0.05).setPrincipal(periods -> List.of(new FullPrincipalPayment(repaid, repaid)))
+                .build();
+        final Set<Measure<?>> measures = Set.of(Measures.REDEMPTION_DATE, Measures.REDEMPTION_PRICE);
+        final Analysis before = analyze(bond, LocalDate.of(2026, 6, 1), measures);
+        final Analysis after = analyze(bond, LocalDate.of(2026, 9, 1), measures);
+
+        assertThat(before.get(Measures.REDEMPTION_DATE)).isEqualTo(repaid);
+        assertThat(before.get(Measures.REDEMPTION_PRICE)).isEqualTo(100.0);
+        assertThat(after.get(Measures.REDEMPTION_DATE)).isEqualTo(LocalDate.of(2027, 1, 15));
+        assertThat(after.get(Measures.REDEMPTION_PRICE)).isZero();
+    }
+
+    private static Analysis analyze(final Bond bond, final LocalDate settle, final Set<Measure<?>> measures) {
+        return bond.analyze(new YieldQuote(0.10, settle, settle, bond.getMarket()), measures, Scenario.empty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2026-03-02", "2026-11-02"})
+    @DisplayName("a zero repaid in two payments at its maturity is worth what one repaid in one is")
+    void zeroInTwoPayments(final LocalDate settle) {
+        final Bond.Builder zero = Bond.builder().setMarket(Markets.US_TREASURY_BOND_MARKET)
+                .setFirstSettleDate(LocalDate.of(2025, 1, 15)).setMaturityDate(LocalDate.of(2027, 1, 15))
+                .setOfferingYield(0.01);
+        final Bond halves = zero.copy().setPrincipal(periods -> List.of(
+                new PartialPrincipalPayment(periods.redemptionPaymentDate(), periods.maturityDate(), 50.0, 50.0),
+                new FullPrincipalPayment(periods.redemptionPaymentDate(), periods.maturityDate()))).build();
+        final Set<Measure<?>> value = Set.of(Measures.PRESENT_VALUE);
+
+        assertThat(analyze(halves, settle, value).get(Measures.PRESENT_VALUE)).isCloseTo(
+                analyze(zero.build(), settle, value).get(Measures.PRESENT_VALUE), within(1e-12));
     }
 }

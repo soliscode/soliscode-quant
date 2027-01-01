@@ -25,12 +25,14 @@ import java.util.Set;
 /// @param calendar the calendar that is followed in the years it covers.
 public record WeekendsBeyondCoverage(Calendar calendar) implements Calendar {
 
-    /// Checks the calendar.
+    /// Checks the calendar. One of these is taken as the calendar that it follows, so that wrapping it again changes
+    /// nothing.
     ///
     /// @param calendar the calendar that is followed in the years it covers.
     /// @throws NullPointerException if `calendar` is `null`.
     public WeekendsBeyondCoverage {
-        Objects.requireNonNull(calendar, "calendar");
+        calendar = Objects.requireNonNull(calendar, "calendar") instanceof WeekendsBeyondCoverage wrapped
+                ? wrapped.calendar() : calendar;
     }
 
     /// Returns whether the answer for a date is by its weekends alone, since its year is not one that the calendar

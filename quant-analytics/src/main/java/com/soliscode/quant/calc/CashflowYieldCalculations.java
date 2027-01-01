@@ -71,6 +71,9 @@ import com.soliscode.quant.rate.InterestRateBasis;
  * solver's {@code SolverException} ({@code NO_BRACKET}); a method given none
  * returns it whatever it is.
  *
+ * An option's price is taken as money. Where the cashflows follow an index and the price does not, compile them with an
+ * exercise scale ({@link CompiledCashflows}), as the pricing engine does.
+ *
  * @author evanbergstrom
  * @since 1.0.0
  * @see CashflowSchedule

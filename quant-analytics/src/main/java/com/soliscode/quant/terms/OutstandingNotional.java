@@ -7,7 +7,6 @@ package com.soliscode.quant.terms;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -18,7 +17,6 @@ import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.cashflows.FullPrincipalPayment;
 import com.soliscode.quant.cashflows.PrincipalPayment;
 import com.soliscode.quant.model.Scenario;
-import com.soliscode.quant.model.Symbol;
 import com.soliscode.quant.pricing.YieldFlows;
 import com.soliscode.quant.pricing.YieldView;
 
@@ -60,6 +58,10 @@ final class OutstandingNotional {
             Objects.requireNonNull(cashflows, "cashflows");
             if (!(terms.leg().maturity() instanceof Maturity.Dated maturity)) {
                 throw new IllegalArgumentException("maturity: a yield to stated maturity needs one");
+            }
+            if (cashflows.indexed().isPresent()) {
+                throw new IllegalArgumentException("indexation: a yield to stated maturity is of a repayment whose "
+                        + "amount is known, and an index changes it");
             }
             final ScheduleTerms last = terms.leg().coupons().getLast().schedule();
             final PrincipalPayment redemption = new FullPrincipalPayment(
@@ -115,26 +117,17 @@ final class OutstandingNotional {
 
     private static YieldFlows flows(final List<Cashflow> flows, final double share, final LegCashflows cashflows,
             final LocalDate settleDate, final Scenario scenario) {
-        return YieldFlows.of(CashflowSchedule.of(flows, cashflows.schedule().getOriginalNotional()),
+        return cashflows.withExerciseScale(YieldFlows.of(
+                        CashflowSchedule.of(flows, cashflows.schedule().getOriginalNotional()),
                         cashflows.accruedInterest(settleDate, scenario) / share)
-                .withUnit(share).withNotionalScale(share);
+                .withUnit(share).withNotionalScale(share));
     }
 
     /// A repayment divided by the share outstanding, on a notional that is.
     ///
     /// @param payment the bond's repayment.
     /// @param share   the share.
-    private record Divided(PrincipalPayment payment, double share) implements PrincipalPayment {
-
-        @Override
-        public LocalDate getDate() {
-            return payment.getDate();
-        }
-
-        @Override
-        public LocalDate getScheduledDate() {
-            return payment.getScheduledDate();
-        }
+    private record Divided(PrincipalPayment payment, double share) implements WrappedPrincipal {
 
         @Override
         public double getCashAmount(final Scenario scenario, final double notional) {
@@ -142,23 +135,13 @@ final class OutstandingNotional {
         }
 
         @Override
+        public double getIndexUplift(final Scenario scenario, final double notional) {
+            return payment.getIndexUplift(scenario, notional * share) / share;
+        }
+
+        @Override
         public double getNotionalAmount(final Scenario scenario, final double notional) {
             return payment.getNotionalAmount(scenario, notional * share) / share;
-        }
-
-        @Override
-        public boolean isFinalRedemption() {
-            return payment.isFinalRedemption();
-        }
-
-        @Override
-        public boolean isCertain() {
-            return payment.isCertain();
-        }
-
-        @Override
-        public Collection<Symbol<?>> getScenarioSymbols() {
-            return payment.getScenarioSymbols();
         }
     }
 }

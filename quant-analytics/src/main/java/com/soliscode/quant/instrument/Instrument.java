@@ -6,7 +6,8 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -68,7 +69,8 @@ public interface Instrument<M extends Market> extends Quotable, Priceable {
     /**
      * Returns the instrument's cash flows in money, from its start, in the order they are paid. Each is for the
      * notional outstanding before it, and none allows for an option's exercise. A cash flow that is not principal is
-     * given as interest.
+     * given as interest. What an index adds to principal is one of its own, {@link CashflowKind#INDEX_UPLIFT}, after
+     * the cash flow it is paid with, where it is not 0.
      *
      * @param scenario The market scenario: the rate paths that the coupons need, if any do.
      * @return the cash flows, unmodifiable.
@@ -78,19 +80,24 @@ public interface Instrument<M extends Market> extends Quotable, Priceable {
     default List<InstrumentCashflow> cashflows(final Scenario scenario) {
         Objects.requireNonNull(scenario, "scenario");
         final CashflowSchedule schedule = getPricingTerms().getCashflows();
-        final InstrumentCashflow[] flows = new InstrumentCashflow[schedule.size()];
-        final int[] asScheduled = IntStream.range(0, flows.length).boxed()
+        final List<List<InstrumentCashflow>> flows = new ArrayList<>(Collections.nCopies(schedule.size(), List.of()));
+        final int[] asScheduled = IntStream.range(0, flows.size()).boxed()
                 .sorted(Comparator.comparing((Integer i) -> schedule.get(i).getScheduledDate())
                         .thenComparing(i -> schedule.get(i).isPrincipal())).mapToInt(Integer::intValue).toArray();
         double notional = schedule.getOriginalNotional();
         for (final int i : asScheduled) {
             final Cashflow cashflow = schedule.get(i);
-            flows[i] = new InstrumentCashflow(cashflow.getDate(), cashflow.getScheduledDate(),
-                    cashflow.getCashAmount(scenario, notional), getCurrency(),
-                    cashflow.isPrincipal() ? CashflowKind.PRINCIPAL : CashflowKind.INTEREST, 0, cashflow.isCertain());
+            final double uplift = cashflow.getIndexUplift(scenario, notional);
+            final InstrumentCashflow flow = new InstrumentCashflow(cashflow.getDate(), cashflow.getScheduledDate(),
+                    cashflow.getCashAmount(scenario, notional) - uplift, getCurrency(),
+                    cashflow.isPrincipal() ? CashflowKind.PRINCIPAL : CashflowKind.INTEREST, 0,
+                    cashflow.isCertainBeforeUplift());
+            flows.set(i, uplift == 0.0 ? List.of(flow) : List.of(flow, new InstrumentCashflow(flow.paymentDate(),
+                    flow.scheduledDate(), uplift, flow.currency(), CashflowKind.INDEX_UPLIFT, 0,
+                    cashflow.isCertain())));
             notional -= cashflow.getNotionalAmount(scenario, notional);
         }
-        return List.copyOf(Arrays.asList(flows));
+        return flows.stream().flatMap(List::stream).toList();
     }
 
     /**

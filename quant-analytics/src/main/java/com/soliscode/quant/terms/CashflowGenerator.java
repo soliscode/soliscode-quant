@@ -27,6 +27,7 @@ import com.soliscode.quant.option.EmbeddedOption;
 import com.soliscode.quant.pricing.PerpetualTail;
 import com.soliscode.quant.schedule.PeriodLength;
 import com.soliscode.quant.schedule.SchedulePeriod;
+import com.soliscode.quant.time.Dates;
 import com.soliscode.quant.time.calendar.YearNotCoveredException;
 
 /// Turns a leg into cash flows, for every instrument (F-002 requirements R-04, design section 3). It makes each
@@ -47,8 +48,6 @@ public final class CashflowGenerator {
     /// @param leg the leg.
     /// @return the cash flows.
     /// @throws NullPointerException if `leg` is `null`.
-    /// @throws IllegalArgumentException naming `indexation` for an indexed leg, which it does not make cash flows for
-    ///         yet.
     public static LegCashflows generate(final Leg leg) {
         return generate(Objects.requireNonNull(leg, "leg"), List.of());
     }
@@ -59,7 +58,6 @@ public final class CashflowGenerator {
     /// @param terms the bond's terms.
     /// @return the cash flows.
     /// @throws NullPointerException if `terms` is `null`.
-    /// @throws IllegalArgumentException as [#generate(Leg)] does.
     public static LegCashflows generate(final BondTerms terms) {
         Objects.requireNonNull(terms, "terms");
         return generate(terms.leg(), terms.options());
@@ -67,12 +65,10 @@ public final class CashflowGenerator {
 
     /// Makes the cash flows of a leg with the options given on it.
     static LegCashflows generate(final Leg leg, final List<EmbeddedOption> options) {
-        if (leg.indexation().isPresent()) {
-            throw new IllegalArgumentException("indexation: the cash flows of an indexed leg are not supported yet");
-        }
-        return leg.maturity() instanceof Maturity.Dated maturity
+        final LegCashflows real = leg.maturity() instanceof Maturity.Dated maturity
                 ? generate(leg.notional(), leg.startDate(), maturity.date(), leg.coupons(), leg.principal())
                 : perpetual(leg.notional(), leg.startDate(), leg.coupons(), leg.principal(), options);
+        return leg.indexation().map(indexation -> Indexed.of(real, indexation)).orElse(real);
     }
 
     /// Refuses parts of a perpetual leg that make no cash flows together.
@@ -154,7 +150,7 @@ public final class CashflowGenerator {
         }
         return new LegCashflows(CashflowSchedule.of(cashflows, notional), periods, regularDates(dates),
                 principalPeriods.redemptionDate(), couponsPerCycle.isEmpty() ? Optional.empty()
-                        : Optional.of(tail(periods, couponsPerCycle.getAsInt())));
+                        : Optional.of(tail(periods, couponsPerCycle.getAsInt())), Optional.empty());
     }
 
     /// The regular dates of the segments, in order, each once.
@@ -413,12 +409,15 @@ public final class CashflowGenerator {
             return segment.schedule().schedule(segment.startDate(), maturityDate).getPeriods();
         }
 
+        /// A period with its dates adjusted. A start on which no coupon is paid stays as it is, unless the end is moved
+        /// back before it, as that of a period over one weekend can be: the period is then empty once adjusted.
         private static SchedulePeriod adjusted(final SchedulePeriod period, final ScheduleTerms terms,
                 final boolean startIsPaid) {
-            return new SchedulePeriod(period.getStartDate(), period.getEndDate(),
-                    startIsPaid ? terms.couponAdjustment().adjust(period.getStartDate(), terms.calendar())
-                            : period.getStartDate(),
-                    terms.couponAdjustment().adjust(period.getEndDate(), terms.calendar()),
+            final LocalDate end = terms.couponAdjustment().adjust(period.getEndDate(), terms.calendar());
+            final LocalDate start = startIsPaid
+                    ? terms.couponAdjustment().adjust(period.getStartDate(), terms.calendar())
+                    : Dates.min(period.getStartDate(), end);
+            return new SchedulePeriod(period.getStartDate(), period.getEndDate(), start, end,
                     period.getRefStartDate(), period.getRefEndDate(), period.getLength());
         }
 
