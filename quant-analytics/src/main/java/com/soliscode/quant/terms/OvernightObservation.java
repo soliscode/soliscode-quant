@@ -238,4 +238,12 @@ public record OvernightObservation(Averaging averaging, AccrualDays days, int lo
             throw new IllegalArgumentException(name + " must not be negative: " + value);
         }
     }
+
+    /// {@inheritDoc}
+    ///
+    /// @return `true`: the spread is added to what is observed of the index.
+    @Override
+    public boolean isLinearInSpread() {
+        return true;
+    }
 }

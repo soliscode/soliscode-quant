@@ -15,6 +15,10 @@ import com.soliscode.quant.time.calendar.Calendar;
 /// An index observed once for a period (F-002 requirements R-10), such as six-month EURIBOR two business days before
 /// the period starts.
 ///
+/// Its fixings are dated by the day they are made. A [com.soliscode.quant.model.ForwardRatePath] takes a forward from
+/// the date it is asked for, which for a rate fixed ahead is before the deposit it is for starts:
+/// [com.soliscode.quant.model.ForwardRatePath#startingAfter] gives one that takes it from the deposit's start.
+///
 /// @param fixingLag the business days before the period's start or end that the rate is fixed. With 0, a date that is
 ///                  not a business day has the rate of the business day before.
 /// @param calendar  the calendar of those days.
@@ -52,5 +56,13 @@ public record TermRateObservation(int fixingLag, Calendar calendar, FixingTime t
     public LocalDate observedFor(final LocalDate settleDate) {
         return fixingLag == 0 ? calendar.previousBusinessDateIfHoliday(settleDate)
                 : calendar.minusBusinessDays(settleDate, fixingLag);
+    }
+
+    /// {@inheritDoc}
+    ///
+    /// @return `true`: the spread is added to what is observed of the index.
+    @Override
+    public boolean isLinearInSpread() {
+        return true;
     }
 }

@@ -21,6 +21,7 @@ import com.soliscode.quant.rate.Compounding;
 import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.time.Frequency;
+import com.soliscode.quant.time.adjust.DateAdjustments;
 import com.soliscode.quant.time.calendar.Calendar;
 import com.soliscode.quant.time.calendar.YearNotCoveredException;
 import com.soliscode.quant.time.calendar.YearRange;
@@ -30,9 +31,11 @@ import com.soliscode.quant.time.daycount.DayCount;
 import com.soliscode.quant.time.daycount.DayCounts;
 import com.soliscode.quant.time.series.DoubleDateSeries;
 
+import static java.time.temporal.ChronoUnit.DAYS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.within;
 
 /// A projected index (F-002 design section 8.1). The curve is flat at 4%, continuously compounded on Actual/365, so
@@ -85,6 +88,63 @@ class ForwardRatePathTest {
         assertThat(path.getFirstProjected()).isEqualTo(TODAY);
         assertThat(path.getBasis()).isEqualTo(SIMPLE);
         assertThat(path.getProjection().getBaseDate()).isEqualTo(TODAY);
+    }
+
+    /// The simple forward on Actual/360 between two dates, on continuous zero rates of 3% at once to 5% in ten years.
+    private static double slopedForward(final LocalDate from, final LocalDate to, final double shift) {
+        final double start = DAYS.between(TODAY, from) / 365.0;
+        final double end = DAYS.between(TODAY, to) / 365.0;
+        return Math.expm1((0.03 + shift + 0.002 * end) * end - (0.03 + shift + 0.002 * start) * start) * 360.0
+                / DAYS.between(from, to);
+    }
+
+    private static ZeroRateCurve sloped() {
+        return new ZeroRateCurve.Builder().setBaseDate(TODAY).setBasis(new InterestRateBasis(
+                        DayCounts.ACTUAL_365_FIXED, CompoundingMethod.CONTINUOUS, Frequency.ANNUAL))
+                .addPoint(0.0, 0.03).addPoint(10.0, 0.05).build();
+    }
+
+    /// The fixing of Thursday 29 January 2026 is for a deposit from Monday 2 February, to Monday 4 May, 2 May being a
+    /// Saturday.
+    @Test
+    @DisplayName("A rate fixed two days ahead has the forward of its deposit, and a shift keeps the days")
+    void startingAfter() {
+        final LocalDate fixed = LocalDate.of(2026, 1, 29);
+        final LocalDate start = LocalDate.of(2026, 2, 2);
+        final LocalDate end = LocalDate.of(2026, 5, 4);
+        final ForwardRatePath own = new ForwardRatePath(INDEX, sloped(), Period.ofMonths(3), SIMPLE,
+                fixing(YESTERDAY, 0.05));
+        final ForwardRatePath path = own.startingAfter(2, Calendars.TARGET, DateAdjustments.MODIFIED_FOLLOWING);
+
+        assertThat(path.getAtDate(fixed)).isCloseTo(slopedForward(start, end, 0.0), within(ROUNDING));
+        assertThat(own.getAtDate(fixed)).isCloseTo(slopedForward(fixed, LocalDate.of(2026, 4, 29), 0.0),
+                within(ROUNDING));
+        assertThat(path.shifted(UP).getAtDate(fixed)).isCloseTo(slopedForward(start, end, 0.01), within(ROUNDING));
+        assertThat(path.getAtDate(YESTERDAY)).isEqualTo(0.05);
+        assertThat(path.shifted(UP).getAtDate(YESTERDAY)).isEqualTo(0.05);
+        assertThat(path.getFirstProjected()).isEqualTo(TODAY);
+        assertThat(path.startingAfter(0, Calendars.TARGET, DateAdjustments.NONE).getAtDate(fixed))
+                .isEqualTo(own.getAtDate(fixed));
+    }
+
+    @Test
+    @DisplayName("Only a term rate starts later, by no fewer than 0 days")
+    void startingAfterRefused() {
+        final DoubleDateSeries fixings = fixing(YESTERDAY, 0.05);
+        final ForwardRatePath term = new ForwardRatePath(INDEX, curve(), Period.ofMonths(3), SIMPLE, fixings);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> term.startingAfter(-1, Calendars.TARGET,
+                DateAdjustments.NONE)).withMessageStartingWith("businessDays");
+        assertThatNullPointerException().isThrownBy(() -> term.startingAfter(2, null, DateAdjustments.NONE))
+                .withMessage("calendar");
+        assertThatNullPointerException().isThrownBy(() -> term.startingAfter(2, Calendars.TARGET, null))
+                .withMessage("endAdjustment");
+        for (final ForwardRatePath path : List.of(ForwardRatePath.overnight(INDEX, curve(), DayCounts.ACTUAL_360,
+                fixings, Calendars.TARGET, TODAY), ForwardRatePath.stepped(INDEX, curve(), Period.ofDays(91), SIMPLE,
+                fixings, 7, TODAY))) {
+            assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(() -> path.startingAfter(2,
+                    Calendars.TARGET, DateAdjustments.NONE));
+        }
     }
 
     @Test

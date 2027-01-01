@@ -68,6 +68,14 @@ public record IndexedRate(Symbol<RatePath> index, double multiplier, double spre
         return new IndexedRate(index, newMultiplier, spread, cap, floor, limitLevel);
     }
 
+    /// Returns this rate with another spread.
+    ///
+    /// @param newSpread what is added, as a decimal.
+    /// @return the rate.
+    public IndexedRate withSpread(final double newSpread) {
+        return new IndexedRate(index, multiplier, newSpread, cap, floor, limitLevel);
+    }
+
     /// Returns this rate with other limits, both at one level.
     ///
     /// @param newCap   the highest rate, or empty for none.

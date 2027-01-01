@@ -16,6 +16,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.soliscode.quant.instrument.Bond;
+import com.soliscode.quant.instrument.Instrument;
+import com.soliscode.quant.instrument.Swap;
+import com.soliscode.quant.instrument.Swaps;
 import com.soliscode.quant.market.BondMarket;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.quote.OASQuote;
@@ -41,6 +44,7 @@ import com.soliscode.quant.terms.Maturity;
 import com.soliscode.quant.terms.NominalSwitch;
 import com.soliscode.quant.terms.Quotations;
 import com.soliscode.quant.terms.Repayment;
+import com.soliscode.quant.terms.Side;
 import com.soliscode.quant.terms.SinkingFund;
 import com.soliscode.quant.terms.TermRateObservation;
 import com.soliscode.quant.time.calendar.catalog.Calendars;
@@ -51,8 +55,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// `DiscountingModel`, `LatticeModel.bdt()` and `bdt(Scope.ALL)`, from a price and from an OAS, with every measure of
 /// [Measures], the constants and the forms on a basis of their own and to worst. Each cell is section 9's: a value, or
 /// `NOT_APPLICABLE` where the table says so. Any other error, or an exception, fails the sweep, naming the cell.
-/// F-002 adds its instruments to it: a floater, an amortizing bond, a sinking fund, a perpetual and an index-linked
-/// bond.
+/// F-002 adds its instruments to it: a floater, an amortizing bond, a sinking fund, a perpetual, an index-linked
+/// bond, and a swap.
 @DisplayName("Goal 1's sweep: every measure, every model, each kind of bond")
 class GoalOneSweepTest {
 
@@ -72,6 +76,11 @@ class GoalOneSweepTest {
             Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE, Measures.VEGA, Measures.redemptionDate(ANNUAL),
             Measures.redemptionPrice(ANNUAL), Measures.worstDate(ANNUAL), Measures.worstPrice(ANNUAL));
 
+    /// F-002 section 8's measures of a swap, but for vega.
+    private static final Set<Measure<?>> OF_A_SWAP = Set.of(Measures.PRICE, Measures.PRESENT_VALUE, Measures.ACCRUED,
+            Measures.PAR_RATE, Measures.EFFECTIVE_DURATION, Measures.EFFECTIVE_CONVEXITY, Measures.EFFECTIVE_DV01,
+            Measures.KEY_RATE_DV01);
+
     /// Every measure of [Measures]: its constants, and each family on an annual basis of its own and to worst.
     static List<Measure<?>> everyMeasure() {
         return List.of(Measures.PRICE, Measures.PRICE_TO_WORST, Measures.PRESENT_VALUE, Measures.ACCRUED,
@@ -83,6 +92,7 @@ class GoalOneSweepTest {
                 Measures.Z_SPREAD_CONVEXITY, Measures.OAS_DURATION, Measures.OAS_CONVEXITY,
                 Measures.EFFECTIVE_DURATION, Measures.EFFECTIVE_CONVEXITY, Measures.EFFECTIVE_DV01,
                 Measures.KEY_RATE_DV01, Measures.VEGA, Measures.AVERAGE_LIFE, Measures.MAXIMUM_LIFE,
+                Measures.PAR_RATE,
                 Measures.yield(ANNUAL), Measures.yieldToWorst(ANNUAL), Measures.redemptionDate(ANNUAL),
                 Measures.redemptionPrice(ANNUAL), Measures.worstDate(ANNUAL), Measures.worstPrice(ANNUAL),
                 Measures.modifiedDuration(ANNUAL), Measures.modifiedConvexity(ANNUAL), Measures.dv01(ANNUAL),
@@ -146,6 +156,19 @@ class GoalOneSweepTest {
                 .addOption(new EmbeddedSinkingOption(List.of(second), List.of(0.25), List.of(100.0))).build();
     }
 
+    /// Two years of a fixed 4% paid against an index each quarter (F-002 section 8.2).
+    private static Swap swap() {
+        return Swaps.swap(
+                Swaps.leg(Side.PAY, TRADE, TRADE.plusYears(2), Swaps.fixed(0.04), Swaps.every(Period.ofYears(1))),
+                Swaps.leg(Side.RECEIVE, TRADE, TRADE.plusYears(2), Swaps.floating(Floaters.INDEX, 0.0),
+                        Swaps.every(Period.ofMonths(3))));
+    }
+
+    /// F-002 section 8's column of a swap: no yield, spread or life.
+    private static boolean notApplicableToSwap(final ValuationModel model, final Measure<?> measure) {
+        return measure.equals(Measures.VEGA) ? !model.hasVolatility() : !OF_A_SWAP.contains(measure);
+    }
+
     /// F-002 section 8's column of a perpetual that is not called: no redemption and no life, no vega, and nothing of a
     /// model on its lattice.
     private static boolean notApplicableToPerpetual(final ValuationModel model, final Quote quote,
@@ -159,6 +182,9 @@ class GoalOneSweepTest {
     /// Section 9's cell: whether the measure is `NOT_APPLICABLE` for the bond, the model and the quote.
     private static boolean notApplicable(final Bond bond, final ValuationModel model, final Quote quote,
             final Measure<?> measure) {
+        if (measure.equals(Measures.PAR_RATE)) {
+            return true;
+        }
         if (bond.isPerpetual() && notApplicableToPerpetual(model, quote, measure)) {
             return true;
         }
@@ -176,6 +202,11 @@ class GoalOneSweepTest {
         return false;
     }
 
+    /// Whether section 9's table says that a measure has no value under a model from a quote.
+    private interface Table {
+        boolean notApplicable(ValuationModel model, Quote quote, Measure<?> measure);
+    }
+
     @Test
     @DisplayName("each cell of section 9's table is a value, or NOT_APPLICABLE where the table says so")
     void sweep() {
@@ -183,46 +214,54 @@ class GoalOneSweepTest {
         int cells = 0;
         for (final Bond bond : List.of(bullet(), AnalyzeAgainstBondTest.callable(), floater(), amortizing(),
                 sinking(), perpetual(), linker())) {
-            final Market market = bond.getMarket();
-            final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04)
-                    .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1))
-                    .overrideFactor(Floaters.INDEX, new ForwardRatePath(Floaters.INDEX, Floaters.curve(TRADE, 0.03,
-                            0.05), Period.ofMonths(3), Floaters.ACT_360, Floaters.percents("2026-01-15 4")))
-                    .overrideFactor(Linkers.INDEX, Linkers.constant(112.0));
-            for (final ValuationModel model : List.of(DiscountingModel.INSTANCE, LatticeModel.bdt(),
-                    LatticeModel.bdt(LatticeModel.Scope.ALL))) {
-                final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario).setModel(model)
-                        .build());
-                for (final Quote quote : List.of(Quote.ofPrice(101.0, TRADE, market),
-                        Quote.ofOAS(0.01, TRADE, market))) {
-                    final String where = (bond.isPerpetual() ? "perpetual" : bond.getMaturityDate())
-                            + ", " + model.getName() + ", "
-                            + quote.getClass().getSimpleName();
-                    final Analysis analysis;
-                    try {
-                        analysis = engine.analyze(bond, quote, new LinkedHashSet<>(everyMeasure()));
-                    } catch (final RuntimeException e) {
-                        wrong.add(where + ": analyze threw " + e);
-                        continue;
-                    }
-                    for (final Measure<?> measure : everyMeasure()) {
-                        cells++;
-                        final MeasureResult<?> result = analysis.result(measure);
-                        final boolean expectNotApplicable = notApplicable(bond, model, quote, measure);
-                        final boolean ok = expectNotApplicable
-                                ? result instanceof MeasureResult.Failure<?> f
-                                        && f.kind() == MeasureErrorKind.NOT_APPLICABLE
-                                : result.isValue();
-                        if (!ok) {
-                            wrong.add(where + ", " + measure.getName() + ": expected "
-                                    + (expectNotApplicable ? "NOT_APPLICABLE" : "a value") + ", got " + result);
-                        }
+            cells += sweep(bond, bond.isPerpetual() ? "perpetual" : bond.getMaturityDate().toString(), 0.01,
+                    (model, quote, measure) -> notApplicable(bond, model, quote, measure), wrong);
+        }
+        // No spread but 0 values a swap.
+        cells += sweep(swap(), "swap", 0.0, (model, quote, measure) -> notApplicableToSwap(model, measure), wrong);
+        final int total = cells;
+        assertTrue(wrong.isEmpty(), () -> wrong.size() + " of " + total + " cells are wrong:\n  "
+                + String.join("\n  ", wrong));
+    }
+
+    /// Sweeps one instrument, adding the cells that are wrong, and returns how many there are.
+    private static int sweep(final Instrument<?> instrument, final String name, final double oas, final Table table,
+            final List<String> wrong) {
+        final Market market = instrument.getMarket();
+        final Scenario scenario = AnalyzeAgainstBondTest.scenario(market, 0.04)
+                .overrideFactor(market.getVolatilitySymbol(), new ConstantFactorPath<>(0.1))
+                .overrideFactor(Floaters.INDEX, new ForwardRatePath(Floaters.INDEX, Floaters.curve(TRADE, 0.03,
+                        0.05), Period.ofMonths(3), Floaters.ACT_360, Floaters.percents("2026-01-15 4")))
+                .overrideFactor(Linkers.INDEX, Linkers.constant(112.0));
+        int cells = 0;
+        for (final ValuationModel model : List.of(DiscountingModel.INSTANCE, LatticeModel.bdt(),
+                LatticeModel.bdt(LatticeModel.Scope.ALL))) {
+            final PricingEngine engine = PricingEngine.of(PricingContext.builder(scenario).setModel(model).build());
+            for (final Quote quote : List.of(Quote.ofPrice(101.0, TRADE, market),
+                    Quote.ofOAS(oas, TRADE, market))) {
+                final String where = name + ", " + model.getName() + ", " + quote.getClass().getSimpleName();
+                final Analysis analysis;
+                try {
+                    analysis = engine.analyze(instrument, quote, new LinkedHashSet<>(everyMeasure()));
+                } catch (final RuntimeException e) {
+                    wrong.add(where + ": analyze threw " + e);
+                    continue;
+                }
+                for (final Measure<?> measure : everyMeasure()) {
+                    cells++;
+                    final MeasureResult<?> result = analysis.result(measure);
+                    final boolean expectNotApplicable = table.notApplicable(model, quote, measure);
+                    final boolean ok = expectNotApplicable
+                            ? result instanceof MeasureResult.Failure<?> f
+                                    && f.kind() == MeasureErrorKind.NOT_APPLICABLE
+                            : result.isValue();
+                    if (!ok) {
+                        wrong.add(where + ", " + measure.getName() + ": expected "
+                                + (expectNotApplicable ? "NOT_APPLICABLE" : "a value") + ", got " + result);
                     }
                 }
             }
         }
-        final int total = cells;
-        assertTrue(wrong.isEmpty(), () -> wrong.size() + " of " + total + " cells are wrong:\n  "
-                + String.join("\n  ", wrong));
+        return cells;
     }
 }

@@ -77,6 +77,8 @@ public sealed interface Measure<T> permits Measure.ValueMeasure, Measure.DateMea
             ACCRUED,
             /// [Measures#DISCOUNT_MARGIN].
             DISCOUNT_MARGIN,
+            /// [Measures#PAR_RATE].
+            PAR_RATE,
             /// [Measures#Z_SPREAD].
             Z_SPREAD,
             /// [Measures#OAS].

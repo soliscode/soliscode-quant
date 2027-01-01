@@ -65,6 +65,10 @@ class PricingTermsTest {
         assertThat(terms.getYieldBasis()).isEmpty();
         assertEquals(TimeMeasure.couponPeriods(List.of()), terms.getTimeMeasure());
         assertFalse(terms.isScenarioDependent());
+        assertTrue(terms.isSpreadMeasured());
+        assertTrue(terms.isNotionalRepaid());
+        assertThat(terms.getParRateCashflows()).isEmpty();
+        assertFalse(terms.isParRateLinear());
         assertEquals(CashflowCalculations.accruedInterest(cashflows, SETTLE, Scenario.empty()),
                 terms.accruedInterest(SETTLE, Scenario.empty()));
         assertEquals(CashflowCalculations.remainingNotional(cashflows, SETTLE, Scenario.empty()),
@@ -91,7 +95,14 @@ class PricingTermsTest {
                 .setAccruedInterest((date, scenario) -> 1.25)
                 .setNotional((date, scenario) -> 50.0)
                 .setScenarioDependent(true)
+                .setSpreadMeasured(false)
+                .setNotionalRepaid(false)
+                .setParRate(rate -> zeroSchedule(), true)
                 .build();
+        assertFalse(terms.isSpreadMeasured());
+        assertFalse(terms.isNotionalRepaid());
+        assertThat(terms.getParRateCashflows()).isPresent();
+        assertTrue(terms.isParRateLinear());
         assertEquals(OptionConventions.ALL_OPTIMAL, terms.getDefaultOptionConvention());
         assertEquals(InterestRateBases.DEFAULT, terms.getYieldBasis().orElseThrow());
         assertEquals(1.25, terms.accruedInterest(SETTLE, Scenario.empty()));
@@ -102,6 +113,8 @@ class PricingTermsTest {
                 PriceConvention.CLEAN_PRICE));
         assertThrows(NullPointerException.class, () -> PricingTerms.builder(bond.getCashflows(), CONVENTION,
                 PriceConvention.CLEAN_PRICE).setTimeMeasure(null));
+        assertThrows(NullPointerException.class, () -> PricingTerms.builder(bond.getCashflows(), CONVENTION,
+                PriceConvention.CLEAN_PRICE).setParRate(null, true));
     }
 
     @Test

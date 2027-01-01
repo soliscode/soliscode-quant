@@ -41,6 +41,7 @@ public final class PricingContext {
     private final @Nullable SolverConfig yieldToWorstSolverConfig;
     private final @Nullable SolverConfig zSpreadSolverConfig;
     private final @Nullable SolverConfig modelSpreadSolverConfig;
+    private final @Nullable SolverConfig parRateSolverConfig;
     private final Bumps bumps;
     private final PricingCache cache;
 
@@ -54,6 +55,7 @@ public final class PricingContext {
         this.yieldToWorstSolverConfig = builder.yieldToWorstSolverConfig;
         this.zSpreadSolverConfig = builder.zSpreadSolverConfig;
         this.modelSpreadSolverConfig = builder.modelSpreadSolverConfig;
+        this.parRateSolverConfig = builder.parRateSolverConfig;
         this.bumps = builder.bumps;
         this.cache = builder.cache;
     }
@@ -92,6 +94,7 @@ public final class PricingContext {
                 .setDiscountCurveSymbol(discountCurveSymbol).setVolatilitySymbol(volatilitySymbol)
                 .setYieldSolverConfig(yieldSolverConfig).setYieldToWorstSolverConfig(yieldToWorstSolverConfig)
                 .setZSpreadSolverConfig(zSpreadSolverConfig).setModelSpreadSolverConfig(modelSpreadSolverConfig)
+                .setParRateSolverConfig(parRateSolverConfig)
                 .setBumps(bumps).setCache(cache);
     }
 
@@ -170,6 +173,15 @@ public final class PricingContext {
         return Optional.ofNullable(modelSpreadSolverConfig);
     }
 
+    /// Returns the solver settings of a par rate that has to be solved for ([Measures#PAR_RATE]).
+    ///
+    /// @return the settings, or empty for the default: [com.soliscode.quant.math.solver.SolverMethod#BRENT], an
+    ///         accuracy of 1e-12 on the rate and 1e-10 on the value for an original notional of 100, and at most 100
+    ///         evaluations, for rates from -10% to 20%.
+    public Optional<SolverConfig> getParRateSolverConfig() {
+        return Optional.ofNullable(parRateSolverConfig);
+    }
+
     /// Returns the bumps of the effective measures, the key-rate DV01s and vega (R-25).
     ///
     /// @return the bumps.
@@ -196,6 +208,7 @@ public final class PricingContext {
         private @Nullable SolverConfig yieldToWorstSolverConfig;
         private @Nullable SolverConfig zSpreadSolverConfig;
         private @Nullable SolverConfig modelSpreadSolverConfig;
+        private @Nullable SolverConfig parRateSolverConfig;
         private Bumps bumps = Bumps.DEFAULT;
         private PricingCache cache = PricingCache.none();
 
@@ -276,6 +289,22 @@ public final class PricingContext {
         /// @return this builder.
         public Builder setModelSpreadSolverConfig(final @Nullable SolverConfig configArg) {
             this.modelSpreadSolverConfig = configArg;
+            return this;
+        }
+
+        /// Sets the solver settings of a par rate that has to be solved for; by default none, for the default that
+        /// [PricingContext#getParRateSolverConfig()] states. A par rate found from a formula has no bounds.
+        ///
+        /// The value has no derivative in the rate, so [com.soliscode.quant.math.solver.SolverMethod#NEWTON_BISECTION]
+        /// is solved by Brent's method, with the note [MeasureNote#SOLVER_FALLBACK]. Narrow the bounds where the value
+        /// has more than one such rate, or where the terms cannot be made at one of them: over many periods of unequal
+        /// length, a leg repaid in level payments cannot at 20%.
+        ///
+        /// @param configArg the settings, or `null` for the default. The accuracy on the value is for an original
+        ///                  notional of 100.
+        /// @return this builder.
+        public Builder setParRateSolverConfig(final @Nullable SolverConfig configArg) {
+            this.parRateSolverConfig = configArg;
             return this;
         }
 

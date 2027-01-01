@@ -85,6 +85,15 @@ public final class Measures {
     /// or the terms have no view (F-002 requirements R-33).
     public static final Measure<Double> DISCOUNT_MARGIN = new ValueMeasure(ValueMeasure.ValueKind.DISCOUNT_MARGIN);
 
+    /// The rate at which a swap is worth nothing: the fixed rate of its fixed leg, or for a swap of two floating legs
+    /// the spread of one (F-002 requirements R-39). It is found on the discount curve with no spread, whatever the
+    /// quote and the model: from a formula where the value is linear in the rate, and otherwise solved for
+    /// ([PricingContext#getParRateSolverConfig()]). A value with no change of sign between the solver's bounds is not
+    /// converged, and one that is 0 whatever the rate, as after the last payment, is an invalid input. Where there are
+    /// several such rates it is one of them. Not applicable to terms with no such rate
+    /// ([PricingTerms#getParRateCashflows()]).
+    public static final Measure<Double> PAR_RATE = new ValueMeasure(ValueMeasure.ValueKind.PAR_RATE);
+
     /// The spread over the discount curve's zero rates that gives the present value, with the options applied by
     /// the convention, whatever the model (R-16).
     public static final Measure<Double> Z_SPREAD = new ValueMeasure(ValueMeasure.ValueKind.Z_SPREAD);
@@ -124,6 +133,9 @@ public final class Measures {
     /// (R-19; F. J. Fabozzi, *Bond Markets, Analysis, and Strategies*, 9th ed., Pearson, 2016, chapter 4, "The
     /// Measurement of Interest-Rate Risk", and the CFA Institute curriculum reading "Valuation and Analysis of Bonds
     /// with Embedded Options"; page not cited).
+    ///
+    /// It is relative to the value, so it is not applicable at a value of 0, and is large and says little for a swap
+    /// worth almost nothing, as one just struck at its par rate is: use [#EFFECTIVE_DV01].
     public static final Measure<Double> EFFECTIVE_DURATION =
             new ValueMeasure(ValueMeasure.ValueKind.EFFECTIVE_DURATION);
 

@@ -6,17 +6,11 @@
 package com.soliscode.quant.instrument;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.IntStream;
 
-import com.soliscode.quant.cashflows.Cashflow;
-import com.soliscode.quant.cashflows.CashflowSchedule;
 import com.soliscode.quant.market.Market;
 import com.soliscode.quant.market.catalog.Markets;
 import com.soliscode.quant.market.quote.Quotable;
@@ -79,25 +73,7 @@ public interface Instrument<M extends Market> extends Quotable, Priceable {
      */
     default List<InstrumentCashflow> cashflows(final Scenario scenario) {
         Objects.requireNonNull(scenario, "scenario");
-        final CashflowSchedule schedule = getPricingTerms().getCashflows();
-        final List<List<InstrumentCashflow>> flows = new ArrayList<>(Collections.nCopies(schedule.size(), List.of()));
-        final int[] asScheduled = IntStream.range(0, flows.size()).boxed()
-                .sorted(Comparator.comparing((Integer i) -> schedule.get(i).getScheduledDate())
-                        .thenComparing(i -> schedule.get(i).isPrincipal())).mapToInt(Integer::intValue).toArray();
-        double notional = schedule.getOriginalNotional();
-        for (final int i : asScheduled) {
-            final Cashflow cashflow = schedule.get(i);
-            final double uplift = cashflow.getIndexUplift(scenario, notional);
-            final InstrumentCashflow flow = new InstrumentCashflow(cashflow.getDate(), cashflow.getScheduledDate(),
-                    cashflow.getCashAmount(scenario, notional) - uplift, getCurrency(),
-                    cashflow.isPrincipal() ? CashflowKind.PRINCIPAL : CashflowKind.INTEREST, 0,
-                    cashflow.isCertainBeforeUplift());
-            flows.set(i, uplift == 0.0 ? List.of(flow) : List.of(flow, new InstrumentCashflow(flow.paymentDate(),
-                    flow.scheduledDate(), uplift, flow.currency(), CashflowKind.INDEX_UPLIFT, 0,
-                    cashflow.isCertain())));
-            notional -= cashflow.getNotionalAmount(scenario, notional);
-        }
-        return flows.stream().flatMap(List::stream).toList();
+        return Outstanding.cashflows(getPricingTerms().getCashflows(), scenario, getCurrency(), 0, 1.0);
     }
 
     /**

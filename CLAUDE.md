@@ -110,7 +110,7 @@ One module, under the root POM `com.soliscode:soliscode-quant` (parent `com.soli
 
 | Module | What | Depends on |
 |--------|------|------------|
-| `quant-analytics` | Bonds and embedded options, cash flows, yields, curves, lattice and term-structure models, quotes, solvers, schedules, calendars, day counts | `com.soliscode:common-core` and `common-collection` (soliscode-common; packages `com.soliscode.common.*`); `com.soliscode:soliscode-test` at test scope |
+| `quant-analytics` | Bonds and embedded options, interest-rate swaps, cash flows, yields, curves, lattice and term-structure models, quotes, solvers, schedules, calendars, day counts | `com.soliscode:common-core` and `common-collection` (soliscode-common; packages `com.soliscode.common.*`); `com.soliscode:soliscode-test` at test scope |
 
 A task for `common-core`, `common-collection` or soliscode-test is filed in [soliscode/soliscode-common](https://github.com/soliscode/soliscode-common/issues) or [soliscode/soliscode-test](https://github.com/soliscode/soliscode-test/issues), on the user's ask, and reaches this project through a release there and a version change here.
 

@@ -69,8 +69,8 @@ A class of your own that implements `Market` or `BondMarket` adds `getCurrency()
 
 #### Two public enums have new constants
 
-**What changed:** `ValueMeasure.ValueKind` gains `DISCOUNT_MARGIN`, and `MeasureNote` gains `INTRINSIC_LIMITS` and `PROJECTED_COUPONS`. A result of a schedule with a `FloatingCoupon` that has a cap or a floor carries `INTRINSIC_LIMITS`, and its value is as it was.
-**Why:** floating-rate notes are quoted on a discount margin, and a value that took a cap or a floor at its projected amount says so ([F-002](../design/features/002-instrument-composition/requirements.md), R-33 and R-54).
+**What changed:** `ValueMeasure.ValueKind` gains `DISCOUNT_MARGIN` and `PAR_RATE`, and `MeasureNote` gains `INTRINSIC_LIMITS` and `PROJECTED_COUPONS`. A result of a schedule with a `FloatingCoupon` that has a cap or a floor carries `INTRINSIC_LIMITS`, and its value is as it was.
+**Why:** floating-rate notes are quoted on a discount margin, a swap has a par rate, and a value that took a cap or a floor at its projected amount says so ([F-002](../design/features/002-instrument-composition/requirements.md), R-33 and R-54).
 **What you do:** add the constants, or a `default`, to an exhaustive `switch` over either. A test that a result has no notes allows for the new ones.
 
 #### The bond's calculation methods other than the facade are gone

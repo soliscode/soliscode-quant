@@ -12,7 +12,8 @@ import java.util.Objects;
 /// One cash flow of an instrument, with its amount in money ([Instrument#cashflows]).
 ///
 /// @param paymentDate   the date it is paid.
-/// @param scheduledDate the date it is due before any adjustment to a business day.
+/// @param scheduledDate the date it is due before any adjustment to a business day, or the adjusted end of its period
+///                      where its interest runs to that, as a swap's usually does.
 /// @param amount        the amount, for the instrument's original notional: positive if its holder receives it.
 /// @param currency      the currency.
 /// @param kind          what it is.
@@ -24,7 +25,7 @@ public record InstrumentCashflow(LocalDate paymentDate, LocalDate scheduledDate,
     /// Checks the parts.
     ///
     /// @param paymentDate   the date it is paid.
-    /// @param scheduledDate the date it is due before any adjustment.
+    /// @param scheduledDate the date it is due, as the record says.
     /// @param amount        the amount.
     /// @param currency      the currency.
     /// @param kind          what it is.

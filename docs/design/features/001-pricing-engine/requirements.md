@@ -220,7 +220,7 @@ The task's own scope (#34) moves the option convention off the instrument and in
   - the volatility shift (0.01).
 
   Each must be positive and finite; the key tenors must be positive, finite and strictly increasing. Any other value is refused with an `IllegalArgumentException` naming it.
-- **R-26. The solver for each variable.** Partly built (#69): `SolverConfig`, `SolverMethod` and the defaults of design section 12.4; the context's settings for the other variables are built by #71 (the user's decision on #69). Built (#70): the context's settings for the yield and the z-spread, which the primitive path uses. Built (#71): those for the yield to worst and the model's spread, the latter by default the z-spread's under a model whose spread is a z-spread (design section 19.4). The context sets the solver for each solved variable (the yield, the yield to worst, the z-spread, the model's spread) as a `SolverConfig`. Each sets:
+- **R-26. The solver for each variable.** Partly built (#69): `SolverConfig`, `SolverMethod` and the defaults of design section 12.4; the context's settings for the other variables are built by #71 (the user's decision on #69). Built (#70): the context's settings for the yield and the z-spread, which the primitive path uses. Built (#71): those for the yield to worst and the model's spread, the latter by default the z-spread's under a model whose spread is a z-spread (design section 19.4). The context sets the solver for each solved variable (the yield, the yield to worst, the z-spread, the model's spread) as a `SolverConfig`. F-002 adds one more, a swap's par rate where it has to be solved for (F-002 design section 8.2; Built, #99). Each sets:
   - the method, `NEWTON_BISECTION` or `BRENT` (`SolverMethod`);
   - the accuracy on the variable;
   - the accuracy on the residual;
@@ -229,6 +229,7 @@ The task's own scope (#34) moves the option convention off the instrument and in
 
   The defaults are today's accuracy, evaluations and bounds, with the method and the residual's accuracy that design section 12.4 states for each variable:
   - the yield, the yield to worst and the z-spread: `NEWTON_BISECTION`. The yield to worst's function, the lowest of several prices, has kinks, but the Newton step is taken only inside the bracket, so the method keeps to it. Under `ONLY_OPTIMAL_CALLS`, the yield and the yield to worst are the same function (F-006 design section 12), so the same method gives them the same value;
+  - a swap's par rate: `BRENT`, since the value has no derivative in the rate, with F-002's own accuracy and bounds;
   - an OAS on a lattice: `BRENT`, whose walk's exercise decisions make the function kinked and whose derivative costs a second walk;
   - an OAS on the curve (R-16): the z-spread's.
 

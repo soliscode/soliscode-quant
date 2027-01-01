@@ -10,7 +10,7 @@ import java.util.Set;
 
 import com.soliscode.quant.terms.CouponTiming;
 
-/// A convention of a type of bond that has a source, or for which one is missing (F-002 requirement R-44).
+/// A convention of a type of bond or of swap that has a source, or for which one is missing (F-002 requirement R-44).
 public enum TermsSetting {
 
     /// How the days of a coupon's amount are counted.
@@ -38,7 +38,8 @@ public enum TermsSetting {
     /// The holidays that payments move by.
     PAYMENT_CALENDAR,
 
-    /// The business days from a trade to its settlement. It is a market's, so only a market answers for it.
+    /// The business days from a trade to its settlement, or to the usual start of a new swap. It is a market's, so only
+    /// a market answers for it.
     SETTLEMENT_LAG,
 
     /// When a coupon stops being the buyer's before it is due. No market holds it.
@@ -49,7 +50,17 @@ public enum TermsSetting {
 
     /// How the amounts of a trade's settlement are rounded. It is a market's, and a bond can be built without one, so
     /// it is never among a type's unsourced settings: a type whose rounding has no source has a market without one.
-    SETTLEMENT_ROUNDING;
+    SETTLEMENT_ROUNDING,
+
+    /// The business days from the end of a swap's period to its payment. No bond's type has it.
+    PAYMENT_LAG,
+
+    /// Whether the interest of a swap's period runs to its end once that is moved to a business day. No bond's type has
+    /// it.
+    ACCRUAL_DATES,
+
+    /// How a swap's floating leg observes its index. No bond's type has it.
+    INDEX_OBSERVATION;
 
     /// Returns whether a bond has the setting: one with no coupon has no coupon frequency, for one.
     ///
@@ -64,6 +75,19 @@ public enum TermsSetting {
             case ROLL_CONVENTION -> timing != CouponTiming.AT_MATURITY;
             case YIELD_BASIS, DATE_ADJUSTMENT, REDEMPTION_ADJUSTMENT, PAYMENT_CALENDAR, SETTLEMENT_LAG, QUOTATION,
                     SETTLEMENT_ROUNDING -> true;
+            case PAYMENT_LAG, ACCRUAL_DATES, INDEX_OBSERVATION -> false;
+        };
+    }
+
+    /// Returns whether a swap has the setting.
+    ///
+    /// @return `true` if it does.
+    public boolean appliesToSwap() {
+        return switch (this) {
+            case COUPON_DAY_COUNT, COUPON_FREQUENCY, DATE_ADJUSTMENT, ROLL_CONVENTION, PAYMENT_CALENDAR, SETTLEMENT_LAG,
+                    PAYMENT_LAG, ACCRUAL_DATES, INDEX_OBSERVATION -> true;
+            case ACCRUAL_DAY_COUNT, YIELD_BASIS, REDEMPTION_ADJUSTMENT, EX_COUPON, QUOTATION, SETTLEMENT_ROUNDING ->
+                    false;
         };
     }
 
@@ -97,6 +121,7 @@ public enum TermsSetting {
             case EX_COUPON -> Set.of("exCoupon");
             case QUOTATION -> Set.of("quotation");
             case SETTLEMENT_ROUNDING -> Set.of("market");
+            case PAYMENT_LAG, ACCRUAL_DATES, INDEX_OBSERVATION -> Set.of();
         };
     }
 }

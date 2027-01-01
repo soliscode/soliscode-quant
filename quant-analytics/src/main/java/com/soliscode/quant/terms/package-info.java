@@ -7,9 +7,9 @@
 ///
 /// A [com.soliscode.quant.terms.Leg] is one side's payments: its dates, currency and notional, its coupons in
 /// segments, its principal and its indexation. [com.soliscode.quant.terms.BondTerms] holds one leg, its options and
-/// how the bond is quoted. Every part is an immutable record, compared by value, which refuses terms that do not go
-/// together with an exception naming the part. [com.soliscode.quant.terms.CashflowGenerator] makes the cash flows of
-/// any leg.
+/// how the bond is quoted, and [com.soliscode.quant.terms.SwapTerms] the legs of a swap. Every part is an
+/// immutable record, compared by value, which refuses terms that do not go together with an exception naming the part.
+/// [com.soliscode.quant.terms.CashflowGenerator] makes the cash flows of any leg.
 ///
 /// The parts that hold a formula are interfaces that a caller may implement:
 /// [com.soliscode.quant.terms.CouponTerms], [com.soliscode.quant.terms.PrincipalTerms],

@@ -67,4 +67,22 @@ public interface CouponTerms {
     /// @throws IllegalArgumentException if it cannot, naming the part of the terms.
     default void checkSchedule(final ScheduleTerms schedule) {
     }
+
+    /// Returns the same coupon at another rate, for a swap's par rate (F-002 design section 8.2): a fixed coupon at one
+    /// rate for every period, in place of any steps, or a floating one with another spread. By default the coupon has
+    /// no rate that can be changed.
+    ///
+    /// @param rate the annual rate, or the spread, as a decimal.
+    /// @return the coupon, or empty if it has no such rate.
+    default Optional<CouponTerms> withRate(final double rate) {
+        return Optional.empty();
+    }
+
+    /// Returns whether what the coupon pays is linear in the rate of [#withRate(double)]. By default it is not said to
+    /// be, and a par rate is then solved for.
+    ///
+    /// @return `true` if it is.
+    default boolean isLinearInRate() {
+        return false;
+    }
 }

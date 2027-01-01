@@ -11,7 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/// A document that conventions of a type of bond come from (F-002 requirement R-43).
+/// A document that conventions of a type of bond or of swap come from (F-002 requirement R-43).
 ///
 /// @param document the document, with the part of it.
 /// @param issuer   who issued it.

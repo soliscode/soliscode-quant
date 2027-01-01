@@ -43,4 +43,9 @@ public record BulletPrincipal(double redemptionPrice) implements PrincipalTerms 
         return List.of(new FullPrincipalPayment(periods.redemptionPaymentDate(), periods.redemptionDate(),
                 redemptionPrice, PAR));
     }
+
+    @Override
+    public boolean dependsOnCoupons() {
+        return false;
+    }
 }

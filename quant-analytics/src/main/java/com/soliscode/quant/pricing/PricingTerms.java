@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.DoubleFunction;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
@@ -49,6 +50,10 @@ public final class PricingTerms {
     private final @Nullable YieldView yieldView;
     private final DateAmount exerciseScale;
     private final @Nullable PerpetualTail perpetualTail;
+    private final boolean spreadMeasured;
+    private final boolean notionalRepaid;
+    private final @Nullable DoubleFunction<CashflowSchedule> parRateCashflows;
+    private final boolean parRateLinear;
 
     private PricingTerms(final Builder builder) {
         this.cashflows = builder.cashflows;
@@ -65,6 +70,10 @@ public final class PricingTerms {
         this.yieldView = builder.yieldView;
         this.exerciseScale = builder.exerciseScale;
         this.perpetualTail = builder.perpetualTail;
+        this.spreadMeasured = builder.spreadMeasured;
+        this.notionalRepaid = builder.notionalRepaid;
+        this.parRateCashflows = builder.parRateCashflows;
+        this.parRateLinear = builder.parRateLinear;
     }
 
     /// Returns a builder for terms of these cash flows and conventions, with the defaults its setters state.
@@ -185,6 +194,36 @@ public final class PricingTerms {
         return Optional.ofNullable(perpetualTail);
     }
 
+    /// Returns whether a spread over the discount curve, or a yield, measures the instrument's value
+    /// ([Builder#setSpreadMeasured(boolean)]).
+    ///
+    /// @return `true` if it does.
+    public boolean isSpreadMeasured() {
+        return spreadMeasured;
+    }
+
+    /// Returns whether the instrument repays its notional, and so has a life ([Builder#setNotionalRepaid(boolean)]).
+    ///
+    /// @return `true` if it does.
+    public boolean isNotionalRepaid() {
+        return notionalRepaid;
+    }
+
+    /// Returns the cash flows that the instrument would have at each rate that could be its par rate
+    /// ([Builder#setParRate(DoubleFunction, boolean)]).
+    ///
+    /// @return the cash flows at a rate, or empty for an instrument with no par rate.
+    public Optional<DoubleFunction<CashflowSchedule>> getParRateCashflows() {
+        return Optional.ofNullable(parRateCashflows);
+    }
+
+    /// Returns whether the cash flows of [#getParRateCashflows()] are linear in the rate.
+    ///
+    /// @return `true` if they are said to be.
+    public boolean isParRateLinear() {
+        return parRateLinear;
+    }
+
     /// Returns whether an option of the terms has an exercise that depends on rates under a convention: one that is
     /// not defeased, that the convention considers, and whose exercise under the convention's strategy for it
     /// depends on rates (F-001 requirements R-16, design section 19.3). A model that values no such option gives no
@@ -228,6 +267,10 @@ public final class PricingTerms {
         private @Nullable YieldView yieldView;
         private DateAmount exerciseScale = (date, scenario) -> 1.0;
         private @Nullable PerpetualTail perpetualTail;
+        private boolean spreadMeasured = true;
+        private boolean notionalRepaid = true;
+        private @Nullable DoubleFunction<CashflowSchedule> parRateCashflows;
+        private boolean parRateLinear;
 
         private Builder(final CashflowSchedule cashflowsArg, final MarketConvention marketConventionArg,
                 final PriceConvention priceConventionArg) {
@@ -355,6 +398,45 @@ public final class PricingTerms {
         /// @throws NullPointerException if `perpetualTailArg` is `null`.
         public Builder setPerpetualTail(final PerpetualTail perpetualTailArg) {
             this.perpetualTail = Objects.requireNonNull(perpetualTailArg, "perpetualTail");
+            return this;
+        }
+
+        /// Sets whether a spread over the discount curve, or a yield, measures the instrument's value (F-002 design
+        /// section 8.2); by default one does. Cash flows of both signs, a swap's, can have no such spread or yield for
+        /// a value, or several. Where it is `false`:
+        /// - the z-spread, the option-adjusted spread, every yield, their risk measures and dates, and the price to
+        ///   worst are not applicable, and so is every measure from a yield or a benchmark spread;
+        /// - a z-spread or option-adjusted spread quote must be 0, and gives the value on the curves;
+        /// - the effective measures hold a spread of 0, whatever the quote.
+        ///
+        /// @param spreadMeasuredArg whether one does.
+        /// @return this builder.
+        public Builder setSpreadMeasured(final boolean spreadMeasuredArg) {
+            this.spreadMeasured = spreadMeasuredArg;
+            return this;
+        }
+
+        /// Sets whether the instrument repays its notional; by default it does. The lives of one that does not are not
+        /// applicable.
+        ///
+        /// @param notionalRepaidArg whether it does.
+        /// @return this builder.
+        public Builder setNotionalRepaid(final boolean notionalRepaidArg) {
+            this.notionalRepaid = notionalRepaidArg;
+            return this;
+        }
+
+        /// Sets what [Measures#PAR_RATE] is found from; by default nothing, and the measure is not applicable.
+        ///
+        /// @param atRate the whole instrument's cash flows at a rate, a swap's at a fixed rate of one leg, say. It is
+        ///               asked at several rates, and must give the same for the same rate each time.
+        /// @param linear whether every amount is linear in the rate. The par rate is then found from the values at two
+        ///               rates, with no check, and it is wrong if they are not.
+        /// @return this builder.
+        /// @throws NullPointerException if `atRate` is `null`.
+        public Builder setParRate(final DoubleFunction<CashflowSchedule> atRate, final boolean linear) {
+            this.parRateCashflows = Objects.requireNonNull(atRate, "atRate");
+            this.parRateLinear = linear;
             return this;
         }
 

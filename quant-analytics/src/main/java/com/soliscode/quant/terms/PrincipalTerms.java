@@ -24,6 +24,7 @@ import com.soliscode.quant.cashflows.PrincipalPayment;
 /// @see EqualInstalments
 /// @see LevelPayments
 /// @see SinkingFund
+/// @see NotionalOnly
 public interface PrincipalTerms {
 
     /// Makes the payments.
@@ -47,5 +48,14 @@ public interface PrincipalTerms {
     /// @return `true` if it is.
     default boolean repaysOnlyAtMaturity() {
         return false;
+    }
+
+    /// Whether the repayments depend on what the coupons pay, as those of [LevelPayments] do. A swap's par rate is
+    /// then solved for, and not taken from a formula, since the repayments change with the rate. By default they are
+    /// said to.
+    ///
+    /// @return `false` if they are the same whatever the coupons are.
+    default boolean dependsOnCoupons() {
+        return true;
     }
 }

@@ -105,9 +105,11 @@ NO_BRACKET solving for the yield in [-0.1, 0.2] after 2 evaluations: f(-0.1) = <
 
 **Cause:** a solve for a yield, a spread or a curve's rate did not converge. A bond's methods and `PricingEngine.analyze` report it as `NOT_CONVERGED`, a `MeasureException` whose cause it is; the curve bootstrap throws it, or a `CurveBootstrapException` with it as the cause where a knot cannot be solved. `getReason()` says why: `NO_BRACKET` (no root between the bounds: the price needs a yield outside them; the bounds are the market's, -50% to 100% in the US markets and -10% to 20% otherwise, as the [F-001 design's table](../../design/features/001-pricing-engine/design.md#124-the-defaults) gives them), `MAX_EVALUATIONS` (the evaluations ran out), or `NOT_FINITE` (the function gave a value that is not finite). The message names the variable, the last bracket and the evaluations used. It is in `com.soliscode.quant.math.solver`.
 
+A swap's par rate that is solved for can also have two values between its bounds, and the same sign at both.
+
 **Fix:**
 1. Check the price you quoted: a price far from the bond's value needs a yield outside the market's bounds.
-2. If the price is right, set the variable's `SolverConfig` in the pricing context, with wider bounds or more evaluations, and call `PricingEngine.analyze` ([Configuration](configuration.md#the-solver)).
+2. If the price is right, set the variable's `SolverConfig` in the pricing context, with wider bounds or more evaluations, and call `PricingEngine.analyze` ([Configuration](configuration.md#the-solver)). For a par rate, narrow the bounds to the rate you mean.
 
 **See also:** [F-001 design, section 12](../../design/features/001-pricing-engine/design.md#12-solvers-r-26-to-r-28a)
 

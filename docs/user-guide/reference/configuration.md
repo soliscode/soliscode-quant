@@ -154,9 +154,49 @@ The quotation says what the price and the yield are:
 
 `NominalSwitch.WHEN_ALL_KNOWN` turns the yield of the first and the third into a nominal one once every index level that the remaining payments need is published, as the UK gilts' convention does. The present value and the accrued interest are in money in each. A perpetual leg cannot be indexed.
 
+### An interest-rate swap
+
+A swap is built from a type, which gives its conventions. You give the dates, and the side and rate of the fixed leg:
+
+```java
+Swap swap = Swap.builder(SwapTypes.GBP_SONIA_OIS)
+        .setStartDate(LocalDate.of(2026, 1, 15))
+        .setMaturityDate(LocalDate.of(2031, 1, 15))
+        .setFixedSide(Side.PAY)
+        .setFixedRate(0.0375)
+        .setNotional(10_000_000)
+        .build();
+
+Symbol<RatePath> sonia = Symbol.of("GBP.SONIA", RatePath.class);
+Scenario scenario = Scenario.of(SwapMarkets.GBP.getDiscountCurveSymbol(), curve)
+        .overrideFactor(sonia, ForwardRatePath.overnight(sonia, curve, DayCounts.ACTUAL_365_FIXED,
+                fixings, Calendars.LONDON, tradeDate));
+
+double value = swap.presentValue(tradeDate, scenario);
+double parRate = swap.parRate(tradeDate, scenario);
+```
+
+The types are in [`SwapTypes`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/catalog/SwapTypes.html):
+
+| Type | Index's symbol | What you must set too |
+|---|---|---|
+| `USD_SOFR_OIS` | `USD.SOFR` | `setHolidayCalendar`, `setDateAdjustment` |
+| `GBP_SONIA_OIS` | `GBP.SONIA` | |
+| `EUR_ESTR_OIS` | `EUR.ESTR` | `setMarket`, `setDateAdjustment` |
+| `JPY_TONA_OIS` | `JPY.TONA` | |
+| `CHF_SARON_OIS` | `CHF.SARON` | |
+| `EUR_EURIBOR_3M`, `EUR_EURIBOR_6M` | `EUR.EURIBOR_3M`, `EUR.EURIBOR_6M` | |
+
+- The last column is what no source was found for. `SwapType.getAssumed()` says what a type uses without a source, and why.
+- Each convention can be replaced, by the setters of [`Swap.Builder`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/Swap.Builder.html). Legs of your own go in whole, with `Swap.builder().setMarket(market).setLegs(...)`.
+- The swap is valued on the trade date, and a payment counts until it is made. A new swap usually starts on `SwapMarket.getSpotDate(tradeDate)`.
+- The index may be projected on another curve than the one that discounts. EURIBOR is fixed two business days before its period, so its path needs `startingAfter(2, Calendars.TARGET, DateAdjustments.MODIFIED_FOLLOWING)`.
+- The measures are the value, the accrued interest, `PAR_RATE`, the effective measures, the key-rate DV01s, and the vega under a model with a volatility. Near the par rate the value is near 0, and the effective duration and convexity, which divide by it, say little: use `EFFECTIVE_DV01`. Yields, spreads and lives are `NOT_APPLICABLE`.
+- The par rate is the fixed leg's. Of two floating legs, it is the spread of the one given first. Where it is solved for, and there are two such rates or the legs cannot be made at a bound, narrow the bounds with `setParRateSolverConfig`.
+
 ### The solver
 
-A price-to-yield or price-to-spread conversion solves for its variable. The pricing context sets a [`SolverConfig`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/math/solver/SolverConfig.html) for each variable (`setYieldSolverConfig`, `setYieldToWorstSolverConfig`, `setZSpreadSolverConfig`, `setModelSpreadSolverConfig`). A context that sets none uses the library's default for the variable; a bond's methods price under `PricingContext.forInstrument`, which sets the yield's and the yield to worst's to the market convention's (`MarketConvention.getYieldSolverConfig`) where it has one.
+A price-to-yield or price-to-spread conversion solves for its variable. The pricing context sets a [`SolverConfig`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/math/solver/SolverConfig.html) for each variable (`setYieldSolverConfig`, `setYieldToWorstSolverConfig`, `setZSpreadSolverConfig`, `setModelSpreadSolverConfig`, and `setParRateSolverConfig` for a swap's par rate that has no formula). A context that sets none uses the library's default for the variable; a bond's methods price under `PricingContext.forInstrument`, which sets the yield's and the yield to worst's to the market convention's (`MarketConvention.getYieldSolverConfig`) where it has one.
 
 | Setting | Type | Description |
 |---|---|---|
@@ -166,7 +206,7 @@ A price-to-yield or price-to-spread conversion solves for its variable. The pric
 | most evaluations | `int` | The most times the function is evaluated before the solve gives up |
 | bounds | `double`, `double` | The bracket the root is searched for in |
 
-The defaults for each variable are the table in the [F-001 design, section 12.4](../../design/features/001-pricing-engine/design.md#124-the-defaults). A solve that does not converge is `NOT_CONVERGED`, a `MeasureException` whose cause is the `SolverException` ([Error reference](errors.md#solverexception)).
+The defaults for each variable are the table in the [F-001 design, section 12.4](../../design/features/001-pricing-engine/design.md#124-the-defaults), and the par rate's are in the Javadoc of `PricingContext.getParRateSolverConfig`. A solve that does not converge is `NOT_CONVERGED`, a `MeasureException` whose cause is the `SolverException` ([Error reference](errors.md#solverexception)).
 
 ### The pricing context
 

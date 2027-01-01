@@ -75,12 +75,14 @@ public final class PreparedInstrument {
     private final SolverMethod spreadMethod;
     private final CompileKey yieldKey;
     private final @Nullable CompileKey spreadKey;
+    private final boolean spreadMeasured;
 
     PreparedInstrument(final Priceable instrument, final LocalDate tradeDate, final LocalDate settleDateArg,
             final PricingContext context) {
         final PricingTerms terms = instrument.getPricingTerms();
         final OptionConvention convention = context.getOptionConvention().orElse(terms.getDefaultOptionConvention());
         this.settleDate = settleDateArg;
+        this.spreadMeasured = terms.isSpreadMeasured();
         this.scenario = context.getScenario();
         this.priceConvention = terms.getPriceConvention();
         // A dirty price holds the accrued interest already, so it is not asked for.
@@ -91,8 +93,7 @@ public final class PreparedInstrument {
         this.quotedAccrued = view == null ? accruedInterest : view.accruedInterest();
         this.unit = view == null ? 1.0 : view.unit();
         this.referenceRate = view == null ? Double.NaN : view.referenceRate();
-        final Optional<InterestRateBasis> basis = view == null ? terms.getYieldBasis()
-                : view.basis().or(terms::getYieldBasis);
+        final Optional<InterestRateBasis> basis = yieldBasis(terms, view);
         this.compiledYield = basis.map(b -> Compiling.yieldWalk(terms, view, b, tradeDate, settleDateArg,
                 terms.getOptions(), convention, scenario)).orElse(null);
         final Optional<SolverConfig> givenYield = context.getYieldSolverConfig();
@@ -121,6 +122,14 @@ public final class PreparedInstrument {
                 settleDateArg, convention, new IdentityKey(found), scenarioKey);
     }
 
+    /// The basis of the view, else the terms'; none where no yield measures the instrument.
+    private static Optional<InterestRateBasis> yieldBasis(final PricingTerms terms, final @Nullable YieldFlows view) {
+        if (!terms.isSpreadMeasured()) {
+            return Optional.empty();
+        }
+        return view == null ? terms.getYieldBasis() : view.basis().or(terms::getYieldBasis);
+    }
+
     /// Returns the price from a yield on the yield basis of the terms' view if it has one, else the terms', with the
     /// context's option convention, else the terms' default.
     ///
@@ -128,7 +137,8 @@ public final class PreparedInstrument {
     /// @return the price, by the terms' price convention.
     /// @throws IllegalArgumentException naming `yield` if it is not finite, or if the instrument is perpetual and has
     ///         no finite value at it.
-    /// @throws IllegalStateException if neither the terms' view nor the terms have a yield basis.
+    /// @throws IllegalStateException if neither the terms' view nor the terms have a yield basis, or if no yield
+    ///         measures the instrument ([PricingTerms#isSpreadMeasured()]).
     public double priceFromYield(final double yieldValue) {
         requireFinite(yieldValue, "yield");
         final CompiledYield prepared = requireYield();
@@ -142,7 +152,8 @@ public final class PreparedInstrument {
     /// @param price the price, by the terms' price convention.
     /// @return the yield.
     /// @throws IllegalArgumentException naming `price` if it is not finite, or if no cash flow remains (#54).
-    /// @throws IllegalStateException if neither the terms' view nor the terms have a yield basis.
+    /// @throws IllegalStateException if neither the terms' view nor the terms have a yield basis, or if no yield
+    ///         measures the instrument ([PricingTerms#isSpreadMeasured()]).
     /// @throws com.soliscode.quant.math.solver.SolverException if the solve does not converge.
     public double yieldFromPrice(final double price) {
         requireFinite(price, "price");
@@ -195,12 +206,17 @@ public final class PreparedInstrument {
     ///
     /// @param spread the z-spread.
     /// @return the price, by the terms' price convention.
-    /// @throws IllegalArgumentException naming `spread` if it is not finite, or if the instrument is perpetual and has
-    ///         no finite value at it.
+    /// @throws IllegalArgumentException naming `spread` if it is not finite, if it is not 0 for an instrument that no
+    ///         spread measures ([PricingTerms#isSpreadMeasured()]), or if the instrument is perpetual and has no finite
+    ///         value at it.
     /// @throws com.soliscode.quant.model.MissingFactorException if the scenario has no discount curve, or lacks a
     ///         factor that the cash flows need.
     public double priceFromZSpread(final double spread) {
         requireFinite(spread, "spread");
+        if (!spreadMeasured && spread != 0.0) {
+            throw new IllegalArgumentException("spread: the instrument pays and receives, so it is priced at a spread"
+                    + " of 0 alone, not " + spread);
+        }
         final OnCurve walk = requireCurve();
         final double presentValue = walk.compiled().presentValue(walk.discounting(), spread);
         requireFiniteTail(walk.compiled(), presentValue, spread, "spread");
@@ -212,11 +228,13 @@ public final class PreparedInstrument {
     /// @param price the price, by the terms' price convention.
     /// @return the z-spread.
     /// @throws IllegalArgumentException naming `price` if it is not finite, or if no cash flow remains (#54).
+    /// @throws IllegalStateException if no spread measures the instrument ([PricingTerms#isSpreadMeasured()]).
     /// @throws com.soliscode.quant.model.MissingFactorException if the scenario has no discount curve, or lacks a
     ///         factor that the cash flows need.
     /// @throws com.soliscode.quant.math.solver.SolverException if the solve does not converge.
     public double zSpreadFromPrice(final double price) {
         requireFinite(price, "price");
+        requireSpreadMeasured();
         final OnCurve walk = requireCurve();
         if (walk.compiled().getCashflowCount() == 0) {
             throw CashflowCalculations.noCashflowRemains(settleDate, "a z-spread");
@@ -236,7 +254,16 @@ public final class PreparedInstrument {
         return spreadKey;
     }
 
+    /// Refuses a yield or a spread of an instrument that has none ([PricingTerms#isSpreadMeasured()]).
+    private void requireSpreadMeasured() {
+        if (!spreadMeasured) {
+            throw new IllegalStateException("the instrument pays and receives, so no one yield or spread gives its"
+                    + " price");
+        }
+    }
+
     private double requireReferenceRate() {
+        requireSpreadMeasured();
         if (Double.isNaN(referenceRate)) {
             throw new IllegalStateException("the instrument is not quoted on a discount margin: its terms have no"
                     + " view with a reference rate");
@@ -245,6 +272,7 @@ public final class PreparedInstrument {
     }
 
     private CompiledYield requireYield() {
+        requireSpreadMeasured();
         final CompiledYield prepared = compiledYield;
         if (prepared == null) {
             throw new IllegalStateException("the instrument's terms have no yield basis");

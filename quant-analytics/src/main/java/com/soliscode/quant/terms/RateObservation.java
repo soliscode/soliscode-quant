@@ -63,4 +63,13 @@ public interface RateObservation {
     default LocalDate lastObserved(final LocalDate settleDate) {
         return settleDate;
     }
+
+    /// Returns whether a period's rate is a part that does not depend on the spread, plus the spread, where the rate
+    /// has no cap or floor. A swap's par spread is then found from a formula. By default it is not said to be, and the
+    /// par spread is solved for: an observation that compounds the spread with the index must not say that it is.
+    ///
+    /// @return `true` if it is.
+    default boolean isLinearInSpread() {
+        return false;
+    }
 }

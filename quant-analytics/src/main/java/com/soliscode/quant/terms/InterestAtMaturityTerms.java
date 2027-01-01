@@ -55,4 +55,16 @@ public record InterestAtMaturityTerms(double rate, InterestRateBasis basis) impl
         return Measured.by("basis", period.accrual(), () -> new FixedCoupon(new FixedRate(rate, basis),
                 period.accrual(), period.exCouponDate(), FixedCoupon.AmountRule.COMPOUNDED));
     }
+
+    @Override
+    public Optional<CouponTerms> withRate(final double newRate) {
+        return Optional.of(new InterestAtMaturityTerms(newRate, basis));
+    }
+
+    /// {@inheritDoc}
+    /// It is for a basis of simple interest.
+    @Override
+    public boolean isLinearInRate() {
+        return Measured.isSimple(basis);
+    }
 }

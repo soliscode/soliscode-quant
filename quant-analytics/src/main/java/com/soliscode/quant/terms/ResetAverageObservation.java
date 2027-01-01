@@ -52,4 +52,12 @@ public record ResetAverageObservation(Frequency reset) implements RateObservatio
         // A 30/360 day count can give a short period no time: the rate is then the first reset's.
         return rate.rate(years == 0.0 ? rate.limited(index.getAtDate(period.accrual().getStartDate())) : sum / years);
     }
+
+    /// {@inheritDoc}
+    ///
+    /// @return `true`: the spread is added to what is observed of the index.
+    @Override
+    public boolean isLinearInSpread() {
+        return true;
+    }
 }

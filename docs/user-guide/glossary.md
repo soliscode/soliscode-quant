@@ -39,6 +39,9 @@
 **Option-adjusted spread (OAS)**
 : The spread over a rate lattice's short rates that gives a bond with embedded options its price, with each option exercised where the lattice says it is optimal. See [F-007](../design/features/007-oas-rate-lattice/requirements.md).
 
+**Par rate**
+: The fixed rate at which an interest-rate swap is worth nothing, or, of two floating legs, the spread. See [Configuration](reference/configuration.md#an-interest-rate-swap).
+
 **Perpetual bond**
 : A bond with no maturity, which pays its coupon for ever unless the issuer calls it. See [Configuration](reference/configuration.md#a-perpetual-or-fixed-to-float-bond).
 
@@ -59,6 +62,9 @@
 
 **Sinking fund**
 : A schedule by which an issuer retires part of a bond issue before its maturity. Its payments may come with the right to deliver bonds in place of cash, or to pay more than is due. See [Configuration](reference/configuration.md#an-amortizing-or-sinking-fund-bond).
+
+**Swap**
+: An exchange of interest on one notional, which is not itself paid: a fixed rate against an index, or one index against another. See [Configuration](reference/configuration.md#an-interest-rate-swap).
 
 **Yield**
 : The single rate that, on the bond's yield basis, discounts its cash flows to its price: the yield to maturity, or to the call or put its option convention chooses. See [First steps](getting-started/first-steps.md).

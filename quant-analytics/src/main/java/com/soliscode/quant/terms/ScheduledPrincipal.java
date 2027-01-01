@@ -43,4 +43,9 @@ public record ScheduledPrincipal(List<Repayment> repayments) implements Principa
         }
         return Repayments.whole(repayments, periods);
     }
+
+    @Override
+    public boolean dependsOnCoupons() {
+        return false;
+    }
 }

@@ -21,6 +21,7 @@ import com.soliscode.quant.rate.PeriodicCompounding;
 import com.soliscode.quant.rate.SimpleFractionCompounding;
 import com.soliscode.quant.time.Frequency;
 import com.soliscode.quant.time.calendar.Calendar;
+import com.soliscode.quant.time.calendar.DateAdjustment;
 import com.soliscode.quant.time.calendar.YearNotCoveredException;
 import com.soliscode.quant.time.daycount.Bus252DayCount;
 import com.soliscode.quant.time.daycount.DayCount;
@@ -35,13 +36,16 @@ import com.soliscode.quant.time.series.DoubleDateSeries;
 ///   (P(t)/P(t + tenor) − 1)/τ for a simple rate, with P the curve's discount factors. So today's rate is projected
 ///   until it is published.
 ///
+/// A term rate that is fixed ahead of the deposit it is for, as EURIBOR is two TARGET days before, is dated by its
+/// fixing, and its forward starts later: see [#startingAfter(int, Calendar, DateAdjustment)].
+///
 /// The projection curve moves with a shift of the discount curve, and the fixings do not ([CurveShiftable]).
 ///
 /// [#overnight(Symbol, ZeroRateCurve, DayCount, DoubleDateSeries, Calendar, LocalDate)] makes the path of an overnight
 /// rate, and [#stepped(Symbol, ZeroRateCurve, Period, InterestRateBasis, DoubleDateSeries, int, LocalDate)] that of a
 /// rate which holds from one auction to the next.
 public sealed class ForwardRatePath implements RatePath, CurveShiftable
-        permits ForwardRatePath.Overnight, ForwardRatePath.Stepped {
+        permits ForwardRatePath.Overnight, ForwardRatePath.Stepped, ForwardRatePath.FixedAhead {
 
     private static final LocalDate CYCLE_START = LocalDate.of(2024, 1, 1);
 
@@ -52,7 +56,9 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
     private final DoubleDateSeries fixings;
     private final LocalDate firstProjected;
 
-    /// Makes a path that is projected from the projection curve's own date.
+    /// Makes a path that is projected from the projection curve's own date. The forward of a date runs from that date:
+    /// for a rate fixed ahead of its deposit, as EURIBOR is, go on with
+    /// [#startingAfter(int, Calendar, DateAdjustment)].
     ///
     /// @param indexArg      the symbol the scenario holds the path under, which a missing fixing is reported by.
     /// @param projectionArg the curve that its forwards are taken from.
@@ -69,7 +75,8 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
     }
 
     /// Makes a path that is projected from a date of the caller's, where fixings are due up to a later date than the
-    /// projection curve's: the trade date, for example.
+    /// projection curve's: the trade date, for example. The forward of a date runs from that date: for a rate fixed
+    /// ahead of its deposit, as EURIBOR is, go on with [#startingAfter(int, Calendar, DateAdjustment)].
     ///
     /// @param indexArg          the symbol the scenario holds the path under, which a missing fixing is reported by.
     /// @param projectionArg     the curve that its forwards are taken from.
@@ -157,6 +164,31 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
         return new Stepped(index, projection, tenor, basis, effectiveRates, maximumDaysHeld, firstProjected);
     }
 
+    /// Returns this path with forwards for a deposit that starts some business days after the rate is fixed. EURIBOR is
+    /// fixed two TARGET days ahead (Regulation (EU) 2017/2417, annex, table 1, a start at T+2):
+    ///
+    /// ```java
+    /// path.startingAfter(2, Calendars.TARGET, DateAdjustments.MODIFIED_FOLLOWING)
+    /// ```
+    ///
+    /// The forward of a date t is then over the tenor from s, that many business days after t, to s plus the tenor,
+    /// moved by the adjustment on the same calendar. No source was read for how the end of a EURIBOR deposit moves, so
+    /// that is the caller's choice; Modified Following is how the periods of a EURIBOR swap move.
+    /// Everything else stays by t: the fixings and the first projected date. A second call replaces the first.
+    ///
+    /// @param businessDays  the business days from the fixing to the deposit's start; 0 for none.
+    /// @param calendar      the calendar of those days, and of the deposit's end.
+    /// @param endAdjustment how the deposit's end moves to a business day.
+    /// @return the path.
+    /// @throws NullPointerException if an argument is `null`.
+    /// @throws IllegalArgumentException naming `businessDays` if it is negative.
+    /// @throws UnsupportedOperationException if the path is an overnight rate's, which runs from its own day, or a
+    ///         stepped one, which is dated by the day it takes effect.
+    public ForwardRatePath startingAfter(final int businessDays, final Calendar calendar,
+            final DateAdjustment endAdjustment) {
+        return new FixedAhead(this, projection, businessDays, calendar, endAdjustment);
+    }
+
     /// Returns the rate on a date: a fixing, or a forward.
     ///
     /// @param date the date.
@@ -170,6 +202,11 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
             return fixings.valueAt(fixing);
         }
         requireProjected(date);
+        return termForward(date);
+    }
+
+    /// The forward of a date over the rate's tenor.
+    double termForward(final LocalDate date) {
         return forward(date, date.plus(tenor));
     }
 
@@ -277,6 +314,36 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
         return basis.impliedRate(discountFactor(from) / discountFactor(to), from, to);
     }
 
+    /// See [#startingAfter(int, Calendar, DateAdjustment)].
+    static final class FixedAhead extends ForwardRatePath {
+
+        private final int businessDays;
+        private final Calendar calendar;
+        private final DateAdjustment endAdjustment;
+
+        FixedAhead(final ForwardRatePath path, final ZeroRateCurve projection, final int businessDaysArg,
+                final Calendar calendarArg, final DateAdjustment endAdjustmentArg) {
+            super(path.index, projection, path.tenor, path.basis, path.fixings, path.firstProjected);
+            this.businessDays = businessDaysArg;
+            this.calendar = Objects.requireNonNull(calendarArg, "calendar");
+            this.endAdjustment = Objects.requireNonNull(endAdjustmentArg, "endAdjustment");
+            if (businessDaysArg < 0) {
+                throw new IllegalArgumentException("businessDays must not be negative: " + businessDaysArg);
+            }
+        }
+
+        @Override
+        double termForward(final LocalDate date) {
+            final LocalDate start = calendar.plusBusinessDays(date, businessDays);
+            return forward(start, endAdjustment.adjust(start.plus(super.tenor), calendar));
+        }
+
+        @Override
+        public ForwardRatePath shifted(final CurveShift shift) {
+            return new FixedAhead(this, getProjection().shifted(shift), businessDays, calendar, endAdjustment);
+        }
+    }
+
     /// See [#overnight(Symbol, ZeroRateCurve, DayCount, DoubleDateSeries, Calendar, LocalDate)].
     static final class Overnight extends ForwardRatePath implements CompoundedRates {
 
@@ -302,6 +369,12 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
             final LocalDate afterFixings = fixings.isEmpty() ? first
                     : fixingCalendar.plusBusinessDays(fixings.dateAt(fixings.size() - 1), 1);
             return afterFixings.isAfter(first) ? afterFixings : first;
+        }
+
+        @Override
+        public ForwardRatePath startingAfter(final int businessDays, final Calendar calendar,
+                final DateAdjustment endAdjustment) {
+            throw new UnsupportedOperationException("an overnight rate runs from its own day");
         }
 
         @Override
@@ -360,6 +433,12 @@ public sealed class ForwardRatePath implements RatePath, CurveShiftable
             }
             this.forwardTenor = tenor;
             this.maximumDaysHeld = maximumDaysHeldArg;
+        }
+
+        @Override
+        public ForwardRatePath startingAfter(final int businessDays, final Calendar calendar,
+                final DateAdjustment endAdjustment) {
+            throw new UnsupportedOperationException("a stepped rate is dated by the day it takes effect");
         }
 
         @Override

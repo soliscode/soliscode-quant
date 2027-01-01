@@ -60,4 +60,21 @@ public record FloatingCouponTerms(IndexedRate rate, InterestRateBasis basis, Rat
     public InterestPayment coupon(final CouponPeriod period) {
         return new ObservedCoupon(this, period, Measured.years("basis", period.accrual(), basis.getDayCount()));
     }
+
+    /// Returns this coupon with another spread.
+    ///
+    /// @param spread what is added to the index, as a decimal.
+    /// @return the coupon.
+    @Override
+    public Optional<CouponTerms> withRate(final double spread) {
+        return Optional.of(new FloatingCouponTerms(rate.withSpread(spread), basis, observation));
+    }
+
+    /// {@inheritDoc}
+    /// It is for a basis of simple interest, with no cap or floor, where the observation adds the spread to the index
+    /// ([RateObservation#isLinearInSpread()]).
+    @Override
+    public boolean isLinearInRate() {
+        return Measured.isSimple(basis) && !rate.isLimited() && observation.isLinearInSpread();
+    }
 }

@@ -47,4 +47,9 @@ public record SinkingFund(List<Repayment> mandatory) implements PrincipalTerms {
         payments.add(Repayments.full(periods.maturityDate(), periods));
         return payments;
     }
+
+    @Override
+    public boolean dependsOnCoupons() {
+        return false;
+    }
 }

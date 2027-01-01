@@ -8,6 +8,7 @@ package com.soliscode.quant.terms;
 import java.util.function.Supplier;
 
 import com.soliscode.quant.rate.Compounding;
+import com.soliscode.quant.rate.CompoundingMethod;
 import com.soliscode.quant.rate.InterestRateBasis;
 import com.soliscode.quant.rate.PeriodicCompounding;
 import com.soliscode.quant.rate.SimpleFractionCompounding;
@@ -65,5 +66,10 @@ final class Measured {
             throw new IllegalArgumentException(part + ": " + rate + " takes the notional to nothing or beyond when it "
                     + "is compounded from " + period.getStartDate() + " to " + period.getEndDate());
         }
+    }
+
+    /// Whether a basis is of simple interest, whose interest is the rate times the time.
+    static boolean isSimple(final InterestRateBasis basis) {
+        return basis.getCompounding().equals(CompoundingMethod.SIMPLE);
     }
 }

@@ -83,7 +83,14 @@ final class Compiling {
     /// whatever the time measure, with the life on the day count given.
     static CompiledCashflows spreadWalk(final PricingTerms terms, final LocalDate tradeDate, final LocalDate settleDate,
             final OptionConvention convention, final Scenario scenario, final DayCount lifeDayCount) {
-        return CompiledCashflows.compile(terms.getCashflows(), tradeDate, settleDate, terms.getOptions(), convention,
+        return spreadWalk(terms, terms.getCashflows(), tradeDate, settleDate, convention, scenario, lifeDayCount);
+    }
+
+    /// The walk of other cash flows than the terms' own, as [#spreadWalk] makes theirs.
+    static CompiledCashflows spreadWalk(final PricingTerms terms, final CashflowSchedule cashflows,
+            final LocalDate tradeDate, final LocalDate settleDate, final OptionConvention convention,
+            final Scenario scenario, final DayCount lifeDayCount) {
+        return CompiledCashflows.compile(cashflows, tradeDate, settleDate, terms.getOptions(), convention,
                 scenario, Cashflow::getDate, List.of(), lifeDayCount, FinalPeriodStart.LAST_REGULAR_DATE,
                 date -> terms.exerciseScale(date, scenario), 1.0, cycle(terms));
     }

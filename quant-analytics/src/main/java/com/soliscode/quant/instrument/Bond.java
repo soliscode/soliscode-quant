@@ -83,7 +83,8 @@ public final class Bond extends AbstractInstrument<BondMarket> {
                 .setOptions(terms.options())
                 .setDefaultOptionConvention(market.getDefaultOptionConvention())
                 .setYieldBasis(terms.yieldBasis().orElse(null))
-                .setAccruedInterest(cashflows::accruedInterest);
+                .setAccruedInterest(cashflows::accruedInterest)
+                .setNotionalRepaid(terms.leg().principal().repaysNotional());
         if (cashflows.couponPeriods().isEmpty() && schedule.size() == 1
                 && schedule.get(0) instanceof PrincipalPayment) {
             builder.setTimeMeasure(TimeMeasure.discountBond(terms.quasiCouponDates(),

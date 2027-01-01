@@ -120,6 +120,22 @@ public record FixedCouponTerms(List<RateStep> rates, InterestRateBasis basis, Fi
         return accruing.build();
     }
 
+    /// Returns this coupon at one rate for every period, in place of its steps.
+    ///
+    /// @param rate the annual rate, as a decimal.
+    /// @return the coupon.
+    @Override
+    public Optional<CouponTerms> withRate(final double rate) {
+        return Optional.of(toBuilder().setRate(rate).build());
+    }
+
+    /// {@inheritDoc}
+    /// It is for a basis of simple interest.
+    @Override
+    public boolean isLinearInRate() {
+        return Measured.isSimple(basis);
+    }
+
     @Override
     public Optional<InterestRateBasis> rateBasis() {
         return Optional.of(basis);

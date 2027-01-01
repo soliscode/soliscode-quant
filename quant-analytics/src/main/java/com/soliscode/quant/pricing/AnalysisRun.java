@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.DoubleFunction;
+import java.util.function.DoubleUnaryOperator;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -81,6 +83,12 @@ final class AnalysisRun {
     private static final double LATTICE_START = 0.0;
     // How far below the lowest yield at which a perpetual has a value its sign there is asked.
     private static final double BELOW_LOWEST = 1e-6;
+    // A par rate that is solved for (F-002 design section 8.2): its settings, where the solve starts, and the original
+    // notional that the accuracy on the value is for.
+    private static final SolverConfig PAR_RATE_SOLVER_CONFIG = new SolverConfig(SolverMethod.BRENT, 1e-12, 1e-10, 100,
+            -0.10, 0.20);
+    private static final double PAR_RATE_START = 0.03;
+    private static final double PAR_RATE_NOTIONAL = 100.0;
 
     private final PricingContext context;
     private final Priceable instrument;
@@ -154,7 +162,9 @@ final class AnalysisRun {
         this.curveStep = new Step<>(this::compileOnCurve);
         this.zSpread = new Step<>(this::solveZSpread);
         this.valuation = new Step<>(this::prepareModel);
-        this.modelSpread = new Step<>(this::solveModelSpread);
+        // Where no spread measures the value, the bumps hold none: the value on the curves, whatever the quote.
+        this.modelSpread = new Step<>(() -> terms.isSpreadMeasured() ? solveModelSpread()
+                : SpreadSolve.onModel(0.0, valuation.get(), false));
         final Bumps bumps = contextArg.getBumps();
         this.unbumped = new Step<>(() -> valuation.get().presentValue(heldSpread()));
         this.parallelBump = new Step<>(() -> bumpPair(CurveShift.parallel(bumps.getParallelShift()),
@@ -214,6 +224,7 @@ final class AnalysisRun {
             case OAS_DURATION, OAS_CONVEXITY -> 14;
             case EFFECTIVE_DURATION, EFFECTIVE_CONVEXITY, EFFECTIVE_DV01 -> 15;
             case VEGA -> 17;
+            case PAR_RATE -> 19;
             case AVERAGE_LIFE, MAXIMUM_LIFE -> 18;
         };
     }
@@ -266,6 +277,9 @@ final class AnalysisRun {
 
     /// The measures not applicable to these terms or this model, decided before any step (design section 15).
     private void notApplicable(final Measure<?> measure) {
+        if (!terms.isSpreadMeasured()) {
+            requireNoSpread(measure);
+        }
         switch (measure) {
             case YieldMeasure yield -> basis(yield.basis());
             case RedemptionDateMeasure date -> basis(date.basis());
@@ -285,6 +299,17 @@ final class AnalysisRun {
     private void notApplicable(final ValueMeasure.ValueKind kind) {
         switch (kind) {
             case OAS, OAS_DURATION, OAS_CONVEXITY -> requireModelApplies();
+            case PAR_RATE -> {
+                if (terms.getParRateCashflows().isEmpty()) {
+                    throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the instrument has no par rate", null);
+                }
+            }
+            case AVERAGE_LIFE, MAXIMUM_LIFE -> {
+                if (!terms.isNotionalRepaid()) {
+                    throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE,
+                            "an instrument that does not repay its notional has no life", null);
+                }
+            }
             case DISCOUNT_MARGIN -> {
                 basis(null);
                 referenceRate();
@@ -306,6 +331,29 @@ final class AnalysisRun {
             default -> {
                 // The other measures need neither the model's options nor a bump.
             }
+        }
+    }
+
+    /// Refuses a measure that is a yield or a spread, or is found from one, for an instrument that neither measures: a
+    /// value of payments both made and received can have none, or several (F-002 design section 8.2).
+    private void requireNoSpread(final Measure<?> measure) {
+        final boolean spread = quote instanceof YieldQuote || quote instanceof SpreadQuote || switch (measure) {
+            case ValueMeasure value -> switch (value.kind()) {
+                case PRICE_TO_WORST, DISCOUNT_MARGIN, Z_SPREAD, Z_SPREAD_DURATION, Z_SPREAD_CONVEXITY, OAS,
+                        OAS_DURATION, OAS_CONVEXITY -> true;
+                case PRICE, PRESENT_VALUE, ACCRUED, PAR_RATE, EFFECTIVE_DURATION, EFFECTIVE_CONVEXITY,
+                        EFFECTIVE_DV01, VEGA, AVERAGE_LIFE, MAXIMUM_LIFE -> false;
+            };
+            case KeyRateMeasure keyRate -> false;
+            case YieldMeasure yield -> true;
+            case RedemptionDateMeasure date -> true;
+            case RedemptionPriceMeasure price -> true;
+            case YieldRiskMeasure risk -> true;
+            case DateMeasure date -> true;
+        };
+        if (spread) {
+            throw new StepFailure(MeasureErrorKind.NOT_APPLICABLE, "the instrument pays and receives, so no one yield"
+                    + " or spread gives its value", null);
         }
     }
 
@@ -446,6 +494,7 @@ final class AnalysisRun {
             }
             case ACCRUED -> accrued.get();
             case DISCOUNT_MARGIN -> yieldSolve(YieldKind.CONVENTION, basis(null), notes).value() - referenceRate();
+            case PAR_RATE -> parRate(notes);
             case Z_SPREAD -> zSpread(notes).value();
             case Z_SPREAD_DURATION -> duration(zSpread(notes).derivatives().getPartialDerivative(1));
             case Z_SPREAD_CONVEXITY -> convexity(zSpread(notes).derivatives().getPartialDerivative(2));
@@ -453,9 +502,12 @@ final class AnalysisRun {
             case OAS_DURATION -> duration(modelSpread(notes).sensitivity().getFirstDerivative());
             case OAS_CONVEXITY -> convexity(modelSpread(notes).sensitivity().getSecondDerivative());
             case EFFECTIVE_DURATION, EFFECTIVE_CONVEXITY, EFFECTIVE_DV01, VEGA -> bumped(kind, notes);
-            case AVERAGE_LIFE -> lives(notes).getAverageLife();
-            case MAXIMUM_LIFE -> lives(notes).getMaximumLife();
+            case AVERAGE_LIFE, MAXIMUM_LIFE -> life(kind, lives(notes));
         };
+    }
+
+    private static double life(final ValueMeasure.ValueKind kind, final ModelLives lives) {
+        return kind == ValueMeasure.ValueKind.AVERAGE_LIFE ? lives.getAverageLife() : lives.getMaximumLife();
     }
 
     /// The lives (R-24): the model's at its spread; under a model that values no rate-dependent option, for terms
@@ -730,6 +782,11 @@ final class AnalysisRun {
     /// quoted variable, with no accrued interest.
     private double convert() {
         requireFiniteQuote();
+        if (!terms.isSpreadMeasured() && (quote instanceof ZSpreadQuote || quote instanceof OASQuote)
+                && quote.getValue() != 0.0) {
+            throw new IllegalArgumentException("quote: the instrument pays and receives, so it is valued at a spread of"
+                    + " 0 alone, not " + quote.getValue());
+        }
         // An OAS the model cannot value is not applicable whatever the scenario holds, so before anything is read.
         if (quote instanceof OASQuote) {
             requireModelApplies();
@@ -1156,10 +1213,7 @@ final class AnalysisRun {
     /// scenario's curve and volatility, which the model builds a lattice on.
     private ModelValuation prepareOnLattice() {
         final Symbol<ZeroRateCurve> curveSymbol = curveSymbol();
-        final Symbol<RateLattice> latticeSymbol = curveSymbol.equals(quote.getMarket().getDiscountCurveSymbol())
-                ? quote.getMarket().getDiscountLatticeSymbol()
-                : Symbol.of(curveSymbol.getKey(), RateLattice.class);
-        final @Nullable RateLattice lattice = scenario.getFactor(latticeSymbol);
+        final @Nullable RateLattice lattice = scenario.getFactor(latticeSymbol());
         final ZeroRateCurve curve;
         final FactorPath<Double> volatility;
         if (lattice != null) {
@@ -1175,10 +1229,78 @@ final class AnalysisRun {
                 volatility, lattice, cache, () -> curve().compiled()));
     }
 
+    /// The symbol of a lattice held for the curve: the market's for its own curve, else the curve's key.
+    private Symbol<RateLattice> latticeSymbol() {
+        final Symbol<ZeroRateCurve> curveSymbol = curveSymbol();
+        return curveSymbol.equals(quote.getMarket().getDiscountCurveSymbol())
+                ? quote.getMarket().getDiscountLatticeSymbol()
+                : Symbol.of(curveSymbol.getKey(), RateLattice.class);
+    }
+
     /// The volatility's symbol (R-09): the quote's own, else the context's, else the quote's market's.
     private Symbol<FactorPath<Double>> volatilitySymbol() {
         return quote instanceof OASQuote oas ? oas.getVolatilitySymbol()
                 : context.getVolatilitySymbol().orElse(quote.getMarket().getVolatilitySymbol());
+    }
+
+    // ----------------------------------------------------------------------------------------------------------------
+    // The par rate (F-002 design section 8.2)
+    // ----------------------------------------------------------------------------------------------------------------
+
+    /// The rate at which the cash flows are worth nothing on the curve: from two values where they are linear in it,
+    /// and otherwise solved for.
+    private double parRate(final Set<MeasureNote> notes) {
+        noteLimits(notes);
+        final ZeroRateCurve curve = parRateCurve();
+        final DoubleFunction<CashflowSchedule> atRate = terms.getParRateCashflows().orElseThrow();
+        final DoubleUnaryOperator value = rate -> {
+            final CompiledCashflows compiled = Compiling.spreadWalk(terms, atRate.apply(rate), tradeDate, settleDate,
+                    convention, scenario, curve.getDayCount());
+            return compiled.presentValue(compiled.curveDiscounting(curve), 0.0);
+        };
+        return terms.isParRateLinear() ? linearParRate(value) : solvedParRate(value, notes);
+    }
+
+    /// The discount curve, or a held lattice's own where the scenario has no other.
+    private ZeroRateCurve parRateCurve() {
+        if (onLattice() && !scenario.hasFactor(curveSymbol())) {
+            final @Nullable RateLattice lattice = scenario.getFactor(latticeSymbol());
+            if (lattice != null) {
+                latticeCurve = lattice.getRateCurve();
+                return lattice.getRateCurve();
+            }
+        }
+        return resolvedCurve.get().curve();
+    }
+
+    private static double linearParRate(final DoubleUnaryOperator value) {
+        final double atZero = value.applyAsDouble(0.0);
+        final double slope = value.applyAsDouble(1.0) - atZero;
+        if (slope == 0.0) {
+            throw noParRate();
+        }
+        return -atZero / slope;
+    }
+
+    private double solvedParRate(final DoubleUnaryOperator value, final Set<MeasureNote> notes) {
+        final SolverConfig config = context.getParRateSolverConfig().orElse(PAR_RATE_SOLVER_CONFIG);
+        final double scale = PAR_RATE_NOTIONAL / Math.abs(terms.getCashflows().getOriginalNotional());
+        final DoubleUnaryOperator scaled = rate -> value.applyAsDouble(rate) * scale;
+        final double min = config.getMinValue();
+        final double max = config.getMaxValue();
+        if (scaled.applyAsDouble(min) == 0.0 && scaled.applyAsDouble(max) == 0.0) {
+            throw noParRate();
+        }
+        if (config.getMethod().orElse(SolverMethod.BRENT) != SolverMethod.BRENT) {
+            notes.add(MeasureNote.SOLVER_FALLBACK);
+        }
+        final double start = min < PAR_RATE_START && PAR_RATE_START < max ? PAR_RATE_START : min + (max - min) / 2.0;
+        return BrentRootSolver.solve("par rate", scaled, config, start);
+    }
+
+    private static StepFailure noParRate() {
+        return new StepFailure(MeasureErrorKind.INVALID_INPUT,
+                "no one rate is the par rate: the value does not depend on it", null);
     }
 
     private SpreadSolve modelSpread(final Set<MeasureNote> notes) {

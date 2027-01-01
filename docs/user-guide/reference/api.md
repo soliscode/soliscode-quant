@@ -14,9 +14,9 @@ Every package is under `com.soliscode.quant`; the names below leave that out.
 
 | Package | Purpose |
 |---|---|
-| [`instrument`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/package-summary.html) | The bond, `Bond`, built in a market or from a type of bond, with a fixed coupon, a floating one, none, or interest at maturity; an instrument's cash flows in money; and the amount a trade settles for, `SettlementAmount` |
-| [`terms`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/package-summary.html) | What a bond is made of: its legs, coupons, schedule and principal, and how it is quoted (`BondTerms`, `Leg`, `Maturity`, `FloatingCouponTerms`, `SinkingFund`, `IndexationTerms`, `Quotations`), and the generator that makes its cash flows |
-| [`terms.catalog`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/catalog/package-summary.html) | The named types of bond, `BondTypes`, with the source of each convention |
+| [`instrument`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/instrument/package-summary.html) | The bond, `Bond`, built in a market or from a type of bond, with a fixed coupon, a floating one, none, or interest at maturity; the interest-rate swap, `Swap`; an instrument's cash flows in money; and the amount a trade settles for, `SettlementAmount` |
+| [`terms`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/package-summary.html) | What a bond or a swap is made of: its legs, coupons, schedule and principal, and how it is quoted (`BondTerms`, `SwapTerms`, `Leg`, `Maturity`, `FloatingCouponTerms`, `SinkingFund`, `IndexationTerms`, `Quotations`), and the generator that makes its cash flows |
+| [`terms.catalog`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/terms/catalog/package-summary.html) | The named types of bond, `BondTypes`, and of swap, `SwapTypes`, with the source of each convention |
 | [`cashflows`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/cashflows/package-summary.html) | Coupons, principal payments and cash-flow schedules, which a calculation reads whatever the instrument |
 | [`option`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/option/package-summary.html) | Embedded calls and puts and a sinking fund's options, their exercise styles (American, Bermudan, European), and the option conventions that say which are exercised |
 | [`schedule`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/schedule/package-summary.html) | Periodic date schedules, such as a bond's coupon dates |
@@ -26,7 +26,7 @@ Every package is under `com.soliscode.quant`; the names below leave that out.
 | Package | Purpose |
 |---|---|
 | [`market`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/market/package-summary.html) | Markets and their conventions: the yield basis, price convention, settlement and the yield calculation's rules (`MarketConvention`) |
-| [`market.catalog`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/market/catalog/package-summary.html) | The named markets, `Markets`: the default markets and each US bond market |
+| [`market.catalog`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/market/catalog/package-summary.html) | The named markets: `Markets`, the default markets and each US bond market, and `SwapMarkets`, each currency's swaps |
 | [`market.us`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/market/us/package-summary.html) | The US Treasury, corporate, agency and municipal bond markets |
 | [`market.quote`](https://soliscode.github.io/soliscode-quant/latest/com/soliscode/quant/market/quote/package-summary.html) | Quotes: a price, a yield, a benchmark spread, a z-spread or an OAS, on a trade date |
 

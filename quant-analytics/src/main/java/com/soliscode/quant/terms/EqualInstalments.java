@@ -51,4 +51,9 @@ public record EqualInstalments(LocalDate first) implements PrincipalTerms {
         payments.add(Repayments.full(dates.getLast(), periods));
         return payments;
     }
+
+    @Override
+    public boolean dependsOnCoupons() {
+        return false;
+    }
 }

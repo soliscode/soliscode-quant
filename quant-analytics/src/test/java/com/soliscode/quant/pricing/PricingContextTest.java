@@ -46,6 +46,7 @@ class PricingContextTest {
         assertThat(context.getYieldToWorstSolverConfig()).isEmpty();
         assertThat(context.getZSpreadSolverConfig()).isEmpty();
         assertThat(context.getModelSpreadSolverConfig()).isEmpty();
+        assertThat(context.getParRateSolverConfig()).isEmpty();
         assertThatNullPointerException().isThrownBy(() -> PricingContext.builder(null)).withMessage("scenario");
         assertThatNullPointerException().isThrownBy(() -> PricingContext.builder(Scenario.empty()).setModel(null))
                 .withMessage("model");
@@ -92,6 +93,7 @@ class PricingContextTest {
                 .setYieldToWorstSolverConfig(BondCalculations.DEFAULT_SPREAD_SOLVER_CONFIG)
                 .setZSpreadSolverConfig(BondCalculations.DEFAULT_OAS_SOLVER_CONFIG)
                 .setModelSpreadSolverConfig(BondCalculations.DEFAULT_YIELD_SOLVER_CONFIG)
+                .setParRateSolverConfig(BondCalculations.DEFAULT_OAS_SOLVER_CONFIG)
                 .setCache(cache)
                 .build();
         final Scenario other = Scenario.empty().overrideFactor(CURVE, AnalyzeAgainstBondTest.flat(
@@ -105,6 +107,7 @@ class PricingContextTest {
             assertEquals(context.getYieldToWorstSolverConfig(), copy.getYieldToWorstSolverConfig());
             assertEquals(context.getZSpreadSolverConfig(), copy.getZSpreadSolverConfig());
             assertEquals(context.getModelSpreadSolverConfig(), copy.getModelSpreadSolverConfig());
+            assertEquals(context.getParRateSolverConfig(), copy.getParRateSolverConfig());
             assertSame(cache, copy.getCache());
             assertSame(model, copy.getModel());
         }
