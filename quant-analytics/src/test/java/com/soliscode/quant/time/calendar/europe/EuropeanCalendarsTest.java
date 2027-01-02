@@ -43,7 +43,15 @@ class EuropeanCalendarsTest {
             Arguments.of(Calendars.ZURICH, new ZurichCalendar(), "Zurich"),
             Arguments.of(Calendars.STOCKHOLM, new StockholmCalendar(), "Stockholm"),
             Arguments.of(Calendars.OSLO, new OsloCalendar(), "Oslo"),
-            Arguments.of(Calendars.COPENHAGEN, new CopenhagenCalendar(), "Copenhagen"));
+            Arguments.of(Calendars.COPENHAGEN, new CopenhagenCalendar(), "Copenhagen"),
+            Arguments.of(Calendars.HELSINKI, new HelsinkiCalendar(), "Helsinki"),
+            Arguments.of(Calendars.VIENNA, new ViennaCalendar(), "Vienna"),
+            Arguments.of(Calendars.ATHENS, new AthensCalendar(), "Athens"),
+            Arguments.of(Calendars.WARSAW, new WarsawCalendar(), "Warsaw"),
+            Arguments.of(Calendars.PRAGUE, new PragueCalendar(), "Prague"),
+            Arguments.of(Calendars.BUDAPEST, new BudapestCalendar(), "Budapest"),
+            Arguments.of(Calendars.BUCHAREST, new BucharestCalendar(), "Bucharest"),
+            Arguments.of(Calendars.ISTANBUL, new IstanbulCalendar(), "Istanbul"));
     }
 
     @ParameterizedTest(name = "{2}")

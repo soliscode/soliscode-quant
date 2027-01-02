@@ -5,7 +5,6 @@
 
 package com.soliscode.quant.time.calendar.europe;
 
-import java.time.DayOfWeek;
 import java.time.Month;
 import java.util.List;
 
@@ -46,7 +45,7 @@ public final class StockholmCalendar extends AbstractCalendar {
         WesternHolidays.LABOUR_DAY,
         WesternHolidays.ASCENSION_DAY,
         Holidays.fixed("National Day", Month.JUNE, 6),
-        Holidays.dayOfWeekOnOrAfter("Midsummer Eve", Month.JUNE, 19, DayOfWeek.FRIDAY),
+        WesternHolidays.MIDSUMMER_EVE,
         WesternHolidays.CHRISTMAS_EVE,
         WesternHolidays.CHRISTMAS_DAY,
         WesternHolidays.BOXING_DAY,

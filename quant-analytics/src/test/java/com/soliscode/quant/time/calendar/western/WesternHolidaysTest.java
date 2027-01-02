@@ -125,4 +125,12 @@ class WesternHolidaysTest {
         assertThatIllegalArgumentException().isThrownBy(() -> WesternHolidays.easter("Too late", 251))
             .withMessageContaining("daysFromEasterSunday").withMessageContaining("251");
     }
+
+    /// Finance Sweden's and the Bank of Finland's lists: Friday 19 June 2026, and Friday 25 June 2027.
+    @Test
+    @DisplayName("Midsummer Eve is the Friday from 19 to 25 June")
+    void midsummerEve() {
+        assertThat(WesternHolidays.MIDSUMMER_EVE.dateForYear(2026)).isEqualTo(LocalDate.of(2026, 6, 19));
+        assertThat(WesternHolidays.MIDSUMMER_EVE.dateForYear(2027)).isEqualTo(LocalDate.of(2027, 6, 25));
+    }
 }

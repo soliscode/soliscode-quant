@@ -27,15 +27,24 @@ import com.soliscode.quant.time.calendar.asiapacific.SingaporeCalendar;
 import com.soliscode.quant.time.calendar.asiapacific.SydneyCalendar;
 import com.soliscode.quant.time.calendar.asiapacific.TokyoCalendar;
 import com.soliscode.quant.time.calendar.asiapacific.WellingtonCalendar;
+import com.soliscode.quant.time.calendar.europe.AthensCalendar;
+import com.soliscode.quant.time.calendar.europe.BucharestCalendar;
+import com.soliscode.quant.time.calendar.europe.BudapestCalendar;
 import com.soliscode.quant.time.calendar.europe.CopenhagenCalendar;
 import com.soliscode.quant.time.calendar.europe.FrankfurtCalendar;
+import com.soliscode.quant.time.calendar.europe.HelsinkiCalendar;
+import com.soliscode.quant.time.calendar.europe.IstanbulCalendar;
 import com.soliscode.quant.time.calendar.europe.LondonCalendar;
 import com.soliscode.quant.time.calendar.europe.MilanCalendar;
 import com.soliscode.quant.time.calendar.europe.OsloCalendar;
 import com.soliscode.quant.time.calendar.europe.ParisCalendar;
+import com.soliscode.quant.time.calendar.europe.PragueCalendar;
 import com.soliscode.quant.time.calendar.europe.StockholmCalendar;
 import com.soliscode.quant.time.calendar.europe.TargetCalendar;
+import com.soliscode.quant.time.calendar.europe.ViennaCalendar;
+import com.soliscode.quant.time.calendar.europe.WarsawCalendar;
 import com.soliscode.quant.time.calendar.europe.ZurichCalendar;
+import com.soliscode.quant.time.calendar.middleeast.TelAvivCalendar;
 import com.soliscode.quant.time.calendar.us.FederalReserveCalendar;
 import com.soliscode.quant.time.calendar.us.NewYorkStockExchangeCalendar;
 import com.soliscode.quant.time.calendar.us.SifmaUSCalendar;
@@ -109,6 +118,44 @@ public final class Calendars {
     /// Copenhagen bank business days: the ISDA business centre DKCO. It covers 2014 to 2199.
     /// @see CopenhagenCalendar
     public static final Calendar COPENHAGEN = new CopenhagenCalendar();
+
+    /// Helsinki bank business days: the ISDA business centre FIHE. It covers 2018 to 2199.
+    /// @see HelsinkiCalendar
+    public static final Calendar HELSINKI = new HelsinkiCalendar();
+
+    /// Vienna bank business days, with Good Friday a holiday: the ISDA business centre ATVI. It covers 2018 to 2199.
+    /// @see ViennaCalendar
+    public static final Calendar VIENNA = new ViennaCalendar();
+
+    /// Athens bank business days, TARGET's closing days among its holidays: the ISDA business centre GRAT. It covers
+    /// 2013 to 2199.
+    /// @see AthensCalendar
+    public static final Calendar ATHENS = new AthensCalendar();
+
+    /// Warsaw bank business days: the ISDA business centre PLWA. It covers 2006 to 2199.
+    /// @see WarsawCalendar
+    public static final Calendar WARSAW = new WarsawCalendar();
+
+    /// Prague bank business days: the ISDA business centre CZPR. It covers 2001 to 2199.
+    /// @see PragueCalendar
+    public static final Calendar PRAGUE = new PragueCalendar();
+
+    /// Budapest bank business days, without the working Saturdays: the ISDA business centre HUBU. It covers 2013 to
+    /// 2027.
+    /// @see BudapestCalendar
+    public static final Calendar BUDAPEST = new BudapestCalendar();
+
+    /// Bucharest bank business days: the ISDA business centre ROBU. It covers 2009 to 2199.
+    /// @see BucharestCalendar
+    public static final Calendar BUCHAREST = new BucharestCalendar();
+
+    /// Istanbul bank business days, the half days among them: the ISDA business centre TRIS. It covers 2012 to 2035.
+    /// @see IstanbulCalendar
+    public static final Calendar ISTANBUL = new IstanbulCalendar();
+
+    /// Tel Aviv bank business days from Monday to Friday: the ISDA business centre ILTA. It covers 2014 to 2028.
+    /// @see TelAvivCalendar
+    public static final Calendar TEL_AVIV = new TelAvivCalendar();
 
     /// Tokyo bank business days: the ISDA business centre JPTO. It covers 1990 to 2099, with the equinoxes after 2027
     /// a projection.

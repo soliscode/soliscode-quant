@@ -33,6 +33,16 @@ As a task merges, it adds what a user of the libraries will see differently unde
 
 ## Unreleased
 
+- **Nine more holiday calendars, for Europe's other bond markets and Israel (T-0101; F-008, F-002 requirement R-46).** Nothing breaks, and no calendar that the library had answers differently. Each has a constant in `Calendars`, cites its sources and states the years it covers, outside which it throws `YearNotCoveredException`:
+  - `HELSINKI` (`HelsinkiCalendar`, FIHE), 2018 to 2199, with Midsummer Eve and 24 December;
+  - `VIENNA` (`ViennaCalendar`, ATVI), 2018 to 2199, with 24 December, and Good Friday though it is no public holiday (the user's decision);
+  - `ATHENS` (`AthensCalendar`, GRAT), 2013 to 2199, with TARGET's closing days and the bank holiday of 2015. The day to which a minister may move the holiday of 1 May, as 2027's may be, is a business day until it is decided;
+  - `WARSAW` (`WarsawCalendar`, PLWA), 2006 to 2199, and `PRAGUE` (`PragueCalendar`, CZPR), 2001 to 2199;
+  - `BUDAPEST` (`BudapestCalendar`, HUBU), 2013 to 2027, with each year's exchanged rest days. The Saturdays worked for them are not business days (the user's decision);
+  - `BUCHAREST` (`BucharestCalendar`, ROBU), 2009 to 2199;
+  - `ISTANBUL` (`IstanbulCalendar`, TRIS), 2012 to 2035. The half days are business days (the user's decision);
+  - `TEL_AVIV` (`TelAvivCalendar`, ILTA), 2014 to 2028, in the new package `com.soliscode.quant.time.calendar.middleeast`. The weekend is Saturday and Sunday (the user's decision), though banks and the clearing of securities work on Sundays.
+  - **Also new:** `OrthodoxHolidays`, in the new package `com.soliscode.quant.time.calendar.orthodox`: the holidays set from Orthodox Easter, for 1901 to 2199, with `easter(name, days)` for others; and `WesternHolidays.MIDSUMMER_EVE`.
 - **A guide to adding an instrument that the library does not have (T-0100; F-002 requirements R-60 and R-61).** Nothing in the library's API or results changes, and nothing breaks. [How to add an instrument](docs/user-guide/how-to/adding-an-instrument.md) says which part to write for which instrument, and writes a range accrual note: a `CouponTerms` of the caller's own, put in a `Bond` and analysed. The build runs its code, and checks that `Bond`, `Swap` and their terms, like the example, use only packages that are exported.
 - **Interest-rate swaps: `Swap`, made from the legs that a bond is made from, with a value, a par rate and the curve's risk measures (T-0099; F-002 requirements R-39 and R-55).** No value that the library gave before changes.
   - **Breaking: two public enums have new constants**, so an exhaustive `switch` over either no longer compiles: `ValueMeasure.ValueKind` has `PAR_RATE`, and `TermsSetting` has `PAYMENT_LAG`, `ACCRUAL_DATES` and `INDEX_OBSERVATION`.

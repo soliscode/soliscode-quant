@@ -5,6 +5,7 @@
 
 package com.soliscode.quant.time.calendar.western;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.Objects;
@@ -14,7 +15,8 @@ import com.soliscode.quant.time.calendar.Holidays;
 import com.soliscode.quant.time.calendar.YearRange;
 
 /**
- * Holidays commonly included in western calendars: those set from Easter, and the fixed Christian and civil holidays.
+ * Holidays commonly included in western calendars: those set from Easter, the fixed Christian and civil
+ * holidays, and Midsummer Eve.
  * Easter follows the Gregorian computus; the table of Easter Monday dates covers 1901 to 2199, and each holiday set
  * from Easter covers, and exists in, only those years ({@link Holiday#getCoveredYears()}). The fixed holidays are not
  * moved at a weekend: a calendar that moves one wraps it ({@link Holidays#observedWeekendToMonday(Holiday)},
@@ -81,6 +83,10 @@ public final class WesternHolidays {
 
     /** New Year's Eve, 31 December. */
     public static final Holiday NEW_YEARS_EVE = Holidays.fixed("New Year's Eve", Month.DECEMBER, 31);
+
+    /** Midsummer Eve, the Friday from 19 to 25 June, as Sweden and Finland keep it. */
+    public static final Holiday MIDSUMMER_EVE =
+        Holidays.dayOfWeekOnOrAfter("Midsummer Eve", Month.JUNE, 19, DayOfWeek.FRIDAY);
 
     /** The days from Easter Sunday to Easter Monday. */
     private static final int SUNDAY_TO_MONDAY = 1;

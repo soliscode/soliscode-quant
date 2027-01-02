@@ -71,6 +71,8 @@ class ExportedApiTest {
             "com.soliscode.quant.time.calendar.asiapacific",
             "com.soliscode.quant.time.calendar.catalog",
             "com.soliscode.quant.time.calendar.europe",
+            "com.soliscode.quant.time.calendar.middleeast",
+            "com.soliscode.quant.time.calendar.orthodox",
             "com.soliscode.quant.time.calendar.us",
             "com.soliscode.quant.time.calendar.western",
             "com.soliscode.quant.time.daycount",

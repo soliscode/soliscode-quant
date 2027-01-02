@@ -11,7 +11,7 @@ The code imported on 2026-11-03 is described by the system documents ([constitut
 | F-005, portfolio analytics | `005-portfolio/` | `quant::F-005` | #38 | 4 |
 | F-006, market yield conventions | [`006-market-yield-conventions/`](006-market-yield-conventions/) | `quant::F-006` | #43 (Built; first built in #29) | section 6 |
 | F-007, the OAS rate lattice | [`007-oas-rate-lattice/`](007-oas-rate-lattice/) | `quant::F-007` | #24 (Built); R-20 to R-25 Built (#59) | 1, section 6 |
-| F-008, holiday calendars | [`008-holiday-calendars/`](008-holiday-calendars/) | `quant::F-008` | #62 (Built: #63, #64, #65, #66) | section 4.2 |
+| F-008, holiday calendars | [`008-holiday-calendars/`](008-holiday-calendars/) | `quant::F-008` | #62 (Built: #63, #64, #65, #66), #101 (Built) | section 4.2 |
 
 The architectural decisions they build on are in [architecture.md](../system/architecture.md) section 6.
 

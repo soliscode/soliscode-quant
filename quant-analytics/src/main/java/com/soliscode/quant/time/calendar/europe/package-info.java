@@ -4,8 +4,9 @@
  */
 
 /// The holiday calendars of the European financial centres: TARGET, London, Frankfurt, Paris, Milan, Zurich,
-/// Stockholm, Oslo and Copenhagen, each the business centre of the 2021 ISDA Definitions it is named for. Each
-/// calendar's Javadoc cites the sources of its rules and states the years it covers.
+/// Stockholm, Oslo, Copenhagen, Helsinki, Vienna, Athens, Warsaw, Prague, Budapest, Bucharest and Istanbul, each the
+/// business centre of the 2021 ISDA Definitions it is named for. Each calendar's Javadoc cites the sources of its rules
+/// and states the years it covers.
 ///
 /// @since 0.1.1
 @NullMarked
